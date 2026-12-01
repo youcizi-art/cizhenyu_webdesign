@@ -14,6 +14,9 @@ export default defineConfig({
   adapter: cloudflare({
     imageService: 'passthrough',
     persistState: false,
+    platformProxy: {
+      enabled: true,
+    },
   }),
   vite: {
     plugins: [tailwindcss()],

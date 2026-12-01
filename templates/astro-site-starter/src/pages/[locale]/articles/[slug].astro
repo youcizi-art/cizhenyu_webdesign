@@ -39,8 +39,10 @@ const jsonLdNodes = [
   description={article.seo_description || article.summary}
   locale={locale}
   restPath={restPath}
-  ogImage={article.cover}
+  ogImage={article.og_image || article.cover}
   ogType="article"
+  robots={article.robots_directive || 'index,follow'}
+  canonicalUrl={article.canonical_url || undefined}
   company={company}
   jsonLdNodes={jsonLdNodes}
 >

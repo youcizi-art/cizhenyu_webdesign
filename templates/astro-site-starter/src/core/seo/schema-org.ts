@@ -40,6 +40,8 @@ export function buildOrganizationJsonLd(company: {
   phone?: string;
   address?: string;
   logo?: string;
+  geo_latitude?: string;
+  geo_longitude?: string;
 }, origin: string): Record<string, unknown> {
   const node: Record<string, unknown> = {
     '@context': 'https://schema.org',
@@ -55,6 +57,13 @@ export function buildOrganizationJsonLd(company: {
     node.address = {
       '@type': 'PostalAddress',
       streetAddress: company.address,
+    };
+  }
+  if (company.geo_latitude && company.geo_longitude) {
+    node.geo = {
+      '@type': 'GeoCoordinates',
+      latitude: Number(company.geo_latitude),
+      longitude: Number(company.geo_longitude),
     };
   }
   return node;

@@ -12,6 +12,10 @@
           "email": "sales@example-precision.com",
           "phone": "+1 (555) 234-8900",
           "address": "Innovation Park, Suite 400, Austin, TX",
+          "robots_directive": "index,follow",
+          "schema_type": "Organization",
+          "geo_latitude": "30.2672",
+          "geo_longitude": "-97.7431",
           "highlights": [
             { "metric": "0.5 um", "label": "Repeatability Accuracy" },
             { "metric": "48 hrs", "label": "Engineering Sample Turnaround" },
@@ -26,6 +30,10 @@
           "email": "sales@example-precision.com",
           "phone": "+86 400-800-0000",
           "address": "智造科技产业园 A 座 400 室",
+          "robots_directive": "index,follow",
+          "schema_type": "Organization",
+          "geo_latitude": "30.2672",
+          "geo_longitude": "-97.7431",
           "highlights": [
             { "metric": "0.5 微米", "label": "重复定位检测精度" },
             { "metric": "48 小时", "label": "工程样品评估响应" },

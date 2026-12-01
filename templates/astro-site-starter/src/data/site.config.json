@@ -6,6 +6,13 @@
   "theme": "corporate",
   "defaultLocale": "en-US",
   "locales": ["en-US", "zh-CN"],
+  "cache": {
+    "revalidateSeconds": 172800,
+    "revalidateSecretEnv": "REVALIDATE_SECRET"
+  },
+  "hooks": {
+    "revalidateUrl": "/api/revalidate"
+  },
   "brand": {
     "primaryColor": "#2563eb",
     "accentColor": "#0ea5e9",

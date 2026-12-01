@@ -52,8 +52,10 @@ const jsonLdNodes = [
   description={product.seo_description || product.summary}
   locale={locale}
   restPath={restPath}
-  ogImage={product.cover}
+  ogImage={product.og_image || product.cover}
   ogType="product"
+  robots={product.robots_directive || 'index,follow'}
+  canonicalUrl={product.canonical_url || undefined}
   company={company}
   jsonLdNodes={jsonLdNodes}
 >

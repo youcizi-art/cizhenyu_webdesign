@@ -58,7 +58,15 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = [
       { name: 'email', label: '联系邮箱', type: 'text' },
       { name: 'phone', label: '联系电话', type: 'text' },
       { name: 'address', label: '办公地址', type: 'text' },
-      { name: 'logo', label: 'Logo', type: 'image' }
+      { name: 'logo', label: 'Logo', type: 'image' },
+      { name: 'seo_title', label: 'SEO 标题', type: 'text', ui: { group: '_seo' } },
+      { name: 'seo_description', label: 'SEO 描述', type: 'textarea', ui: { group: '_seo' } },
+      { name: 'robots_directive', label: 'Robots', type: 'text', ui: { group: '_seo' }, defaultValue: 'index,follow' },
+      { name: 'canonical_url', label: 'Canonical URL', type: 'text', ui: { group: '_seo' } },
+      { name: 'og_image', label: 'OG 图', type: 'image', ui: { group: '_seo' } },
+      { name: 'schema_type', label: 'Schema 类型', type: 'text', ui: { group: '_schema' }, defaultValue: 'Organization' },
+      { name: 'geo_latitude', label: '纬度', type: 'text', ui: { group: '_geo' } },
+      { name: 'geo_longitude', label: '经度', type: 'text', ui: { group: '_geo' } }
     ]
   },
   {
@@ -82,7 +90,13 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = [
       { name: 'status', label: '发布状态', type: 'select', options: ['draft', 'published'], defaultValue: 'published' },
       { name: 'sort_order', label: '排序', type: 'number', defaultValue: 0 },
       { name: 'seo_title', label: 'SEO 标题', type: 'text', ui: { group: '_seo' } },
-      { name: 'seo_description', label: 'SEO 描述', type: 'textarea', ui: { group: '_seo' } }
+      { name: 'seo_description', label: 'SEO 描述', type: 'textarea', ui: { group: '_seo' } },
+      { name: 'robots_directive', label: 'Robots', type: 'text', ui: { group: '_seo' }, defaultValue: 'index,follow' },
+      { name: 'canonical_url', label: 'Canonical URL', type: 'text', ui: { group: '_seo' } },
+      { name: 'og_image', label: 'OG 图', type: 'image', ui: { group: '_seo' } },
+      { name: 'schema_type', label: 'Schema 类型', type: 'text', ui: { group: '_schema' }, defaultValue: 'Product' },
+      { name: 'geo_latitude', label: '纬度', type: 'text', ui: { group: '_geo' } },
+      { name: 'geo_longitude', label: '经度', type: 'text', ui: { group: '_geo' } }
     ]
   },
   {
@@ -103,7 +117,11 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = [
       { name: 'content', label: '正文内容', type: 'richtext' },
       { name: 'status', label: '发布状态', type: 'select', options: ['draft', 'published'], defaultValue: 'published' },
       { name: 'seo_title', label: 'SEO 标题', type: 'text', ui: { group: '_seo' } },
-      { name: 'seo_description', label: 'SEO 描述', type: 'textarea', ui: { group: '_seo' } }
+      { name: 'seo_description', label: 'SEO 描述', type: 'textarea', ui: { group: '_seo' } },
+      { name: 'robots_directive', label: 'Robots', type: 'text', ui: { group: '_seo' }, defaultValue: 'index,follow' },
+      { name: 'canonical_url', label: 'Canonical URL', type: 'text', ui: { group: '_seo' } },
+      { name: 'og_image', label: 'OG 图', type: 'image', ui: { group: '_seo' } },
+      { name: 'schema_type', label: 'Schema 类型', type: 'text', ui: { group: '_schema' }, defaultValue: 'Article' }
     ]
   },
   {

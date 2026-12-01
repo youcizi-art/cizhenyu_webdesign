@@ -10,7 +10,8 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "check": "astro check"
+    "check": "astro check",
+    "accept:cache": "node scripts/accept-cache.mjs"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^14.4.9",

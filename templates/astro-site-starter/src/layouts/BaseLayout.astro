@@ -2,6 +2,7 @@
 import SeoHead from '@/core/seo/SeoHead.astro';
 import SiteHeader from '@/components/SiteHeader.astro';
 import SiteFooter from '@/components/SiteFooter.astro';
+import { applyCacheHeaders } from '@/core/cache/http';
 import { getSiteConfig } from '@/core/cms/runtime-env';
 import type { CompanyProfile } from '@/data/loaders/site-loader';
 import '@/styles/global.css';
@@ -15,7 +16,10 @@ interface Props {
   ogImage?: string;
   ogType?: string;
   robots?: string;
+  canonicalUrl?: string;
   jsonLdNodes?: Array<Record<string, unknown>>;
+  /** 跳过公开 HTML 长缓存（如 404） */
+  noStore?: boolean;
 }
 
 const {
@@ -27,13 +31,22 @@ const {
   ogImage,
   ogType,
   robots,
+  canonicalUrl = '',
   jsonLdNodes = [],
+  noStore = false,
 } = Astro.props;
 
 const siteCfg = getSiteConfig() as Record<string, unknown>;
 const daisyTheme = String(siteCfg.theme || 'corporate');
 const customHeadScript = String(siteCfg.customHeadScript || '').trim();
 const canonicalPath = restPath === '/' ? `/${locale}` : `/${locale}${restPath}`;
+
+if (noStore) {
+  Astro.response.headers.set('Cache-Control', 'private, no-store');
+  Astro.response.headers.set('CDN-Cache-Control', 'no-store');
+} else {
+  applyCacheHeaders(Astro.response.headers);
+}
 ---
 <!DOCTYPE html>
 <html lang={locale} data-theme={daisyTheme}>
@@ -43,7 +56,7 @@ const canonicalPath = restPath === '/' ? `/${locale}` : `/${locale}${restPath}`;
     <SeoHead
       title={title}
       description={description}
-      canonicalPath={canonicalPath}
+      canonicalPath={canonicalUrl || canonicalPath}
       restPath={restPath}
       locale={locale}
       siteName={company.name}

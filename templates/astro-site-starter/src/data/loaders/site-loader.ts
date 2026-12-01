@@ -28,7 +28,18 @@ interface SeedDocument {
   items: SeedEntry[];
 }
 
-export interface CompanyProfile {
+export interface SeoFields {
+  seo_title?: string;
+  seo_description?: string;
+  canonical_url?: string;
+  robots_directive?: string;
+  og_image?: string;
+  schema_type?: string;
+  geo_latitude?: string;
+  geo_longitude?: string;
+}
+
+export interface CompanyProfile extends SeoFields {
   name: string;
   slogan: string;
   summary: string;
@@ -40,7 +51,7 @@ export interface CompanyProfile {
   highlights?: Array<{ metric: string; label: string }>;
 }
 
-export interface ProductItem {
+export interface ProductItem extends SeoFields {
   slug: string;
   title: string;
   sku?: string;
@@ -50,11 +61,12 @@ export interface ProductItem {
   cover?: string;
   content?: string;
   spec_data?: Array<{ label: string; value: string }>;
-  seo_title?: string;
-  seo_description?: string;
+  languageGroupKey?: string;
+  updated_at?: string;
+  publishedAt?: string;
 }
 
-export interface ArticleItem {
+export interface ArticleItem extends SeoFields {
   slug: string;
   title: string;
   author?: string;
@@ -62,8 +74,9 @@ export interface ArticleItem {
   short_answer?: string;
   cover?: string;
   content?: string;
-  seo_title?: string;
-  seo_description?: string;
+  languageGroupKey?: string;
+  updated_at?: string;
+  publishedAt?: string;
 }
 
 export interface FaqItem {
@@ -81,7 +94,10 @@ function pickSeedLocaleRow(
 }
 
 function extractSeedRows(doc: SeedDocument, locale: string): Array<Record<string, unknown>> {
-  return (doc.items || []).map((item) => pickSeedLocaleRow(item.locales || {}, locale));
+  return (doc.items || []).map((item) => ({
+    languageGroupKey: item.languageGroupKey,
+    ...pickSeedLocaleRow(item.locales || {}, locale),
+  }));
 }
 
 function parseSpecArray(raw: unknown): Array<{ label: string; value: string }> {
@@ -106,6 +122,19 @@ function parseSpecArray(raw: unknown): Array<{ label: string; value: string }> {
   return [];
 }
 
+function mapSeoFields(row: Record<string, unknown>): SeoFields {
+  return {
+    seo_title: String(row.seo_title || '').trim() || undefined,
+    seo_description: String(row.seo_description || '').trim() || undefined,
+    canonical_url: String(row.canonical_url || '').trim() || undefined,
+    robots_directive: String(row.robots_directive || '').trim() || undefined,
+    og_image: resolveMediaUrl(row.og_image) || undefined,
+    schema_type: String(row.schema_type || '').trim() || undefined,
+    geo_latitude: String(row.geo_latitude ?? '').trim() || undefined,
+    geo_longitude: String(row.geo_longitude ?? '').trim() || undefined,
+  };
+}
+
 function mapCompanyRow(
   row: Record<string, unknown>,
   fallback?: Partial<CompanyProfile>
@@ -122,6 +151,9 @@ function mapCompanyRow(
     highlights: Array.isArray(row.highlights)
       ? (row.highlights as Array<{ metric: string; label: string }>)
       : fallback?.highlights,
+    ...mapSeoFields(row),
+    geo_latitude: String(row.geo_latitude ?? fallback?.geo_latitude ?? '').trim() || undefined,
+    geo_longitude: String(row.geo_longitude ?? fallback?.geo_longitude ?? '').trim() || undefined,
   };
 }
 
@@ -136,8 +168,10 @@ function mapProductRow(row: Record<string, unknown>): ProductItem {
     cover: resolveMediaUrl(row.cover),
     content: String(row.content || ''),
     spec_data: parseSpecArray(row.spec_data),
-    seo_title: String(row.seo_title || ''),
-    seo_description: String(row.seo_description || ''),
+    languageGroupKey: String(row.languageGroupKey || row.language_group_key || row.slug || '').trim(),
+    updated_at: String(row.updated_at || row.updatedAt || '').trim() || undefined,
+    publishedAt: String(row.publishedAt || row.published_at || '').trim() || undefined,
+    ...mapSeoFields(row),
   };
 }
 
@@ -150,8 +184,10 @@ function mapArticleRow(row: Record<string, unknown>): ArticleItem {
     short_answer: String(row.short_answer || ''),
     cover: resolveMediaUrl(row.cover),
     content: String(row.content || ''),
-    seo_title: String(row.seo_title || ''),
-    seo_description: String(row.seo_description || ''),
+    languageGroupKey: String(row.languageGroupKey || row.language_group_key || row.slug || '').trim(),
+    updated_at: String(row.updated_at || row.updatedAt || '').trim() || undefined,
+    publishedAt: String(row.publishedAt || row.published_at || '').trim() || undefined,
+    ...mapSeoFields(row),
   };
 }
 
