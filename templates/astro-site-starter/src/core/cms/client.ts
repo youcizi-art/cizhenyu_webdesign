@@ -64,6 +64,7 @@ async function resolveFetcher(): Promise<{ fetcher: CmsFetcher; base: string }> 
 
 /**
  * 将 CMS 实体中的 _seo / _schema / _geo 扩展分区字段扁平合并至顶层，方便统一读取。
+ * 说明：_geo 为生成式 AI 搜索（AEO）扩展区，不是地理位置。
  */
 export function normalizeEntityRow<T extends Record<string, unknown>>(raw: Record<string, unknown>): T {
   const baseData =

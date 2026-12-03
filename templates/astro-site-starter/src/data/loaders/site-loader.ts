@@ -35,8 +35,6 @@ export interface SeoFields {
   robots_directive?: string;
   og_image?: string;
   schema_type?: string;
-  geo_latitude?: string;
-  geo_longitude?: string;
 }
 
 export interface CompanyProfile extends SeoFields {
@@ -130,8 +128,6 @@ function mapSeoFields(row: Record<string, unknown>): SeoFields {
     robots_directive: String(row.robots_directive || '').trim() || undefined,
     og_image: resolveMediaUrl(row.og_image) || undefined,
     schema_type: String(row.schema_type || '').trim() || undefined,
-    geo_latitude: String(row.geo_latitude ?? '').trim() || undefined,
-    geo_longitude: String(row.geo_longitude ?? '').trim() || undefined,
   };
 }
 
@@ -152,8 +148,6 @@ function mapCompanyRow(
       ? (row.highlights as Array<{ metric: string; label: string }>)
       : fallback?.highlights,
     ...mapSeoFields(row),
-    geo_latitude: String(row.geo_latitude ?? fallback?.geo_latitude ?? '').trim() || undefined,
-    geo_longitude: String(row.geo_longitude ?? fallback?.geo_longitude ?? '').trim() || undefined,
   };
 }
 

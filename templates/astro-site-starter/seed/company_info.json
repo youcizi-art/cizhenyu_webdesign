@@ -14,12 +14,19 @@
           "address": "Innovation Park, Suite 400, Austin, TX",
           "robots_directive": "index,follow",
           "schema_type": "Organization",
-          "geo_latitude": "30.2672",
-          "geo_longitude": "-97.7431",
           "highlights": [
-            { "metric": "0.5 um", "label": "Repeatability Accuracy" },
-            { "metric": "48 hrs", "label": "Engineering Sample Turnaround" },
-            { "metric": "30+ Countries", "label": "Deployed Production Lines" }
+            {
+              "metric": "0.5 um",
+              "label": "Repeatability Accuracy"
+            },
+            {
+              "metric": "48 hrs",
+              "label": "Engineering Sample Turnaround"
+            },
+            {
+              "metric": "30+ Countries",
+              "label": "Deployed Production Lines"
+            }
           ]
         },
         "zh-CN": {
@@ -32,12 +39,19 @@
           "address": "智造科技产业园 A 座 400 室",
           "robots_directive": "index,follow",
           "schema_type": "Organization",
-          "geo_latitude": "30.2672",
-          "geo_longitude": "-97.7431",
           "highlights": [
-            { "metric": "0.5 微米", "label": "重复定位检测精度" },
-            { "metric": "48 小时", "label": "工程样品评估响应" },
-            { "metric": "30+ 国家", "label": "产线稳定运行覆盖" }
+            {
+              "metric": "0.5 微米",
+              "label": "重复定位检测精度"
+            },
+            {
+              "metric": "48 小时",
+              "label": "工程样品评估响应"
+            },
+            {
+              "metric": "30+ 国家",
+              "label": "产线稳定运行覆盖"
+            }
           ]
         }
       }
