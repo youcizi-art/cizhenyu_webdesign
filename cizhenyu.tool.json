@@ -25,6 +25,16 @@
     "url": "http://127.0.0.1:20190/",
     "requireService": true
   },
+  "workbench": {
+    "url": "http://127.0.0.1:20190/",
+    "requireService": true,
+    "shell": {
+      "cms": true,
+      "crm": true,
+      "cf": false,
+      "project": false
+    }
+  },
   "env": [
     { "name": "CIZHENYU_AUTH_DIR", "from": "credentialsDir" },
     { "name": "CIZHENYU_WORK_ROOT", "from": "userWorkRoot" },
