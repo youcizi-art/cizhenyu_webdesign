@@ -60,10 +60,27 @@ export function resolveSystemRoot() {
   if (fromEnv) return resolve(fromEnv);
   const authDir = String(process.env.CIZHENYU_AUTH_DIR || '').trim();
   if (authDir) return resolve(authDir, '..');
+  // Deploy 写入的 work_root 状态（源码仓 / workstage 调试时常用）
+  const localAppData = process.env.LOCALAPPDATA || '';
+  if (localAppData) {
+    const stateFile = join(localAppData, 'cizhenyu_deploy', 'ops', 'work_root.json');
+    if (existsSync(stateFile)) {
+      try {
+        const parsed = JSON.parse(readFileSync(stateFile, 'utf8'));
+        const sys = String(parsed?.systemRoot || '').trim();
+        if (sys && existsSync(join(sys, 'credentials'))) return resolve(sys);
+      } catch {
+        // ignore
+      }
+    }
+  }
   // 回退：若在 .cizhenyu/scripts/webdesign 下，向上两级即为 .cizhenyu
   const up2 = resolve(ROOT, '..', '..');
   if (existsSync(join(up2, 'scripts')) && existsSync(join(up2, 'credentials'))) {
     return up2;
+  }
+  for (const candidate of ['D:/.cizhenyu', 'C:/.cizhenyu']) {
+    if (existsSync(join(candidate, 'credentials'))) return resolve(candidate);
   }
   return up2;
 }

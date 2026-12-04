@@ -1,58 +1,114 @@
 /**
  * Deploy 本机通用能力桥客户端（连接 127.0.0.1:13991 /v1/*）。
+ *
+ * Deploy 每次重启会重写 `.deploy-bridge.json` 并换新 Token；
+ * 工具长驻进程环境变量可能仍是旧值，因此优先读最新凭据文件，env 仅作兜底，并在 401 时轮询候选。
  */
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { resolveCredentialsDir, resolveSystemRoot } from './paths.mjs';
 
-function resolveBridgeAuth() {
-  const envUrl = String(process.env.CIZHENYU_DEPLOY_BRIDGE_URL || '').trim();
-  const envToken = String(process.env.CIZHENYU_DEPLOY_BRIDGE_TOKEN || '').trim();
-  if (envUrl && envToken) {
-    return { baseUrl: envUrl.replace(/\/$/, ''), token: envToken };
-  }
+const DEFAULT_BRIDGE_URL = 'http://127.0.0.1:13991';
+const BRIDGE_FILE = '.deploy-bridge.json';
 
-  const candidates = [
-    join(resolveCredentialsDir(), '.deploy-bridge.json'),
+let lastGoodAuth = null;
+
+function bridgeFileCandidates() {
+  const files = [];
+  const pushCred = (dir) => {
+    if (!dir) return;
+    files.push(join(resolve(dir), BRIDGE_FILE));
+  };
+  const authDir = String(process.env.CIZHENYU_AUTH_DIR || '').trim();
+  if (authDir) pushCred(authDir);
+  const sysRoot = String(process.env.CIZHENYU_SYSTEM_ROOT || '').trim();
+  if (sysRoot) pushCred(join(resolve(sysRoot), 'credentials'));
+  pushCred(resolveCredentialsDir());
+  pushCred(join(resolveSystemRoot(), 'credentials'));
+  files.push(
     join(resolveSystemRoot(), 'agents', 'dsh_agent', 'home', '.cizhenyu', 'deploy-bridge.json'),
-  ];
-  for (const file of candidates) {
+  );
+  return [...new Set(files)];
+}
+
+function resolveBridgeCandidates() {
+  const fromFiles = [];
+  for (const file of bridgeFileCandidates()) {
     if (!existsSync(file)) continue;
     try {
       const parsed = JSON.parse(readFileSync(file, 'utf8'));
-      if (parsed?.baseUrl && parsed?.token) {
-        return {
-          baseUrl: String(parsed.baseUrl).replace(/\/$/, ''),
-          token: String(parsed.token).trim(),
-        };
-      }
+      const token = String(parsed?.token || '').trim();
+      if (!token) continue;
+      fromFiles.push({
+        baseUrl: String(parsed?.baseUrl || parsed?.url || DEFAULT_BRIDGE_URL).replace(/\/$/, ''),
+        token,
+        mtime: statSync(file).mtimeMs,
+      });
     } catch {
       // ignore
     }
   }
-  return { baseUrl: envUrl || 'http://127.0.0.1:13991', token: envToken };
+  fromFiles.sort((a, b) => b.mtime - a.mtime);
+
+  const list = fromFiles.map(({ baseUrl, token }) => ({ baseUrl, token }));
+  const envToken = String(process.env.CIZHENYU_DEPLOY_BRIDGE_TOKEN || '').trim();
+  if (envToken) {
+    list.push({
+      baseUrl: String(process.env.CIZHENYU_DEPLOY_BRIDGE_URL || DEFAULT_BRIDGE_URL).replace(
+        /\/$/,
+        '',
+      ),
+      token: envToken,
+    });
+  }
+
+  const seen = new Set();
+  return list.filter((c) => {
+    if (seen.has(c.token)) return false;
+    seen.add(c.token);
+    return true;
+  });
 }
 
-async function bridgeRequest(method, path, body = undefined, timeoutMs = 45000) {
-  const { baseUrl, token } = resolveBridgeAuth();
+async function sendOnce(auth, method, path, body, timeoutMs) {
   const headers = { Accept: 'application/json' };
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
+  if (auth.token) headers.Authorization = `Bearer ${auth.token}`;
+  let payload;
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
+    payload = JSON.stringify(body);
   }
-  const res = await fetch(`${baseUrl}${path}`, {
+  const res = await fetch(`${auth.baseUrl}${path}`, {
     method,
     headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: payload,
     signal: AbortSignal.timeout(timeoutMs),
   });
   const data = await res.json().catch(() => null);
-  if (!res.ok || (data && data.ok === false)) {
-    throw new Error(data?.message || `Deploy 能力桥请求失败 (${res.status})`);
+  return { status: res.status, data };
+}
+
+async function bridgeRequest(method, path, body = undefined, timeoutMs = 45000) {
+  const candidates = lastGoodAuth
+    ? [lastGoodAuth, ...resolveBridgeCandidates().filter((c) => c.token !== lastGoodAuth.token)]
+    : resolveBridgeCandidates();
+  if (!candidates.length) {
+    throw new Error('未找到磁帧鱼客户端连接凭据，请先打开磁帧鱼客户端');
   }
-  return data;
+
+  for (const auth of candidates) {
+    const { status, data } = await sendOnce(auth, method, path, body, timeoutMs);
+    if (status === 401) {
+      if (lastGoodAuth?.token === auth.token) lastGoodAuth = null;
+      continue;
+    }
+    if (status >= 400 || (data && data.ok === false)) {
+      throw new Error(data?.message || `Deploy 能力桥请求失败 (${status})`);
+    }
+    lastGoodAuth = auth;
+    return data;
+  }
+  throw new Error('Deploy 能力桥凭据已过期，请重启磁帧鱼客户端后再试');
 }
 
 export async function getBridgeContextSafe() {
@@ -96,4 +152,13 @@ export async function injectSeedViaBridge(payload) {
 
 export async function deployStandaloneSiteViaBridge(payload) {
   return bridgeRequest('POST', '/v1/pages/deploy-site', payload, 240000);
+}
+
+export async function callMcpTool(toolId, mcpTool, args = {}, timeoutMs = 45000) {
+  return bridgeRequest(
+    'POST',
+    '/v1/tools/call',
+    { toolId, toolName: mcpTool, mcpTool, arguments: args },
+    timeoutMs,
+  );
 }
