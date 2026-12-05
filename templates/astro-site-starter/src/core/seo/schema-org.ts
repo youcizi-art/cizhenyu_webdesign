@@ -1,7 +1,8 @@
 /**
- * SEO URL 工具与 Schema.org 结构化 JSON-LD 生成器（内置 Organization / Product / Article / FAQPage / BreadcrumbList）。
+ * SEO URL 工具与 Schema.org 结构化 JSON-LD 生成器。
  */
 import { getSiteOrigin } from '@/core/cms/runtime-env';
+import { applySchemaMapping, normalizeSchemaType } from './schema-mapping';
 
 export function toAbsoluteUrl(pathOrUrl: string, originOverride = ''): string {
   const raw = String(pathOrUrl || '').trim();
@@ -21,43 +22,74 @@ export interface BreadcrumbItem {
   href: string;
 }
 
-export interface PageSeoProps {
-  title: string;
-  description: string;
-  canonicalPath?: string;
-  ogImage?: string;
-  ogType?: 'website' | 'article' | 'product';
-  robots?: string;
-  locale: string;
-  restPath?: string;
-  jsonLdNodes?: Array<Record<string, unknown>>;
+function parseSameAs(raw: unknown): string[] {
+  if (!raw) return [];
+  if (Array.isArray(raw)) {
+    return raw
+      .map((item) => {
+        if (typeof item === 'string') return item.trim();
+        if (item && typeof item === 'object') {
+          const row = item as Record<string, unknown>;
+          return String(row.url || row.href || row.link || '').trim();
+        }
+        return '';
+      })
+      .filter(Boolean);
+  }
+  if (typeof raw === 'string') {
+    const text = raw.trim();
+    if (!text) return [];
+    if (text.startsWith('[')) {
+      try {
+        return parseSameAs(JSON.parse(text));
+      } catch {
+        return [];
+      }
+    }
+    return text.split(/[\s,]+/).map((s) => s.trim()).filter(Boolean);
+  }
+  return [];
 }
 
-export function buildOrganizationJsonLd(company: {
-  name: string;
-  summary?: string;
-  email?: string;
-  phone?: string;
-  address?: string;
-  logo?: string;
-}, origin: string): Record<string, unknown> {
+export function buildOrganizationJsonLd(
+  company: {
+    name: string;
+    summary?: string;
+    email?: string;
+    phone?: string;
+    address?: string;
+    country?: string;
+    logo?: string;
+    website?: string;
+    founding_date?: string;
+    social_profiles?: unknown;
+    schema_type?: string;
+    schema_mapping?: unknown;
+  },
+  origin: string
+): Record<string, unknown> {
+  const siteUrl = company.website || origin || undefined;
   const node: Record<string, unknown> = {
     '@context': 'https://schema.org',
-    '@type': 'Organization',
+    '@type': normalizeSchemaType(company.schema_type, 'Organization'),
     name: company.name,
-    url: origin || undefined,
+    url: siteUrl,
     description: company.summary || undefined,
   };
   if (company.logo) node.logo = toAbsoluteUrl(company.logo, origin);
   if (company.email) node.email = company.email;
   if (company.phone) node.telephone = company.phone;
-  if (company.address) {
+  if (company.founding_date) node.foundingDate = company.founding_date;
+  if (company.address || company.country) {
     node.address = {
       '@type': 'PostalAddress',
-      streetAddress: company.address,
+      streetAddress: company.address || undefined,
+      addressCountry: company.country || undefined,
     };
   }
-  return node;
+  const sameAs = parseSameAs(company.social_profiles);
+  if (sameAs.length) node.sameAs = sameAs;
+  return applySchemaMapping(node, company.schema_mapping);
 }
 
 export function buildBreadcrumbJsonLd(items: BreadcrumbItem[], origin: string): Record<string, unknown> {
@@ -78,8 +110,11 @@ export function buildProductJsonLd(
     title: string;
     summary?: string;
     sku?: string;
+    brand?: string;
     cover?: string;
     specs?: Array<{ label: string; value: string }>;
+    schema_type?: string;
+    schema_mapping?: unknown;
   },
   pageUrl: string,
   companyName: string,
@@ -87,14 +122,14 @@ export function buildProductJsonLd(
 ): Record<string, unknown> {
   const node: Record<string, unknown> = {
     '@context': 'https://schema.org',
-    '@type': 'Product',
+    '@type': normalizeSchemaType(product.schema_type, 'Product'),
     name: product.title,
     description: product.summary || product.title,
     sku: product.sku || undefined,
     url: toAbsoluteUrl(pageUrl, origin),
     brand: {
       '@type': 'Brand',
-      name: companyName,
+      name: product.brand || companyName,
     },
   };
   if (product.cover) {
@@ -107,7 +142,7 @@ export function buildProductJsonLd(
       value: s.value,
     }));
   }
-  return node;
+  return applySchemaMapping(node, product.schema_mapping);
 }
 
 export function buildArticleJsonLd(
@@ -117,14 +152,16 @@ export function buildArticleJsonLd(
     author?: string;
     cover?: string;
     publishedAt?: string;
+    schema_type?: string;
+    schema_mapping?: unknown;
   },
   pageUrl: string,
   companyName: string,
   origin: string
 ): Record<string, unknown> {
-  return {
+  const node: Record<string, unknown> = {
     '@context': 'https://schema.org',
-    '@type': 'Article',
+    '@type': normalizeSchemaType(article.schema_type, 'Article'),
     headline: article.title,
     description: article.summary || article.title,
     image: article.cover ? toAbsoluteUrl(article.cover, origin) : undefined,
@@ -139,6 +176,7 @@ export function buildArticleJsonLd(
     },
     mainEntityOfPage: toAbsoluteUrl(pageUrl, origin),
   };
+  return applySchemaMapping(node, article.schema_mapping);
 }
 
 export function buildFaqJsonLd(

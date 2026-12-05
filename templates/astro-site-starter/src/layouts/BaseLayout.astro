@@ -3,7 +3,7 @@ import SeoHead from '@/core/seo/SeoHead.astro';
 import SiteHeader from '@/components/SiteHeader.astro';
 import SiteFooter from '@/components/SiteFooter.astro';
 import { applyCacheHeaders } from '@/core/cache/http';
-import { getSiteConfig } from '@/core/cms/runtime-env';
+import { getDisplayName, getResolvedSiteConfig } from '@/core/cms/runtime-env';
 import type { CompanyProfile } from '@/data/loaders/site-loader';
 import '@/styles/global.css';
 
@@ -36,9 +36,11 @@ const {
   noStore = false,
 } = Astro.props;
 
-const siteCfg = getSiteConfig() as Record<string, unknown>;
+const siteCfg = getResolvedSiteConfig();
 const daisyTheme = String(siteCfg.theme || 'corporate');
 const customHeadScript = String(siteCfg.customHeadScript || '').trim();
+const siteName = company.name || getDisplayName();
+const brandColor = String(siteCfg.brand?.primaryColor || '').trim();
 const canonicalPath = restPath === '/' ? `/${locale}` : `/${locale}${restPath}`;
 
 if (noStore) {
@@ -49,20 +51,22 @@ if (noStore) {
 }
 ---
 <!DOCTYPE html>
-<html lang={locale} data-theme={daisyTheme}>
+<html lang={locale} data-theme={daisyTheme} style={brandColor ? `--color-primary: ${brandColor}` : undefined}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content={brandColor || '#2563eb'} />
     <SeoHead
       title={title}
       description={description}
       canonicalPath={canonicalUrl || canonicalPath}
       restPath={restPath}
       locale={locale}
-      siteName={company.name}
-      ogImage={ogImage}
+      siteName={siteName}
+      ogImage={ogImage || company.og_image}
       ogType={ogType}
-      robots={robots}
+      robots={robots || company.robots_directive || 'index, follow'}
       jsonLdNodes={jsonLdNodes}
     />
     {customHeadScript ? <Fragment set:html={customHeadScript} /> : null}

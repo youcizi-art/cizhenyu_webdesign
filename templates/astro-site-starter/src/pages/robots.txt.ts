@@ -1,19 +1,12 @@
 import type { APIRoute } from 'astro';
 import { getSiteOrigin } from '@/core/cms/runtime-env';
+import { buildRobotsTxt } from '@/core/seo/robots-policy';
 
 export const prerender = false;
 
 export const GET: APIRoute = async ({ url }) => {
   const origin = getSiteOrigin(url.origin);
-  const lines = [
-    'User-agent: *',
-    'Allow: /',
-    'Disallow: /api/',
-    '',
-    `Sitemap: ${origin}/sitemap.xml`,
-    '',
-  ];
-  return new Response(lines.join('\n'), {
+  return new Response(buildRobotsTxt(origin), {
     status: 200,
     headers: {
       'Content-Type': 'text/plain; charset=utf-8',

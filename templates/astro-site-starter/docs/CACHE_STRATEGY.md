@@ -37,6 +37,17 @@
 
 生产需写入 Pages：`CF_ZONE_ID`、`CF_API_TOKEN`、`REVALIDATE_SECRET`。
 
+## AI 爬虫偏好（与 SEO/GEO 联动）
+
+模板 `/robots.txt` 默认：
+
+- Allow：常规搜索 + AI **搜索/引用**（如 `OAI-SearchBot`）
+- Disallow：AI **训练**（如 `GPTBot`、`Google-Extended`）
+
+可在 `site.config.json` → `aiCrawlers` 调整。Cloudflare 建议同步开启 AI Crawl Control（Training=Disallow）+ Bot Preference Sync。
+
+平台冻结规范见仓库根目录 `AGENTS.md`。
+
 ## 本地验收
 
 ```bash

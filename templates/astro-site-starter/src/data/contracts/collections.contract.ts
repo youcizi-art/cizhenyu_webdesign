@@ -1,7 +1,10 @@
 /**
- * 站点数据集合与字段契约声明（严格对齐 cizhenyu_payload 三层字段规范）。
- * - 阶段一（全静态）：约束 mocks/seed.json 与页面渲染 props 的字段结构。
- * - 阶段二（对接后台）：WebDesign 扫描器读取此契约做合规校验，并交由 Agent 通过 cmsmcp 幂等创建集合。
+ * 站点数据集合与字段契约（真源：cizhenyu_payload sites/b2b/b2b-models.json）。
+ *
+ * 规则：
+ * - reuseGlobalModel=true 时禁止发明平行模型；字段名必须与 CMS 一致
+ * - _seo / _schema / _geo 分组不可拆、不可改名
+ * - Agent 只可消费本契约已声明字段；扩展集合须先对齐 CMS 全局模型再改契约
  */
 
 export interface CmsFieldSpec {
@@ -16,6 +19,7 @@ export interface CmsFieldSpec {
     | 'boolean'
     | 'date'
     | 'image'
+    | 'multi_image'
     | 'file'
     | 'richtext'
     | 'json'
@@ -41,6 +45,36 @@ export interface CmsCollectionContract {
   fields: CmsFieldSpec[];
 }
 
+const SEO_SCHEMA_GEO_FIELDS: CmsFieldSpec[] = [
+  { name: 'seo_title', label: 'SEO 标题', type: 'text', ui: { group: '_seo' } },
+  { name: 'seo_description', label: 'SEO 描述', type: 'textarea', ui: { group: '_seo' } },
+  { name: 'canonical_url', label: '规范 URL', type: 'text', ui: { group: '_seo' } },
+  {
+    name: 'robots_directive',
+    label: 'Robots 指令',
+    type: 'select',
+    options: ['index,follow', 'noindex,follow', 'noindex,nofollow'],
+    defaultValue: 'index,follow',
+    ui: { group: '_seo' },
+  },
+  { name: 'og_image', label: '社交分享图', type: 'image', ui: { group: '_seo' } },
+  {
+    name: 'schema_type',
+    label: 'Schema 类型',
+    type: 'select',
+    options: ['None', 'Article', 'Product', 'FAQPage', 'LocalBusiness', 'WebPage', 'Organization'],
+    defaultValue: 'None',
+    ui: { group: '_schema' },
+  },
+  { name: 'schema_mapping', label: 'Schema 字段映射', type: 'json', ui: { group: '_schema' } },
+  {
+    name: 'short_answer',
+    label: 'GEO 简答',
+    type: 'textarea',
+    ui: { group: '_geo' },
+  },
+];
+
 export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = [
   {
     logical: 'company_info',
@@ -51,26 +85,42 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = [
     presentationMode: 'single_form',
     apiMode: 'public_read',
     fields: [
-      { name: 'name', label: '公司名称', type: 'text', required: true },
-      { name: 'slogan', label: '品牌标语', type: 'text' },
-      { name: 'summary', label: '公司简介', type: 'textarea' },
-      { name: 'email', label: '联系邮箱', type: 'text' },
-      { name: 'phone', label: '联系电话', type: 'text' },
-      { name: 'address', label: '办公地址', type: 'text' },
-      { name: 'logo', label: 'Logo', type: 'image' },
-      { name: 'seo_title', label: 'SEO 标题', type: 'text', ui: { group: '_seo' } },
-      { name: 'seo_description', label: 'SEO 描述', type: 'textarea', ui: { group: '_seo' } },
-      { name: 'robots_directive', label: 'Robots', type: 'text', ui: { group: '_seo' }, defaultValue: 'index,follow' },
-      { name: 'canonical_url', label: 'Canonical URL', type: 'text', ui: { group: '_seo' } },
-      { name: 'og_image', label: 'OG 图', type: 'image', ui: { group: '_seo' } },
-      { name: 'schema_type', label: 'Schema 类型', type: 'text', ui: { group: '_schema' }, defaultValue: 'Organization' },
+      { name: 'company_name', label: '公司名称', type: 'text', required: true, isListDisplay: true },
+      { name: 'organization_type', label: '组织类型', type: 'text' },
       {
-        name: 'short_answer',
-        label: 'GEO 简答',
-        type: 'textarea',
-        ui: { group: '_geo' },
+        name: 'company_type',
+        label: '公司类型',
+        type: 'select',
+        options: [
+          'manufacturer',
+          'supplier',
+          'service_provider',
+          'software_company',
+          'education',
+          'organization',
+          'other',
+        ],
+        isListDisplay: true,
       },
-    ]
+      { name: 'logo', label: 'Logo', type: 'image' },
+      { name: 'footer_logo', label: '底部logo', type: 'image' },
+      { name: 'slogan', label: 'Slogan / 标语', type: 'text' },
+      { name: 'summary', label: '摘要', type: 'textarea' },
+      { name: 'website', label: '官网地址', type: 'text' },
+      { name: 'address', label: '公司地址', type: 'textarea' },
+      { name: 'country', label: '国家/地区', type: 'text' },
+      { name: 'phone', label: '联系电话', type: 'text' },
+      { name: 'email', label: '联系邮箱', type: 'text' },
+      { name: 'founding_date', label: '成立时间', type: 'text' },
+      { name: 'social_profiles', label: '社交媒体 / sameAs', type: 'json', defaultValue: [] },
+      { name: 'employee_count', label: '员工人数', type: 'number' },
+      { name: 'factory_area', label: '工厂面积', type: 'text' },
+      { name: 'main_services', label: '主营服务', type: 'textarea' },
+      { name: 'about_content', label: '公司简介(富文本)', type: 'richtext' },
+      ...SEO_SCHEMA_GEO_FIELDS.map((f) =>
+        f.name === 'schema_type' ? { ...f, defaultValue: 'Organization' } : f
+      ),
+    ],
   },
   {
     logical: 'product',
@@ -81,29 +131,39 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = [
     presentationMode: 'list',
     apiMode: 'public_read',
     fields: [
-      { name: 'title', label: '产品名称', type: 'text', required: true, isListDisplay: true },
-      { name: 'slug', label: 'URL Slug', type: 'text', required: true, isListDisplay: true },
-      { name: 'sku', label: '产品型号', type: 'text', isListDisplay: true },
-      { name: 'category_label', label: '产品系列', type: 'text' },
-      { name: 'summary', label: '核心摘要', type: 'textarea' },
-      { name: 'cover', label: '主图', type: 'image' },
-      { name: 'content', label: '详细说明', type: 'richtext' },
-      { name: 'spec_data', label: '规格参数表', type: 'json' },
-      { name: 'status', label: '发布状态', type: 'select', options: ['draft', 'published'], defaultValue: 'published' },
-      { name: 'sort_order', label: '排序', type: 'number', defaultValue: 0 },
-      { name: 'seo_title', label: 'SEO 标题', type: 'text', ui: { group: '_seo' } },
-      { name: 'seo_description', label: 'SEO 描述', type: 'textarea', ui: { group: '_seo' } },
-      { name: 'robots_directive', label: 'Robots', type: 'text', ui: { group: '_seo' }, defaultValue: 'index,follow' },
-      { name: 'canonical_url', label: 'Canonical URL', type: 'text', ui: { group: '_seo' } },
-      { name: 'og_image', label: 'OG 图', type: 'image', ui: { group: '_seo' } },
-      { name: 'schema_type', label: 'Schema 类型', type: 'text', ui: { group: '_schema' }, defaultValue: 'Product' },
+      { name: 'title', label: '产品标题', type: 'text', required: true, isListDisplay: true },
+      { name: 'slug', label: 'URL Slug', type: 'text', isListDisplay: true },
+      { name: 'sku', label: 'SKU / 型号', type: 'text', isListDisplay: true },
+      { name: 'brand', label: '品牌', type: 'text', isListDisplay: true },
+      { name: 'spec_data', label: '产品规格参数', type: 'json' },
+      { name: 'images', label: '产品图片 (多图)', type: 'multi_image' },
+      { name: 'price', label: '参考价格', type: 'number' },
+      { name: 'price_currency', label: '价格币种', type: 'text', defaultValue: 'USD' },
       {
-        name: 'short_answer',
-        label: 'GEO 简答',
-        type: 'textarea',
-        ui: { group: '_geo' },
+        name: 'availability',
+        label: '可售状态',
+        type: 'select',
+        options: ['InStock', 'OutOfStock', 'PreOrder'],
+        defaultValue: 'InStock',
       },
-    ]
+      { name: 'summary', label: '摘要', type: 'textarea' },
+      { name: 'tagline', label: '一句话定位', type: 'text' },
+      { name: 'description', label: '详细描述', type: 'richtext' },
+      { name: 'advantages', label: '核心优势', type: 'json', defaultValue: [] },
+      { name: 'video_url', label: '产品视频 URL', type: 'text' },
+      {
+        name: 'status',
+        label: '发布状态',
+        type: 'select',
+        options: ['draft', 'published'],
+        defaultValue: 'published',
+        isListDisplay: true,
+      },
+      { name: 'url_slug', label: '访问路径', type: 'text' },
+      ...SEO_SCHEMA_GEO_FIELDS.map((f) =>
+        f.name === 'schema_type' ? { ...f, defaultValue: 'Product' } : f
+      ),
+    ],
   },
   {
     logical: 'article',
@@ -114,26 +174,40 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = [
     presentationMode: 'list',
     apiMode: 'public_read',
     fields: [
-      { name: 'title', label: '文章标题', type: 'text', required: true, isListDisplay: true },
-      { name: 'slug', label: 'URL Slug', type: 'text', required: true, isListDisplay: true },
-      { name: 'author', label: '作者', type: 'text' },
-      { name: 'summary', label: '文章摘要', type: 'textarea' },
-      { name: 'cover', label: '封面图', type: 'image' },
-      { name: 'content', label: '正文内容', type: 'richtext' },
-      { name: 'status', label: '发布状态', type: 'select', options: ['draft', 'published'], defaultValue: 'published' },
-      { name: 'seo_title', label: 'SEO 标题', type: 'text', ui: { group: '_seo' } },
-      { name: 'seo_description', label: 'SEO 描述', type: 'textarea', ui: { group: '_seo' } },
-      { name: 'robots_directive', label: 'Robots', type: 'text', ui: { group: '_seo' }, defaultValue: 'index,follow' },
-      { name: 'canonical_url', label: 'Canonical URL', type: 'text', ui: { group: '_seo' } },
-      { name: 'og_image', label: 'OG 图', type: 'image', ui: { group: '_seo' } },
-      { name: 'schema_type', label: 'Schema 类型', type: 'text', ui: { group: '_schema' }, defaultValue: 'Article' },
+      { name: 'title', label: '标题', type: 'text', required: true, isListDisplay: true },
+      { name: 'slug', label: 'URL Slug', type: 'text', isListDisplay: true },
+      { name: 'author', label: '作者', type: 'text', isListDisplay: true },
       {
-        name: 'short_answer',
-        label: 'GEO 简答',
-        type: 'textarea',
-        ui: { group: '_geo' },
+        name: 'content_type',
+        label: '内容类型',
+        type: 'select',
+        options: [
+          { label: '新闻/资讯', value: 'news' },
+          { label: '购买指南', value: 'buying_guide' },
+          { label: '对比评测', value: 'comparison' },
+          { label: '技术指南', value: 'technical' },
+          { label: '应用指南', value: 'application_guide' },
+        ],
+        defaultValue: 'news',
+        isListDisplay: true,
       },
-    ]
+      { name: 'cover', label: '封面', type: 'image' },
+      { name: 'content', label: '正文', type: 'richtext' },
+      { name: 'summary', label: '摘要', type: 'textarea' },
+      { name: 'excerpt', label: '文章导读', type: 'textarea' },
+      {
+        name: 'status',
+        label: '发布状态',
+        type: 'select',
+        options: ['draft', 'published'],
+        defaultValue: 'published',
+        isListDisplay: true,
+      },
+      { name: 'url_slug', label: '访问路径', type: 'text' },
+      ...SEO_SCHEMA_GEO_FIELDS.map((f) =>
+        f.name === 'schema_type' ? { ...f, defaultValue: 'Article' } : f
+      ),
+    ],
   },
   {
     logical: 'faq',
@@ -145,18 +219,21 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = [
     apiMode: 'public_read',
     fields: [
       { name: 'question', label: '问题', type: 'text', required: true, isListDisplay: true },
-      { name: 'answer', label: '回答', type: 'textarea', required: true },
-      { name: 'status', label: '发布状态', type: 'select', options: ['draft', 'published'], defaultValue: 'published' },
-      { name: 'sort_order', label: '排序', type: 'number', defaultValue: 0 },
+      { name: 'answer', label: '回答', type: 'richtext', required: true },
+      { name: 'sort_order', label: '排序', type: 'number', defaultValue: 0, isListDisplay: true },
       {
-        name: 'short_answer',
-        label: 'GEO 简答',
-        type: 'textarea',
-        ui: { group: '_geo' },
+        name: 'status',
+        label: '发布状态',
+        type: 'select',
+        options: ['draft', 'published'],
+        defaultValue: 'published',
+        isListDisplay: true,
       },
-    ]
+      ...SEO_SCHEMA_GEO_FIELDS,
+    ],
   },
   {
+    /** 询盘字段对接另议；此处仅保留集合登记，避免 Agent 另起模型 */
     logical: 'inquiry',
     name: '客户询盘表单',
     modelSlug: 'b2b_inquiry',
@@ -165,12 +242,13 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = [
     presentationMode: 'list',
     apiMode: 'submit_only',
     fields: [
-      { name: 'contact_name', label: '联系人姓名', type: 'text', required: true, isListDisplay: true },
-      { name: 'email', label: '商务邮箱', type: 'text', required: true, isListDisplay: true },
-      { name: 'company', label: '公司名称', type: 'text', isListDisplay: true },
-      { name: 'country', label: '国家/地区', type: 'text' },
-      { name: 'product_interest', label: '意向产品', type: 'text' },
-      { name: 'message', label: '需求详情', type: 'textarea', required: true }
-    ]
-  }
+      { name: 'subject', label: '需求主题', type: 'text', isListDisplay: true },
+      { name: 'name', label: '联系人姓名', type: 'text', required: true, isListDisplay: true },
+      { name: 'email', label: '电子邮箱', type: 'text', required: true, isListDisplay: true },
+      { name: 'phone', label: '联系电话', type: 'text' },
+      { name: 'country', label: '国家/地区', type: 'text', isListDisplay: true },
+      { name: 'content', label: '具体需求', type: 'textarea', required: true },
+      { name: 'source', label: '流量来源', type: 'text' },
+    ],
+  },
 ];

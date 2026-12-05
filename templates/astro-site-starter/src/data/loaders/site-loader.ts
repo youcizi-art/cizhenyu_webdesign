@@ -35,17 +35,26 @@ export interface SeoFields {
   robots_directive?: string;
   og_image?: string;
   schema_type?: string;
+  schema_mapping?: unknown;
 }
 
 export interface CompanyProfile extends SeoFields {
+  /** 展示名；CMS 字段为 company_name */
   name: string;
+  company_name?: string;
   slogan: string;
   summary: string;
   short_answer: string;
   email: string;
   phone: string;
   address: string;
+  country?: string;
+  website?: string;
+  founding_date?: string;
+  social_profiles?: unknown;
   logo?: string;
+  footer_logo?: string;
+  about_content?: string;
   highlights?: Array<{ metric: string; label: string }>;
 }
 
@@ -53,10 +62,14 @@ export interface ProductItem extends SeoFields {
   slug: string;
   title: string;
   sku?: string;
+  brand?: string;
+  tagline?: string;
+  /** 兼容 seed；CMS 分类走 taxonomy_ids */
   category_label?: string;
   summary: string;
   short_answer?: string;
   cover?: string;
+  /** CMS 字段 description；seed 可用 content */
   content?: string;
   spec_data?: Array<{ label: string; value: string }>;
   languageGroupKey?: string;
@@ -68,7 +81,9 @@ export interface ArticleItem extends SeoFields {
   slug: string;
   title: string;
   author?: string;
+  content_type?: string;
   summary: string;
+  excerpt?: string;
   short_answer?: string;
   cover?: string;
   content?: string;
@@ -80,6 +95,7 @@ export interface ArticleItem extends SeoFields {
 export interface FaqItem {
   question: string;
   answer: string;
+  short_answer?: string;
 }
 
 function pickSeedLocaleRow(
@@ -120,6 +136,24 @@ function parseSpecArray(raw: unknown): Array<{ label: string; value: string }> {
   return [];
 }
 
+function firstImageUrl(raw: unknown): string {
+  if (!raw) return '';
+  if (typeof raw === 'string') return resolveMediaUrl(raw);
+  if (Array.isArray(raw) && raw.length) {
+    const first = raw[0];
+    if (typeof first === 'string') return resolveMediaUrl(first);
+    if (first && typeof first === 'object') {
+      const row = first as Record<string, unknown>;
+      return resolveMediaUrl(row.url || row.src || row.image || first);
+    }
+  }
+  if (typeof raw === 'object') {
+    const row = raw as Record<string, unknown>;
+    return resolveMediaUrl(row.url || row.src);
+  }
+  return '';
+}
+
 function mapSeoFields(row: Record<string, unknown>): SeoFields {
   return {
     seo_title: String(row.seo_title || '').trim() || undefined,
@@ -128,6 +162,7 @@ function mapSeoFields(row: Record<string, unknown>): SeoFields {
     robots_directive: String(row.robots_directive || '').trim() || undefined,
     og_image: resolveMediaUrl(row.og_image) || undefined,
     schema_type: String(row.schema_type || '').trim() || undefined,
+    schema_mapping: row.schema_mapping ?? undefined,
   };
 }
 
@@ -135,15 +170,23 @@ function mapCompanyRow(
   row: Record<string, unknown>,
   fallback?: Partial<CompanyProfile>
 ): CompanyProfile {
+  const companyName = String(row.company_name || row.name || fallback?.name || 'Site');
   return {
-    name: String(row.company_name || row.name || fallback?.name || 'Site'),
+    name: companyName,
+    company_name: companyName,
     slogan: String(row.slogan || fallback?.slogan || ''),
     summary: String(row.summary || fallback?.summary || ''),
     short_answer: String(row.short_answer || row.summary || fallback?.short_answer || ''),
     email: String(row.email || fallback?.email || ''),
     phone: String(row.phone || fallback?.phone || ''),
     address: String(row.address || fallback?.address || ''),
+    country: String(row.country || fallback?.country || '').trim() || undefined,
+    website: String(row.website || fallback?.website || '').trim() || undefined,
+    founding_date: String(row.founding_date || fallback?.founding_date || '').trim() || undefined,
+    social_profiles: row.social_profiles ?? fallback?.social_profiles,
     logo: resolveMediaUrl(row.logo) || fallback?.logo,
+    footer_logo: resolveMediaUrl(row.footer_logo) || fallback?.footer_logo,
+    about_content: String(row.about_content || fallback?.about_content || '').trim() || undefined,
     highlights: Array.isArray(row.highlights)
       ? (row.highlights as Array<{ metric: string; label: string }>)
       : fallback?.highlights,
@@ -152,15 +195,21 @@ function mapCompanyRow(
 }
 
 function mapProductRow(row: Record<string, unknown>): ProductItem {
+  const cover =
+    resolveMediaUrl(row.cover) ||
+    firstImageUrl(row.images) ||
+    '';
   return {
-    slug: String(row.slug || row.id || ''),
+    slug: String(row.slug || row.url_slug || row.id || ''),
     title: String(row.title || ''),
     sku: String(row.sku || ''),
+    brand: String(row.brand || '').trim() || undefined,
+    tagline: String(row.tagline || '').trim() || undefined,
     category_label: String(row.category_label || ''),
-    summary: String(row.summary || ''),
+    summary: String(row.summary || row.tagline || ''),
     short_answer: String(row.short_answer || ''),
-    cover: resolveMediaUrl(row.cover),
-    content: String(row.content || ''),
+    cover: cover || undefined,
+    content: String(row.description || row.content || ''),
     spec_data: parseSpecArray(row.spec_data),
     languageGroupKey: String(row.languageGroupKey || row.language_group_key || row.slug || '').trim(),
     updated_at: String(row.updated_at || row.updatedAt || '').trim() || undefined,
@@ -171,10 +220,12 @@ function mapProductRow(row: Record<string, unknown>): ProductItem {
 
 function mapArticleRow(row: Record<string, unknown>): ArticleItem {
   return {
-    slug: String(row.slug || row.id || ''),
+    slug: String(row.slug || row.url_slug || row.id || ''),
     title: String(row.title || ''),
     author: String(row.author || ''),
-    summary: String(row.summary || ''),
+    content_type: String(row.content_type || '').trim() || undefined,
+    summary: String(row.summary || row.excerpt || ''),
+    excerpt: String(row.excerpt || '').trim() || undefined,
     short_answer: String(row.short_answer || ''),
     cover: resolveMediaUrl(row.cover),
     content: String(row.content || ''),
@@ -236,13 +287,18 @@ export async function loadArticleBySlug(locale: string, slug: string): Promise<A
   return items.find((a) => a.slug === slug) ?? null;
 }
 
+function mapFaqRow(row: Record<string, unknown>): FaqItem {
+  return {
+    question: String(row.question || row.title || ''),
+    answer: String(row.answer || row.content || ''),
+    short_answer: String(row.short_answer || '').trim() || undefined,
+  };
+}
+
 export async function loadFaqs(locale: string): Promise<FaqItem[]> {
   const loc = normalizeLocaleCode(locale);
   if (getDataSourceMode() === 'mock') {
-    return extractSeedRows(faqSeed as unknown as SeedDocument, loc).map((row) => ({
-      question: String(row.question || row.title || ''),
-      answer: String(row.answer || row.content || ''),
-    }));
+    return extractSeedRows(faqSeed as unknown as SeedDocument, loc).map(mapFaqRow);
   }
   const path = collectionFullPath('content', 'faq');
   const payload = await cmsFetchData<PublicListPayload>(`data/${path}`, {
@@ -250,13 +306,7 @@ export async function loadFaqs(locale: string): Promise<FaqItem[]> {
     page: 1,
     pageSize: 50,
   });
-  return (payload.list || []).map((item) => {
-    const row = normalizeEntityRow<Record<string, unknown>>(item);
-    return {
-      question: String(row.question || row.title || ''),
-      answer: String(row.answer || row.content || ''),
-    };
-  });
+  return (payload.list || []).map((item) => mapFaqRow(normalizeEntityRow(item)));
 }
 
 export function loadNavItems(locale: string): Array<{ key: string; label: string; href: string }> {

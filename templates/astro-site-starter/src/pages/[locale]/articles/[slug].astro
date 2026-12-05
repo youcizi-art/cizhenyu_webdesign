@@ -31,7 +31,20 @@ const jsonLdNodes = [
     ],
     origin
   ),
-  buildArticleJsonLd(article, pageUrl, company.name, origin),
+  buildArticleJsonLd(
+    {
+      title: article.title,
+      summary: article.summary,
+      author: article.author,
+      cover: article.cover,
+      publishedAt: article.publishedAt,
+      schema_type: article.schema_type,
+      schema_mapping: article.schema_mapping,
+    },
+    pageUrl,
+    company.name,
+    origin
+  ),
 ];
 ---
 <BaseLayout

@@ -24,8 +24,13 @@ declare namespace App {
 
 interface ImportMetaEnv {
   readonly PUBLIC_SITE_URL?: string;
+  readonly PUBLIC_SITE_DISPLAY_NAME?: string;
+  readonly PUBLIC_BRAND_TAGLINE?: string;
+  readonly PUBLIC_BRAND_PRIMARY_COLOR?: string;
+  readonly PUBLIC_THEME?: string;
   readonly PUBLIC_CMS_API_BASE?: string;
   readonly PUBLIC_CMS_API_PREFIX?: string;
+  readonly PUBLIC_MEDIA_BASE?: string;
   readonly PUBLIC_DATA_SOURCE?: string;
   readonly SITE_KEY?: string;
   readonly REVALIDATE_SECRET?: string;

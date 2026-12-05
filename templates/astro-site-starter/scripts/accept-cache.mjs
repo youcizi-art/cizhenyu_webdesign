@@ -94,6 +94,17 @@ console.log(`accept:cache SITE=${siteBase} path=${samplePath}`);
     if (res.ok) pass(`${path} ok`);
     else fail(`${path} status=${res.status}`);
   }
+  const robots = await fetch(`${siteBase}/robots.txt`).then((r) => r.text());
+  if (/User-agent:\s*GPTBot/i.test(robots) && /Disallow:\s*\//i.test(robots)) {
+    pass('robots.txt disallows AI training bot GPTBot');
+  } else {
+    fail('robots.txt missing GPTBot Disallow training policy');
+  }
+  if (/OAI-SearchBot/i.test(robots) && /Allow:\s*\//i.test(robots)) {
+    pass('robots.txt allows AI search bot OAI-SearchBot');
+  } else {
+    fail('robots.txt missing OAI-SearchBot Allow policy');
+  }
   const ard = await fetch(`${siteBase}/.well-known/ard.json`);
   if (ard.status === 404) pass('.well-known/ard.json absent 404');
   else fail(`.well-known/ard.json expected 404, got ${ard.status}`);

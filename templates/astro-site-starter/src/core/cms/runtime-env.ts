@@ -1,9 +1,38 @@
 /**
- * 运行时环境变量读取：优先 Cloudflare Workers/Pages runtime env，其次 import.meta.env。
+ * 运行时环境变量读取：优先 Cloudflare Workers/Pages runtime env，其次 import.meta.env，
+ * 再次 site.config.json。Deploy 注入的 PUBLIC_* / SITE_KEY 为生产真源。
  */
 import siteConfig from '@/data/site.config.json';
 
 type EnvMap = Record<string, unknown>;
+
+export type SiteConfigShape = {
+  siteKey: string;
+  displayName: string;
+  siteOrigin?: string;
+  dataSource?: string;
+  theme?: string;
+  defaultLocale?: string;
+  locales?: string[];
+  cache?: { revalidateSeconds?: number; revalidateSecretEnv?: string };
+  hooks?: { revalidateUrl?: string };
+  brand?: {
+    primaryColor?: string;
+    accentColor?: string;
+    surfaceMode?: string;
+    tagline?: string;
+  };
+  aiCrawlers?: {
+    allowSearch?: boolean;
+    disallowTraining?: boolean;
+  };
+  navigation?: Array<{
+    key: string;
+    href: string;
+    labels: Record<string, string>;
+  }>;
+  customHeadScript?: string;
+};
 
 let cachedCfEnv: EnvMap | null | undefined;
 
@@ -49,17 +78,52 @@ export async function getCloudflareEnv(): Promise<EnvMap | null> {
   return loadCloudflareEnv();
 }
 
-export function getSiteConfig() {
-  return siteConfig;
+/** 原始 JSON（不含 env 覆盖） */
+export function getSiteConfig(): SiteConfigShape {
+  return siteConfig as SiteConfigShape;
+}
+
+/**
+ * Deploy / Pages env 覆盖后的站点配置。
+ * - SITE_KEY → siteKey
+ * - PUBLIC_SITE_DISPLAY_NAME → displayName
+ * - PUBLIC_BRAND_TAGLINE / PRIMARY_COLOR → brand
+ * - PUBLIC_THEME → theme（DaisyUI data-theme 名，非主题包）
+ * - PUBLIC_SITE_URL → siteOrigin
+ */
+export function getResolvedSiteConfig(): SiteConfigShape {
+  const base = getSiteConfig();
+  const brand = { ...(base.brand || {}) };
+  const tagline = envSync('PUBLIC_BRAND_TAGLINE');
+  const primary = envSync('PUBLIC_BRAND_PRIMARY_COLOR');
+  if (tagline) brand.tagline = tagline;
+  if (primary) brand.primaryColor = primary;
+
+  return {
+    ...base,
+    siteKey: envSync('SITE_KEY') || base.siteKey || 'demo',
+    displayName: envSync('PUBLIC_SITE_DISPLAY_NAME') || base.displayName || base.siteKey || 'Site',
+    siteOrigin: envSync('PUBLIC_SITE_URL') || base.siteOrigin || '',
+    theme: envSync('PUBLIC_THEME') || base.theme || 'corporate',
+    brand,
+    aiCrawlers: {
+      allowSearch: base.aiCrawlers?.allowSearch !== false,
+      disallowTraining: base.aiCrawlers?.disallowTraining !== false,
+    },
+  };
 }
 
 export function getSiteKey(): string {
-  return envSync('SITE_KEY') || siteConfig.siteKey || 'demo';
+  return getResolvedSiteConfig().siteKey;
 }
 
 export function getSiteOrigin(fallbackOrigin = ''): string {
-  const raw = envSync('PUBLIC_SITE_URL') || siteConfig.siteOrigin || fallbackOrigin;
+  const raw = getResolvedSiteConfig().siteOrigin || fallbackOrigin;
   return raw.replace(/\/$/, '').trim();
+}
+
+export function getDisplayName(fallback = ''): string {
+  return getResolvedSiteConfig().displayName || fallback || getSiteKey();
 }
 
 /**
@@ -68,5 +132,5 @@ export function getSiteOrigin(fallbackOrigin = ''): string {
 export function getDataSourceMode(): 'mock' | 'cms' {
   const override = envSync('PUBLIC_DATA_SOURCE').toLowerCase();
   if (override === 'cms' || override === 'mock') return override;
-  return siteConfig.dataSource === 'cms' ? 'cms' : 'mock';
+  return getSiteConfig().dataSource === 'cms' ? 'cms' : 'mock';
 }

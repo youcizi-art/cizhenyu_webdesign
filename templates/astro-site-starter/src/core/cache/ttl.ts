@@ -8,7 +8,7 @@ export const DEFAULT_HTML_CACHE_TTL_SECONDS = 172_800;
 export const MIN_HTML_CACHE_TTL_SECONDS = 86_400;
 
 export function resolveHtmlCacheTtlSeconds(override?: number): number {
-  const cfg = getSiteConfig() as { cache?: { revalidateSeconds?: number } };
+  const cfg = getSiteConfig();
   const fromConfig = Number(cfg.cache?.revalidateSeconds);
   const raw =
     Number.isFinite(override) && (override as number) > 0
