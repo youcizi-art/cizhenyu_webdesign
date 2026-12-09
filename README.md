@@ -1,12 +1,13 @@
 # Cizhenyu WebDesign Studio (`webdesign`)
 
-极简 Astro v7 单站项目初始化与 Agent 建站装配器（Deploy `config.type = "page"` 协议工具）。
+Manus.im 风格的 Astro v7 B2B 独立站可视化构建与实时预览工作台（Deploy `workbench` + `mcp` 协议工具）。
 
-## 核心职责
+## 核心特性
 
-1. **创建即就绪**：在 `{workRoot}/sites/<siteKey>` 下创建干净的单站 **Astro v7 (`^7.4.12`) + `@astrojs/cloudflare` v14** 工程（预置 SEO/GEO/48h 边缘 HTML 缓存内核与同构 `seed/` 数据目录），并自动执行 `npm install` 安装依赖。
-2. **注入规范与全套 MCP**：自动向站点注入前端设计、SEO/GEO 合规与 CMS/CRM/Deploy 交付三大 Skills，并在点击 **「用 Agent 打开」** 时自动挂载 `cmsmcp`、`crmmcp` 与 `webdesign`（含 Deploy Seed 数据注入与边缘上线能力）。
-3. **全对话闭环**：无需在工具里填复杂表单，直接在 Agent 对话中边聊边改页面、创建 CMS 集合、灌入 `seed/` 多语种数据与媒体、挂载 CRM 或一键部署至 Cloudflare 边缘网络。
+1. **双项目隔离 (`sites/` 专职建站)**：Deploy 外层通用顶栏管理 CMS/CRM/Cloudflare 鉴权，WebDesign 子顶栏专注 `{workRoot}/sites/<siteKey>` 的切换与弹窗新建（仅需站点标识与可选名称），与 `{workRoot}/object/` 业务运营项目彻底解耦。
+2. **B2B 全量 19 集合蓝图装配**：内置对齐 `cizhenyu_payload` 的全量 19 个标准 B2B 集合与 6 大行业默认勾选预设；站点基本信息除「站点主题」外均选填，支持品牌色板、Logo 上传与 6 套视觉参考模板卡片。
+3. **确定性编译 + 动态 Skill 注入**：提交构建前自动确定性生成 `collections.contract.ts`、`site.config.json` 与站点专属 `.agents/skills/site-build-blueprint/SKILL.md`，消除模型编造非法字段与三层字段冲突。
+4. **无头 Agent 内核直驱 + 实时分屏预览**：通过 Deploy 能力桥无头调用内置 `dsh_agent`（HTTP RPC）或 `opencode_agent`（CLI JSON 流），将思考过程、文件读写与 SEO/GEO 体检实时推送到左栏思维链，右栏联动 Astro Dev Server 热更新预览，全程不弹出原生 Agent 窗口（保留高级菜单按需外开）。
 
 ## 常用命令
 
