@@ -31,7 +31,7 @@
     "shell": {
       "cms": true,
       "crm": true,
-      "cf": false,
+      "cf": true,
       "project": false
     }
   },

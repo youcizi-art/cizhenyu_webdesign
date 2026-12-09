@@ -1,0 +1,322 @@
+import { useCallback, useEffect, useState } from 'react';
+import type {
+  BootstrapResponse,
+  SiteAuditResponse,
+  SiteBlueprint,
+  SiteProject,
+  UploadedAttachment,
+} from '../types/studio';
+
+export async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, {
+    headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
+    ...init,
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || (data && data.ok === false)) {
+    throw new Error(data?.error || data?.message || `请求失败 (${res.status})`);
+  }
+  return data as T;
+}
+
+function readFileAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('读取本地文件失败'));
+    reader.readAsDataURL(file);
+  });
+}
+
+/**
+ * 管理 WebDesign Sites 项目列表、当前选中站点、蓝图保存、预览控制与交付动作。
+ */
+export function useSitesWorkspace() {
+  const [bootstrap, setBootstrap] = useState<BootstrapResponse | null>(null);
+  const [selectedSiteKey, setSelectedSiteKey] = useState<string>('');
+  const [selectedAgentId, setSelectedAgentId] = useState<string>('dsh_agent');
+  const [loading, setLoading] = useState<boolean>(true);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ kind: 'success' | 'error' | 'info'; text: string } | null>(null);
+
+  const loadBootstrap = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    try {
+      const data = await apiJson<BootstrapResponse>('/api/bootstrap');
+      setBootstrap(data);
+
+      // 优先选择内置无头引擎（dsh_agent > opencode_agent）
+      setSelectedAgentId((prev) => {
+        const list = data.agents || [];
+        if (list.some((a) => a.id === prev && a.installed !== false)) return prev;
+        const dsh = list.find((a) => a.id === 'dsh_agent' && a.installed !== false);
+        if (dsh) return dsh.id;
+        const oc = list.find((a) => a.id === 'opencode_agent' && a.installed !== false);
+        if (oc) return oc.id;
+        return 'dsh_agent';
+      });
+
+      setSelectedSiteKey((prev) => {
+        const sites = data.sites || [];
+        if (prev && sites.some((s) => s.siteKey === prev)) return prev;
+        return sites[0]?.siteKey || '';
+      });
+    } catch (err) {
+      if (!silent) {
+        setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
+      }
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadBootstrap(false);
+  }, [loadBootstrap]);
+
+  // 有站点处于安装依赖态时自动轮询刷新状态
+  useEffect(() => {
+    const hasInstalling = (bootstrap?.sites || []).some((s) => s.installStatus === 'installing');
+    if (!hasInstalling) return undefined;
+    const timer = setInterval(() => void loadBootstrap(true), 3000);
+    return () => clearInterval(timer);
+  }, [bootstrap?.sites, loadBootstrap]);
+
+  const currentSite: SiteProject | null =
+    (bootstrap?.sites || []).find((s) => s.siteKey === selectedSiteKey) || null;
+
+  const createSite = useCallback(
+    async (siteKey: string, displayName: string) => {
+      setBusyAction('create');
+      try {
+        const res = await apiJson<{ ok: boolean; site: SiteProject }>('/api/sites', {
+          method: 'POST',
+          body: JSON.stringify({ siteKey, displayName }),
+        });
+        await loadBootstrap(true);
+        setSelectedSiteKey(res.site.siteKey);
+        setNotice({
+          kind: 'success',
+          text: `站点「${res.site.displayName}」已创建，后台正在安装 Astro 依赖，你现在就可以配置蓝图并开始构建。`,
+        });
+        return res.site;
+      } catch (err) {
+        setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
+        return null;
+      } finally {
+        setBusyAction(null);
+      }
+    },
+    [loadBootstrap],
+  );
+
+  const deleteSite = useCallback(
+    async (siteKey: string) => {
+      setBusyAction(`delete:${siteKey}`);
+      try {
+        await apiJson(`/api/sites/${encodeURIComponent(siteKey)}`, { method: 'DELETE' });
+        await loadBootstrap(true);
+        setNotice({ kind: 'info', text: `已删除站点 ${siteKey}` });
+      } catch (err) {
+        setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
+      } finally {
+        setBusyAction(null);
+      }
+    },
+    [loadBootstrap],
+  );
+
+  const saveBlueprint = useCallback(
+    async (siteKey: string, blueprint: SiteBlueprint) => {
+      const res = await apiJson<{ ok: boolean; blueprint: SiteBlueprint; site: SiteProject }>(
+        `/api/sites/${encodeURIComponent(siteKey)}/blueprint`,
+        {
+          method: 'POST',
+          body: JSON.stringify(blueprint),
+        },
+      );
+      await loadBootstrap(true);
+      return res.blueprint;
+    },
+    [loadBootstrap],
+  );
+
+  const uploadSiteFile = useCallback(
+    async (siteKey: string, kind: 'logo' | 'attachment', file: File) => {
+      const dataBase64 = await readFileAsBase64(file);
+      return apiJson<UploadedAttachment & { publicUrl?: string }>(
+        `/api/sites/${encodeURIComponent(siteKey)}/upload`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ kind, fileName: file.name, dataBase64 }),
+        },
+      );
+    },
+    [],
+  );
+
+  const startPreview = useCallback(
+    async (siteKey: string, openBrowser = false) => {
+      setBusyAction('preview');
+      try {
+        const res = await apiJson<{ ok: boolean; preview: SiteProject['preview'] }>(
+          `/api/sites/${encodeURIComponent(siteKey)}/preview-start`,
+          {
+            method: 'POST',
+            body: JSON.stringify({ openBrowser }),
+          },
+        );
+        await loadBootstrap(true);
+        return res.preview;
+      } catch (err) {
+        setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
+        return null;
+      } finally {
+        setBusyAction(null);
+      }
+    },
+    [loadBootstrap],
+  );
+
+  const stopPreview = useCallback(
+    async (siteKey: string) => {
+      setBusyAction('preview');
+      try {
+        await apiJson(`/api/sites/${encodeURIComponent(siteKey)}/preview-stop`, { method: 'POST' });
+        await loadBootstrap(true);
+      } catch (err) {
+        setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
+      } finally {
+        setBusyAction(null);
+      }
+    },
+    [loadBootstrap],
+  );
+
+  const retryInstall = useCallback(
+    async (siteKey: string) => {
+      setBusyAction('install');
+      try {
+        await apiJson(`/api/sites/${encodeURIComponent(siteKey)}/install`, { method: 'POST' });
+        await loadBootstrap(true);
+        setNotice({ kind: 'info', text: '已触发依赖重新安装…' });
+      } catch (err) {
+        setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
+      } finally {
+        setBusyAction(null);
+      }
+    },
+    [loadBootstrap],
+  );
+
+  const openFolder = useCallback(async (siteKey: string) => {
+    try {
+      await apiJson('/api/open-folder', {
+        method: 'POST',
+        body: JSON.stringify({ siteKey }),
+      });
+    } catch (err) {
+      setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
+    }
+  }, []);
+
+  const openExternalUrl = useCallback(async (url: string) => {
+    await apiJson('/api/open-url', {
+      method: 'POST',
+      body: JSON.stringify({ url }),
+    }).catch(() => {});
+  }, []);
+
+  const openNativeAgentUi = useCallback(
+    async (siteKey: string) => {
+      setBusyAction('open-agent');
+      try {
+        await apiJson(`/api/sites/${encodeURIComponent(siteKey)}/open-agent`, {
+          method: 'POST',
+          body: JSON.stringify({ agentId: selectedAgentId }),
+        });
+        setNotice({ kind: 'success', text: `已在原生 ${selectedAgentId} 窗口中打开站点 ${siteKey}` });
+      } catch (err) {
+        setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
+      } finally {
+        setBusyAction(null);
+      }
+    },
+    [selectedAgentId],
+  );
+
+  const runAudit = useCallback(async (siteKey: string) => {
+    return apiJson<SiteAuditResponse>(`/api/sites/${encodeURIComponent(siteKey)}/audit`);
+  }, []);
+
+  const injectSeed = useCallback(async (siteKey: string, skipExisting = false) => {
+    setBusyAction('inject-seed');
+    try {
+      const res = await apiJson<{ ok: boolean; result: unknown }>(
+        `/api/sites/${encodeURIComponent(siteKey)}/inject-seed`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ skipExisting }),
+        },
+      );
+      setNotice({ kind: 'success', text: '站点 seed/ 多语种数据与媒体已成功灌入 CMS！' });
+      return res;
+    } catch (err) {
+      setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
+      return null;
+    } finally {
+      setBusyAction(null);
+    }
+  }, []);
+
+  const publishSite = useCallback(async (siteKey: string, domain: string, projectName: string) => {
+    setBusyAction('publish');
+    try {
+      const res = await apiJson<{ ok: boolean; deploy?: { url?: string } }>(
+        `/api/sites/${encodeURIComponent(siteKey)}/publish`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ domain, projectName }),
+        },
+      );
+      setNotice({
+        kind: 'success',
+        text: res.deploy?.url ? `站点已成功上线：${res.deploy.url}` : '站点已成功构建并部署至 Cloudflare！',
+      });
+      await loadBootstrap(true);
+      return res;
+    } catch (err) {
+      setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
+      return null;
+    } finally {
+      setBusyAction(null);
+    }
+  }, [loadBootstrap]);
+
+  return {
+    bootstrap,
+    selectedSiteKey,
+    setSelectedSiteKey,
+    currentSite,
+    selectedAgentId,
+    setSelectedAgentId,
+    loading,
+    busyAction,
+    notice,
+    setNotice,
+    loadBootstrap,
+    createSite,
+    deleteSite,
+    saveBlueprint,
+    uploadSiteFile,
+    startPreview,
+    stopPreview,
+    retryInstall,
+    openFolder,
+    openExternalUrl,
+    openNativeAgentUi,
+    runAudit,
+    injectSeed,
+    publishSite,
+  };
+}

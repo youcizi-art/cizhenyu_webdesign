@@ -21,10 +21,12 @@ export const ALLOWED_CMS_FIELD_TYPES = [
   'boolean',
   'date',
   'image',
+  'multi_image',
   'file',
   'richtext',
   'json',
   'relation',
+  'relation_single',
   'relation_multi',
   'reference',
 ];
@@ -46,6 +48,9 @@ export const GLOBAL_SHARED_MODELS = [
   'nav_menu_item',
   'b2b_inquiry',
   'online_message',
+  'entity',
+  'taxonomy',
+  'translation_fields',
 ];
 
 /**

@@ -14,6 +14,7 @@ import {
 } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { generateSiteAgentsMd, validateCmsContract } from './platform-spec.mjs';
+import { readSiteBlueprint } from './blueprint-compiler.mjs';
 import { ROOT, resolveSitesRoot, sanitizeSiteKey } from './paths.mjs';
 import {
   ensurePersistStateDisabled,
@@ -186,6 +187,10 @@ export function getSiteDetail(siteKeyRaw, sitesDirOverride = '') {
   }
 
   const siteCfg = readJsonSafe(join(siteDir, 'src', 'data', 'site.config.json'), {});
+  const bpFile = join(siteDir, 'src', 'data', 'site.blueprint.json');
+  const hasBlueprintFile = existsSync(bpFile);
+  const blueprint = readSiteBlueprint(siteDir, siteKey);
+  const chatHistoryExists = existsSync(join(siteDir, '.webdesign', 'chat-history.json'));
   const install = getInstallStatus(siteKey, siteDir);
   const preview = getPreviewStatus(siteKey);
   const hasDist =
@@ -206,6 +211,9 @@ export function getSiteDetail(siteKeyRaw, sitesDirOverride = '') {
     installError: install.error,
     preview,
     hasDist,
+    hasBlueprint: hasBlueprintFile,
+    hasBuiltOnce: Boolean(blueprint.hasBuiltOnce || chatHistoryExists || hasDist),
+    topic: blueprint.topic || '',
     updatedAt: stat.mtime.toISOString(),
   };
 }
@@ -464,5 +472,57 @@ export async function buildSiteForProduction(siteKeyRaw, sitesDirOverride = '') 
     siteKey: detail.siteKey,
     distDir,
     logs: (res.stdout + '\n' + res.stderr).trim().slice(-2000),
+  };
+}
+
+/**
+ * 保存站点 Logo 或参考附件（Base64 上传落盘）。
+ */
+export function saveUploadedSiteAsset(siteKeyRaw, { kind = 'attachment', fileName = '', dataBase64 = '' }, sitesDirOverride = '') {
+  const detail = getSiteDetail(siteKeyRaw, sitesDirOverride);
+  const rawBase64 = String(dataBase64 || '').replace(/^data:[^;]+;base64,/, '').trim();
+  if (!rawBase64) {
+    throw new Error('上传文件内容为空');
+  }
+  const buf = Buffer.from(rawBase64, 'base64');
+  if (buf.length > 8 * 1024 * 1024) {
+    throw new Error('单个文件大小不能超过 8MB');
+  }
+
+  const safeBase = String(fileName || 'file')
+    .replace(/[^a-zA-Z0-9._-]/g, '_')
+    .replace(/^\.+/, '')
+    .slice(0, 80) || 'asset.bin';
+  const extMatch = safeBase.match(/\.[a-zA-Z0-9]{1,8}$/);
+  const ext = extMatch ? extMatch[0].toLowerCase() : '.png';
+
+  if (kind === 'logo') {
+    const seedMediaDir = join(detail.path, 'seed', 'media');
+    const pubDir = join(detail.path, 'public');
+    mkdirSync(seedMediaDir, { recursive: true });
+    mkdirSync(pubDir, { recursive: true });
+    const targetName = `logo${ext}`;
+    writeFileSync(join(seedMediaDir, targetName), buf);
+    writeFileSync(join(pubDir, targetName), buf);
+    return {
+      ok: true,
+      kind: 'logo',
+      name: targetName,
+      relPath: `seed/media/${targetName}`,
+      publicUrl: `/${targetName}`,
+      size: buf.length,
+    };
+  }
+
+  const uploadDir = join(detail.path, '.webdesign', 'uploads');
+  mkdirSync(uploadDir, { recursive: true });
+  const stamped = `${Date.now()}-${safeBase}`;
+  writeFileSync(join(uploadDir, stamped), buf);
+  return {
+    ok: true,
+    kind: 'attachment',
+    name: safeBase,
+    relPath: `.webdesign/uploads/${stamped}`,
+    size: buf.length,
   };
 }

@@ -146,6 +146,26 @@ export async function dispatchToDeployAgent(payload) {
   return bridgeRequest('POST', '/v1/agents/dispatch', payload, 60000);
 }
 
+export async function prepareDeployWorkspace(payload) {
+  return bridgeRequest('POST', '/v1/agents/prepare', payload, 45000);
+}
+
+export async function startSiteAgentTurn(payload) {
+  return bridgeRequest('POST', '/v1/site-agent/turn/start', payload, 60000);
+}
+
+export async function getSiteAgentTurnStatus(turnId, afterSeq = 0) {
+  const q = new URLSearchParams({
+    turnId: String(turnId || ''),
+    afterSeq: String(afterSeq || 0),
+  });
+  return bridgeRequest('GET', `/v1/site-agent/turn/status?${q.toString()}`, undefined, 20000);
+}
+
+export async function cancelSiteAgentTurn(turnId) {
+  return bridgeRequest('POST', '/v1/site-agent/turn/cancel', { turnId }, 20000);
+}
+
 export async function injectSeedViaBridge(payload) {
   return bridgeRequest('POST', '/v1/cms/inject-seed', payload, 180000);
 }
