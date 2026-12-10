@@ -186,7 +186,15 @@ export async function getSiteAgentModels(agentId = 'dsh_agent') {
 }
 
 export async function selectSiteAgentModel(payload) {
-  return bridgeRequest('POST', '/v1/site-agent/models/select', payload, 30000);
+  return bridgeRequest('POST', '/v1/site-agent/models/select', payload, 45000);
+}
+
+export async function upsertSiteAgentProvider(payload) {
+  return bridgeRequest('POST', '/v1/site-agent/providers/upsert', payload, 45000);
+}
+
+export async function deleteSiteAgentProvider(payload) {
+  return bridgeRequest('POST', '/v1/site-agent/providers/delete', payload, 45000);
 }
 
 export async function runFreeTokenAction(action) {

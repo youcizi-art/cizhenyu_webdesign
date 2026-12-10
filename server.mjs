@@ -28,6 +28,7 @@ import {
   wrapUserTurnPrompt,
 } from './server/blueprint-compiler.mjs';
 import {
+  deleteSiteAgentProvider,
   deployStandaloneSiteViaBridge,
   dispatchToDeployAgent,
   getBridgeContextSafe,
@@ -37,6 +38,7 @@ import {
   listDeployTools,
   runFreeTokenAction,
   selectSiteAgentModel,
+  upsertSiteAgentProvider,
 } from './server/bridge-client.mjs';
 import { restoreSiteCheckpoint } from './server/checkpoint-manager.mjs';
 import { auditSiteUiQuality, scanLaunchReadiness } from './server/design-audit.mjs';
@@ -269,6 +271,20 @@ async function handleRequest(req, res) {
   if (pathname === '/api/agent-models/select' && method === 'POST') {
     const body = await readJsonBody(req);
     const data = await selectSiteAgentModel(body || {});
+    sendJson(res, 200, data);
+    return;
+  }
+
+  if (pathname === '/api/agent-models/provider' && method === 'POST') {
+    const body = await readJsonBody(req);
+    const data = await upsertSiteAgentProvider(body || {});
+    sendJson(res, 200, data);
+    return;
+  }
+
+  if (pathname === '/api/agent-models/provider' && method === 'DELETE') {
+    const body = await readJsonBody(req);
+    const data = await deleteSiteAgentProvider(body || {});
     sendJson(res, 200, data);
     return;
   }

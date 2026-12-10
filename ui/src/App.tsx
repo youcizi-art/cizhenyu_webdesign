@@ -601,6 +601,8 @@ export function App() {
           onClose={() => setModelModalOpen(false)}
           onRefresh={agentModels.refreshModels}
           onSelectModel={agentModels.selectModel}
+          onSaveProvider={agentModels.saveProvider}
+          onDeleteProvider={agentModels.deleteProvider}
           onFreeTokenAction={agentModels.runFreeToken}
         />
 

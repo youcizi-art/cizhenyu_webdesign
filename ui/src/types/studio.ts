@@ -282,12 +282,36 @@ export interface FreeTokenStatus {
   defaultModel?: string;
 }
 
+export interface AgentConfiguredProvider {
+  id: string;
+  name: string;
+  api: 'openai-completions' | 'openai-responses' | 'anthropic-messages' | 'google-generative-ai' | string;
+  baseURL: string;
+  apiKeyEnv?: string;
+  hasApiKey: boolean;
+  models: string[];
+  managedByFreeToken?: boolean;
+  source?: 'dsh' | 'opencode';
+}
+
+export interface UpsertAgentProviderPayload {
+  providerId: string;
+  displayName: string;
+  api: string;
+  baseURL: string;
+  apiKey?: string;
+  models: string[];
+  setAsDefault?: boolean;
+  defaultModelId?: string;
+}
+
 export interface AgentModelCatalogResponse {
   ok: boolean;
   agentId: string;
   default?: { provider?: string; model?: string };
   groups: AgentModelGroup[];
   failures: AgentModelFailure[];
+  providers?: AgentConfiguredProvider[];
   freeToken: FreeTokenStatus;
 }
 
