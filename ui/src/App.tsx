@@ -1,12 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ConfigProvider, Select } from 'antd';
+import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
-import { ArrowRight, Bot, FolderPlus, Layers, Loader2, Sparkles, X } from 'lucide-react';
+import { FolderPlus, Layers, Loader2, X } from 'lucide-react';
 import { BlueprintConfirmModal } from './components/blueprint/BlueprintConfirmModal';
-import { ModuleSelectorCard } from './components/blueprint/ModuleSelectorCard';
-import { SiteBasicSettingsCard } from './components/blueprint/SiteBasicSettingsCard';
-import { SiteTypeSelectorCard } from './components/blueprint/SiteTypeSelectorCard';
-import { TemplateGalleryCard } from './components/blueprint/TemplateGalleryCard';
+import { BlueprintWizard } from './components/blueprint/BlueprintWizard';
 import { PublishDrawer } from './components/studio/PublishDrawer';
 import { StudioSplitWorkspace } from './components/studio/StudioSplitWorkspace';
 import { CreateSiteModal } from './components/topbar/CreateSiteModal';
@@ -395,138 +392,27 @@ export function App() {
             </div>
           </main>
         ) : viewMode === 'blueprint' && blueprint && catalog ? (
-          <main className="relative flex-1 overflow-y-auto">
-            <div className="mx-auto max-w-5xl space-y-6 px-4 pb-36 pt-7 sm:px-6">
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <div>
-                  <h1 className="text-2xl font-bold tracking-tight text-zinc-900">
-                    初始化「{ws.currentSite.displayName}」建站蓝图
-                  </h1>
-                  <p className="mt-1 text-xs text-zinc-500">
-                    只需填写【站点主题】即可点击底部按钮生成专属 Skill 与首轮提示词并进入构建工作台；首次构建后将直接以此工作台为首页。
-                  </p>
-                </div>
-                {ws.currentSite.hasBuiltOnce && (
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('studio')}
-                    className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
-                  >
-                    返回构建与预览工作台
-                  </button>
-                )}
-              </div>
-
-              <SiteTypeSelectorCard
-                siteTypes={catalog.siteTypes}
-                selectedTypeId={blueprint.siteType}
-                onSelectSiteType={handleSelectSiteType}
-              />
-
-              <SiteBasicSettingsCard
-                blueprint={blueprint}
-                showIndustrySelector={Boolean(currentSiteType?.supportsIndustryPresets)}
-                industries={catalog.industries}
-                palettes={catalog.palettes}
-                localeOptions={catalog.locales}
-                objectProjects={ws.bootstrap?.objectProjects || []}
-                crmLoggedIn={Boolean(ws.bootstrap?.context?.crm?.loggedIn)}
-                uploadingLogo={uploadingLogo}
-                onChangeBlueprint={updateBlueprintLocal}
-                onSelectIndustry={handleSelectIndustry}
-                onUploadLogo={handleUploadLogo}
-              />
-
-              <ModuleSelectorCard
-                siteTypeName={currentSiteType?.name || 'B2B 官网'}
-                groups={catalog.moduleGroups}
-                modules={availableModules}
-                selectedModules={blueprint.selectedModules}
-                presetLabel={
-                  blueprint.siteType === 'b2b'
-                    ? currentIndustry?.name || 'B2B 行业默认'
-                    : currentSiteType?.name || '默认推荐'
-                }
-                onToggleModule={handleToggleModule}
-                onSelectAll={() =>
-                  updateBlueprintLocal({ selectedModules: availableModules.map((m) => m.id) })
-                }
-                onResetPreset={() => {
-                  const def =
-                    blueprint.siteType === 'b2b' && currentIndustry
-                      ? currentIndustry.defaultModules
-                      : currentSiteType?.defaultModules || [];
-                  updateBlueprintLocal({ selectedModules: def });
-                }}
-              />
-
-              <TemplateGalleryCard
-                templates={catalog.templates}
-                selectedTemplateId={blueprint.templateId}
-                currentIndustryId={blueprint.industryId}
-                onSelectTemplate={(id) => updateBlueprintLocal({ templateId: id })}
-              />
-            </div>
-
-            {/* 蓝图底部悬浮保存与确认栏 */}
-            <div className="fixed inset-x-0 bottom-5 z-40 mx-auto w-[calc(100%-2rem)] max-w-4xl">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200/90 bg-white/92 px-4 py-3 shadow-xl shadow-zinc-900/10 ring-1 ring-black/5 backdrop-blur-xl">
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-1 font-semibold text-blue-700 ring-1 ring-blue-200/80">
-                    <Sparkles className="h-3 w-3" />
-                    {currentSiteType?.name || 'B2B 官网'}
-                  </span>
-                  {blueprint.siteType === 'b2b' && currentIndustry && (
-                    <span className="rounded-full bg-zinc-100 px-2.5 py-1 font-medium text-zinc-700">
-                      {blueprint.industryId === 'custom' && blueprint.customIndustryName
-                        ? blueprint.customIndustryName
-                        : currentIndustry.name}
-                    </span>
-                  )}
-                  <span className="rounded-full bg-zinc-100 px-2.5 py-1 font-medium text-zinc-700">
-                    已选 {blueprint.selectedModules.length} 个模块
-                  </span>
-                  {blueprint.referenceSites.length > 0 && (
-                    <span className="rounded-full bg-indigo-50 px-2.5 py-1 font-medium text-indigo-700">
-                      {blueprint.referenceSites.length} 个参考站
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 text-[11px] text-zinc-600">
-                    <Bot className="h-3.5 w-3.5 text-blue-600" />
-                    <Select
-                      size="small"
-                      variant="borderless"
-                      value={ws.selectedAgentId}
-                      onChange={handleSelectAgentEngine}
-                      options={[
-                        { value: 'dsh_agent', label: 'DSH Agent (RPC)' },
-                        { value: 'opencode_agent', label: 'OpenCode (CLI)' },
-                      ]}
-                      className="w-[140px]"
-                    />
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={!blueprint.topic.trim() || ws.busyAction === 'generate-blueprint'}
-                    onClick={() => void handleSaveAndGenerateBlueprint()}
-                    className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-zinc-800 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
-                  >
-                    {ws.busyAction === 'generate-blueprint' ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Sparkles className="h-3.5 w-3.5 text-blue-400" />
-                    )}
-                    <span>保存蓝图并准备构建</span>
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          </main>
+          <BlueprintWizard
+            site={ws.currentSite}
+            blueprint={blueprint}
+            catalog={catalog}
+            availableModules={availableModules}
+            currentSiteType={currentSiteType || null}
+            currentIndustry={currentIndustry || null}
+            objectProjects={ws.bootstrap?.objectProjects || []}
+            crmLoggedIn={Boolean(ws.bootstrap?.context?.crm?.loggedIn)}
+            selectedAgentId={ws.selectedAgentId}
+            uploadingLogo={uploadingLogo}
+            generating={ws.busyAction === 'generate-blueprint'}
+            onSelectAgent={handleSelectAgentEngine}
+            onSelectSiteType={handleSelectSiteType}
+            onSelectIndustry={handleSelectIndustry}
+            onToggleModule={handleToggleModule}
+            onChangeBlueprint={updateBlueprintLocal}
+            onUploadLogo={handleUploadLogo}
+            onGenerateBlueprint={handleSaveAndGenerateBlueprint}
+            onReturnStudio={() => setViewMode('studio')}
+          />
         ) : (
           <StudioSplitWorkspace
             site={ws.currentSite}

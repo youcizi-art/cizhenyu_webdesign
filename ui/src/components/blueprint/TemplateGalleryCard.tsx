@@ -103,20 +103,20 @@ export function TemplateGalleryCard({
   });
 
   return (
-    <section className="rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-xs">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+    <div>
+      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="flex items-center gap-2">
             <LayoutGrid className="h-4 w-4 text-blue-600" />
-            <h2 className="text-base font-semibold tracking-tight text-zinc-900">
-              3. 选择视觉与版式参考模板（选填）
-            </h2>
+            <h3 className="text-sm font-semibold tracking-tight text-zinc-900">
+              视觉与版式参考模板（选填）
+            </h3>
             <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600">
-              共 {templates.length} 套 · 与行业一一对应
+              共 {templates.length} 套 · 单选可取消
             </span>
           </div>
           <p className="mt-0.5 text-xs text-zinc-500">
-            底层保持统一 Astro v7 高性能内核，切换 B2B 细分行业会自动匹配对应专属模板；也可自由任选其他版式作为设计蓝本。
+            已将当前行业推荐版式置顶；点击卡片可选作设计蓝本，再次点击取消。
           </p>
         </div>
       </div>
@@ -184,6 +184,6 @@ export function TemplateGalleryCard({
           );
         })}
       </div>
-    </section>
+    </div>
   );
 }
