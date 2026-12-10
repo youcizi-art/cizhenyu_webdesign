@@ -97,7 +97,8 @@ export function killOrphanProcessesForSite(siteKey, siteDir) {
 
   if (process.platform === 'win32' && siteDir) {
     const normPath = siteDir.replace(/\//g, '\\').replace(/'/g, "''");
-    const psScript = `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf('${normPath}', [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -and ($_.Name -ieq 'node.exe' -or $_.Name -ieq 'workerd.exe') } | ForEach-Object { taskkill /PID $_.ProcessId /T /F 2>$null | Out-Null }`;
+    // NOTE: 显式排除当前服务自身 PID，防止任何边界情况下误杀 WebDesign 主进程
+    const psScript = `Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne ${process.pid} -and $_.CommandLine -and $_.CommandLine.IndexOf('${normPath}', [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -and ($_.Name -ieq 'node.exe' -or $_.Name -ieq 'workerd.exe') } | ForEach-Object { taskkill /PID $_.ProcessId /T /F 2>$null | Out-Null }`;
     try {
       spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', psScript], {
         windowsHide: true,

@@ -8,16 +8,18 @@
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { extname, join, normalize } from 'node:path';
+import { extname, join, normalize, resolve } from 'node:path';
 import {
   attachSiteSseClient,
   deleteSiteSession,
   getActiveTurnSnapshot,
   getSiteSessionDetail,
+  isSiteDeleting,
   listSiteSessions,
   releaseSiteResourcesBeforeDelete,
   startHeadlessBuildTurn,
   stopHeadlessBuildTurn,
+  unmarkSiteDeleting,
 } from './server/agent-stream-runner.mjs';
 import {
   materializeBlueprintIntoSite,
@@ -152,25 +154,41 @@ function openExternalUrl(url) {
       : process.platform === 'darwin'
         ? ['open', [url]]
         : ['xdg-open', [url]];
-  spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  const child = spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true });
+  child.on('error', () => {});
+  child.unref();
 }
 
 function openLocalFolder(folderPath) {
-  if (!folderPath || !existsSync(folderPath)) {
+  const absPath = folderPath ? resolve(folderPath) : '';
+  if (!absPath || !existsSync(absPath)) {
     throw new Error(`本地目录不存在: ${folderPath}`);
   }
   if (process.platform === 'win32') {
-    const winPath = folderPath.replace(/\//g, '\\');
+    const winPath = absPath.replace(/\//g, '\\');
     // NOTE: explorer.exe 是 GUI 进程，绝对不能传 windowsHide: true，否则资源管理器窗口会被系统隐藏无反应
-    spawn('explorer.exe', [winPath], {
+    const child = spawn('explorer.exe', [winPath], {
       detached: true,
       stdio: 'ignore',
       windowsHide: false,
-    }).unref();
+    });
+    child.on('error', () => {
+      // 回退走 shell start，避免个别系统环境找不到 explorer.exe 导致无反应或未捕获异常崩溃
+      const fallback = spawn('cmd.exe', ['/d', '/s', '/c', `start "" "${winPath}"`], {
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: true,
+      });
+      fallback.on('error', () => {});
+      fallback.unref();
+    });
+    child.unref();
     return;
   }
-  const [cmd, args] = process.platform === 'darwin' ? ['open', [folderPath]] : ['xdg-open', [folderPath]];
-  spawn(cmd, args, { detached: true, stdio: 'ignore' }).unref();
+  const [cmd, args] = process.platform === 'darwin' ? ['open', [absPath]] : ['xdg-open', [absPath]];
+  const child = spawn(cmd, args, { detached: true, stdio: 'ignore' });
+  child.on('error', () => {});
+  child.unref();
 }
 
 /** 自动注入建站核心工具 + 本机已安装就绪的参考站抓取与浏览器巡检 MCP */
@@ -306,8 +324,12 @@ async function handleRequest(req, res) {
 
     if (!subAction && method === 'DELETE') {
       const detail = getSiteDetail(siteKey, sitesDir);
-      await releaseSiteResourcesBeforeDelete(detail.siteKey, detail.path);
-      sendJson(res, 200, { ok: true, ...(await deleteSiteProject(siteKey, sitesDir)) });
+      try {
+        await releaseSiteResourcesBeforeDelete(detail.siteKey, detail.path);
+        sendJson(res, 200, { ok: true, ...(await deleteSiteProject(siteKey, sitesDir)) });
+      } finally {
+        unmarkSiteDeleting(detail.siteKey);
+      }
       return;
     }
 
@@ -333,6 +355,10 @@ async function handleRequest(req, res) {
     }
 
     if (subAction === 'stream' && method === 'GET') {
+      if (isSiteDeleting(siteKey)) {
+        sendJson(res, 410, { ok: false, error: '站点正在删除中' });
+        return;
+      }
       const site = getSiteDetail(siteKey, sitesDir);
       attachSiteSseClient(site.siteKey, site.path, req, res);
       return;

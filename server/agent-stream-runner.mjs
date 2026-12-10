@@ -30,6 +30,21 @@ const sseClients = new Map();
 /** @type {Map<string, any>} */
 const activeTurns = new Map();
 
+/** 正在执行物理删除的站点集合，用于拦截删除期间 EventSource 自动重连重新挂载 fs.watch 句柄 */
+const deletingSites = new Set();
+
+export function isSiteDeleting(siteKey) {
+  return deletingSites.has(siteKey);
+}
+
+export function markSiteDeleting(siteKey) {
+  if (siteKey) deletingSites.add(siteKey);
+}
+
+export function unmarkSiteDeleting(siteKey) {
+  if (siteKey) deletingSites.delete(siteKey);
+}
+
 export function broadcastSiteEvent(siteKey, eventName, payload) {
   const clients = sseClients.get(siteKey);
   if (!clients || clients.size === 0) return;
@@ -134,6 +149,8 @@ export async function deleteSiteSession(siteKey, siteDir, sessionId) {
  * 删除站点前释放该站点的所有 SSE 连接、fs.watch 目录句柄，并中止活跃构建任务与彻底清理底层关联会话。
  */
 export async function releaseSiteResourcesBeforeDelete(siteKey, siteDir) {
+  // NOTE: 先标记删除中，阻断前端 EventSource 在 res.end() 后立刻自动重连导致 fs.watch 重新占用目录
+  deletingSites.add(siteKey);
   const cur = activeTurns.get(siteKey);
   if (cur) {
     cur.cancelled = true;
@@ -184,6 +201,7 @@ export async function releaseSiteResourcesBeforeDelete(siteKey, siteDir) {
 }
 
 function bindSiteWatcher(siteKey, siteDir) {
+  if (deletingSites.has(siteKey)) return;
   ensureSiteFileWatcher(siteKey, siteDir, (relFile) => {
     const nowIso = new Date().toISOString();
     broadcastSiteEvent(siteKey, 'file_changed', { siteKey, file: relFile, timestamp: nowIso });
@@ -220,6 +238,16 @@ function releaseSiteFileWatcherIfIdle(siteKey) {
 }
 
 export function attachSiteSseClient(siteKey, siteDir, req, res) {
+  if (deletingSites.has(siteKey)) {
+    // 返回 410 Gone 让浏览器 EventSource 立即停止自动重连，避免删除目录期间反复挂载句柄
+    res.writeHead(410, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Access-Control-Allow-Origin': '*',
+      'Cache-Control': 'no-store',
+    });
+    res.end(JSON.stringify({ ok: false, error: '站点正在删除中' }));
+    return;
+  }
   res.writeHead(200, {
     'Content-Type': 'text/event-stream; charset=utf-8',
     'Cache-Control': 'no-cache, no-transform',

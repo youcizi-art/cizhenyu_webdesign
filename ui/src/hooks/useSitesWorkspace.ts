@@ -9,10 +9,19 @@ import type {
 } from '../types/studio';
 
 export async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, {
-    headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
-    ...init,
-  });
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
+      ...init,
+    });
+  } catch (err) {
+    const raw = err instanceof Error ? err.message : String(err);
+    if (/failed to fetch|networkerror|load failed|connection refused/i.test(raw)) {
+      throw new Error('WebDesign 本机服务未运行或已断开连接，请从工作台重新打开或重启 WebDesign 服务后重试');
+    }
+    throw err;
+  }
   const data = await res.json().catch(() => null);
   if (!res.ok || (data && data.ok === false)) {
     throw new Error(data?.error || data?.message || `请求失败 (${res.status})`);
