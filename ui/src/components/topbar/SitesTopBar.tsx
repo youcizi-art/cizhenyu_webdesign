@@ -192,14 +192,14 @@ export function SitesTopBar({
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="hidden items-center gap-1.5 lg:flex">
+          <div className="flex items-center gap-1.5">
             <Bot className="h-3.5 w-3.5 text-zinc-500" />
             <Select
               size="small"
               value={selectedAgentId}
               onChange={onSelectAgent}
               options={agentOptions}
-              className="w-[155px]"
+              className="w-[145px]"
             />
           </div>
 

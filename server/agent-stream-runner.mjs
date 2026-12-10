@@ -203,13 +203,39 @@ function ensureSiteFileWatcher(siteKey, siteDir) {
     if (!filename) return;
     const clean = String(filename).replace(/\\/g, '/');
     if (clean.includes('node_modules') || clean.startsWith('.')) return;
+    const relFile = `${relFolder}/${clean}`;
     if (state.timer) clearTimeout(state.timer);
     state.timer = setTimeout(() => {
+      const nowIso = new Date().toISOString();
       broadcastSiteEvent(siteKey, 'file_changed', {
         siteKey,
-        file: `${relFolder}/${clean}`,
-        timestamp: new Date().toISOString(),
+        file: relFile,
+        timestamp: nowIso,
       });
+      // 构建期间同步将文件落地作为可视化进度事件推给时间线，提供即时反馈
+      const active = activeTurns.get(siteKey);
+      if (active && !active.cancelled) {
+        active.localSeq = (active.localSeq || 100000) + 1;
+        const fileEv = {
+          seq: active.localSeq,
+          kind: 'tool_result',
+          title: `已更新文件 ${relFile}`,
+          detail: '右侧实时预览将自动同步最新页面改动',
+          status: 'success',
+          timestamp: nowIso,
+        };
+        active.events.push(fileEv);
+        if (active.events.length > 300) active.events = active.events.slice(-300);
+        broadcastSiteEvent(siteKey, 'turn_progress', {
+          turnId: active.turnId,
+          sessionId: active.sessionId,
+          phaseText: `正在更新工程文件：${relFile}`,
+          stepCount: active.stepCount,
+          currentTool: active.currentTool,
+          elapsedMs: Date.now() - active.startedAtMs,
+          events: [fileEv],
+        });
+      }
     }, 350);
   };
 
@@ -327,89 +353,128 @@ export async function startHeadlessBuildTurn({
     throw new Error('当前站点已有构建任务正在运行，请等待完成或先点击停止');
   }
 
-  const store = readSessionsStore(siteDir);
-  let targetSess = sessionId ? store.sessions.find((s) => s.id === sessionId) : null;
-  // 若目标会话属于另一个 Agent 引擎（DSH 与 OpenCode 会话不互通），强制另起新会话避免上下文污染
-  if (targetSess && targetSess.agentId && targetSess.agentId !== agentId) {
-    targetSess = null;
-  }
-  if (!targetSess) {
-    const autoTitle = displayPrompt.replace(/\s+/g, ' ').trim().slice(0, 26) || '站点构建对话';
-    targetSess = {
-      id: `chat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      title: autoTitle,
-      agentId,
-      agentSessionByEngine: {},
-      messages: [],
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-    store.sessions.unshift(targetSess);
-  } else if (!targetSess.agentId) {
-    targetSess.agentId = agentId;
-  }
-
-  // 构建前打一次起始基线快照，保障首轮也可回退
-  createSiteCheckpoint(siteDir, `before: ${displayPrompt.slice(0, 40)}`);
-
-  const priorEngineSessionId = targetSess.agentSessionByEngine?.[agentId] || '';
-  const userMsg = {
-    id: `u-${Date.now()}`,
-    role: 'user',
-    content: displayPrompt,
-    createdAt: new Date().toISOString(),
-  };
-  targetSess.messages.push(userMsg);
-  targetSess.updatedAt = userMsg.createdAt;
-  writeSessionsStore(siteDir, store);
-
-  broadcastSiteEvent(siteKey, 'chat_message', { sessionId: targetSess.id, message: userMsg });
-
-  const started = await startSiteAgentTurn({
-    siteKey,
-    workspacePath: siteDir,
-    agentId,
-    prompt: compiledPrompt,
-    sessionId: priorEngineSessionId || undefined,
-    title: `WebDesign · ${siteKey} · ${targetSess.title}`,
-    toolIds,
-    skillDirs,
-  });
-
-  const turnId = started.turnId;
+  // 在任何 await 之前立即同步占坑，彻底防止并发连点创建多个相同构建任务
+  const startedAtMs = Date.now();
+  const placeholderTurnId = `pending-${startedAtMs}`;
   const runState = {
-    turnId,
-    sessionId: targetSess.id,
+    turnId: placeholderTurnId,
+    sessionId: '',
     agentId,
     cancelled: false,
     lastSeq: 0,
-    startedAt: new Date().toISOString(),
-    phaseText: '已连接无头 Agent，正在初始化站点构建…',
+    localSeq: 100000,
+    startedAt: new Date(startedAtMs).toISOString(),
+    startedAtMs,
+    phaseText: '正在准备站点工作区与注入 Skills/MCP，请稍候…',
     stepCount: 0,
     currentTool: null,
     events: [],
   };
   activeTurns.set(siteKey, runState);
 
-  broadcastSiteEvent(siteKey, 'turn_started', {
-    turnId,
-    sessionId: targetSess.id,
-    agentId,
-    phaseText: runState.phaseText,
-  });
+  try {
+    const store = readSessionsStore(siteDir);
+    let targetSess = sessionId ? store.sessions.find((s) => s.id === sessionId) : null;
+    // 若目标会话属于另一个 Agent 引擎（DSH 与 OpenCode 会话不互通），强制另起新会话避免上下文污染
+    if (targetSess && targetSess.agentId && targetSess.agentId !== agentId) {
+      targetSess = null;
+    }
+    if (!targetSess) {
+      const autoTitle = displayPrompt.replace(/\s+/g, ' ').trim().slice(0, 26) || '站点构建对话';
+      targetSess = {
+        id: `chat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        title: autoTitle,
+        agentId,
+        agentSessionByEngine: {},
+        messages: [],
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+      store.sessions.unshift(targetSess);
+    } else if (!targetSess.agentId) {
+      targetSess.agentId = agentId;
+    }
 
-  void pollTurnLoop({
-    siteKey,
-    siteDir,
-    chatSessionId: targetSess.id,
-    turnId,
-    agentId,
-    displayPrompt,
-    runState,
-    onCompleted,
-  });
+    runState.sessionId = targetSess.id;
 
-  return { turnId, sessionId: targetSess.id, agentId, userMessage: userMsg };
+    // 构建前打一次起始基线快照，保障首轮也可回退
+    createSiteCheckpoint(siteDir, `before: ${displayPrompt.slice(0, 40)}`);
+
+    const priorEngineSessionId = targetSess.agentSessionByEngine?.[agentId] || '';
+    const userMsg = {
+      id: `u-${Date.now()}`,
+      role: 'user',
+      content: displayPrompt,
+      createdAt: new Date().toISOString(),
+    };
+    targetSess.messages.push(userMsg);
+    targetSess.updatedAt = userMsg.createdAt;
+    writeSessionsStore(siteDir, store);
+
+    broadcastSiteEvent(siteKey, 'chat_message', { sessionId: targetSess.id, message: userMsg });
+    broadcastSiteEvent(siteKey, 'turn_started', {
+      turnId: placeholderTurnId,
+      sessionId: targetSess.id,
+      agentId,
+      startedAtMs,
+      phaseText: runState.phaseText,
+    });
+
+    const started = await startSiteAgentTurn({
+      siteKey,
+      workspacePath: siteDir,
+      agentId,
+      prompt: compiledPrompt,
+      sessionId: priorEngineSessionId || undefined,
+      title: `WebDesign · ${siteKey} · ${targetSess.title}`,
+      toolIds,
+      skillDirs,
+    });
+
+    if (runState.cancelled) {
+      await cancelSiteAgentTurn(started.turnId).catch(() => {});
+      activeTurns.delete(siteKey);
+      return { turnId: started.turnId, sessionId: targetSess.id, agentId, userMessage: userMsg };
+    }
+
+    const turnId = started.turnId;
+    runState.turnId = turnId;
+    runState.phaseText = '已连接无头 Agent，模型正在读取蓝图并深度思考…';
+
+    broadcastSiteEvent(siteKey, 'turn_progress', {
+      turnId,
+      sessionId: targetSess.id,
+      phaseText: runState.phaseText,
+      stepCount: 0,
+      currentTool: null,
+      elapsedMs: Date.now() - startedAtMs,
+      events: [],
+    });
+
+    void pollTurnLoop({
+      siteKey,
+      siteDir,
+      chatSessionId: targetSess.id,
+      turnId,
+      agentId,
+      displayPrompt,
+      runState,
+      onCompleted,
+    });
+
+    return { turnId, sessionId: targetSess.id, agentId, userMessage: userMsg };
+  } catch (err) {
+    activeTurns.delete(siteKey);
+    broadcastSiteEvent(siteKey, 'turn_done', {
+      turnId: placeholderTurnId,
+      sessionId: runState.sessionId || null,
+      status: 'failed',
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+      message: null,
+    });
+    throw err;
+  }
 }
 
 function appendAssistantMessage(siteDir, chatSessionId, engineSessionId, agentId, assistantMsg) {
@@ -437,6 +502,7 @@ async function pollTurnLoop({
 }) {
   let consecutiveErrors = 0;
   let latestEngineSid = '';
+  let lastBroadcastAt = Date.now();
   try {
     while (activeTurns.get(siteKey)?.turnId === turnId) {
       let status;
@@ -451,17 +517,29 @@ async function pollTurnLoop({
       }
 
       if (status.sessionId) latestEngineSid = status.sessionId;
-      runState.phaseText = status.phaseText || runState.phaseText;
-      runState.stepCount = status.stepCount ?? runState.stepCount;
-      runState.currentTool = status.currentTool ?? null;
+      const nextPhase = status.phaseText || runState.phaseText;
+      const nextStep = status.stepCount ?? runState.stepCount;
+      const nextTool = status.currentTool ?? null;
+      const metaChanged =
+        nextPhase !== runState.phaseText ||
+        nextStep !== runState.stepCount ||
+        nextTool !== runState.currentTool;
+
+      runState.phaseText = nextPhase;
+      runState.stepCount = nextStep;
+      runState.currentTool = nextTool;
 
       const incoming = Array.isArray(status.events) ? status.events : [];
-      if (incoming.length > 0) {
+      const nowMs = Date.now();
+      const heartbeatDue = nowMs - lastBroadcastAt >= 2500;
+
+      if (incoming.length > 0 || metaChanged || heartbeatDue) {
         for (const ev of incoming) {
           runState.events.push(ev);
           if (ev.seq > runState.lastSeq) runState.lastSeq = ev.seq;
         }
         if (runState.events.length > 300) runState.events = runState.events.slice(-300);
+        lastBroadcastAt = nowMs;
         broadcastSiteEvent(siteKey, 'turn_progress', {
           turnId,
           sessionId: chatSessionId,
@@ -469,6 +547,7 @@ async function pollTurnLoop({
           stepCount: runState.stepCount,
           currentTool: runState.currentTool,
           toolCalls: status.toolCalls || [],
+          elapsedMs: nowMs - (runState.startedAtMs || nowMs),
           events: incoming,
         });
       }

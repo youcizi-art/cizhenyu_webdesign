@@ -1,10 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ThoughtChain } from '@ant-design/x';
 import { Popconfirm } from 'antd';
 import {
   AlertCircle,
   Bot,
+  Brain,
   CheckCircle2,
+  Clock,
   History,
   Loader2,
   Sparkles,
@@ -23,6 +25,13 @@ export interface AgentProcessTimelineProps {
   onRestoreCheckpoint: (hash: string) => void;
 }
 
+function formatElapsed(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+}
+
 function mapEventStatus(ev: AgentStreamEvent): 'pending' | 'success' | 'error' {
   if (ev.status === 'running') return 'pending';
   if (ev.status === 'error' || ev.kind === 'error') return 'error';
@@ -30,17 +39,19 @@ function mapEventStatus(ev: AgentStreamEvent): 'pending' | 'success' | 'error' {
 }
 
 function renderThoughtItems(events: AgentStreamEvent[]) {
-  const recent = events.slice(-28);
+  const recent = events.slice(-30);
   return recent.map((ev) => ({
     key: String(ev.seq),
     title: ev.title,
-    description: ev.detail || undefined,
+    description: ev.detail ? (ev.detail.length > 220 ? `${ev.detail.slice(0, 220)}…` : ev.detail) : undefined,
     status: mapEventStatus(ev),
     icon:
       ev.status === 'running' ? (
         <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600" />
       ) : ev.kind === 'error' ? (
         <AlertCircle className="h-3.5 w-3.5 text-red-500" />
+      ) : ev.kind === 'thinking' ? (
+        <Brain className="h-3.5 w-3.5 text-violet-600" />
       ) : ev.kind === 'tool_call' || ev.kind === 'tool_result' ? (
         <Wrench className="h-3.5 w-3.5 text-indigo-600" />
       ) : (
@@ -51,7 +62,7 @@ function renderThoughtItems(events: AgentStreamEvent[]) {
 
 /**
  * 中部 Agent 对话与实时思维链过程流：
- * 展示思考、文件读写与工具调用，并支持在任意历史轮次一键回退 Git Checkpoint 快照。
+ * 实时展示思考过程、工具调用、文件落地与运行秒表，并在任意历史轮次支持一键回退 Git Checkpoint 快照。
  */
 export function AgentProcessTimeline({
   messages,
@@ -62,10 +73,27 @@ export function AgentProcessTimeline({
   onRestoreCheckpoint,
 }: AgentProcessTimelineProps) {
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  // 构建期间每秒刷新计时器，直观反馈任务仍在活跃运行
+  useEffect(() => {
+    if (!live.running) return undefined;
+    setNowMs(Date.now());
+    const timer = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [live.running]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [messages.length, live.events.length, live.running]);
+  }, [messages.length, live.events.length, live.running, live.phaseText]);
+
+  const thinkingEvents = useMemo(
+    () => live.events.filter((ev) => ev.kind === 'thinking' && ev.detail),
+    [live.events],
+  );
+  const latestThinking = thinkingEvents[thinkingEvents.length - 1] || null;
+  const elapsedSec = live.running && live.startedAtMs ? Math.max(0, Math.floor((nowMs - live.startedAtMs) / 1000)) : 0;
+  const quietSec = live.running && live.lastActivityAtMs ? Math.max(0, Math.floor((nowMs - live.lastActivityAtMs) / 1000)) : 0;
 
   return (
     <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
@@ -137,7 +165,7 @@ export function AgentProcessTimeline({
             {msg.steps && msg.steps.length > 0 && (
               <details className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 px-3 py-2">
                 <summary className="cursor-pointer select-none text-[11px] font-medium text-zinc-600">
-                  查看本轮构建过程（{msg.steps.length} 条记录）
+                  查看本轮思考与构建过程（{msg.steps.length} 条记录）
                 </summary>
                 <div className="mt-2.5">
                   <ThoughtChain size="small" items={renderThoughtItems(msg.steps)} />
@@ -159,22 +187,68 @@ export function AgentProcessTimeline({
       )}
 
       {live.running && (
-        <div className="rounded-2xl border border-blue-200/80 bg-blue-50/35 p-3.5 shadow-xs">
-          <div className="mb-2.5 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-semibold text-blue-900">
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600" />
-              <span>{live.phaseText || '无头 Agent 正在构建站点…'}</span>
-            </div>
-            {live.stepCount > 0 && (
-              <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
-                步骤 {live.stepCount}
+        <div className="space-y-2.5 rounded-2xl border border-blue-200/90 bg-blue-50/40 p-3.5 shadow-xs">
+          {/* 顶部实时状态与计时器 */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2 text-xs font-semibold text-blue-950">
+              <span className="relative flex h-2.5 w-2.5 shrink-0">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-blue-500 opacity-75" />
+                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-blue-600" />
               </span>
-            )}
+              <span className="truncate">{live.phaseText || '无头 Agent 正在构建站点…'}</span>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {live.currentTool && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-medium text-indigo-700">
+                  <Wrench className="h-2.5 w-2.5" />
+                  <span className="max-w-[130px] truncate">{live.currentTool}</span>
+                </span>
+              )}
+              {live.stepCount > 0 && (
+                <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
+                  步骤 {live.stepCount}
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 font-mono text-[10px] font-semibold text-zinc-700 ring-1 ring-blue-200/80">
+                <Clock className="h-2.5 w-2.5 text-blue-600" />
+                {formatElapsed(elapsedSec)}
+              </span>
+            </div>
           </div>
 
+          {/* 专属实时思考过程区 */}
+          <div className="rounded-xl border border-violet-200/70 bg-violet-50/55 px-3 py-2.5">
+            <div className="mb-1 flex items-center justify-between gap-2 text-[11px] font-semibold text-violet-900">
+              <span className="inline-flex items-center gap-1.5">
+                <Brain className="h-3.5 w-3.5 animate-pulse text-violet-600" />
+                <span>实时思考过程</span>
+              </span>
+              {thinkingEvents.length > 0 && (
+                <span className="text-[10px] font-normal text-violet-600">
+                  已捕获 {thinkingEvents.length} 段思考
+                </span>
+              )}
+            </div>
+            <div className="max-h-[140px] overflow-y-auto whitespace-pre-wrap text-[11px] leading-relaxed text-violet-950/90">
+              {latestThinking?.detail ||
+                'Agent 正在读取站点蓝图、专属 Skill 与目录上下文，构思整体视觉层级与代码方案，稍后将逐步写入页面文件…'}
+            </div>
+          </div>
+
+          {/* 实时步骤与工具调用时间线 */}
           {live.events.length > 0 && (
-            <div className="max-h-[320px] overflow-y-auto rounded-xl bg-white/90 p-2.5 ring-1 ring-blue-100">
+            <div className="max-h-[260px] overflow-y-auto rounded-xl bg-white/95 p-2.5 ring-1 ring-blue-100">
               <ThoughtChain size="small" items={renderThoughtItems(live.events)} />
+            </div>
+          )}
+
+          {/* 深度推理等待安抚提示 */}
+          {quietSec >= 6 && (
+            <div className="flex items-center gap-2 rounded-lg bg-white/75 px-2.5 py-1.5 text-[11px] text-zinc-600 ring-1 ring-blue-100">
+              <Loader2 className="h-3 w-3 shrink-0 animate-spin text-blue-600" />
+              <span>
+                模型仍在后台深度思考并生成完整页面代码（任务正常运行中，已耗时 {formatElapsed(elapsedSec)}），请耐心等待，无需刷新或关闭页面。
+              </span>
             </div>
           )}
         </div>

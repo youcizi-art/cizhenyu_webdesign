@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ConfigProvider } from 'antd';
+import { ConfigProvider, Select } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
-import { ArrowRight, FolderPlus, Layers, Loader2, Sparkles, X } from 'lucide-react';
+import { ArrowRight, Bot, FolderPlus, Layers, Loader2, Sparkles, X } from 'lucide-react';
 import { BlueprintConfirmModal } from './components/blueprint/BlueprintConfirmModal';
 import { ModuleSelectorCard } from './components/blueprint/ModuleSelectorCard';
 import { SiteBasicSettingsCard } from './components/blueprint/SiteBasicSettingsCard';
@@ -203,28 +203,21 @@ export function App() {
     }
   }, [ws, blueprint, stream]);
 
-  /** 弹窗确认后：进入三栏构建与预览工作台，自动将生成的提示词预填到对话框 */
-  const handleConfirmBlueprintIntoStudio = useCallback((finalPrompt: string) => {
-    setConfirmModalResult(null);
-    setPromptValue(finalPrompt);
-    setViewMode('studio');
-    setPreviewOpen(true);
-    ws.setNotice({
-      kind: 'info',
-      text: '专属 Skill 已写入工程，首轮建站提示词已自动填入下方输入框，点击发送即可开始构建。',
-    });
-  }, [ws]);
-
   const handleSendChatPrompt = useCallback(
-    async (rawInput: string) => {
+    async (rawInput: string, options?: { forceNewSession?: boolean }) => {
       if (!ws.currentSite) return;
+      if (stream.live.running) {
+        ws.setNotice({ kind: 'info', text: '当前已有构建任务正在运行，请等待完成或先点击停止。' });
+        return;
+      }
       const trimmed = rawInput.trim();
       if (!trimmed) return;
       try {
         await stream.startBuild({
           prompt: trimmed,
           agentId: ws.selectedAgentId,
-          sessionId: stream.activeSessionId,
+          sessionId: options?.forceNewSession ? null : stream.activeSessionId,
+          forceNewSession: Boolean(options?.forceNewSession),
           activePreviewPath,
           pickedElement,
           attachments,
@@ -237,6 +230,22 @@ export function App() {
       }
     },
     [ws, stream, activePreviewPath, pickedElement, attachments],
+  );
+
+  /** 蓝图弹窗确认后：进入三栏工作台、自动新建聊天记录并立即自动执行首轮构建 */
+  const handleConfirmBlueprintAndBuild = useCallback(
+    (finalPrompt: string) => {
+      setConfirmModalResult(null);
+      setViewMode('studio');
+      setPreviewOpen(true);
+      stream.startNewChat();
+      ws.setNotice({
+        kind: 'info',
+        text: `已使用 ${ws.selectedAgentId === 'opencode_agent' ? 'OpenCode (CLI)' : 'DSH Agent (RPC)'} 自动创建新对话并启动站点构建。`,
+      });
+      void handleSendChatPrompt(finalPrompt, { forceNewSession: true });
+    },
+    [ws, stream, handleSendChatPrompt],
   );
 
   const handleRestoreCheckpoint = useCallback(
@@ -473,20 +482,37 @@ export function App() {
                   )}
                 </div>
 
-                <button
-                  type="button"
-                  disabled={!blueprint.topic.trim() || ws.busyAction === 'generate-blueprint'}
-                  onClick={() => void handleSaveAndGenerateBlueprint()}
-                  className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-zinc-800 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
-                >
-                  {ws.busyAction === 'generate-blueprint' ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Sparkles className="h-3.5 w-3.5 text-blue-400" />
-                  )}
-                  <span>保存并生成蓝图（Skill & 提示词）</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 text-[11px] text-zinc-600">
+                    <Bot className="h-3.5 w-3.5 text-blue-600" />
+                    <Select
+                      size="small"
+                      variant="borderless"
+                      value={ws.selectedAgentId}
+                      onChange={handleSelectAgentEngine}
+                      options={[
+                        { value: 'dsh_agent', label: 'DSH Agent (RPC)' },
+                        { value: 'opencode_agent', label: 'OpenCode (CLI)' },
+                      ]}
+                      className="w-[140px]"
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={!blueprint.topic.trim() || ws.busyAction === 'generate-blueprint'}
+                    onClick={() => void handleSaveAndGenerateBlueprint()}
+                    className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-zinc-800 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    {ws.busyAction === 'generate-blueprint' ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="h-3.5 w-3.5 text-blue-400" />
+                    )}
+                    <span>保存蓝图并准备构建</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
             </div>
           </main>
@@ -553,8 +579,11 @@ export function App() {
         <BlueprintConfirmModal
           open={Boolean(confirmModalResult)}
           result={confirmModalResult}
+          agents={ws.bootstrap?.agents || []}
+          selectedAgentId={ws.selectedAgentId}
+          onSelectAgent={handleSelectAgentEngine}
           onClose={() => setConfirmModalResult(null)}
-          onConfirmIntoStudio={handleConfirmBlueprintIntoStudio}
+          onConfirmAndStartBuild={handleConfirmBlueprintAndBuild}
         />
 
         <PublishDrawer

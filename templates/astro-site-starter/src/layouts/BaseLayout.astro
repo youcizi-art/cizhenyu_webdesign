@@ -144,12 +144,54 @@ const isDev = import.meta.env.DEV;
       </aside>
     ) : null}
 
-    {/* 仅开发预览期注入的 WebDesign Visual Element Picker（点选元素精准修改），生产构建零开销 */}
+    {/* 仅开发预览期注入的 WebDesign 路由同步与 Visual Element Picker（点选元素精准修改），生产构建零开销 */}
     {isDev ? (
       <script is:inline>
         (function () {
+          function buildCleanPath() {
+            try {
+              const u = new URL(window.location.href);
+              u.searchParams.delete('_wd');
+              const qs = u.searchParams.toString();
+              return (u.pathname || '/') + (qs ? '?' + qs : '') + (u.hash || '');
+            } catch {
+              return window.location.pathname || '/';
+            }
+          }
+          function reportLocation() {
+            try {
+              if (window.parent && window.parent !== window) {
+                window.parent.postMessage({
+                  type: 'cizhenyu-preview-location',
+                  payload: {
+                    path: buildCleanPath(),
+                    pathname: window.location.pathname || '/',
+                    hash: window.location.hash || '',
+                  },
+                }, '*');
+              }
+            } catch {}
+          }
+          reportLocation();
           if (window.__wdPickerReady) return;
           window.__wdPickerReady = true;
+
+          window.addEventListener('popstate', reportLocation);
+          window.addEventListener('hashchange', reportLocation);
+          document.addEventListener('astro:page-load', reportLocation);
+          const origPush = history.pushState;
+          const origReplace = history.replaceState;
+          history.pushState = function () {
+            const r = origPush.apply(this, arguments);
+            reportLocation();
+            return r;
+          };
+          history.replaceState = function () {
+            const r = origReplace.apply(this, arguments);
+            reportLocation();
+            return r;
+          };
+
           let active = false;
           let box = null;
           function ensureBox() {
@@ -170,7 +212,12 @@ const isDev = import.meta.env.DEV;
             return { file: '', loc: '' };
           }
           window.addEventListener('message', function (ev) {
-            if (!ev.data || ev.data.type !== 'cizhenyu-picker-toggle') return;
+            if (!ev.data) return;
+            if (ev.data.type === 'cizhenyu-request-location') {
+              reportLocation();
+              return;
+            }
+            if (ev.data.type !== 'cizhenyu-picker-toggle') return;
             active = Boolean(ev.data.enabled);
             document.documentElement.style.cursor = active ? 'crosshair' : '';
             if (!active && box) box.style.display = 'none';

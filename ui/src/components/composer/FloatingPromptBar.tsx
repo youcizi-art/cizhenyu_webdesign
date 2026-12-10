@@ -134,12 +134,16 @@ export function FloatingPromptBar({
           value={value}
           onChange={onChange}
           loading={isBuilding}
+          readOnly={isBuilding}
           disabled={disabled}
-          placeholder={placeholder}
+          placeholder={isBuilding ? '无头 Agent 正在构建站点中，可点击右侧按钮停止…' : placeholder}
           autoSize={{ minRows: mode === 'floating' ? 2 : 1, maxRows: 6 }}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          onSubmit={(msg) => onSubmit(msg)}
+          onSubmit={(msg) => {
+            if (isBuilding || disabled) return;
+            onSubmit(msg);
+          }}
           onCancel={onCancel}
           prefix={
             <button

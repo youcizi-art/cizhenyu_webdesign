@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Crosshair,
   ExternalLink,
+  Home,
   Loader2,
   Monitor,
   Play,
@@ -29,9 +30,30 @@ export interface LivePreviewPaneProps {
   onElementPicked?: (info: PickedElementInfo) => void;
 }
 
+function normalizePath(raw: string): string {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) return '/';
+  return trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+}
+
+/** 正确拼接防缓存 _wd 参数，保留原路径上的 query 与 hash */
+function buildPreviewIframeSrc(baseUrl: string, path: string, nonce: number): string {
+  if (!baseUrl) return '';
+  const cleanPath = normalizePath(path);
+  try {
+    const u = new URL(cleanPath, `${baseUrl}/`);
+    u.searchParams.set('_wd', String(nonce));
+    return u.toString();
+  } catch {
+    const sep = cleanPath.includes('?') ? '&' : '?';
+    return `${baseUrl}${cleanPath}${sep}_wd=${nonce}`;
+  }
+}
+
 /**
  * 右侧可开关实时预览分栏窗：
- * 支持桌面/平板/手机切换、Visual Element Picker 十字准星点选元素精准修改、以及关闭/重开。
+ * - 分离「地址栏实时路径 routePath」与「iframe 导航路径 committedPath」，实现内部点击链接实时同步地址栏且刷新保持在当前页；
+ * - 支持桌面/平板/手机切换、Visual Element Picker 十字准星点选元素精准修改、以及关闭/重开。
  */
 export function LivePreviewPane({
   site,
@@ -46,37 +68,72 @@ export function LivePreviewPane({
   onActivePathChange,
   onElementPicked,
 }: LivePreviewPaneProps) {
+  const defaultHomePath = `/${site.defaultLocale || 'en-US'}/`;
   const [viewport, setViewport] = useState<ViewportSize>('desktop');
-  const [routePath, setRoutePath] = useState<string>(`/${site.defaultLocale || 'en-US'}/`);
+  const [routePath, setRoutePath] = useState<string>(defaultHomePath);
+  const [committedPath, setCommittedPath] = useState<string>(defaultHomePath);
   const [reloadNonce, setReloadNonce] = useState<number>(0);
   const [pickerActive, setPickerActive] = useState<boolean>(false);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const routePathRef = useRef<string>(defaultHomePath);
+  routePathRef.current = routePath;
+
+  const navigateToPath = useCallback(
+    (targetPath: string) => {
+      const next = normalizePath(targetPath);
+      setRoutePath(next);
+      setCommittedPath(next);
+      setReloadNonce((n) => n + 1);
+      onActivePathChange?.(next);
+    },
+    [onActivePathChange],
+  );
 
   useEffect(() => {
     const def = `/${site.defaultLocale || 'en-US'}/`;
     setRoutePath(def);
+    setCommittedPath(def);
     setPickerActive(false);
     onActivePathChange?.(def);
   }, [site.siteKey, site.defaultLocale, onActivePathChange]);
 
+  // 文件变更热刷新时，始终刷新当前所在页面而非退回首页
   useEffect(() => {
     if (fileChangeTick > 0 && site.preview?.running) {
+      setCommittedPath(normalizePath(routePathRef.current));
       setReloadNonce((n) => n + 1);
     }
   }, [fileChangeTick, site.preview?.running]);
 
-  // 监听来自 Astro 开发态 iframe 的点选元素消息
+  // 监听来自 Astro 开发态 iframe 的路由同步与点选元素消息
   useEffect(() => {
     const onMessage = (ev: MessageEvent) => {
-      if (!ev.data || ev.data.type !== 'cizhenyu-element-picked') return;
-      setPickerActive(false);
-      if (ev.data.payload) {
-        onElementPicked?.(ev.data.payload as PickedElementInfo);
+      if (!ev.data || typeof ev.data !== 'object') return;
+      if (ev.data.type === 'cizhenyu-preview-location') {
+        const nextPath = normalizePath(String(ev.data.payload?.path || ev.data.payload?.pathname || '/'));
+        // 仅同步展示地址与当前上下文，不改 committedPath 以避免触发 iframe 二次重载
+        setRoutePath(nextPath);
+        onActivePathChange?.(nextPath);
+        return;
+      }
+      if (ev.data.type === 'cizhenyu-element-picked') {
+        setPickerActive(false);
+        if (ev.data.payload) {
+          onElementPicked?.(ev.data.payload as PickedElementInfo);
+        }
       }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [onElementPicked]);
+  }, [onActivePathChange, onElementPicked]);
+
+  const handleIframeLoad = () => {
+    try {
+      iframeRef.current?.contentWindow?.postMessage({ type: 'cizhenyu-request-location' }, '*');
+    } catch {
+      // ignore
+    }
+  };
 
   const togglePicker = () => {
     const next = !pickerActive;
@@ -92,8 +149,8 @@ export function LivePreviewPane({
   };
 
   const baseUrl = site.preview?.url ? site.preview.url.replace(/\/$/, '') : '';
-  const normalizedPath = routePath.startsWith('/') ? routePath : `/${routePath}`;
-  const iframeSrc = baseUrl ? `${baseUrl}${normalizedPath}?_wd=${reloadNonce}` : '';
+  const currentNormalizedPath = normalizePath(routePath);
+  const iframeSrc = buildPreviewIframeSrc(baseUrl, committedPath, reloadNonce);
 
   const widthClass =
     viewport === 'mobile'
@@ -139,6 +196,15 @@ export function LivePreviewPane({
             </button>
           </div>
 
+          <button
+            type="button"
+            title="回到站点首页"
+            onClick={() => navigateToPath(defaultHomePath)}
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900"
+          >
+            <Home className="h-3.5 w-3.5" />
+          </button>
+
           <div className="flex min-w-0 flex-1 items-center rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs">
             <span className="shrink-0 text-zinc-400">{baseUrl || 'http://127.0.0.1:4321'}</span>
             <input
@@ -148,7 +214,9 @@ export function LivePreviewPane({
                 onActivePathChange?.(e.target.value);
               }}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') setReloadNonce((n) => n + 1);
+                if (e.key === 'Enter') {
+                  navigateToPath(routePath);
+                }
               }}
               className="min-w-0 flex-1 bg-transparent text-zinc-800 outline-none"
             />
@@ -174,16 +242,16 @@ export function LivePreviewPane({
 
               <button
                 type="button"
-                title="刷新预览"
-                onClick={() => setReloadNonce((n) => n + 1)}
+                title="刷新当前页面"
+                onClick={() => navigateToPath(routePathRef.current)}
                 className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
               </button>
               <button
                 type="button"
-                title="在系统浏览器中打开"
-                onClick={() => onOpenExternal(`${baseUrl}${normalizedPath}`)}
+                title="在系统浏览器中打开当前页面"
+                onClick={() => onOpenExternal(`${baseUrl}${currentNormalizedPath}`)}
                 className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
@@ -206,7 +274,7 @@ export function LivePreviewPane({
               className="inline-flex h-7 items-center gap-1 rounded-md bg-zinc-900 px-2.5 text-xs font-medium text-white transition hover:bg-zinc-800 disabled:opacity-45"
             >
               {previewBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3 w-3" />}
-              <span>{previewBusy ? '启动中…' : '启动预览'}</span>
+              <span>{previewBusy ? '启动中…' : '启动实时预览'}</span>
             </button>
           )}
 
@@ -243,6 +311,7 @@ export function LivePreviewPane({
               key={`${site.siteKey}-${baseUrl}`}
               title={`Preview ${site.siteKey}`}
               src={iframeSrc}
+              onLoad={handleIframeLoad}
               className="h-full w-full border-0 bg-white"
             />
           </div>
@@ -281,7 +350,7 @@ export function LivePreviewPane({
                   onClick={onStartPreview}
                   className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-zinc-800 disabled:opacity-50"
                 >
-                  {previewBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
+                  {previewBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3 w-3" />}
                   <span>{previewBusy ? '正在启动预览服务…' : '启动实时预览'}</span>
                 </button>
               </>
