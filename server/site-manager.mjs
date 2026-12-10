@@ -15,6 +15,7 @@ import {
 import { join, resolve } from 'node:path';
 import { generateSiteAgentsMd, validateCmsContract } from './platform-spec.mjs';
 import { readSiteBlueprint } from './blueprint-compiler.mjs';
+import { ensureSiteGitRepo } from './checkpoint-manager.mjs';
 import { ROOT, resolveSitesRoot, sanitizeSiteKey } from './paths.mjs';
 import {
   ensurePersistStateDisabled,
@@ -190,7 +191,9 @@ export function getSiteDetail(siteKeyRaw, sitesDirOverride = '') {
   const bpFile = join(siteDir, 'src', 'data', 'site.blueprint.json');
   const hasBlueprintFile = existsSync(bpFile);
   const blueprint = readSiteBlueprint(siteDir, siteKey);
-  const chatHistoryExists = existsSync(join(siteDir, '.webdesign', 'chat-history.json'));
+  const chatHistoryExists =
+    existsSync(join(siteDir, '.webdesign', 'sessions.json')) ||
+    existsSync(join(siteDir, '.webdesign', 'chat-history.json'));
   const install = getInstallStatus(siteKey, siteDir);
   const preview = getPreviewStatus(siteKey);
   const hasDist =
@@ -213,6 +216,7 @@ export function getSiteDetail(siteKeyRaw, sitesDirOverride = '') {
     hasDist,
     hasBlueprint: hasBlueprintFile,
     hasBuiltOnce: Boolean(blueprint.hasBuiltOnce || chatHistoryExists || hasDist),
+    siteType: blueprint.siteType || 'b2b',
     topic: blueprint.topic || '',
     updatedAt: stat.mtime.toISOString(),
   };
@@ -275,6 +279,7 @@ export function createSiteProject(input, sitesDirOverride = '') {
   syncSkillsIntoSite(siteDir);
   ensurePersistStateDisabled(siteDir);
   normalizeSiteFilesystemAccess(siteDir, { deep: false });
+  ensureSiteGitRepo(siteDir);
   triggerSiteNpmInstall(siteKey, sitesRoot);
 
   return getSiteDetail(siteKey, sitesRoot);

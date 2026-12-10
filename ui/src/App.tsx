@@ -1,37 +1,47 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
-import { FolderPlus, Layers, X } from 'lucide-react';
-import { B2bModuleSelectorCard } from './components/blueprint/B2bModuleSelectorCard';
+import { ArrowRight, FolderPlus, Layers, Loader2, Sparkles, X } from 'lucide-react';
+import { BlueprintConfirmModal } from './components/blueprint/BlueprintConfirmModal';
+import { ModuleSelectorCard } from './components/blueprint/ModuleSelectorCard';
 import { SiteBasicSettingsCard } from './components/blueprint/SiteBasicSettingsCard';
+import { SiteTypeSelectorCard } from './components/blueprint/SiteTypeSelectorCard';
 import { TemplateGalleryCard } from './components/blueprint/TemplateGalleryCard';
-import { FloatingPromptBar } from './components/composer/FloatingPromptBar';
 import { PublishDrawer } from './components/studio/PublishDrawer';
 import { StudioSplitWorkspace } from './components/studio/StudioSplitWorkspace';
 import { CreateSiteModal } from './components/topbar/CreateSiteModal';
 import { SitesTopBar, type WorkspaceViewMode } from './components/topbar/SitesTopBar';
 import { useSiteAgentStream } from './hooks/useSiteAgentStream';
 import { useSitesWorkspace } from './hooks/useSitesWorkspace';
-import type { B2bIndustryPreset, SiteBlueprint, UploadedAttachment } from './types/studio';
+import type {
+  B2bIndustryPreset,
+  BlueprintGenerateResponse,
+  PickedElementInfo,
+  SiteBlueprint,
+  SiteTypeSpec,
+  UploadedAttachment,
+} from './types/studio';
 import './styles/globals.css';
 
 /**
- * WebDesign Studio 主应用：
- * - 顶部：sites/ 站点项目切换、新建站点弹窗、视图模式（建站蓝图 / 构建与预览）、无头 Agent 选择与交付上线；
- * - 蓝图态：站点基本信息（仅主题必填）+ B2B 全量 19 集合行业预设勾选 + 视觉参考模板卡片 + 底部悬浮输入舱；
- * - 构建态：Manus.im 风格左栏实时思维链与工具调用流 + 右栏 Astro 实时预览画布。
+ * WebDesign Studio v2 主应用：
+ * - 单向初始化流转：新站点默认进入建站蓝图（8 大站点类型 + 12+1 B2B 行业 + 多参考站）→ 保存同步生成 Skill & 提示词 → 弹窗确认自动填入对话框；
+ * - 首次构建后永久以「三栏式构建与预览工作台」为首页（左：多会话记录新建/切换/删除；中：对话思维链 + Checkpoint 回退；右：可开关且支持点选元素的实时预览窗）。
  */
 export function App() {
   const ws = useSitesWorkspace();
   const [createOpen, setCreateOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [viewMode, setViewMode] = useState<WorkspaceViewMode>('blueprint');
+  const [previewOpen, setPreviewOpen] = useState(true);
   const [promptValue, setPromptValue] = useState('');
+  const [pickedElement, setPickedElement] = useState<PickedElementInfo | null>(null);
   const [attachments, setAttachments] = useState<UploadedAttachment[]>([]);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [fileChangeTick, setFileChangeTick] = useState(0);
   const [activePreviewPath, setActivePreviewPath] = useState('');
+  const [confirmModalResult, setConfirmModalResult] = useState<BlueprintGenerateResponse | null>(null);
 
   const handleFileChanged = useCallback(() => {
     setFileChangeTick((t) => t + 1);
@@ -44,11 +54,13 @@ export function App() {
 
   const stream = useSiteAgentStream(ws.selectedSiteKey, handleFileChanged, handleTurnSettled);
 
-  // 切换站点时智能决定默认视图：已构建/存量带历史站点直接进双栏预览态，新建站点进蓝图配置态
+  // 切换站点时的单向首页路由：已执行过首次构建的站点永久直达三栏工作台；新站点进蓝图初始化
   useEffect(() => {
     if (!ws.currentSite) return;
     setAttachments([]);
+    setPickedElement(null);
     setPromptValue('');
+    setConfirmModalResult(null);
     if (ws.currentSite.hasBuiltOnce || stream.live.running) {
       setViewMode('studio');
     } else {
@@ -64,6 +76,39 @@ export function App() {
       stream.setBlueprint((prev) => (prev ? { ...prev, ...patch } : prev));
     },
     [stream.setBlueprint],
+  );
+
+  const currentSiteType = useMemo(
+    () => catalog?.siteTypes.find((t) => t.id === blueprint?.siteType) || catalog?.siteTypes[0],
+    [catalog, blueprint?.siteType],
+  );
+
+  const currentIndustry = useMemo(
+    () => catalog?.industries.find((i) => i.id === blueprint?.industryId) || catalog?.industries[0],
+    [catalog, blueprint?.industryId],
+  );
+
+  const availableModules = useMemo(() => {
+    if (!catalog || !blueprint) return [];
+    return catalog.modules.filter(
+      (m) =>
+        m.siteTypes.includes('all') ||
+        m.siteTypes.includes(blueprint.siteType) ||
+        blueprint.siteType === 'custom',
+    );
+  }, [catalog, blueprint]);
+
+  const handleSelectSiteType = useCallback(
+    (spec: SiteTypeSpec) => {
+      const nextModules =
+        spec.id === 'b2b' && currentIndustry ? currentIndustry.defaultModules : spec.defaultModules;
+      updateBlueprintLocal({
+        siteType: spec.id,
+        selectedModules: nextModules,
+        templateId: spec.recommendedTemplate,
+      });
+    },
+    [currentIndustry, updateBlueprintLocal],
   );
 
   const handleSelectIndustry = useCallback(
@@ -83,14 +128,13 @@ export function App() {
 
   const handleToggleModule = useCallback(
     (moduleId: string) => {
-      if (!blueprint || !catalog) return;
-      const target = catalog.modules.find((m) => m.id === moduleId);
+      if (!blueprint) return;
+      const target = availableModules.find((m) => m.id === moduleId);
       if (!target || target.locked) return;
       const cur = new Set(blueprint.selectedModules);
       if (cur.has(moduleId)) {
         cur.delete(moduleId);
-        // 同步取消依赖它的模块
-        for (const m of catalog.modules) {
+        for (const m of availableModules) {
           if (m.requires?.includes(moduleId)) cur.delete(m.id);
         }
       } else {
@@ -100,15 +144,8 @@ export function App() {
       }
       updateBlueprintLocal({ selectedModules: [...cur] });
     },
-    [blueprint, catalog, updateBlueprintLocal],
+    [blueprint, availableModules, updateBlueprintLocal],
   );
-
-  const handleResetIndustryModules = useCallback(() => {
-    if (!blueprint || !catalog) return;
-    const ind = catalog.industries.find((i) => i.id === blueprint.industryId);
-    if (!ind) return;
-    updateBlueprintLocal({ selectedModules: ind.defaultModules });
-  }, [blueprint, catalog, updateBlueprintLocal]);
 
   const handleUploadLogo = useCallback(
     async (file: File) => {
@@ -143,83 +180,79 @@ export function App() {
     [ws],
   );
 
-  const handleStartBuildOrIterate = useCallback(
+  /** 保存蓝图并同步生成 SKILL.md + 首轮提示词，弹出确认弹窗 */
+  const handleSaveAndGenerateBlueprint = useCallback(async () => {
+    if (!ws.currentSite || !blueprint) return;
+    if (!blueprint.topic.trim()) {
+      ws.setNotice({ kind: 'error', text: '请先填写「站点主题 / 核心业务描述」（唯一必填项）。' });
+      return;
+    }
+    try {
+      const res = await ws.generateBlueprint(ws.currentSite.siteKey, blueprint);
+      stream.setBlueprint(res.blueprint);
+      setConfirmModalResult(res);
+    } catch (err) {
+      ws.setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
+    }
+  }, [ws, blueprint, stream]);
+
+  /** 弹窗确认后：进入三栏构建与预览工作台，自动将生成的提示词预填到对话框 */
+  const handleConfirmBlueprintIntoStudio = useCallback((finalPrompt: string) => {
+    setConfirmModalResult(null);
+    setPromptValue(finalPrompt);
+    setViewMode('studio');
+    setPreviewOpen(true);
+    ws.setNotice({
+      kind: 'info',
+      text: '专属 Skill 已写入工程，首轮建站提示词已自动填入下方输入框，点击发送即可开始构建。',
+    });
+  }, [ws]);
+
+  const handleSendChatPrompt = useCallback(
     async (rawInput: string) => {
-      if (!ws.currentSite || !blueprint) return;
+      if (!ws.currentSite) return;
       const trimmed = rawInput.trim();
-      const isInitial = viewMode === 'blueprint' || !blueprint.hasBuiltOnce;
-      const effectiveTopic = blueprint.topic.trim() || trimmed;
-
-      if (isInitial && !effectiveTopic) {
-        ws.setNotice({
-          kind: 'error',
-          text: '请先填写「站点主题」或在底部输入框描述你要构建的 B2B 网站主题。',
-        });
-        return;
-      }
-
-      const nextBlueprint: SiteBlueprint = {
-        ...blueprint,
-        topic: effectiveTopic,
-      };
-      stream.setBlueprint(nextBlueprint);
-
+      if (!trimmed) return;
       try {
         await stream.startBuild({
-          prompt: trimmed || effectiveTopic,
+          prompt: trimmed,
           agentId: ws.selectedAgentId,
-          blueprint: isInitial ? nextBlueprint : undefined,
-          isInitialBuild: isInitial,
+          sessionId: stream.activeSessionId,
           activePreviewPath,
+          pickedElement,
           attachments,
         });
         setPromptValue('');
+        setPickedElement(null);
         setAttachments([]);
-        setViewMode('studio');
       } catch (err) {
         ws.setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
       }
     },
-    [ws, blueprint, viewMode, stream, activePreviewPath, attachments],
+    [ws, stream, activePreviewPath, pickedElement, attachments],
+  );
+
+  const handleRestoreCheckpoint = useCallback(
+    async (hash: string) => {
+      if (!ws.currentSite) return;
+      const res = await ws.restoreCheckpoint(ws.currentSite.siteKey, hash);
+      if (res) {
+        setFileChangeTick((t) => t + 1);
+      }
+    },
+    [ws],
   );
 
   const handleTriggerCmsSetupByAgent = useCallback(() => {
     if (!ws.currentSite) return;
     setViewMode('studio');
-    void handleStartBuildOrIterate(
-      `请严格按照 cms-crm-deploy-workflow 规范：先校验 collections.contract.ts，调用 cmsmcp 为站点 ${ws.currentSite.siteKey} 幂等创建导航分组与全部集合，然后调用 deploy_inject_seed（confirm: true）将 seed/ 多语种数据与媒体灌入 CMS，并将 dataSource 切换为 "cms"。`,
+    void handleSendChatPrompt(
+      `请严格按照 cms-crm-deploy-workflow 规范：先校验 collections.contract.ts，调用 cmsmcp 为站点 ${ws.currentSite.siteKey} 幂等创建导航分组、所需模型与全部集合（按站点类型配置公开/提交/会员策略），然后调用 deploy_inject_seed（confirm: true）将 seed/ 多语种数据与媒体灌入 CMS，并将 dataSource 切换为 "cms"。`,
     );
-  }, [ws.currentSite, handleStartBuildOrIterate]);
-
-  const currentIndustry = useMemo(
-    () => catalog?.industries.find((i) => i.id === blueprint?.industryId) || catalog?.industries[0],
-    [catalog, blueprint?.industryId],
-  );
-
-  const currentTemplate = useMemo(
-    () => catalog?.templates.find((t) => t.id === blueprint?.templateId) || null,
-    [catalog, blueprint?.templateId],
-  );
-
-  const floatingSummaryBadges = useMemo(() => {
-    if (!blueprint) return [];
-    const list: Array<{ label: string; highlight?: boolean }> = [];
-    if (currentIndustry) list.push({ label: currentIndustry.name });
-    list.push({ label: `已选 ${blueprint.selectedModules.length} 个模块`, highlight: true });
-    if (currentTemplate) list.push({ label: `参考：${currentTemplate.name}` });
-    return list;
-  }, [blueprint, currentIndustry, currentTemplate]);
+  }, [ws.currentSite, handleSendChatPrompt]);
 
   return (
-    <ConfigProvider
-      locale={zhCN}
-      theme={{
-        token: {
-          colorPrimary: '#2563eb',
-          borderRadius: 10,
-        },
-      }}
-    >
+    <ConfigProvider locale={zhCN} theme={{ token: { colorPrimary: '#2563eb', borderRadius: 10 } }}>
       <div className="flex h-screen flex-col overflow-hidden bg-[#fafafa] text-zinc-900">
         <SitesTopBar
           sites={ws.bootstrap?.sites || []}
@@ -227,11 +260,12 @@ export function App() {
           agents={ws.bootstrap?.agents || []}
           selectedAgentId={ws.selectedAgentId}
           viewMode={viewMode}
+          previewOpen={previewOpen}
           busyAction={ws.busyAction}
-          isBuilding={stream.live.running}
           onSelectSite={(k) => ws.setSelectedSiteKey(k)}
           onOpenCreateModal={() => setCreateOpen(true)}
-          onChangeViewMode={setViewMode}
+          onTogglePreviewPane={() => setPreviewOpen((v) => !v)}
+          onReopenBlueprint={() => setViewMode('blueprint')}
           onSelectAgent={ws.setSelectedAgentId}
           onOpenPublishDrawer={() => setPublishOpen(true)}
           onOpenFolder={(k) => void ws.openFolder(k)}
@@ -252,28 +286,25 @@ export function App() {
             }`}
           >
             <span>{ws.notice.text}</span>
-            <button
-              type="button"
-              onClick={() => ws.setNotice(null)}
-              className="rounded p-0.5 hover:bg-black/5"
-            >
+            <button type="button" onClick={() => ws.setNotice(null)} className="rounded p-0.5 hover:bg-black/5">
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
         )}
 
-        {/* 主工作区 */}
         {!ws.currentSite ? (
           <main className="flex flex-1 flex-col items-center justify-center p-6 text-center">
             <div className="max-w-md rounded-3xl border border-zinc-200/80 bg-white p-10 shadow-sm">
               <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-zinc-900 text-white shadow-sm">
                 <Layers className="h-6 w-6" />
               </div>
-              <h1 className="text-xl font-bold tracking-tight text-zinc-900">
-                开始构建你的 B2B 独立站
-              </h1>
+              <h1 className="text-xl font-bold tracking-tight text-zinc-900">开始构建你的下一代站点</h1>
               <p className="mt-2 text-xs leading-relaxed text-zinc-500">
-                在 <code className="rounded bg-zinc-100 px-1 py-0.5 text-zinc-700">{ws.bootstrap?.sitesRoot || '{workRoot}/sites'}</code> 中创建一个站点项目，选择行业模块与视觉模板，即可由内置无头 Agent 实时为你完成构建与预览。
+                支持 B2B 官网、资讯媒体、独立博客、轻论坛社区、问答知识库、联盟导购与单页落地页。先在{' '}
+                <code className="rounded bg-zinc-100 px-1 py-0.5 text-zinc-700">
+                  {ws.bootstrap?.sitesRoot || '{workRoot}/sites'}
+                </code>{' '}
+                中创建一个站点项目即可开始。
               </p>
               <button
                 type="button"
@@ -287,37 +318,40 @@ export function App() {
           </main>
         ) : viewMode === 'blueprint' && blueprint && catalog ? (
           <main className="relative flex-1 overflow-y-auto">
-            <div className="mx-auto max-w-5xl space-y-6 px-4 pb-44 pt-7 sm:px-6">
+            <div className="mx-auto max-w-5xl space-y-6 px-4 pb-36 pt-7 sm:px-6">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <h1 className="text-2xl font-bold tracking-tight text-zinc-900">
-                    配置「{ws.currentSite.displayName}」建站蓝图
+                    初始化「{ws.currentSite.displayName}」建站蓝图
                   </h1>
                   <p className="mt-1 text-xs text-zinc-500">
-                    内核已预置 Astro v7 + SEO/GEO + 48h 边缘缓存。选好行业栏目与参考模板后，在底部输入需求即可一键启动无头 Agent 构建。
+                    只需填写【站点主题】即可点击底部按钮生成专属 Skill 与首轮提示词并进入构建工作台；首次构建后将直接以此工作台为首页。
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    void ws
-                      .saveBlueprint(ws.currentSite!.siteKey, blueprint)
-                      .then(() => ws.setNotice({ kind: 'success', text: '站点蓝图与 CMS 集合契约已保存生效' }))
-                      .catch((e) =>
-                        ws.setNotice({ kind: 'error', text: e instanceof Error ? e.message : String(e) }),
-                      );
-                  }}
-                  className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 shadow-2xs transition hover:bg-zinc-50"
-                >
-                  仅保存配置与契约
-                </button>
+                {ws.currentSite.hasBuiltOnce && (
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('studio')}
+                    className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+                  >
+                    返回构建与预览工作台
+                  </button>
+                )}
               </div>
+
+              <SiteTypeSelectorCard
+                siteTypes={catalog.siteTypes}
+                selectedTypeId={blueprint.siteType}
+                onSelectSiteType={handleSelectSiteType}
+              />
 
               <SiteBasicSettingsCard
                 blueprint={blueprint}
+                showIndustrySelector={Boolean(currentSiteType?.supportsIndustryPresets)}
                 industries={catalog.industries}
                 palettes={catalog.palettes}
                 localeOptions={catalog.locales}
+                objectProjects={ws.bootstrap?.objectProjects || []}
                 crmLoggedIn={Boolean(ws.bootstrap?.context?.crm?.loggedIn)}
                 uploadingLogo={uploadingLogo}
                 onChangeBlueprint={updateBlueprintLocal}
@@ -325,13 +359,27 @@ export function App() {
                 onUploadLogo={handleUploadLogo}
               />
 
-              <B2bModuleSelectorCard
+              <ModuleSelectorCard
+                siteTypeName={currentSiteType?.name || 'B2B 官网'}
                 groups={catalog.moduleGroups}
-                modules={catalog.modules}
+                modules={availableModules}
                 selectedModules={blueprint.selectedModules}
-                industryName={currentIndustry?.name || 'B2B 行业'}
+                presetLabel={
+                  blueprint.siteType === 'b2b'
+                    ? currentIndustry?.name || 'B2B 行业默认'
+                    : currentSiteType?.name || '默认推荐'
+                }
                 onToggleModule={handleToggleModule}
-                onResetToIndustry={handleResetIndustryModules}
+                onSelectAll={() =>
+                  updateBlueprintLocal({ selectedModules: availableModules.map((m) => m.id) })
+                }
+                onResetPreset={() => {
+                  const def =
+                    blueprint.siteType === 'b2b' && currentIndustry
+                      ? currentIndustry.defaultModules
+                      : currentSiteType?.defaultModules || [];
+                  updateBlueprintLocal({ selectedModules: def });
+                }}
               />
 
               <TemplateGalleryCard
@@ -342,42 +390,85 @@ export function App() {
               />
             </div>
 
-            <FloatingPromptBar
-              mode="floating"
-              value={promptValue}
-              placeholder="补充你的建站想法（例如：首屏展示核心产能指标，产品详情页突出规格对比表），按 Enter 立即开始构建…"
-              isBuilding={stream.live.running}
-              summaryBadges={floatingSummaryBadges}
-              attachments={attachments}
-              uploadingAttachment={uploadingAttachment}
-              onChange={setPromptValue}
-              onSubmit={(val) => void handleStartBuildOrIterate(val)}
-              onCancel={() => void stream.stopBuild()}
-              onUploadAttachment={handleUploadAttachment}
-              onRemoveAttachment={(rel) =>
-                setAttachments((prev) => prev.filter((a) => a.relPath !== rel))
-              }
-            />
+            {/* 蓝图底部悬浮保存与确认栏 */}
+            <div className="fixed inset-x-0 bottom-5 z-40 mx-auto w-[calc(100%-2rem)] max-w-4xl">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200/90 bg-white/92 px-4 py-3 shadow-xl shadow-zinc-900/10 ring-1 ring-black/5 backdrop-blur-xl">
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-1 font-semibold text-blue-700 ring-1 ring-blue-200/80">
+                    <Sparkles className="h-3 w-3" />
+                    {currentSiteType?.name || 'B2B 官网'}
+                  </span>
+                  {blueprint.siteType === 'b2b' && currentIndustry && (
+                    <span className="rounded-full bg-zinc-100 px-2.5 py-1 font-medium text-zinc-700">
+                      {blueprint.industryId === 'custom' && blueprint.customIndustryName
+                        ? blueprint.customIndustryName
+                        : currentIndustry.name}
+                    </span>
+                  )}
+                  <span className="rounded-full bg-zinc-100 px-2.5 py-1 font-medium text-zinc-700">
+                    已选 {blueprint.selectedModules.length} 个模块
+                  </span>
+                  {blueprint.referenceSites.length > 0 && (
+                    <span className="rounded-full bg-indigo-50 px-2.5 py-1 font-medium text-indigo-700">
+                      {blueprint.referenceSites.length} 个参考站
+                    </span>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  disabled={!blueprint.topic.trim() || ws.busyAction === 'generate-blueprint'}
+                  onClick={() => void handleSaveAndGenerateBlueprint()}
+                  className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-zinc-800 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  {ws.busyAction === 'generate-blueprint' ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-3.5 w-3.5 text-blue-400" />
+                  )}
+                  <span>保存并生成蓝图（Skill & 提示词）</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
           </main>
         ) : (
           <StudioSplitWorkspace
             site={ws.currentSite}
+            sessions={stream.sessions}
+            activeSessionId={stream.activeSessionId}
             messages={stream.messages}
             live={stream.live}
+            previewOpen={previewOpen}
             promptValue={promptValue}
+            pickedElement={pickedElement}
             attachments={attachments}
             uploadingAttachment={uploadingAttachment}
             previewBusy={ws.busyAction === 'preview'}
+            restoringCheckpoint={ws.busyAction === 'restore'}
             fileChangeTick={fileChangeTick}
+            onSelectSession={(id) => void stream.selectSession(id)}
+            onCreateSession={() => void stream.createSession('新对话')}
+            onDeleteSession={(id) => void stream.deleteSession(id)}
             onPromptChange={setPromptValue}
-            onSubmitPrompt={(val) => void handleStartBuildOrIterate(val)}
+            onSubmitPrompt={(val) => void handleSendChatPrompt(val)}
             onCancelBuild={() => void stream.stopBuild()}
+            onRestoreCheckpoint={(hash) => void handleRestoreCheckpoint(hash)}
+            onClearPickedElement={() => setPickedElement(null)}
+            onElementPicked={(info) => {
+              setPickedElement(info);
+              ws.setNotice({
+                kind: 'info',
+                text: `已定位元素 <${info.tag}>，请输入你想要调整的样式或文案。`,
+              });
+            }}
             onUploadAttachment={handleUploadAttachment}
             onRemoveAttachment={(rel) =>
               setAttachments((prev) => prev.filter((a) => a.relPath !== rel))
             }
             onStartPreview={() => void ws.startPreview(ws.currentSite!.siteKey, false)}
             onStopPreview={() => void ws.stopPreview(ws.currentSite!.siteKey)}
+            onClosePreviewPane={() => setPreviewOpen(false)}
             onOpenExternal={(u) => void ws.openExternalUrl(u)}
             onRetryInstall={() => void ws.retryInstall(ws.currentSite!.siteKey)}
             onActivePathChange={setActivePreviewPath}
@@ -397,6 +488,13 @@ export function App() {
           }}
         />
 
+        <BlueprintConfirmModal
+          open={Boolean(confirmModalResult)}
+          result={confirmModalResult}
+          onClose={() => setConfirmModalResult(null)}
+          onConfirmIntoStudio={handleConfirmBlueprintIntoStudio}
+        />
+
         <PublishDrawer
           open={publishOpen}
           site={ws.currentSite}
@@ -408,8 +506,11 @@ export function App() {
           onInjectSeed={async (k) => {
             await ws.injectSeed(k, false);
           }}
-          onPublishSite={async (k, domain, proj) => {
-            await ws.publishSite(k, domain, proj);
+          onPublishSite={async (k, domain, proj, syncObj) => {
+            await ws.publishSite(k, domain, proj, syncObj);
+          }}
+          onSyncToObject={async (k, origin) => {
+            await ws.syncToObjectProject(k, origin);
           }}
         />
       </div>

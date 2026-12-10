@@ -1,9 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { ThoughtChain } from '@ant-design/x';
+import { Popconfirm } from 'antd';
 import {
   AlertCircle,
   Bot,
   CheckCircle2,
+  History,
   Loader2,
   Sparkles,
   User,
@@ -16,7 +18,9 @@ export interface AgentProcessTimelineProps {
   messages: ChatMessage[];
   live: LiveBuildState;
   quickPrompts: string[];
+  restoringCheckpoint: boolean;
   onPickQuickPrompt: (text: string) => void;
+  onRestoreCheckpoint: (hash: string) => void;
 }
 
 function mapEventStatus(ev: AgentStreamEvent): 'pending' | 'success' | 'error' {
@@ -26,7 +30,6 @@ function mapEventStatus(ev: AgentStreamEvent): 'pending' | 'success' | 'error' {
 }
 
 function renderThoughtItems(events: AgentStreamEvent[]) {
-  // 合并过密的连续细粒度事件，保留清晰可读的 Manus 风格步骤节点
   const recent = events.slice(-28);
   return recent.map((ev) => ({
     key: String(ev.seq),
@@ -47,14 +50,16 @@ function renderThoughtItems(events: AgentStreamEvent[]) {
 }
 
 /**
- * Manus 风格左侧 Agent 构建对话与思维链过程面板：
- * 实时展示 dsh RPC / opencode CLI 的思考、文件读写与 MCP 自检步骤。
+ * 中部 Agent 对话与实时思维链过程流：
+ * 展示思考、文件读写与工具调用，并支持在任意历史轮次一键回退 Git Checkpoint 快照。
  */
 export function AgentProcessTimeline({
   messages,
   live,
   quickPrompts,
+  restoringCheckpoint,
   onPickQuickPrompt,
+  onRestoreCheckpoint,
 }: AgentProcessTimelineProps) {
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
@@ -68,10 +73,10 @@ export function AgentProcessTimeline({
         <div className="rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-5">
           <div className="mb-2 flex items-center gap-2 text-zinc-900">
             <Sparkles className="h-4 w-4 text-blue-600" />
-            <span className="text-sm font-semibold">站点对话改站工作台</span>
+            <span className="text-sm font-semibold">站点 AI 构建与改版对话</span>
           </div>
           <p className="text-xs leading-relaxed text-zinc-500">
-            你可以直接向下方输入框发送指令，后台无头 Agent 将实时修改 Astro 页面、配色、组件与多语种数据，并在右侧画布同步热更新预览。
+            在下方发送构建或修改指令，后台无头 Agent 将按设计系统规范实时改写页面与数据，并在右侧预览画布热更新；你也可以点击右侧「点选元素」直接指向任意区块修改。
           </p>
           <div className="mt-3 flex flex-wrap gap-1.5">
             {quickPrompts.map((p, idx) => (
@@ -98,13 +103,34 @@ export function AgentProcessTimeline({
           </div>
         ) : (
           <div key={msg.id} className="space-y-2">
-            <div className="flex items-center gap-1.5 text-[11px] font-medium text-zinc-500">
-              <Bot className="h-3.5 w-3.5 text-blue-600" />
-              <span>{msg.agentId === 'opencode_agent' ? 'OpenCode Agent' : 'CIZHENYU Agent'}</span>
-              {msg.toolCalls && msg.toolCalls.length > 0 && (
-                <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-500">
-                  调用 {msg.toolCalls.length} 项工具
-                </span>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium text-zinc-500">
+              <div className="flex items-center gap-1.5">
+                <Bot className="h-3.5 w-3.5 text-blue-600" />
+                <span>{msg.agentId === 'opencode_agent' ? 'OpenCode Agent' : 'CIZHENYU Agent'}</span>
+                {msg.toolCalls && msg.toolCalls.length > 0 && (
+                  <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-500">
+                    调用 {msg.toolCalls.length} 项工具
+                  </span>
+                )}
+              </div>
+
+              {msg.checkpointHash && (
+                <Popconfirm
+                  title="回退到此版本快照？"
+                  description={`将站点源码与 seed/ 恢复至 #${msg.checkpointHash}（回退前会自动备份当前改动）。`}
+                  okText="确认回退"
+                  cancelText="取消"
+                  onConfirm={() => onRestoreCheckpoint(msg.checkpointHash!)}
+                >
+                  <button
+                    type="button"
+                    disabled={restoringCheckpoint || live.running}
+                    className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2 py-0.5 text-[10px] font-medium text-zinc-600 transition hover:border-blue-300 hover:text-blue-700 disabled:opacity-40"
+                  >
+                    <History className="h-3 w-3" />
+                    <span>回退版本 #{msg.checkpointHash}</span>
+                  </button>
+                </Popconfirm>
               )}
             </div>
 
@@ -132,7 +158,6 @@ export function AgentProcessTimeline({
         ),
       )}
 
-      {/* 正在运行的实时过程流 */}
       {live.running && (
         <div className="rounded-2xl border border-blue-200/80 bg-blue-50/35 p-3.5 shadow-xs">
           <div className="mb-2.5 flex items-center justify-between gap-2">

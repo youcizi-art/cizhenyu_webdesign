@@ -4,8 +4,9 @@ import {
   ExternalLink,
   FolderOpen,
   Layers,
-  LayoutTemplate,
   MoreHorizontal,
+  PanelRightClose,
+  PanelRightOpen,
   Plus,
   RefreshCw,
   Rocket,
@@ -22,11 +23,12 @@ export interface SitesTopBarProps {
   agents: DeployAgentInfo[];
   selectedAgentId: string;
   viewMode: WorkspaceViewMode;
+  previewOpen: boolean;
   busyAction: string | null;
-  isBuilding: boolean;
   onSelectSite: (siteKey: string) => void;
   onOpenCreateModal: () => void;
-  onChangeViewMode: (mode: WorkspaceViewMode) => void;
+  onTogglePreviewPane: () => void;
+  onReopenBlueprint: () => void;
   onSelectAgent: (agentId: string) => void;
   onOpenPublishDrawer: () => void;
   onOpenFolder: (siteKey: string) => void;
@@ -37,7 +39,10 @@ export interface SitesTopBarProps {
 }
 
 /**
- * WebDesign 内部顶部工作条：负责 sites/ 项目切换与新建、蓝图/构建双视图切换、无头引擎选择与交付入口。
+ * WebDesign 子顶栏：
+ * - 专注 sites/ 项目切换与弹窗新建；
+ * - 取消平级蓝图/预览 Tab，工作台模式下提供「开关右侧预览窗」按钮；
+ * - 「重新配置建站蓝图」收纳进右侧更多菜单。
  */
 export function SitesTopBar({
   sites,
@@ -45,11 +50,12 @@ export function SitesTopBar({
   agents,
   selectedAgentId,
   viewMode,
+  previewOpen,
   busyAction,
-  isBuilding,
   onSelectSite,
   onOpenCreateModal,
-  onChangeViewMode,
+  onTogglePreviewPane,
+  onReopenBlueprint,
   onSelectAgent,
   onOpenPublishDrawer,
   onOpenFolder,
@@ -72,6 +78,16 @@ export function SitesTopBar({
 
   const moreMenuItems: MenuProps['items'] = currentSite
     ? [
+        ...(viewMode === 'studio'
+          ? [
+              {
+                key: 'reopen-blueprint',
+                label: '重新配置建站蓝图',
+                icon: <SlidersHorizontal className="h-3.5 w-3.5" />,
+                onClick: onReopenBlueprint,
+              },
+            ]
+          : []),
         {
           key: 'folder',
           label: '打开本地站点目录',
@@ -112,7 +128,7 @@ export function SitesTopBar({
 
   return (
     <header className="sticky top-0 z-30 flex h-13 shrink-0 items-center justify-between gap-3 border-b border-zinc-200/80 bg-white/85 px-4 backdrop-blur-md">
-      {/* 左侧：品牌标识 + Sites 项目切换器 + 添加按钮 */}
+      {/* 左侧：品牌标识 + sites 项目切换器 + 添加按钮 */}
       <div className="flex min-w-0 items-center gap-2.5">
         <div className="flex items-center gap-1.5 pr-1">
           <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900 text-white shadow-xs">
@@ -151,45 +167,12 @@ export function SitesTopBar({
         {currentSite?.installStatus === 'installing' && (
           <span className="hidden items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-amber-200/80 md:inline-flex">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500" />
-            正在后台安装依赖
+            后台安装依赖中
           </span>
         )}
       </div>
 
-      {/* 中部：蓝图配置 vs 构建预览工作台 视图切换 */}
-      {currentSite && (
-        <div className="flex items-center rounded-lg bg-zinc-100/90 p-0.5 ring-1 ring-zinc-200/70">
-          <button
-            type="button"
-            onClick={() => onChangeViewMode('blueprint')}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition ${
-              viewMode === 'blueprint'
-                ? 'bg-white text-zinc-900 shadow-xs'
-                : 'text-zinc-600 hover:text-zinc-900'
-            }`}
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" />
-            <span>建站蓝图</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onChangeViewMode('studio')}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition ${
-              viewMode === 'studio'
-                ? 'bg-white text-zinc-900 shadow-xs'
-                : 'text-zinc-600 hover:text-zinc-900'
-            }`}
-          >
-            <LayoutTemplate className="h-3.5 w-3.5" />
-            <span>构建与预览</span>
-            {isBuilding && (
-              <span className="h-1.5 w-1.5 animate-ping rounded-full bg-blue-500" />
-            )}
-          </button>
-        </div>
-      )}
-
-      {/* 右侧：无头 Agent 选择 + 交付上线 + 更多 */}
+      {/* 右侧：Agent 引擎 + 开关预览窗 + 交付与上线 + 更多 */}
       <div className="flex items-center gap-2">
         <div className="hidden items-center gap-1.5 lg:flex">
           <Bot className="h-3.5 w-3.5 text-zinc-500" />
@@ -201,6 +184,25 @@ export function SitesTopBar({
             className="w-[155px]"
           />
         </div>
+
+        {currentSite && viewMode === 'studio' && (
+          <button
+            type="button"
+            onClick={onTogglePreviewPane}
+            className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition ${
+              previewOpen
+                ? 'border-blue-200 bg-blue-50/70 text-blue-700 hover:bg-blue-50'
+                : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
+            }`}
+          >
+            {previewOpen ? (
+              <PanelRightClose className="h-3.5 w-3.5" />
+            ) : (
+              <PanelRightOpen className="h-3.5 w-3.5" />
+            )}
+            <span className="hidden sm:inline">{previewOpen ? '关闭预览' : '打开预览'}</span>
+          </button>
+        )}
 
         <button
           type="button"

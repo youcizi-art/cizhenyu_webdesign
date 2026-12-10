@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  Crosshair,
   ExternalLink,
   Loader2,
   Monitor,
@@ -8,8 +9,9 @@ import {
   Smartphone,
   Square,
   Tablet,
+  X,
 } from 'lucide-react';
-import type { SiteProject } from '../../types/studio';
+import type { PickedElementInfo, SiteProject } from '../../types/studio';
 
 type ViewportSize = 'desktop' | 'tablet' | 'mobile';
 
@@ -20,13 +22,16 @@ export interface LivePreviewPaneProps {
   fileChangeTick: number;
   onStartPreview: () => void;
   onStopPreview: () => void;
+  onClosePane: () => void;
   onOpenExternal: (url: string) => void;
   onRetryInstall: () => void;
   onActivePathChange?: (path: string) => void;
+  onElementPicked?: (info: PickedElementInfo) => void;
 }
 
 /**
- * 右侧实时预览画布：仿真浏览器地址栏、桌面/平板/手机响应式视口切换与 Astro HMR 热更新联动。
+ * 右侧可开关实时预览分栏窗：
+ * 支持桌面/平板/手机切换、Visual Element Picker 十字准星点选元素精准修改、以及关闭/重开。
  */
 export function LivePreviewPane({
   site,
@@ -35,26 +40,56 @@ export function LivePreviewPane({
   fileChangeTick,
   onStartPreview,
   onStopPreview,
+  onClosePane,
   onOpenExternal,
   onRetryInstall,
   onActivePathChange,
+  onElementPicked,
 }: LivePreviewPaneProps) {
   const [viewport, setViewport] = useState<ViewportSize>('desktop');
   const [routePath, setRoutePath] = useState<string>(`/${site.defaultLocale || 'en-US'}/`);
   const [reloadNonce, setReloadNonce] = useState<number>(0);
+  const [pickerActive, setPickerActive] = useState<boolean>(false);
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
 
   useEffect(() => {
     const def = `/${site.defaultLocale || 'en-US'}/`;
     setRoutePath(def);
+    setPickerActive(false);
     onActivePathChange?.(def);
   }, [site.siteKey, site.defaultLocale, onActivePathChange]);
 
-  // Agent 修改站点文件时自动触发温和刷新（配合 Astro 原生 HMR）
   useEffect(() => {
     if (fileChangeTick > 0 && site.preview?.running) {
       setReloadNonce((n) => n + 1);
     }
   }, [fileChangeTick, site.preview?.running]);
+
+  // 监听来自 Astro 开发态 iframe 的点选元素消息
+  useEffect(() => {
+    const onMessage = (ev: MessageEvent) => {
+      if (!ev.data || ev.data.type !== 'cizhenyu-element-picked') return;
+      setPickerActive(false);
+      if (ev.data.payload) {
+        onElementPicked?.(ev.data.payload as PickedElementInfo);
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [onElementPicked]);
+
+  const togglePicker = () => {
+    const next = !pickerActive;
+    setPickerActive(next);
+    try {
+      iframeRef.current?.contentWindow?.postMessage(
+        { type: 'cizhenyu-picker-toggle', enabled: next },
+        '*',
+      );
+    } catch {
+      // ignore
+    }
+  };
 
   const baseUrl = site.preview?.url ? site.preview.url.replace(/\/$/, '') : '';
   const normalizedPath = routePath.startsWith('/') ? routePath : `/${routePath}`;
@@ -69,7 +104,6 @@ export function LivePreviewPane({
 
   return (
     <div className="flex h-full flex-col bg-zinc-100/70">
-      {/* 仿真浏览器控制栏 */}
       <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-zinc-200/80 bg-white px-3">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <div className="flex items-center gap-1 rounded-md bg-zinc-100 p-0.5">
@@ -106,9 +140,7 @@ export function LivePreviewPane({
           </div>
 
           <div className="flex min-w-0 flex-1 items-center rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs">
-            <span className="shrink-0 text-zinc-400">
-              {baseUrl || 'http://127.0.0.1:4321'}
-            </span>
+            <span className="shrink-0 text-zinc-400">{baseUrl || 'http://127.0.0.1:4321'}</span>
             <input
               value={routePath}
               onChange={(e) => {
@@ -126,6 +158,20 @@ export function LivePreviewPane({
         <div className="flex shrink-0 items-center gap-1.5">
           {site.preview?.running ? (
             <>
+              <button
+                type="button"
+                title="点选页面任意元素，精准定位源码交给 Agent 修改"
+                onClick={togglePicker}
+                className={`inline-flex h-7 items-center gap-1 rounded-md border px-2 text-xs font-medium transition ${
+                  pickerActive
+                    ? 'border-blue-600 bg-blue-600 text-white shadow-xs'
+                    : 'border-zinc-200 bg-white text-zinc-700 hover:border-blue-300 hover:text-blue-700'
+                }`}
+              >
+                <Crosshair className="h-3.5 w-3.5" />
+                <span className="hidden xl:inline">{pickerActive ? '点选中…' : '点选元素'}</span>
+              </button>
+
               <button
                 type="button"
                 title="刷新预览"
@@ -159,23 +205,33 @@ export function LivePreviewPane({
               onClick={onStartPreview}
               className="inline-flex h-7 items-center gap-1 rounded-md bg-zinc-900 px-2.5 text-xs font-medium text-white transition hover:bg-zinc-800 disabled:opacity-45"
             >
-              {previewBusy ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Play className="h-3 w-3" />
-              )}
-              <span>{previewBusy ? '启动中…' : '启动实时预览'}</span>
+              {previewBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3 w-3" />}
+              <span>{previewBusy ? '启动中…' : '启动预览'}</span>
             </button>
           )}
+
+          <button
+            type="button"
+            title="关闭预览分栏窗（可在顶栏随时重新打开）"
+            onClick={onClosePane}
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-800"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
       </div>
 
-      {/* 预览视口内容 */}
       <div className="relative flex flex-1 items-center justify-center overflow-auto p-3">
         {site.preview?.running && iframeSrc ? (
           <div
             className={`relative h-full overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-sm transition-all duration-200 ${widthClass}`}
           >
+            {pickerActive && (
+              <div className="pointer-events-none absolute left-3 top-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-blue-600/95 px-3 py-1 text-[11px] font-medium text-white shadow-md">
+                <Crosshair className="h-3 w-3" />
+                <span>点击页面任意标题、按钮或区块即可精准定位</span>
+              </div>
+            )}
             {isBuilding && (
               <div className="pointer-events-none absolute right-3 top-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-zinc-900/85 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-md">
                 <Loader2 className="h-3 w-3 animate-spin text-blue-400" />
@@ -183,6 +239,7 @@ export function LivePreviewPane({
               </div>
             )}
             <iframe
+              ref={iframeRef}
               key={`${site.siteKey}-${baseUrl}`}
               title={`Preview ${site.siteKey}`}
               src={iframeSrc}
@@ -196,13 +253,13 @@ export function LivePreviewPane({
                 <Loader2 className="mb-3 h-8 w-8 animate-spin text-blue-600" />
                 <h3 className="text-sm font-semibold text-zinc-900">正在后台安装 Astro v7 依赖</h3>
                 <p className="mt-1.5 text-xs leading-relaxed text-zinc-500">
-                  依赖安装完成后即可在此画布中实时预览站点效果；你现在就可以在左侧让 Agent 开始编写代码。
+                  依赖安装完成后即可在此实时预览；你现在就可以在左侧让 Agent 开始构建页面。
                 </p>
               </>
             ) : site.installStatus === 'error' ? (
               <>
                 <h3 className="text-sm font-semibold text-red-700">站点依赖安装异常</h3>
-                <p className="mt-1.5 text-xs text-zinc-500">{site.installError || '请点击下方按钮重试安装'}</p>
+                <p className="mt-1.5 text-xs text-zinc-500">{site.installError || '请点击下方重试安装'}</p>
                 <button
                   type="button"
                   onClick={onRetryInstall}
@@ -216,7 +273,7 @@ export function LivePreviewPane({
                 <Monitor className="mb-3 h-8 w-8 text-zinc-400" />
                 <h3 className="text-sm font-semibold text-zinc-900">实时预览尚未启动</h3>
                 <p className="mt-1.5 text-xs leading-relaxed text-zinc-500">
-                  启动本地 Astro Dev Server 后，Agent 每次修改页面与样式都将自动热更新显示在这里。
+                  启动本地 Astro Dev Server 后，Agent 每次修改代码与样式都将自动热更新呈现。
                 </p>
                 <button
                   type="button"

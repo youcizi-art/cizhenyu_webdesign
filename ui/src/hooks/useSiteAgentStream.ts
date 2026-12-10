@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   AgentStreamEvent,
   ChatMessage,
+  ChatSessionSummary,
+  PickedElementInfo,
   SiteBlueprint,
   SiteWorkspaceResponse,
   UploadedAttachment,
@@ -11,6 +13,7 @@ import { apiJson } from './useSitesWorkspace';
 export interface LiveBuildState {
   running: boolean;
   turnId: string | null;
+  sessionId: string | null;
   agentId: string | null;
   phaseText: string;
   stepCount: number;
@@ -22,6 +25,7 @@ export interface LiveBuildState {
 const IDLE_LIVE: LiveBuildState = {
   running: false,
   turnId: null,
+  sessionId: null,
   agentId: null,
   phaseText: '',
   stepCount: 0,
@@ -31,7 +35,7 @@ const IDLE_LIVE: LiveBuildState = {
 };
 
 /**
- * 订阅指定站点的无头 Agent 构建 SSE 事件流、持久化对话记录与文件变更热刷信号。
+ * 管理单站多会话聊天列表（新建/切换/删除）、SSE 实时无头构建事件流与文件变更热刷。
  */
 export function useSiteAgentStream(
   siteKey: string,
@@ -39,53 +43,65 @@ export function useSiteAgentStream(
   onTurnSettled?: () => void,
 ) {
   const [blueprint, setBlueprint] = useState<SiteBlueprint | null>(null);
+  const [sessions, setSessions] = useState<ChatSessionSummary[]>([]);
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [live, setLive] = useState<LiveBuildState>(IDLE_LIVE);
   const [loadingWorkspace, setLoadingWorkspace] = useState(false);
 
+  const activeSessionRef = useRef<string | null>(null);
+  activeSessionRef.current = activeSessionId;
   const fileChangedRef = useRef(onFileChanged);
   const turnSettledRef = useRef(onTurnSettled);
   fileChangedRef.current = onFileChanged;
   turnSettledRef.current = onTurnSettled;
 
-  const refreshWorkspace = useCallback(async () => {
-    if (!siteKey) {
-      setBlueprint(null);
-      setMessages([]);
-      setLive(IDLE_LIVE);
-      return;
-    }
-    setLoadingWorkspace(true);
-    try {
-      const data = await apiJson<SiteWorkspaceResponse>(
-        `/api/sites/${encodeURIComponent(siteKey)}/workspace`,
-      );
-      setBlueprint(data.blueprint);
-      setMessages(data.messages || []);
-      if (data.activeTurn?.running) {
-        setLive({
-          running: true,
-          turnId: data.activeTurn.turnId || null,
-          agentId: data.activeTurn.agentId || null,
-          phaseText: data.activeTurn.phaseText || '正在构建中…',
-          stepCount: data.activeTurn.stepCount || 0,
-          currentTool: data.activeTurn.currentTool || null,
-          toolCalls: [],
-          events: data.activeTurn.events || [],
-        });
-      } else {
+  const refreshWorkspace = useCallback(
+    async (targetSessionId?: string) => {
+      if (!siteKey) {
+        setBlueprint(null);
+        setSessions([]);
+        setActiveSessionId(null);
+        setMessages([]);
         setLive(IDLE_LIVE);
+        return;
       }
-    } finally {
-      setLoadingWorkspace(false);
-    }
-  }, [siteKey]);
+      setLoadingWorkspace(true);
+      try {
+        const q = targetSessionId ? `?sessionId=${encodeURIComponent(targetSessionId)}` : '';
+        const data = await apiJson<SiteWorkspaceResponse>(
+          `/api/sites/${encodeURIComponent(siteKey)}/workspace${q}`,
+        );
+        setBlueprint(data.blueprint);
+        setSessions(data.sessions || []);
+        setActiveSessionId(data.activeSessionId || null);
+        setMessages(data.messages || []);
+        if (data.activeTurn?.running) {
+          setLive({
+            running: true,
+            turnId: data.activeTurn.turnId || null,
+            sessionId: data.activeTurn.sessionId || null,
+            agentId: data.activeTurn.agentId || null,
+            phaseText: data.activeTurn.phaseText || '正在构建中…',
+            stepCount: data.activeTurn.stepCount || 0,
+            currentTool: data.activeTurn.currentTool || null,
+            toolCalls: [],
+            events: data.activeTurn.events || [],
+          });
+        } else {
+          setLive(IDLE_LIVE);
+        }
+      } finally {
+        setLoadingWorkspace(false);
+      }
+    },
+    [siteKey],
+  );
 
   useEffect(() => {
     void refreshWorkspace();
   }, [refreshWorkspace]);
 
-  // 建立 SSE 长连接监听实时构建事件与文件变更
   useEffect(() => {
     if (!siteKey) return undefined;
     const es = new EventSource(`/api/sites/${encodeURIComponent(siteKey)}/stream`);
@@ -97,6 +113,7 @@ export function useSiteAgentStream(
           setLive({
             running: true,
             turnId: d.turnId || null,
+            sessionId: d.sessionId || null,
             agentId: d.agentId || null,
             phaseText: d.phaseText || '正在构建中…',
             stepCount: d.stepCount || 0,
@@ -114,8 +131,11 @@ export function useSiteAgentStream(
 
     es.addEventListener('chat_message', (e) => {
       try {
-        const msg = JSON.parse((e as MessageEvent).data) as ChatMessage;
-        setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
+        const d = JSON.parse((e as MessageEvent).data) as { sessionId: string; message: ChatMessage };
+        if (!activeSessionRef.current || d.sessionId === activeSessionRef.current) {
+          setActiveSessionId(d.sessionId);
+          setMessages((prev) => (prev.some((m) => m.id === d.message.id) ? prev : [...prev, d.message]));
+        }
       } catch {
         // ignore
       }
@@ -127,6 +147,7 @@ export function useSiteAgentStream(
         setLive({
           running: true,
           turnId: d.turnId || null,
+          sessionId: d.sessionId || null,
           agentId: d.agentId || null,
           phaseText: d.phaseText || '已启动无头 Agent…',
           stepCount: 0,
@@ -153,6 +174,7 @@ export function useSiteAgentStream(
             ...prev,
             running: true,
             turnId: d.turnId || prev.turnId,
+            sessionId: d.sessionId || prev.sessionId,
             phaseText: d.phaseText || prev.phaseText,
             stepCount: d.stepCount ?? prev.stepCount,
             currentTool: d.currentTool ?? null,
@@ -168,7 +190,7 @@ export function useSiteAgentStream(
     es.addEventListener('turn_done', (e) => {
       try {
         const d = JSON.parse((e as MessageEvent).data);
-        if (d.message) {
+        if (d.message && (!activeSessionRef.current || d.sessionId === activeSessionRef.current)) {
           const msg = d.message as ChatMessage;
           setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
         }
@@ -183,31 +205,81 @@ export function useSiteAgentStream(
       fileChangedRef.current?.();
     });
 
-    return () => {
-      es.close();
-    };
+    return () => es.close();
   }, [siteKey]);
+
+  const selectSession = useCallback(
+    async (sessionId: string) => {
+      setActiveSessionId(sessionId);
+      await refreshWorkspace(sessionId);
+    },
+    [refreshWorkspace],
+  );
+
+  const createSession = useCallback(
+    async (title = '新对话') => {
+      if (!siteKey) return null;
+      const res = await apiJson<{
+        ok: boolean;
+        session: { id: string };
+        sessions: ChatSessionSummary[];
+      }>(`/api/sites/${encodeURIComponent(siteKey)}/sessions`, {
+        method: 'POST',
+        body: JSON.stringify({ title }),
+      });
+      setSessions(res.sessions || []);
+      setActiveSessionId(res.session.id);
+      setMessages([]);
+      return res.session.id;
+    },
+    [siteKey],
+  );
+
+  const deleteSession = useCallback(
+    async (sessionId: string) => {
+      if (!siteKey) return;
+      const res = await apiJson<{ ok: boolean; remaining: ChatSessionSummary[] }>(
+        `/api/sites/${encodeURIComponent(siteKey)}/sessions/${encodeURIComponent(sessionId)}`,
+        { method: 'DELETE' },
+      );
+      const nextList = res.remaining || [];
+      setSessions(nextList);
+      if (activeSessionRef.current === sessionId) {
+        const nextId = nextList[0]?.id || null;
+        setActiveSessionId(nextId);
+        if (nextId) await refreshWorkspace(nextId);
+        else setMessages([]);
+      }
+    },
+    [siteKey, refreshWorkspace],
+  );
 
   const startBuild = useCallback(
     async (params: {
       prompt: string;
       agentId: string;
-      blueprint?: SiteBlueprint;
-      isInitialBuild?: boolean;
+      sessionId?: string | null;
       activePreviewPath?: string;
+      pickedElement?: PickedElementInfo | null;
       attachments?: UploadedAttachment[];
     }) => {
       if (!siteKey) return null;
-      const res = await apiJson<{ ok: boolean; turnId: string; blueprint: SiteBlueprint }>(
-        `/api/sites/${encodeURIComponent(siteKey)}/build`,
-        {
-          method: 'POST',
-          body: JSON.stringify(params),
-        },
-      );
-      if (res.blueprint) {
-        setBlueprint(res.blueprint);
-      }
+      const res = await apiJson<{
+        ok: boolean;
+        turnId: string;
+        sessionId: string;
+        sessions: ChatSessionSummary[];
+        blueprint: SiteBlueprint;
+      }>(`/api/sites/${encodeURIComponent(siteKey)}/build`, {
+        method: 'POST',
+        body: JSON.stringify({
+          ...params,
+          sessionId: params.sessionId ?? activeSessionRef.current ?? undefined,
+        }),
+      });
+      if (res.blueprint) setBlueprint(res.blueprint);
+      if (res.sessions) setSessions(res.sessions);
+      if (res.sessionId) setActiveSessionId(res.sessionId);
       return res;
     },
     [siteKey],
@@ -222,10 +294,15 @@ export function useSiteAgentStream(
   return {
     blueprint,
     setBlueprint,
+    sessions,
+    activeSessionId,
     messages,
     live,
     loadingWorkspace,
     refreshWorkspace,
+    selectSession,
+    createSession,
+    deleteSession,
     startBuild,
     stopBuild,
   };

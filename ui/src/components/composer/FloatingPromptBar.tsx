@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Sender } from '@ant-design/x';
-import { Paperclip, Sparkles, X } from 'lucide-react';
-import type { UploadedAttachment } from '../../types/studio';
+import { Crosshair, Paperclip, Sparkles, X } from 'lucide-react';
+import type { PickedElementInfo, UploadedAttachment } from '../../types/studio';
 
 export interface FloatingPromptBarProps {
   mode: 'floating' | 'docked';
@@ -10,19 +10,20 @@ export interface FloatingPromptBarProps {
   isBuilding: boolean;
   disabled?: boolean;
   summaryBadges?: Array<{ label: string; highlight?: boolean }>;
+  pickedElement?: PickedElementInfo | null;
   attachments: UploadedAttachment[];
   uploadingAttachment: boolean;
   onChange: (val: string) => void;
   onSubmit: (val: string) => void;
   onCancel: () => void;
+  onClearPickedElement?: () => void;
   onUploadAttachment: (file: File) => Promise<void>;
   onRemoveAttachment: (relPath: string) => void;
 }
 
 /**
- * 参考 Manus.im / 21st.dev / Ant Design X 的悬浮智能输入舱：
- * - `floating` 模式：蓝图页底部毛玻璃居中悬浮；
- * - `docked` 模式：双栏构建工作台左栏底部常驻吸附。
+ * 智能输入舱（基于 @ant-design/x Sender）：
+ * 支持展示配置摘要胶囊、右侧预览点选元素坐标胶囊与附件徽标。
  */
 export function FloatingPromptBar({
   mode,
@@ -31,11 +32,13 @@ export function FloatingPromptBar({
   isBuilding,
   disabled,
   summaryBadges = [],
+  pickedElement = null,
   attachments,
   uploadingAttachment,
   onChange,
   onSubmit,
   onCancel,
+  onClearPickedElement,
   onUploadAttachment,
   onRemoveAttachment,
 }: FloatingPromptBarProps) {
@@ -56,12 +59,33 @@ export function FloatingPromptBar({
           focused ? 'border-blue-500/70 bg-white ring-2 ring-blue-500/10' : 'border-zinc-200/90'
         }`;
 
+  const pickedLabel = pickedElement
+    ? pickedElement.sourceFile
+      ? `${pickedElement.sourceFile.split(/[\\/]/).slice(-2).join('/')}${pickedElement.sourceLoc ? `:${pickedElement.sourceLoc}` : ''} <${pickedElement.tag}>`
+      : `<${pickedElement.tag}> ${pickedElement.text.slice(0, 24)}`
+    : '';
+
   return (
     <div className={shellClass}>
       <div className={cardClass}>
-        {/* 顶部上下文胶囊条 */}
-        {(summaryBadges.length > 0 || attachments.length > 0) && (
+        {(summaryBadges.length > 0 || attachments.length > 0 || pickedElement) && (
           <div className="mb-1.5 flex flex-wrap items-center gap-1.5 px-2 pt-0.5">
+            {pickedElement && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-blue-600 px-2.5 py-0.5 text-[11px] font-medium text-white shadow-2xs">
+                <Crosshair className="h-3 w-3" />
+                <span className="max-w-[240px] truncate">已定位：{pickedLabel}</span>
+                {onClearPickedElement && (
+                  <button
+                    type="button"
+                    onClick={onClearPickedElement}
+                    className="ml-0.5 rounded-full p-0.5 hover:bg-white/20"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                )}
+              </span>
+            )}
+
             {summaryBadges.map((b, i) => (
               <span
                 key={i}
@@ -112,7 +136,7 @@ export function FloatingPromptBar({
           loading={isBuilding}
           disabled={disabled}
           placeholder={placeholder}
-          autoSize={{ minRows: mode === 'floating' ? 2 : 1, maxRows: 5 }}
+          autoSize={{ minRows: mode === 'floating' ? 2 : 1, maxRows: 6 }}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           onSubmit={(msg) => onSubmit(msg)}

@@ -18,6 +18,7 @@ import {
   getSiteDetail,
   inspectSiteCmsContract,
 } from './server/site-manager.mjs';
+import { auditSiteUiQuality, inspectReferenceSite } from './server/design-audit.mjs';
 
 const SERVER_NAME = 'cizhenyu-webdesign';
 const SERVER_VERSION = '0.2.0';
@@ -34,6 +35,30 @@ const TOOLS = [
         siteKey: { type: 'string', description: '站点标识（即 sites/<siteKey> 目录名）' },
       },
       required: ['siteKey'],
+    },
+  },
+  {
+    name: 'webdesign_audit_ui_quality',
+    description:
+      '对指定 Astro 站点运行商业级 UI/UX 审美与反“AI 廉价味”静态体检（拦截 Emoji 图标、刺眼紫粉渐变、缺失图片裂图、响应式断点与 global.css 品牌主题变量）。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        siteKey: { type: 'string', description: '站点标识（即 sites/<siteKey> 目录名）' },
+      },
+      required: ['siteKey'],
+    },
+  },
+  {
+    name: 'webdesign_inspect_reference_site',
+    description:
+      '轻量抓取用户提供的参考网站 URL，提取页面标题、导航菜单结构、H1/H2 章节骨架、高频色值与字体栈摘要，供建站风格与版式对齐。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        url: { type: 'string', description: '参考网站完整 URL（http:// 或 https:// 开头）' },
+      },
+      required: ['url'],
     },
   },
   {
@@ -125,6 +150,14 @@ async function callTool(name, args) {
     case 'webdesign_audit_seo_geo': {
       const ctx = await getBridgeContextSafe();
       return auditSiteSeoGeo(args.siteKey, ctx?.sitesDir || '');
+    }
+    case 'webdesign_audit_ui_quality': {
+      const ctx = await getBridgeContextSafe();
+      const detail = getSiteDetail(args.siteKey, ctx?.sitesDir || '');
+      return auditSiteUiQuality(detail.path, detail.siteKey);
+    }
+    case 'webdesign_inspect_reference_site': {
+      return inspectReferenceSite(args.url);
     }
     case 'webdesign_validate_cms_contract': {
       const ctx = await getBridgeContextSafe();

@@ -43,6 +43,21 @@ export const onRequest = defineMiddleware(async (context, next) => {
   if (request.method !== 'GET') return next();
   if (url.pathname.startsWith('/api/')) return next();
 
+  // 动静分层缓存保护：携带会员会话 Cookie 或访问会员/登录/发帖动态路由时自动旁路 48h 公共 HTML 缓存，防止多用户状态串号
+  if (shouldBypassPublicCacheForMember(request, url.pathname)) {
+    context.locals.htmlCacheOwned = true;
+    const response = await next();
+    const headers = new Headers(response.headers);
+    headers.set('Cache-Control', 'private, no-store');
+    headers.set('CDN-Cache-Control', 'no-store');
+    headers.set('X-HTML-Cache', 'BYPASS-AUTH');
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
+  }
+
   // ARD / legacy ai-catalog：未提供清单时必须真 404（避免回落 HTML 导致 Lighthouse 扣分）
   if (isAbsentAgentCatalogPath(url.pathname)) {
     return new Response(null, {
@@ -98,6 +113,15 @@ function isAbsentAgentCatalogPath(pathname: string): boolean {
     pathname === '/.well-known/ard.json' ||
     pathname === '/.well-known/ai-catalog.json'
   );
+}
+
+/** 识别会员登录态 Cookie 或动态交互路径（轻论坛/问答/会员中心），自动绕过公共边缘 HTML 缓存 */
+function shouldBypassPublicCacheForMember(request: Request, pathname: string): boolean {
+  if (/^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:account|auth|login|register|member|dashboard|submit|new-thread)(?:\/|$)/i.test(pathname)) {
+    return true;
+  }
+  const cookie = request.headers.get('cookie') || '';
+  return /(?:^|;\s*)(?:cz_member_token|member_session|payload-token|cms_member)=/i.test(cookie);
 }
 
 function scheduleBackground(context: MwContext, task: Promise<unknown>) {

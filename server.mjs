@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * WebDesign Studio 本机服务 (:20190)：
- * - 管理 {workRoot}/sites/<siteKey> Astro v7 单站工程、蓝图与 B2B 模块契约编译；
- * - 通过 Deploy 能力桥无头驱动 dsh / opencode 内核，经 SSE 实时回传构建过程；
- * - 守护 Astro Dev 预览服务并提供一键 CMS Seed 注入与 Cloudflare 边缘部署入口。
+ * WebDesign Studio v2 本机服务 (:20190)：
+ * - 多站点类型蓝图编译（同步生成 SKILL.md 与首轮提示词供用户确认）；
+ * - 多会话无头 Agent 调度（dsh RPC / opencode CLI）+ SSE 实时流 + Git Checkpoint 一键回退；
+ * - 审美/SEO/假数据四维体检 + sites↔object 运营闭环同步。
  */
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -11,23 +11,19 @@ import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import {
   attachSiteSseClient,
+  createSiteSession,
+  deleteSiteSession,
   getActiveTurnSnapshot,
-  readSiteChatHistory,
+  getSiteSessionDetail,
+  listSiteSessions,
   startHeadlessBuildTurn,
   stopHeadlessBuildTurn,
 } from './server/agent-stream-runner.mjs';
 import {
-  B2B_INDUSTRY_PRESETS,
-  B2B_MODULES,
-  B2B_MODULE_GROUPS,
-  COLOR_PALETTE_PRESETS,
-  SUPPORTED_LOCALE_OPTIONS,
-} from './server/b2b-catalog.mjs';
-import {
-  compileAgentPrompt,
   materializeBlueprintIntoSite,
   readSiteBlueprint,
   saveSiteBlueprint,
+  wrapUserTurnPrompt,
 } from './server/blueprint-compiler.mjs';
 import {
   deployStandaloneSiteViaBridge,
@@ -37,15 +33,23 @@ import {
   listDeployAgents,
   listDeployTools,
 } from './server/bridge-client.mjs';
+import { restoreSiteCheckpoint } from './server/checkpoint-manager.mjs';
+import { auditSiteUiQuality, scanLaunchReadiness } from './server/design-audit.mjs';
 import {
-  codeStamp,
-  defaultPort,
-  ensureHome,
-  pidPath,
-  portPath,
-  ROOT,
-} from './server/paths.mjs';
+  listObjectProjectsSafe,
+  readObjectProjectResearchSummary,
+  syncSiteToObjectProject,
+} from './server/object-bridge.mjs';
+import { codeStamp, defaultPort, ensureHome, pidPath, portPath, ROOT } from './server/paths.mjs';
 import { reapOrphanPreviewsOnBoot } from './server/preview-manager.mjs';
+import {
+  B2B_INDUSTRY_PRESETS,
+  COLOR_PALETTE_PRESETS,
+  MODULE_GROUPS,
+  SITE_MODULES,
+  SITE_TYPES,
+  SUPPORTED_LOCALE_OPTIONS,
+} from './server/site-catalog.mjs';
 import {
   auditSiteSeoGeo,
   buildSiteForProduction,
@@ -96,37 +100,27 @@ function readJsonBody(req) {
 }
 
 function sendJson(res, status, payload) {
-  const body = JSON.stringify(payload);
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Access-Control-Allow-Origin': '*',
     'Cache-Control': 'no-store',
   });
-  res.end(body);
+  res.end(JSON.stringify(payload));
 }
 
 function mimeType(file) {
   switch (extname(file).toLowerCase()) {
-    case '.html':
-      return 'text/html; charset=utf-8';
+    case '.html': return 'text/html; charset=utf-8';
     case '.js':
-    case '.mjs':
-      return 'text/javascript; charset=utf-8';
-    case '.css':
-      return 'text/css; charset=utf-8';
-    case '.svg':
-      return 'image/svg+xml';
-    case '.png':
-      return 'image/png';
+    case '.mjs': return 'text/javascript; charset=utf-8';
+    case '.css': return 'text/css; charset=utf-8';
+    case '.svg': return 'image/svg+xml';
+    case '.png': return 'image/png';
     case '.jpg':
-    case '.jpeg':
-      return 'image/jpeg';
-    case '.webp':
-      return 'image/webp';
-    case '.json':
-      return 'application/json; charset=utf-8';
-    default:
-      return 'application/octet-stream';
+    case '.jpeg': return 'image/jpeg';
+    case '.webp': return 'image/webp';
+    case '.json': return 'application/json; charset=utf-8';
+    default: return 'application/octet-stream';
   }
 }
 
@@ -148,44 +142,37 @@ function serveStaticFile(res, urlPath) {
 }
 
 function openExternalUrl(url) {
-  if (!/^https?:\/\//i.test(url)) return;
-  if (process.env.CIZHENYU_NO_BROWSER_OPEN === '1') return;
-  if (process.platform === 'win32') {
-    spawn('cmd', ['/c', 'start', '', url], {
-      detached: true,
-      stdio: 'ignore',
-      windowsHide: true,
-    }).unref();
-  } else if (process.platform === 'darwin') {
-    spawn('open', [url], { detached: true, stdio: 'ignore' }).unref();
-  } else {
-    spawn('xdg-open', [url], { detached: true, stdio: 'ignore' }).unref();
-  }
+  if (!/^https?:\/\//i.test(url) || process.env.CIZHENYU_NO_BROWSER_OPEN === '1') return;
+  const [cmd, args] =
+    process.platform === 'win32'
+      ? ['cmd', ['/c', 'start', '', url]]
+      : process.platform === 'darwin'
+        ? ['open', [url]]
+        : ['xdg-open', [url]];
+  spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true }).unref();
 }
 
 function openLocalFolder(folderPath) {
-  if (process.platform === 'win32') {
-    spawn('explorer.exe', [folderPath.replace(/\//g, '\\')], {
-      detached: true,
-      stdio: 'ignore',
-      windowsHide: true,
-    }).unref();
-  } else if (process.platform === 'darwin') {
-    spawn('open', [folderPath], { detached: true, stdio: 'ignore' }).unref();
-  } else {
-    spawn('xdg-open', [folderPath], { detached: true, stdio: 'ignore' }).unref();
-  }
+  const [cmd, args] =
+    process.platform === 'win32'
+      ? ['explorer.exe', [folderPath.replace(/\//g, '\\')]]
+      : process.platform === 'darwin'
+        ? ['open', [folderPath]]
+        : ['xdg-open', [folderPath]];
+  spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true }).unref();
 }
 
+/** 自动注入建站核心工具 + 本机已安装就绪的参考站抓取与浏览器巡检 MCP */
 async function resolveInjectableToolIds() {
   const desired = new Set(['webdesign', 'cmsmcp', 'crmmcp']);
+  const optionalEnhancers = new Set(['firecrawl', 'crawl4ai', 'scrapling', 'stagehand']);
   const toolsRes = await listDeployTools();
   const installedIds = new Set();
   for (const t of toolsRes.tools || []) {
     if (t.installed) {
       installedIds.add(t.id);
-      if (t.enabled && t.id === 'firecrawl') {
-        desired.add('firecrawl');
+      if (t.enabled && optionalEnhancers.has(t.id)) {
+        desired.add(t.id);
       }
     }
   }
@@ -197,8 +184,9 @@ async function resolveInjectableToolIds() {
 
 function getCatalogPayload() {
   return {
-    moduleGroups: B2B_MODULE_GROUPS,
-    modules: B2B_MODULES,
+    siteTypes: SITE_TYPES,
+    moduleGroups: MODULE_GROUPS,
+    modules: SITE_MODULES,
     industries: B2B_INDUSTRY_PRESETS,
     palettes: COLOR_PALETTE_PRESETS,
     locales: SUPPORTED_LOCALE_OPTIONS,
@@ -222,26 +210,20 @@ async function handleRequest(req, res) {
   }
 
   if (pathname === '/health' && method === 'GET') {
-    sendJson(res, 200, {
-      ok: true,
-      service: 'cizhenyu-webdesign',
-      pid: process.pid,
-      codeStamp: STARTED_CODE_STAMP,
-    });
+    sendJson(res, 200, { ok: true, service: 'cizhenyu-webdesign', pid: process.pid, codeStamp: STARTED_CODE_STAMP });
     return;
   }
 
   if (pathname === '/api/bootstrap' && method === 'GET') {
-    const [ctx, agentsRes] = await Promise.all([
-      getBridgeContextSafe(),
-      listDeployAgents(),
-    ]);
+    const [ctx, agentsRes] = await Promise.all([getBridgeContextSafe(), listDeployAgents()]);
     const sitesInfo = listSites(ctx?.sitesDir || '');
+    const objectProjects = listObjectProjectsSafe(ctx?.objectDir || '', ctx?.sitesDir || '');
     sendJson(res, 200, {
       ok: true,
       context: ctx,
       sitesRoot: sitesInfo.sitesRoot.replace(/\\/g, '/'),
       sites: sitesInfo.sites,
+      objectProjects,
       agents: agentsRes.agents || [],
       catalog: getCatalogPayload(),
     });
@@ -272,31 +254,53 @@ async function handleRequest(req, res) {
     return;
   }
 
-  const siteMatch = pathname.match(/^\/api\/sites\/([a-zA-Z0-9-_]+)(?:\/([a-z-]+))?$/);
+  // 多会话删除路由：DELETE /api/sites/:siteKey/sessions/:sessionId
+  const delSessMatch = pathname.match(/^\/api\/sites\/([a-zA-Z0-9-_]+)\/sessions\/([a-zA-Z0-9-_]+)$/);
+  if (delSessMatch && method === 'DELETE') {
+    const ctx = await getBridgeContextSafe();
+    const detail = getSiteDetail(delSessMatch[1], ctx?.sitesDir || '');
+    const out = deleteSiteSession(detail.path, delSessMatch[2]);
+    sendJson(res, 200, { ok: true, ...out });
+    return;
+  }
+
+  const siteMatch = pathname.match(/^\/api\/sites\/([a-zA-Z0-9-_]+)(?:\/([a-z-/]+))?$/);
   if (siteMatch) {
     const siteKey = siteMatch[1];
     const subAction = siteMatch[2] || '';
     const ctx = await getBridgeContextSafe();
     const sitesDir = ctx?.sitesDir || '';
+    const objectDir = ctx?.objectDir || '';
 
     if (!subAction && method === 'DELETE') {
-      const out = deleteSiteProject(siteKey, sitesDir);
-      sendJson(res, 200, { ok: true, ...out });
+      sendJson(res, 200, { ok: true, ...deleteSiteProject(siteKey, sitesDir) });
       return;
     }
 
     if (subAction === 'workspace' && method === 'GET') {
       const site = getSiteDetail(siteKey, sitesDir);
       const blueprint = readSiteBlueprint(site.path, site.siteKey);
-      const history = readSiteChatHistory(site.path);
+      const sessions = listSiteSessions(site.path);
+      const reqSessId = parsedUrl.searchParams.get('sessionId') || '';
+      const activeSession = getSiteSessionDetail(site.path, reqSessId);
       const activeTurn = getActiveTurnSnapshot(site.siteKey);
       sendJson(res, 200, {
         ok: true,
         site,
         blueprint,
-        messages: history.messages,
+        sessions,
+        activeSessionId: activeSession?.id || null,
+        messages: activeSession?.messages || [],
         activeTurn,
       });
+      return;
+    }
+
+    if (subAction === 'sessions' && method === 'POST') {
+      const body = await readJsonBody(req);
+      const site = getSiteDetail(siteKey, sitesDir);
+      const created = createSiteSession(site.path, body.title || '新对话');
+      sendJson(res, 200, { ok: true, session: created, sessions: listSiteSessions(site.path) });
       return;
     }
 
@@ -306,14 +310,19 @@ async function handleRequest(req, res) {
       return;
     }
 
-    if (subAction === 'blueprint' && method === 'POST') {
+    // 保存蓝图并同步生成 SKILL.md + 首轮提示词（供弹窗确认后填入对话框）
+    if ((subAction === 'blueprint' || subAction === 'blueprint/generate') && method === 'POST') {
       const body = await readJsonBody(req);
-      const site = getSiteDetail(siteKey, sitesDir);
-      const saved = materializeBlueprintIntoSite(site.path, site.siteKey, body || {});
+      const site = refreshSiteInjectedAssets(siteKey, sitesDir);
+      const objSummary = body?.linkedObjectProjectId
+        ? readObjectProjectResearchSummary(body.linkedObjectProjectId, objectDir, sitesDir)
+        : '';
+      const generated = materializeBlueprintIntoSite(site.path, site.siteKey, body || {}, {
+        objectContextSummary: objSummary,
+      });
       sendJson(res, 200, {
         ok: true,
-        blueprint: saved.blueprint,
-        contractCount: saved.contractCount,
+        ...generated,
         site: getSiteDetail(siteKey, sitesDir),
       });
       return;
@@ -333,42 +342,30 @@ async function handleRequest(req, res) {
     if (subAction === 'build' && method === 'POST') {
       const body = await readJsonBody(req);
       const detail = refreshSiteInjectedAssets(siteKey, sitesDir);
-      const existingBp = readSiteBlueprint(detail.path, detail.siteKey);
-      const isInitialBuild = Boolean(body.isInitialBuild ?? !existingBp.hasBuiltOnce);
-
-      // 若附带蓝图变更或首次构建，先做确定性契约/配置/动态 Skill 装配
-      const mergedBp = body.blueprint
-        ? materializeBlueprintIntoSite(detail.path, detail.siteKey, {
-            ...body.blueprint,
-            hasBuiltOnce: true,
-          }).blueprint
-        : isInitialBuild
-          ? materializeBlueprintIntoSite(detail.path, detail.siteKey, {
-              ...existingBp,
-              topic: existingBp.topic || String(body.prompt || '').trim(),
-              hasBuiltOnce: true,
-            }).blueprint
-          : existingBp;
-
-      const userMessage = String(body.prompt || '').trim() || mergedBp.topic;
+      const userMessage = String(body.prompt || '').trim();
       if (!userMessage) {
-        sendJson(res, 400, { ok: false, error: '请输入站点主题或修改要求' });
+        sendJson(res, 400, { ok: false, error: '请输入构建或修改指令' });
         return;
       }
 
-      const compiledPrompt = compileAgentPrompt({
+      // 只要执行了首次构建，即标记 hasBuiltOnce=true，后续打开项目永久默认进入构建与预览工作台
+      const existingBp = readSiteBlueprint(detail.path, detail.siteKey);
+      const updatedBp = saveSiteBlueprint(detail.path, detail.siteKey, {
+        topic: existingBp.topic || userMessage.slice(0, 120),
+        hasBuiltOnce: true,
+      });
+
+      const compiledPrompt = wrapUserTurnPrompt({
         siteKey: detail.siteKey,
-        blueprint: mergedBp,
         userMessage,
-        isInitialBuild,
         activePreviewPath: String(body.activePreviewPath || ''),
+        pickedElement: body.pickedElement || null,
         attachments: Array.isArray(body.attachments) ? body.attachments : [],
       });
 
       const toolIds = await resolveInjectableToolIds();
       const agentId = String(body.agentId || 'dsh_agent').trim();
 
-      // 若依赖已就绪且预览未起，后台顺带拉起预览供右栏实时查看
       if (detail.installStatus === 'ready' && !detail.preview?.running) {
         void startSitePreview(detail.siteKey, sitesDir).catch(() => {});
       }
@@ -376,6 +373,7 @@ async function handleRequest(req, res) {
       const started = await startHeadlessBuildTurn({
         siteKey: detail.siteKey,
         siteDir: detail.path,
+        sessionId: String(body.sessionId || '').trim() || undefined,
         agentId,
         displayPrompt: userMessage,
         compiledPrompt,
@@ -386,21 +384,32 @@ async function handleRequest(req, res) {
       sendJson(res, 200, {
         ok: true,
         ...started,
-        blueprint: mergedBp,
+        sessions: listSiteSessions(detail.path),
+        blueprint: updatedBp,
       });
       return;
     }
 
     if (subAction === 'build-stop' && method === 'POST') {
-      const out = await stopHeadlessBuildTurn(siteKey);
-      sendJson(res, 200, out);
+      sendJson(res, 200, await stopHeadlessBuildTurn(siteKey));
+      return;
+    }
+
+    if (subAction === 'checkpoint/restore' && method === 'POST') {
+      const body = await readJsonBody(req);
+      const detail = getSiteDetail(siteKey, sitesDir);
+      const restored = restoreSiteCheckpoint(detail.path, body.hash);
+      sendJson(res, 200, restored);
       return;
     }
 
     if (subAction === 'audit' && method === 'GET') {
+      const detail = getSiteDetail(siteKey, sitesDir);
       const seoGeo = auditSiteSeoGeo(siteKey, sitesDir);
+      const uiQuality = auditSiteUiQuality(detail.path, detail.siteKey);
       const cmsContract = inspectSiteCmsContract(siteKey, sitesDir);
-      sendJson(res, 200, { ok: true, seoGeo, cmsContract });
+      const launchReadiness = scanLaunchReadiness(detail.path, detail.siteKey);
+      sendJson(res, 200, { ok: true, seoGeo, uiQuality, cmsContract, launchReadiness });
       return;
     }
 
@@ -413,16 +422,13 @@ async function handleRequest(req, res) {
     if (subAction === 'preview-start' && method === 'POST') {
       const body = await readJsonBody(req).catch(() => ({}));
       const preview = await startSitePreview(siteKey, sitesDir);
-      if (preview?.url && body?.openBrowser === true) {
-        openExternalUrl(preview.url);
-      }
+      if (preview?.url && body?.openBrowser === true) openExternalUrl(preview.url);
       sendJson(res, 200, { ok: true, preview });
       return;
     }
 
     if (subAction === 'preview-stop' && method === 'POST') {
-      const preview = stopSitePreview(siteKey);
-      sendJson(res, 200, { ok: true, preview });
+      sendJson(res, 200, { ok: true, preview: stopSitePreview(siteKey) });
       return;
     }
 
@@ -439,6 +445,23 @@ async function handleRequest(req, res) {
       return;
     }
 
+    if (subAction === 'sync-object' && method === 'POST') {
+      const body = await readJsonBody(req);
+      const detail = getSiteDetail(siteKey, sitesDir);
+      const synced = syncSiteToObjectProject(
+        {
+          siteKey: detail.siteKey,
+          displayName: detail.displayName,
+          siteOrigin: body.siteOrigin || '',
+          cmsLinked: detail.dataSource === 'cms',
+        },
+        objectDir,
+        sitesDir,
+      );
+      sendJson(res, 200, synced);
+      return;
+    }
+
     if (subAction === 'publish' && method === 'POST') {
       const body = await readJsonBody(req);
       const detail = getSiteDetail(siteKey, sitesDir);
@@ -452,7 +475,24 @@ async function handleRequest(req, res) {
         cmsOrigin: String(body.cmsOrigin || ctx?.cms?.origin || '').trim(),
         syncCmsFrontendSite: detail.dataSource === 'cms',
       });
-      sendJson(res, 200, { ok: true, build: built, deploy: deployed });
+      let objectSync = null;
+      if (body.syncObject !== false) {
+        try {
+          objectSync = syncSiteToObjectProject(
+            {
+              siteKey: detail.siteKey,
+              displayName: detail.displayName,
+              siteOrigin: deployed?.url || (body.domain ? `https://${body.domain}` : ''),
+              cmsLinked: detail.dataSource === 'cms',
+            },
+            objectDir,
+            sitesDir,
+          );
+        } catch {
+          // 运营项目孵化失败不影响已成功的部署结果
+        }
+      }
+      sendJson(res, 200, { ok: true, build: built, deploy: deployed, objectSync });
       return;
     }
 
@@ -485,9 +525,7 @@ writeFileSync(portPath(), String(port), 'utf8');
 const server = createServer((req, res) => {
   handleRequest(req, res).catch((err) => {
     const message = err instanceof Error ? err.message : String(err);
-    if (!res.headersSent) {
-      sendJson(res, 500, { ok: false, error: message });
-    }
+    if (!res.headersSent) sendJson(res, 500, { ok: false, error: message });
   });
 });
 
@@ -499,6 +537,5 @@ function shutdown() {
   stopAllPreviews();
   process.exit(0);
 }
-
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);

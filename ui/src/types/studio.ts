@@ -25,18 +25,43 @@ export interface SiteProject {
   hasDist: boolean;
   hasBlueprint: boolean;
   hasBuiltOnce: boolean;
+  siteType: string;
   topic: string;
   updatedAt: string;
+}
+
+export interface ObjectProjectSummary {
+  id: string;
+  folderName: string;
+  displayName: string;
+  siteKey: string;
+  siteOrigin: string | null;
+  cmsLinked: boolean;
+}
+
+export interface ReferenceSiteEntry {
+  url: string;
+  aspects: string[];
+}
+
+export interface SiteAnalyticsConfig {
+  ga4Id: string;
+  gtmId: string;
+  googleSiteVerification: string;
+  bingSiteVerification: string;
 }
 
 export interface SiteBlueprint {
   version: number;
   siteKey: string;
+  siteType: string;
   topic: string;
   industryId: string;
+  customIndustryName: string;
   displayName: string;
   slogan: string;
   contactEmail: string;
+  whatsapp: string;
   logoPath: string;
   primaryColor: string;
   accentColor: string;
@@ -46,21 +71,39 @@ export interface SiteBlueprint {
   defaultLocale: string;
   selectedModules: string[];
   enableCrmWidget: boolean;
+  enableConversionDock: boolean;
+  analytics: SiteAnalyticsConfig;
+  referenceSites: ReferenceSiteEntry[];
+  realBusinessMaterials: string;
+  linkedObjectProjectId: string;
   templateId: string;
   hasBuiltOnce: boolean;
   updatedAt?: string;
 }
 
-export interface B2bModuleGroup {
+export interface SiteTypeSpec {
+  id: string;
+  name: string;
+  badge: string;
+  description: string;
+  supportsIndustryPresets: boolean;
+  supportsMembership: boolean;
+  recommendedTemplate: string;
+  defaultModules: string[];
+}
+
+export interface ModuleGroupSpec {
   id: string;
   label: string;
   description: string;
 }
 
-export interface B2bModuleItem {
+export interface SiteModuleItem {
   id: string;
   logical: string;
-  modelSlug: string;
+  modelSlug: string | null;
+  reuseGlobalModel: boolean;
+  isFeatureOnly?: boolean;
   name: string;
   shortDesc: string;
   group: string;
@@ -68,8 +111,8 @@ export interface B2bModuleItem {
   presentationMode: 'list' | 'single_form';
   apiMode: 'public_read' | 'submit_only';
   routeHint: string;
+  siteTypes: string[];
   locked: boolean;
-  defaultEnabled: boolean;
   requires?: string[];
   pairedWith?: string[];
 }
@@ -117,8 +160,9 @@ export interface TemplateRecipeCard {
 }
 
 export interface CatalogPayload {
-  moduleGroups: B2bModuleGroup[];
-  modules: B2bModuleItem[];
+  siteTypes: SiteTypeSpec[];
+  moduleGroups: ModuleGroupSpec[];
+  modules: SiteModuleItem[];
   industries: B2bIndustryPreset[];
   palettes: ColorPalettePreset[];
   locales: LocaleOption[];
@@ -129,6 +173,7 @@ export interface BridgeContext {
   ok: boolean;
   bridgeOffline?: boolean;
   sitesDir?: string;
+  objectDir?: string;
   cms?: { loggedIn: boolean; origin: string | null; username?: string };
   crm?: { loggedIn: boolean; origin: string | null };
   cf?: { authorized: boolean; accountId: string | null; zones?: Array<{ id: string; name: string }> };
@@ -139,6 +184,7 @@ export interface BootstrapResponse {
   context: BridgeContext;
   sitesRoot: string;
   sites: SiteProject[];
+  objectProjects: ObjectProjectSummary[];
   agents: DeployAgentInfo[];
   catalog: CatalogPayload;
 }
@@ -153,6 +199,14 @@ export interface AgentStreamEvent {
   timestamp: string;
 }
 
+export interface ChatSessionSummary {
+  id: string;
+  title: string;
+  messageCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -163,12 +217,14 @@ export interface ChatMessage {
   error?: string | null;
   steps?: AgentStreamEvent[];
   toolCalls?: string[];
+  checkpointHash?: string | null;
   createdAt: string;
 }
 
 export interface ActiveTurnSnapshot {
   running: boolean;
   turnId?: string;
+  sessionId?: string;
   agentId?: string;
   phaseText?: string;
   stepCount?: number;
@@ -180,8 +236,29 @@ export interface SiteWorkspaceResponse {
   ok: boolean;
   site: SiteProject;
   blueprint: SiteBlueprint;
+  sessions: ChatSessionSummary[];
+  activeSessionId: string | null;
   messages: ChatMessage[];
   activeTurn: ActiveTurnSnapshot;
+}
+
+export interface BlueprintGenerateResponse {
+  ok: boolean;
+  blueprint: SiteBlueprint;
+  contractCount: number;
+  skillPath: string;
+  skillMarkdown: string;
+  initialPrompt: string;
+  site: SiteProject;
+}
+
+export interface PickedElementInfo {
+  tag: string;
+  text: string;
+  className?: string;
+  sourceFile?: string;
+  sourceLoc?: string;
+  pathname?: string;
 }
 
 export interface UploadedAttachment {
@@ -200,11 +277,25 @@ export interface SiteAuditResponse {
     allPassed: boolean;
     checks: Array<{ id: string; category: string; ok: boolean; title: string; detail: string }>;
   };
+  uiQuality: {
+    siteKey: string;
+    score: number;
+    passed: number;
+    total: number;
+    allPassed: boolean;
+    checks: Array<{ id: string; ok: boolean; title: string; detail: string }>;
+  };
   cmsContract: {
     valid: boolean;
     namespace: string;
     errors: string[];
     warnings: string[];
     collections: Array<{ slug: string; name: string; modelSlug: string; apiMode: string }>;
+  };
+  launchReadiness: {
+    ok: boolean;
+    ready: boolean;
+    warningCount: number;
+    warnings: Array<{ level: 'warning' | 'info'; file: string; title: string; suggestion: string }>;
   };
 }

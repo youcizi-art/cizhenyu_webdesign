@@ -18,7 +18,7 @@ interface Props {
   robots?: string;
   canonicalUrl?: string;
   jsonLdNodes?: Array<Record<string, unknown>>;
-  /** 跳过公开 HTML 长缓存（如 404） */
+  /** 跳过公开 HTML 长缓存（如 404、会员页、动态交互页） */
   noStore?: boolean;
 }
 
@@ -36,12 +36,26 @@ const {
   noStore = false,
 } = Astro.props;
 
-const siteCfg = getResolvedSiteConfig();
+const siteCfg = getResolvedSiteConfig() as Record<string, any>;
 const daisyTheme = String(siteCfg.theme || 'corporate');
 const customHeadScript = String(siteCfg.customHeadScript || '').trim();
 const siteName = company.name || getDisplayName();
 const brandColor = String(siteCfg.brand?.primaryColor || '').trim();
 const canonicalPath = restPath === '/' ? `/${locale}` : `/${locale}${restPath}`;
+
+// 标准化零代码营销埋点槽位（GA4 / GTM / 站长验证）
+const analytics = (siteCfg.analytics || {}) as Record<string, string>;
+const ga4Id = String(analytics.ga4Id || '').trim();
+const gtmId = String(analytics.gtmId || '').trim();
+const googleVerify = String(analytics.googleSiteVerification || '').trim();
+const bingVerify = String(analytics.bingSiteVerification || '').trim();
+
+// 全局高转化悬浮触点配置
+const dock = (siteCfg.conversionDock || {}) as Record<string, any>;
+const dockEnabled = Boolean(dock.enabled);
+const dockWhatsapp = String(dock.whatsapp || '').trim();
+const dockEmail = String(dock.email || company.email || '').trim();
+const dockContactHref = `/${locale}/contact`;
 
 if (noStore) {
   Astro.response.headers.set('Cache-Control', 'private, no-store');
@@ -49,6 +63,8 @@ if (noStore) {
 } else {
   applyCacheHeaders(Astro.response.headers);
 }
+
+const isDev = import.meta.env.DEV;
 ---
 <!DOCTYPE html>
 <html lang={locale} data-theme={daisyTheme} style={brandColor ? `--color-primary: ${brandColor}` : undefined}>
@@ -57,6 +73,8 @@ if (noStore) {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <meta name="theme-color" content={brandColor || '#2563eb'} />
+    {googleVerify ? <meta name="google-site-verification" content={googleVerify} /> : null}
+    {bingVerify ? <meta name="msvalidate.01" content={bingVerify} /> : null}
     <SeoHead
       title={title}
       description={description}
@@ -69,6 +87,22 @@ if (noStore) {
       robots={robots || company.robots_directive || 'index, follow'}
       jsonLdNodes={jsonLdNodes}
     />
+    {ga4Id ? (
+      <>
+        <script async src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(ga4Id)}`}></script>
+        <script is:inline define:vars={{ ga4Id }}>
+          window.dataLayer = window.dataLayer || [];
+          function gtag(){dataLayer.push(arguments);}
+          gtag('js', new Date());
+          gtag('config', ga4Id);
+        </script>
+      </>
+    ) : null}
+    {gtmId ? (
+      <script is:inline define:vars={{ gtmId }}>
+        (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer',gtmId);
+      </script>
+    ) : null}
     {customHeadScript ? <Fragment set:html={customHeadScript} /> : null}
   </head>
   <body class="min-h-screen flex flex-col bg-base-100 text-base-content antialiased">
@@ -77,5 +111,109 @@ if (noStore) {
       <slot />
     </main>
     <SiteFooter locale={locale} company={company} />
+
+    {dockEnabled ? (
+      <aside
+        aria-label="Quick Contact"
+        class="fixed bottom-5 right-5 z-40 flex flex-col gap-2"
+      >
+        {dockWhatsapp ? (
+          <a
+            href={`https://wa.me/${dockWhatsapp.replace(/[^\d]/g, '')}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-sm btn-success shadow-lg rounded-full px-4 text-white"
+          >
+            WhatsApp
+          </a>
+        ) : null}
+        {dockEmail ? (
+          <a
+            href={`mailto:${dockEmail}`}
+            class="btn btn-sm btn-neutral shadow-lg rounded-full px-4"
+          >
+            Email
+          </a>
+        ) : null}
+        <a
+          href={dockContactHref}
+          class="btn btn-sm btn-primary shadow-lg rounded-full px-4"
+        >
+          Contact
+        </a>
+      </aside>
+    ) : null}
+
+    {/* 仅开发预览期注入的 WebDesign Visual Element Picker（点选元素精准修改），生产构建零开销 */}
+    {isDev ? (
+      <script is:inline>
+        (function () {
+          if (window.__wdPickerReady) return;
+          window.__wdPickerReady = true;
+          let active = false;
+          let box = null;
+          function ensureBox() {
+            if (box) return box;
+            box = document.createElement('div');
+            box.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483647;border:2px solid #2563eb;background:rgba(37,99,235,0.12);border-radius:6px;transition:all 60ms ease;display:none;';
+            document.body.appendChild(box);
+            return box;
+          }
+          function findSourceAttr(el) {
+            let cur = el;
+            while (cur && cur !== document.body) {
+              const f = cur.getAttribute && (cur.getAttribute('data-astro-source-file') || cur.getAttribute('data-wd-source'));
+              const loc = cur.getAttribute && cur.getAttribute('data-astro-source-loc');
+              if (f) return { file: f, loc: loc || '' };
+              cur = cur.parentElement;
+            }
+            return { file: '', loc: '' };
+          }
+          window.addEventListener('message', function (ev) {
+            if (!ev.data || ev.data.type !== 'cizhenyu-picker-toggle') return;
+            active = Boolean(ev.data.enabled);
+            document.documentElement.style.cursor = active ? 'crosshair' : '';
+            if (!active && box) box.style.display = 'none';
+          });
+          document.addEventListener('mousemove', function (ev) {
+            if (!active) return;
+            const target = ev.target;
+            if (!target || target === box || !(target instanceof Element)) return;
+            const rect = target.getBoundingClientRect();
+            const b = ensureBox();
+            b.style.display = 'block';
+            b.style.top = rect.top + 'px';
+            b.style.left = rect.left + 'px';
+            b.style.width = rect.width + 'px';
+            b.style.height = rect.height + 'px';
+          }, true);
+          document.addEventListener('click', function (ev) {
+            if (!active) return;
+            const target = ev.target;
+            if (!target || !(target instanceof Element)) return;
+            ev.preventDefault();
+            ev.stopPropagation();
+            const src = findSourceAttr(target);
+            const tag = target.tagName.toLowerCase();
+            const text = (target.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+            const cls = typeof target.className === 'string' ? target.className.trim().slice(0, 100) : '';
+            window.parent.postMessage({
+              type: 'cizhenyu-element-picked',
+              payload: {
+                tag,
+                text,
+                className: cls,
+                sourceFile: src.file,
+                sourceLoc: src.loc,
+                pathname: window.location.pathname,
+              },
+            }, '*');
+            active = false;
+            document.documentElement.style.cursor = '';
+            if (box) box.style.display = 'none';
+          }, true);
+        })();
+      </script>
+    ) : null}
   </body>
 </html>

@@ -1,26 +1,30 @@
-import { Check, Lock, RotateCcw, Blocks } from 'lucide-react';
-import type { B2bModuleGroup, B2bModuleItem } from '../../types/studio';
+import { Blocks, Check, Lock, RotateCcw } from 'lucide-react';
+import type { ModuleGroupSpec, SiteModuleItem } from '../../types/studio';
 
-export interface B2bModuleSelectorCardProps {
-  groups: B2bModuleGroup[];
-  modules: B2bModuleItem[];
+export interface ModuleSelectorCardProps {
+  siteTypeName: string;
+  groups: ModuleGroupSpec[];
+  modules: SiteModuleItem[];
   selectedModules: string[];
-  industryName: string;
+  presetLabel: string;
   onToggleModule: (moduleId: string) => void;
-  onResetToIndustry: () => void;
+  onSelectAll: () => void;
+  onResetPreset: () => void;
 }
 
 /**
- * 全量 B2B 站点功能与栏目勾选矩阵（映射固定 19 个标准模型与集合，按行业自动预选）。
+ * 通用多站点类型功能模块勾选矩阵：按当前站点类型动态展示适配的 CMS 集合与会员交互能力。
  */
-export function B2bModuleSelectorCard({
+export function ModuleSelectorCard({
+  siteTypeName,
   groups,
   modules,
   selectedModules,
-  industryName,
+  presetLabel,
   onToggleModule,
-  onResetToIndustry,
-}: B2bModuleSelectorCardProps) {
+  onSelectAll,
+  onResetPreset,
+}: ModuleSelectorCardProps) {
   const selectedSet = new Set(selectedModules);
 
   return (
@@ -30,25 +34,34 @@ export function B2bModuleSelectorCard({
           <div className="flex items-center gap-2">
             <Blocks className="h-4 w-4 text-blue-600" />
             <h2 className="text-base font-semibold tracking-tight text-zinc-900">
-              2. 站点栏目与 B2B 功能模块
+              3. 站点栏目与功能模块
             </h2>
             <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-700">
               已选 {selectedModules.length} / {modules.length}
             </span>
           </div>
           <p className="mt-0.5 text-xs text-zinc-500">
-            已根据「{industryName}」自动勾选推荐组合，你可以自由增删；构建时将自动编译合规 CMS 集合契约与前端路由。
+            当前站点类型「{siteTypeName}」，已按「{presetLabel}」自动预选推荐模块，可自由增删；保存时同步编译 CMS 集合契约。
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onResetToIndustry}
-          className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900"
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-          <span>恢复行业默认</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onSelectAll}
+            className="rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900"
+          >
+            全选当前可用
+          </button>
+          <button
+            type="button"
+            onClick={onResetPreset}
+            className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            <span>恢复默认推荐</span>
+          </button>
+        </div>
       </div>
 
       <div className="space-y-5">
@@ -95,7 +108,7 @@ export function B2bModuleSelectorCard({
                             {mod.name}
                           </span>
                           <code className="shrink-0 rounded bg-zinc-100 px-1 py-0.5 text-[10px] text-zinc-500">
-                            {mod.logical}
+                            {mod.isFeatureOnly ? '会员特性' : mod.logical}
                           </code>
                         </div>
                         <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-zinc-500">

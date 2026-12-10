@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type {
+  BlueprintGenerateResponse,
   BootstrapResponse,
   SiteAuditResponse,
   SiteBlueprint,
@@ -29,7 +30,7 @@ function readFileAsBase64(file: File): Promise<string> {
 }
 
 /**
- * 管理 WebDesign Sites 项目列表、当前选中站点、蓝图保存、预览控制与交付动作。
+ * 管理 WebDesign Sites 项目列表、当前站点、蓝图生成、快照回退、预览控制与运营交付。
  */
 export function useSitesWorkspace() {
   const [bootstrap, setBootstrap] = useState<BootstrapResponse | null>(null);
@@ -45,7 +46,6 @@ export function useSitesWorkspace() {
       const data = await apiJson<BootstrapResponse>('/api/bootstrap');
       setBootstrap(data);
 
-      // 优先选择内置无头引擎（dsh_agent > opencode_agent）
       setSelectedAgentId((prev) => {
         const list = data.agents || [];
         if (list.some((a) => a.id === prev && a.installed !== false)) return prev;
@@ -74,7 +74,6 @@ export function useSitesWorkspace() {
     void loadBootstrap(false);
   }, [loadBootstrap]);
 
-  // 有站点处于安装依赖态时自动轮询刷新状态
   useEffect(() => {
     const hasInstalling = (bootstrap?.sites || []).some((s) => s.installStatus === 'installing');
     if (!hasInstalling) return undefined;
@@ -97,7 +96,7 @@ export function useSitesWorkspace() {
         setSelectedSiteKey(res.site.siteKey);
         setNotice({
           kind: 'success',
-          text: `站点「${res.site.displayName}」已创建，后台正在安装 Astro 依赖，你现在就可以配置蓝图并开始构建。`,
+          text: `站点「${res.site.displayName}」已创建，请先完成建站蓝图配置（仅主题必填）。`,
         });
         return res.site;
       } catch (err) {
@@ -126,20 +125,46 @@ export function useSitesWorkspace() {
     [loadBootstrap],
   );
 
-  const saveBlueprint = useCallback(
+  /** 保存蓝图并同步生成 SKILL.md + 首轮提示词（供弹窗确认后填入对话框） */
+  const generateBlueprint = useCallback(
     async (siteKey: string, blueprint: SiteBlueprint) => {
-      const res = await apiJson<{ ok: boolean; blueprint: SiteBlueprint; site: SiteProject }>(
-        `/api/sites/${encodeURIComponent(siteKey)}/blueprint`,
-        {
-          method: 'POST',
-          body: JSON.stringify(blueprint),
-        },
-      );
-      await loadBootstrap(true);
-      return res.blueprint;
+      setBusyAction('generate-blueprint');
+      try {
+        const res = await apiJson<BlueprintGenerateResponse>(
+          `/api/sites/${encodeURIComponent(siteKey)}/blueprint/generate`,
+          {
+            method: 'POST',
+            body: JSON.stringify(blueprint),
+          },
+        );
+        await loadBootstrap(true);
+        return res;
+      } finally {
+        setBusyAction(null);
+      }
     },
     [loadBootstrap],
   );
+
+  const restoreCheckpoint = useCallback(async (siteKey: string, hash: string) => {
+    setBusyAction('restore');
+    try {
+      const res = await apiJson<{ ok: boolean; restoredTo: string }>(
+        `/api/sites/${encodeURIComponent(siteKey)}/checkpoint/restore`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ hash }),
+        },
+      );
+      setNotice({ kind: 'success', text: `已将站点源码与数据回退至历史快照 #${res.restoredTo}` });
+      return res;
+    } catch (err) {
+      setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
+      return null;
+    } finally {
+      setBusyAction(null);
+    }
+  }, []);
 
   const uploadSiteFile = useCallback(
     async (siteKey: string, kind: 'logo' | 'attachment', file: File) => {
@@ -211,20 +236,14 @@ export function useSitesWorkspace() {
 
   const openFolder = useCallback(async (siteKey: string) => {
     try {
-      await apiJson('/api/open-folder', {
-        method: 'POST',
-        body: JSON.stringify({ siteKey }),
-      });
+      await apiJson('/api/open-folder', { method: 'POST', body: JSON.stringify({ siteKey }) });
     } catch (err) {
       setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
     }
   }, []);
 
   const openExternalUrl = useCallback(async (url: string) => {
-    await apiJson('/api/open-url', {
-      method: 'POST',
-      body: JSON.stringify({ url }),
-    }).catch(() => {});
+    await apiJson('/api/open-url', { method: 'POST', body: JSON.stringify({ url }) }).catch(() => {});
   }, []);
 
   const openNativeAgentUi = useCallback(
@@ -254,10 +273,7 @@ export function useSitesWorkspace() {
     try {
       const res = await apiJson<{ ok: boolean; result: unknown }>(
         `/api/sites/${encodeURIComponent(siteKey)}/inject-seed`,
-        {
-          method: 'POST',
-          body: JSON.stringify({ skipExisting }),
-        },
+        { method: 'POST', body: JSON.stringify({ skipExisting }) },
       );
       setNotice({ kind: 'success', text: '站点 seed/ 多语种数据与媒体已成功灌入 CMS！' });
       return res;
@@ -269,29 +285,60 @@ export function useSitesWorkspace() {
     }
   }, []);
 
-  const publishSite = useCallback(async (siteKey: string, domain: string, projectName: string) => {
-    setBusyAction('publish');
-    try {
-      const res = await apiJson<{ ok: boolean; deploy?: { url?: string } }>(
-        `/api/sites/${encodeURIComponent(siteKey)}/publish`,
-        {
+  const publishSite = useCallback(
+    async (siteKey: string, domain: string, projectName: string, syncObject = true) => {
+      setBusyAction('publish');
+      try {
+        const res = await apiJson<{
+          ok: boolean;
+          deploy?: { url?: string };
+          objectSync?: { objectProjectId?: string } | null;
+        }>(`/api/sites/${encodeURIComponent(siteKey)}/publish`, {
           method: 'POST',
-          body: JSON.stringify({ domain, projectName }),
-        },
-      );
-      setNotice({
-        kind: 'success',
-        text: res.deploy?.url ? `站点已成功上线：${res.deploy.url}` : '站点已成功构建并部署至 Cloudflare！',
-      });
-      await loadBootstrap(true);
-      return res;
-    } catch (err) {
-      setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
-      return null;
-    } finally {
-      setBusyAction(null);
-    }
-  }, [loadBootstrap]);
+          body: JSON.stringify({ domain, projectName, syncObject }),
+        });
+        const objTip = res.objectSync?.objectProjectId
+          ? `，并已同步孵化运营项目 object/${res.objectSync.objectProjectId}`
+          : '';
+        setNotice({
+          kind: 'success',
+          text: `${res.deploy?.url ? `站点已上线：${res.deploy.url}` : '站点已部署至 Cloudflare'}${objTip}`,
+        });
+        await loadBootstrap(true);
+        return res;
+      } catch (err) {
+        setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
+        return null;
+      } finally {
+        setBusyAction(null);
+      }
+    },
+    [loadBootstrap],
+  );
+
+  const syncToObjectProject = useCallback(
+    async (siteKey: string, siteOrigin = '') => {
+      setBusyAction('sync-object');
+      try {
+        const res = await apiJson<{ ok: boolean; objectProjectId: string }>(
+          `/api/sites/${encodeURIComponent(siteKey)}/sync-object`,
+          { method: 'POST', body: JSON.stringify({ siteOrigin }) },
+        );
+        setNotice({
+          kind: 'success',
+          text: `已同步创建/更新运营项目 object/${res.objectProjectId}，可直接前往 GEO/业务模型开展运营。`,
+        });
+        await loadBootstrap(true);
+        return res;
+      } catch (err) {
+        setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
+        return null;
+      } finally {
+        setBusyAction(null);
+      }
+    },
+    [loadBootstrap],
+  );
 
   return {
     bootstrap,
@@ -307,7 +354,8 @@ export function useSitesWorkspace() {
     loadBootstrap,
     createSite,
     deleteSite,
-    saveBlueprint,
+    generateBlueprint,
+    restoreCheckpoint,
     uploadSiteFile,
     startPreview,
     stopPreview,
@@ -318,5 +366,6 @@ export function useSitesWorkspace() {
     runAudit,
     injectSeed,
     publishSite,
+    syncToObjectProject,
   };
 }

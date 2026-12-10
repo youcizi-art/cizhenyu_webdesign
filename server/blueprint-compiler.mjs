@@ -1,17 +1,18 @@
 /**
- * 确定性站点蓝图编译器：
- * 1. 持久化 site.blueprint.json（供 UI 回显用户配置）；
- * 2. 按用户勾选的 B2B 模块确定性生成 100% 合规的 collections.contract.ts 与 site.config.json；
- * 3. 动态写入站点专属构建 Skill（.agents/skills/site-build-blueprint/SKILL.md）；
- * 4. 编译首次建站 Prompt 与多轮增量改站 Prompt。
+ * 多类型站点蓝图编译器：
+ * 1. 持久化 site.blueprint.json（支持 8 大站点类型、12+1 B2B 行业、多参考网站 URL、真实资料包、object 调研项目导入）；
+ * 2. 确定性生成 100% 合规的 collections.contract.ts 与 site.config.json（含转化浮窗与埋点槽位）；
+ * 3. 同步生成站点专属构建 Skill（.agents/skills/site-build-blueprint/SKILL.md）与可读可微调的首轮构建提示词，透明展示给用户确认。
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
-  B2B_MODULES,
   getIndustryPreset,
+  getModulesForSiteType,
+  getSiteTypeSpec,
   normalizeSelectedModules,
-} from './b2b-catalog.mjs';
+} from './site-catalog.mjs';
+import { MODULE_FIELDS_MAP } from './module-fields.mjs';
 import { getTemplateRecipe } from './template-recipes.mjs';
 
 const SKILL_SYNC_DIRS = [
@@ -20,242 +21,6 @@ const SKILL_SYNC_DIRS = [
   join('.cursor', 'skills', 'site-build-blueprint'),
   join('.claude', 'skills', 'site-build-blueprint'),
 ];
-
-const SEO_GEO_FIELDS = [
-  { name: 'seo_title', label: 'SEO 标题', type: 'text', ui: { group: '_seo' } },
-  { name: 'seo_description', label: 'SEO 描述', type: 'textarea', ui: { group: '_seo' } },
-  { name: 'canonical_url', label: '规范 URL', type: 'text', ui: { group: '_seo' } },
-  {
-    name: 'robots_directive',
-    label: 'Robots 指令',
-    type: 'select',
-    options: ['index,follow', 'noindex,follow', 'noindex,nofollow'],
-    defaultValue: 'index,follow',
-    ui: { group: '_seo' },
-  },
-  { name: 'og_image', label: '社交分享图', type: 'image', ui: { group: '_seo' } },
-  {
-    name: 'schema_type',
-    label: 'Schema 类型',
-    type: 'select',
-    options: ['None', 'Article', 'Product', 'FAQPage', 'LocalBusiness', 'WebPage', 'Organization'],
-    defaultValue: 'None',
-    ui: { group: '_schema' },
-  },
-  { name: 'schema_mapping', label: 'Schema 字段映射', type: 'json', ui: { group: '_schema' } },
-  { name: 'short_answer', label: 'GEO 简答', type: 'textarea', ui: { group: '_geo' } },
-];
-
-function withSeoGeo(schemaDefault = 'None') {
-  return SEO_GEO_FIELDS.map((f) =>
-    f.name === 'schema_type' ? { ...f, defaultValue: schemaDefault } : f,
-  );
-}
-
-/** 对齐 cizhenyu_payload resources/schema/b2b/b2b-models.json 的标准字段集 */
-const MODULE_FIELDS_MAP = {
-  company_info: [
-    { name: 'company_name', label: '公司名称', type: 'text', required: true, isListDisplay: true },
-    { name: 'organization_type', label: '组织类型', type: 'text' },
-    {
-      name: 'company_type',
-      label: '公司类型',
-      type: 'select',
-      options: ['manufacturer', 'supplier', 'service_provider', 'software_company', 'education', 'organization', 'other'],
-      isListDisplay: true,
-    },
-    { name: 'logo', label: 'Logo', type: 'image' },
-    { name: 'footer_logo', label: '底部 Logo', type: 'image' },
-    { name: 'slogan', label: 'Slogan / 标语', type: 'text' },
-    { name: 'summary', label: '摘要', type: 'textarea' },
-    { name: 'website', label: '官网地址', type: 'text' },
-    { name: 'address', label: '公司地址', type: 'textarea' },
-    { name: 'country', label: '国家/地区', type: 'text' },
-    { name: 'phone', label: '联系电话', type: 'text' },
-    { name: 'email', label: '联系邮箱', type: 'text' },
-    { name: 'founding_date', label: '成立时间', type: 'text' },
-    { name: 'social_profiles', label: '社交媒体 / sameAs', type: 'json', defaultValue: [] },
-    { name: 'employee_count', label: '员工人数', type: 'number' },
-    { name: 'factory_area', label: '工厂面积', type: 'text' },
-    { name: 'main_services', label: '主营服务', type: 'textarea' },
-    { name: 'about_content', label: '公司简介(富文本)', type: 'richtext' },
-    ...withSeoGeo('Organization'),
-  ],
-  product: [
-    { name: 'title', label: '产品标题', type: 'text', required: true, isListDisplay: true },
-    { name: 'slug', label: 'URL Slug', type: 'text', isListDisplay: true },
-    { name: 'sku', label: 'SKU / 型号', type: 'text', isListDisplay: true },
-    { name: 'brand', label: '品牌', type: 'text', isListDisplay: true },
-    { name: 'spec_data', label: '产品规格参数', type: 'json' },
-    { name: 'images', label: '产品图片 (多图)', type: 'multi_image' },
-    { name: 'price', label: '参考价格', type: 'number' },
-    { name: 'price_currency', label: '价格币种', type: 'text', defaultValue: 'USD' },
-    { name: 'availability', label: '可售状态', type: 'select', options: ['InStock', 'OutOfStock', 'PreOrder'], defaultValue: 'InStock' },
-    { name: 'summary', label: '摘要', type: 'textarea' },
-    { name: 'tagline', label: '一句话定位', type: 'text' },
-    { name: 'description', label: '详细描述', type: 'richtext' },
-    { name: 'advantages', label: '核心优势', type: 'json', defaultValue: [] },
-    { name: 'video_url', label: '产品视频 URL', type: 'text' },
-    { name: 'oem_content', label: 'OEM / ODM', type: 'richtext' },
-    { name: 'quality_content', label: '质量控制', type: 'richtext' },
-    { name: 'application_scenes', label: '应用场景', type: 'richtext' },
-    { name: 'certifications', label: '认证列表', type: 'json', defaultValue: [] },
-    { name: 'status', label: '发布状态', type: 'select', options: ['draft', 'published'], defaultValue: 'published', isListDisplay: true },
-    { name: 'url_slug', label: '访问路径', type: 'text' },
-    ...withSeoGeo('Product'),
-  ],
-  product_category: [
-    { name: 'name', label: '分类名称', type: 'text', required: true, isListDisplay: true },
-    { name: 'slug', label: 'URL Slug', type: 'text', isListDisplay: true },
-    { name: 'description', label: '分类简介', type: 'textarea' },
-    { name: 'cover', label: '分类封面', type: 'image' },
-    { name: 'sort_order', label: '排序', type: 'number', defaultValue: 0, isListDisplay: true },
-    { name: 'status', label: '发布状态', type: 'select', options: ['draft', 'published'], defaultValue: 'published', isListDisplay: true },
-    ...withSeoGeo('WebPage'),
-  ],
-  product_spec_template: [
-    { name: 'name', label: '模板名称', type: 'text', required: true, isListDisplay: true },
-    { name: 'slug', label: '模板标识', type: 'text', isListDisplay: true },
-    { name: 'spec_schema', label: '规格项定义', type: 'json', defaultValue: [] },
-    { name: 'status', label: '发布状态', type: 'select', options: ['draft', 'published'], defaultValue: 'published' },
-  ],
-  article: [
-    { name: 'title', label: '标题', type: 'text', required: true, isListDisplay: true },
-    { name: 'slug', label: 'URL Slug', type: 'text', isListDisplay: true },
-    { name: 'author', label: '作者', type: 'text', isListDisplay: true },
-    {
-      name: 'content_type',
-      label: '内容类型',
-      type: 'select',
-      options: [
-        { label: '新闻/资讯', value: 'news' },
-        { label: '购买指南', value: 'buying_guide' },
-        { label: '对比评测', value: 'comparison' },
-        { label: '技术指南', value: 'technical' },
-        { label: '应用指南', value: 'application_guide' },
-      ],
-      defaultValue: 'news',
-      isListDisplay: true,
-    },
-    { name: 'cover', label: '封面', type: 'image' },
-    { name: 'content', label: '正文', type: 'richtext' },
-    { name: 'summary', label: '摘要', type: 'textarea' },
-    { name: 'excerpt', label: '文章导读', type: 'textarea' },
-    { name: 'status', label: '发布状态', type: 'select', options: ['draft', 'published'], defaultValue: 'published', isListDisplay: true },
-    { name: 'url_slug', label: '访问路径', type: 'text' },
-    ...withSeoGeo('Article'),
-  ],
-  case_study: [
-    { name: 'title', label: '案例标题', type: 'text', required: true, isListDisplay: true },
-    { name: 'slug', label: 'URL Slug', type: 'text', isListDisplay: true },
-    { name: 'industry', label: '所属行业', type: 'text', isListDisplay: true },
-    { name: 'client_name', label: '客户名称', type: 'text', isListDisplay: true },
-    { name: 'cover', label: '案例封面', type: 'image' },
-    { name: 'summary', label: '案例摘要', type: 'textarea' },
-    { name: 'challenge', label: '项目挑战', type: 'richtext' },
-    { name: 'solution', label: '解决方案', type: 'richtext' },
-    { name: 'results', label: '项目成果', type: 'richtext' },
-    { name: 'content', label: '案例正文', type: 'richtext' },
-    { name: 'status', label: '发布状态', type: 'select', options: ['draft', 'published'], defaultValue: 'published', isListDisplay: true },
-    { name: 'url_slug', label: '访问路径', type: 'text' },
-    ...withSeoGeo('Article'),
-  ],
-  industry: [
-    { name: 'name', label: '行业名称', type: 'text', required: true, isListDisplay: true },
-    { name: 'slug', label: 'URL Slug', type: 'text', isListDisplay: true },
-    { name: 'cover', label: '行业封面', type: 'image' },
-    { name: 'summary', label: '行业摘要', type: 'textarea' },
-    { name: 'pain_points', label: '行业痛点', type: 'richtext' },
-    { name: 'solution_overview', label: '解决方案概述', type: 'richtext' },
-    { name: 'status', label: '发布状态', type: 'select', options: ['draft', 'published'], defaultValue: 'published', isListDisplay: true },
-    { name: 'url_slug', label: '访问路径', type: 'text' },
-    ...withSeoGeo('WebPage'),
-  ],
-  resource: [
-    { name: 'title', label: '资料标题', type: 'text', required: true, isListDisplay: true },
-    { name: 'slug', label: 'URL Slug', type: 'text', isListDisplay: true },
-    { name: 'resource_type', label: '资料类型', type: 'select', options: ['catalog', 'whitepaper', 'manual', 'datasheet', 'certificate'], defaultValue: 'catalog', isListDisplay: true },
-    { name: 'cover', label: '封面图', type: 'image' },
-    { name: 'file', label: '下载文件', type: 'file' },
-    { name: 'summary', label: '资料摘要', type: 'textarea' },
-    { name: 'status', label: '发布状态', type: 'select', options: ['draft', 'published'], defaultValue: 'published', isListDisplay: true },
-    ...withSeoGeo('WebPage'),
-  ],
-  faq: [
-    { name: 'question', label: '问题', type: 'text', required: true, isListDisplay: true },
-    { name: 'answer', label: '回答', type: 'richtext', required: true },
-    { name: 'sort_order', label: '排序', type: 'number', defaultValue: 0, isListDisplay: true },
-    { name: 'status', label: '发布状态', type: 'select', options: ['draft', 'published'], defaultValue: 'published', isListDisplay: true },
-    ...withSeoGeo('FAQPage'),
-  ],
-  content_block: [
-    { name: 'block_key', label: '区块标识', type: 'text', required: true, isListDisplay: true },
-    { name: 'title', label: '标题', type: 'text', isListDisplay: true },
-    { name: 'subtitle', label: '副标题', type: 'textarea' },
-    { name: 'image', label: '配图', type: 'image' },
-    { name: 'cta_label', label: '按钮文案', type: 'text' },
-    { name: 'cta_url', label: '按钮链接', type: 'text' },
-    { name: 'extra_json', label: '扩展数据', type: 'json' },
-    { name: 'status', label: '发布状态', type: 'select', options: ['draft', 'published'], defaultValue: 'published' },
-  ],
-  content_category: [
-    { name: 'name', label: '分类名称', type: 'text', required: true, isListDisplay: true },
-    { name: 'slug', label: 'URL Slug', type: 'text', isListDisplay: true },
-    { name: 'sort_order', label: '排序', type: 'number', defaultValue: 0 },
-    { name: 'status', label: '发布状态', type: 'select', options: ['draft', 'published'], defaultValue: 'published' },
-  ],
-  page: [
-    { name: 'title', label: '页面标题', type: 'text', required: true, isListDisplay: true },
-    { name: 'slug', label: 'URL Slug', type: 'text', isListDisplay: true },
-    { name: 'summary', label: '页面摘要', type: 'textarea' },
-    { name: 'content', label: '页面正文', type: 'richtext' },
-    { name: 'status', label: '发布状态', type: 'select', options: ['draft', 'published'], defaultValue: 'published', isListDisplay: true },
-    ...withSeoGeo('WebPage'),
-  ],
-  nav_menu: [
-    { name: 'name', label: '菜单名称', type: 'text', required: true, isListDisplay: true },
-    { name: 'location', label: '展示区域', type: 'select', options: ['header', 'footer', 'sidebar'], defaultValue: 'header', isListDisplay: true },
-    { name: 'status', label: '发布状态', type: 'select', options: ['draft', 'published'], defaultValue: 'published' },
-  ],
-  nav_menu_item: [
-    { name: 'label', label: '菜单文案', type: 'text', required: true, isListDisplay: true },
-    { name: 'href', label: '链接地址', type: 'text', required: true, isListDisplay: true },
-    { name: 'sort_order', label: '排序', type: 'number', defaultValue: 0, isListDisplay: true },
-    { name: 'status', label: '发布状态', type: 'select', options: ['draft', 'published'], defaultValue: 'published' },
-  ],
-  inquiry: [
-    { name: 'subject', label: '需求主题', type: 'text', isListDisplay: true },
-    { name: 'name', label: '联系人姓名', type: 'text', required: true, isListDisplay: true },
-    { name: 'email', label: '电子邮箱', type: 'text', required: true, isListDisplay: true },
-    { name: 'phone', label: '联系电话', type: 'text' },
-    { name: 'country', label: '国家/地区', type: 'text', isListDisplay: true },
-    { name: 'content', label: '具体需求', type: 'textarea', required: true },
-    { name: 'source', label: '流量来源', type: 'text' },
-  ],
-  online_message: [
-    { name: 'name', label: '姓名', type: 'text', required: true, isListDisplay: true },
-    { name: 'email', label: '邮箱', type: 'text', required: true, isListDisplay: true },
-    { name: 'phone', label: '电话', type: 'text' },
-    { name: 'message', label: '留言内容', type: 'textarea', required: true },
-    { name: 'source', label: '来源页面', type: 'text' },
-  ],
-  entity: [
-    { name: 'entity_name', label: '实体名称', type: 'text', required: true, isListDisplay: true },
-    { name: 'slug', label: 'URL Slug', type: 'text', isListDisplay: true },
-    { name: 'summary', label: '定义摘要', type: 'textarea' },
-    { name: 'content', label: '详细说明', type: 'richtext' },
-    { name: 'status', label: '发布状态', type: 'select', options: ['draft', 'published'], defaultValue: 'published' },
-    ...withSeoGeo('WebPage'),
-  ],
-  taxonomy: [
-    { name: 'name', label: '标签名称', type: 'text', required: true, isListDisplay: true },
-    { name: 'slug', label: 'URL Slug', type: 'text', isListDisplay: true },
-    { name: 'status', label: '发布状态', type: 'select', options: ['draft', 'published'], defaultValue: 'published' },
-  ],
-  translation_fields: [
-    { name: 'fields_json', label: '翻译字段配置', type: 'json', defaultValue: {} },
-  ],
-};
 
 function readJsonSafe(file, fallback = null) {
   if (!existsSync(file)) return fallback;
@@ -272,15 +37,19 @@ function writeJsonPretty(file, value) {
 }
 
 export function defaultBlueprintForSite(siteKey, siteCfg = {}) {
+  const siteType = getSiteTypeSpec('b2b');
   const preset = getIndustryPreset('industrial-machinery');
   return {
-    version: 1,
+    version: 2,
     siteKey,
+    siteType: siteType.id,
     topic: '',
     industryId: preset.id,
+    customIndustryName: '',
     displayName: siteCfg.displayName || siteKey,
     slogan: siteCfg.brand?.tagline || '',
     contactEmail: '',
+    whatsapp: '',
     logoPath: '',
     primaryColor: siteCfg.brand?.primaryColor || preset.primaryColor,
     accentColor: siteCfg.brand?.accentColor || preset.accentColor,
@@ -288,8 +57,18 @@ export function defaultBlueprintForSite(siteKey, siteCfg = {}) {
     daisyTheme: siteCfg.theme || preset.defaultTheme,
     locales: Array.isArray(siteCfg.locales) && siteCfg.locales.length ? siteCfg.locales : ['en-US', 'zh-CN'],
     defaultLocale: siteCfg.defaultLocale || 'en-US',
-    selectedModules: normalizeSelectedModules(preset.defaultModules),
+    selectedModules: normalizeSelectedModules(preset.defaultModules, siteType.id),
     enableCrmWidget: false,
+    enableConversionDock: true,
+    analytics: {
+      ga4Id: '',
+      gtmId: '',
+      googleSiteVerification: '',
+      bingSiteVerification: '',
+    },
+    referenceSites: [],
+    realBusinessMaterials: '',
+    linkedObjectProjectId: '',
     templateId: preset.recommendedTemplate,
     hasBuiltOnce: false,
     updatedAt: new Date().toISOString(),
@@ -298,28 +77,35 @@ export function defaultBlueprintForSite(siteKey, siteCfg = {}) {
 
 export function readSiteBlueprint(siteDir, siteKey) {
   const siteCfg = readJsonSafe(join(siteDir, 'src', 'data', 'site.config.json'), {});
-  const bpFile = join(siteDir, 'src', 'data', 'site.blueprint.json');
-  const existing = readJsonSafe(bpFile, null);
+  const existing = readJsonSafe(join(siteDir, 'src', 'data', 'site.blueprint.json'), null);
   const fallback = defaultBlueprintForSite(siteKey, siteCfg);
-  if (!existing) {
-    // 兼容存量站点：若已经存在自定义过的内容或页面，标记 hasBuiltOnce=false 但保留 site.config 读取
-    return fallback;
-  }
+  if (!existing) return fallback;
+  const siteType = existing.siteType || 'b2b';
   return {
     ...fallback,
     ...existing,
     siteKey,
-    selectedModules: normalizeSelectedModules(existing.selectedModules || fallback.selectedModules),
+    siteType,
+    analytics: { ...fallback.analytics, ...(existing.analytics || {}) },
+    referenceSites: Array.isArray(existing.referenceSites) ? existing.referenceSites : [],
+    selectedModules: normalizeSelectedModules(existing.selectedModules || fallback.selectedModules, siteType),
   };
 }
 
 export function saveSiteBlueprint(siteDir, siteKey, patch) {
   const current = readSiteBlueprint(siteDir, siteKey);
+  const nextSiteType = patch.siteType || current.siteType || 'b2b';
   const next = {
     ...current,
     ...patch,
     siteKey,
-    selectedModules: normalizeSelectedModules(patch.selectedModules || current.selectedModules),
+    siteType: nextSiteType,
+    analytics: { ...current.analytics, ...(patch.analytics || {}) },
+    referenceSites: Array.isArray(patch.referenceSites) ? patch.referenceSites : current.referenceSites,
+    selectedModules: normalizeSelectedModules(
+      patch.selectedModules || current.selectedModules,
+      nextSiteType,
+    ),
     locales:
       Array.isArray(patch.locales) && patch.locales.length > 0 ? patch.locales : current.locales,
     updatedAt: new Date().toISOString(),
@@ -332,28 +118,32 @@ export function saveSiteBlueprint(siteDir, siteKey, patch) {
 }
 
 /**
- * 确定性装配：写入 collections.contract.ts、site.config.json、seed.manifest.json 与站点专属构建 Skill。
+ * 确定性装配：写入 collections.contract.ts、site.config.json、站点专属 SKILL.md，并同步编译返回首轮提示词供弹窗确认。
  */
-export function materializeBlueprintIntoSite(siteDir, siteKey, blueprint) {
+export function materializeBlueprintIntoSite(siteDir, siteKey, blueprint, { objectContextSummary = '' } = {}) {
   const bp = saveSiteBlueprint(siteDir, siteKey, blueprint);
   const ns = siteKey.replace(/-/g, '_');
+  const siteTypeSpec = getSiteTypeSpec(bp.siteType);
+  const allowedModules = getModulesForSiteType(bp.siteType);
   const selectedSet = new Set(bp.selectedModules);
-  const activeModules = B2B_MODULES.filter((m) => selectedSet.has(m.id));
+  const activeModules = allowedModules.filter((m) => selectedSet.has(m.id));
 
-  // 1. 生成确定性合规的 collections.contract.ts
-  const contractList = activeModules.map((m) => ({
-    logical: m.logical,
-    name: m.name,
-    modelSlug: m.modelSlug,
-    reuseGlobalModel: true,
-    groupSubPath: m.groupSubPath,
-    presentationMode: m.presentationMode,
-    apiMode: m.apiMode,
-    fields: MODULE_FIELDS_MAP[m.id] || [],
-  }));
+  // 1. 生成确定性合规 collections.contract.ts（跳过纯功能开关如 member_auth）
+  const contractList = activeModules
+    .filter((m) => !m.isFeatureOnly)
+    .map((m) => ({
+      logical: m.logical,
+      name: m.name,
+      modelSlug: m.reuseGlobalModel ? m.modelSlug : `${ns}_${m.modelSlug}`,
+      reuseGlobalModel: Boolean(m.reuseGlobalModel),
+      groupSubPath: m.groupSubPath,
+      presentationMode: m.presentationMode,
+      apiMode: m.apiMode,
+      fields: MODULE_FIELDS_MAP[m.id] || [],
+    }));
 
   const contractTs = `/**
- * 站点数据集合与字段契约（由 WebDesign Studio 蓝图编译器按 B2B 全局标准真源确定性生成）。
+ * 站点数据集合与字段契约（由 WebDesign Studio v2 蓝图编译器按站点类型「${siteTypeSpec.name}」确定性生成）。
  * 命名空间：${ns}_* · 已启用集合数：${contractList.length}
  */
 
@@ -401,7 +191,7 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
   mkdirSync(resolve(contractPath, '..'), { recursive: true });
   writeFileSync(contractPath, contractTs, 'utf8');
 
-  // 2. 更新 site.config.json（品牌色、主题、语种、导航栏）
+  // 2. 更新 site.config.json（品牌、语种、导航、埋点槽位、转化浮窗）
   const siteCfgPath = join(siteDir, 'src', 'data', 'site.config.json');
   const existingCfg = readJsonSafe(siteCfgPath, {});
   const navItems = [{ key: 'home', href: '/', labels: { 'en-US': 'Home', 'zh-CN': '首页' } }];
@@ -413,6 +203,7 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
   writeJsonPretty(siteCfgPath, {
     ...existingCfg,
     siteKey: ns,
+    siteType: bp.siteType,
     displayName: bp.displayName || existingCfg.displayName || siteKey,
     theme: bp.daisyTheme || existingCfg.theme || 'corporate',
     defaultLocale: bp.defaultLocale,
@@ -425,6 +216,12 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
       tagline: bp.slogan || existingCfg.brand?.tagline || '',
       logo: bp.logoPath || existingCfg.brand?.logo || '',
     },
+    analytics: bp.analytics,
+    conversionDock: {
+      enabled: Boolean(bp.enableConversionDock),
+      whatsapp: bp.whatsapp || '',
+      email: bp.contactEmail || '',
+    },
     navigation: navItems,
   });
 
@@ -432,54 +229,77 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
   const manifestPath = join(siteDir, 'seed', 'seed.manifest.json');
   const existingManifest = readJsonSafe(manifestPath, null);
   if (existingManifest) {
-    writeJsonPretty(manifestPath, {
-      ...existingManifest,
-      locales: bp.locales,
-    });
+    writeJsonPretty(manifestPath, { ...existingManifest, locales: bp.locales });
   }
 
-  // 4. 动态生成站点专属构建 Skill（同步至各 Agent Skill 目录）
+  // 4. 动态生成站点专属 SKILL.md
   const industry = getIndustryPreset(bp.industryId);
+  const industryLabel =
+    bp.siteType === 'b2b'
+      ? bp.industryId === 'custom' && bp.customIndustryName?.trim()
+        ? `自定义行业：${bp.customIndustryName.trim()}`
+        : `${industry.name}（${industry.tagline}）`
+      : `按站点类型「${siteTypeSpec.name}」定位`;
   const template = getTemplateRecipe(bp.templateId);
+  const hasMemberFeature = selectedSet.has('member_auth');
+
   const moduleLines = activeModules
     .map(
       (m) =>
-        `- **${m.name}**（逻辑集合 \`${ns}_${m.logical}\` / 模型 \`${m.modelSlug}\`）：${m.shortDesc}；前端位置：\`${m.routeHint}\``,
+        `- **${m.name}**（${m.isFeatureOnly ? '会员交互特性' : `集合 \`${ns}_${m.logical}\` · 模型 \`${m.reuseGlobalModel ? m.modelSlug : `${ns}_${m.modelSlug}`}\``}）：${m.shortDesc}；前端：\`${m.routeHint}\``,
     )
     .join('\n');
 
+  const refSites = (bp.referenceSites || []).filter((r) => r && String(r.url || '').trim());
+  const refLines =
+    refSites.length > 0
+      ? refSites
+          .map(
+            (r, i) =>
+              `${i + 1}. \`${String(r.url).trim()}\`（参考重点：${(r.aspects || ['视觉配色与排版', '首屏与栏目结构']).join('、')}）`,
+          )
+          .join('\n')
+      : '未指定外部参考网址，请直接按下方视觉参考模板与 `ui-ux-design-system` 高阶规范执行。';
+
+  const realMaterialsBlock = bp.realBusinessMaterials?.trim()
+    ? `\n## 5. 用户提供的真实企业/站点原始资料（优先使用，严禁篡改事实）\n${bp.realBusinessMaterials.trim().slice(0, 6000)}\n`
+    : '';
+
+  const objectResearchBlock = objectContextSummary?.trim()
+    ? `\n## 6. 关联运营项目调研资产（Object → Site 关键词与定位回流）\n${objectContextSummary.trim().slice(0, 4000)}\n`
+    : '';
+
   const skillMd = `---
 name: site-build-blueprint
-description: 当前站点「${bp.displayName || siteKey}」的专属 B2B 建站蓝图、行业模块清单与视觉参考模板约束。在构建或修改本站点前必须先阅读并严格执行。
+description: 站点「${bp.displayName || siteKey}」的专属建站蓝图（类型：${siteTypeSpec.name}）、功能模块契约、参考网站与视觉设计约束。构建或改版前必读。
 ---
 
-# ${bp.displayName || siteKey} — 站点专属构建蓝图
+# ${bp.displayName || siteKey} — 站点专属建站蓝图
 
-## 1. 站点定位与品牌基础信息
-- **站点标识 / 命名空间**：\`${siteKey}\`（CMS 前缀 \`${ns}_*\`）
-- **核心建站主题**：${bp.topic || '（以用户本次对话输入为准）'}
-- **所属行业**：${industry.name}（${industry.tagline}）
-- **行业文案基调**：${industry.toneGuide}
+## 1. 站点定位与基础配置
+- **站点标识 / CMS 命名空间**：\`${siteKey}\`（集合前缀 \`${ns}_*\`）
+- **站点类型**：**${siteTypeSpec.name}**（\`${bp.siteType}\`）— ${siteTypeSpec.description}
+- **核心建站主题**：${bp.topic || '（以首轮指令为准）'}
+- **行业/领域定位**：${industryLabel}
 - **品牌色板**：主色 \`${bp.primaryColor}\` · 辅色 \`${bp.accentColor}\` · 表面模式 \`${bp.surfaceMode}\` · DaisyUI 基础主题 \`${bp.daisyTheme}\`
-- **品牌 Logo**：${bp.logoPath ? `已上传至 \`${bp.logoPath}\`（请在页眉、页脚与 \`seed/company_info.json\` 中引用）` : '未上传，请使用简洁专业的纯文字 + \`@lucide/astro\` 图标品牌标识'}
-- **目标语种**：\`${bp.locales.join(', ')}\`（默认语种：\`${bp.defaultLocale}\`）
-- **品牌标语**：${bp.slogan || '请围绕站点主题生成专业、克制、有说服力的 B2B Slogan'}
-- **联系邮箱**：${bp.contactEmail || '（如未提供，请使用符合品牌域名的占位演示邮箱如 sales@example.com）'}
-- **CRM 在线客服挂件**：${bp.enableCrmWidget ? '用户已勾选启用：可在对接阶段通过 \`deploy_get_context\` 读取 CRM 地址并注入 \`customHeadScript\`' : '暂不强制挂载'}
+- **品牌 Logo**：${bp.logoPath ? `已上传至 \`${bp.logoPath}\`` : '未上传，请采用专业无衬线排版 + `@lucide/astro` 矢量徽标'}
+- **目标语种**：\`${bp.locales.join(', ')}\`（默认：\`${bp.defaultLocale}\`）
+- **联系邮箱 / WhatsApp**：${bp.contactEmail || '（未填）'} / ${bp.whatsapp || '（未填）'}
+- **会员鉴权与动静缓存**：${hasMemberFeature ? '已启用会员功能：登录/发帖/个人中心路由必须传 `noStore={true}` 并遵守 `middleware.ts` 会员 Cookie 旁路策略' : '公开静态展示为主，默认享受 48h 边缘 HTML 缓存'}
 
-## 2. 已勾选启用的 B2B 栏目与功能模块（共 ${activeModules.length} 项）
-以下集合契约已确定性写入 \`src/data/contracts/collections.contract.ts\`，**严禁私自改名或违背三层字段铁律**：
+## 2. 已勾选的功能栏目与数据契约（共 ${activeModules.length} 项）
+数据契约已确定性写入 \`src/data/contracts/collections.contract.ts\`，严禁违反 CMS 三层字段铁律：
 ${moduleLines}
 
-## 3. 视觉参考模板约束
-${template ? template.agentDesignPrompt : '采用现代克制的 B2B 商务风格，参考 astro-frontend-design 规范执行。'}
+## 3. 参考网站（构建前优先抓取结构与视觉信号）
+${refLines}
+${refSites.length > 0 ? '\n> 执行要求：动手写代码前，先调用 `webdesign_inspect_reference_site`（或已安装的 `firecrawl`/`crawl4ai`/`scrapling`）分析上述参考站的导航、章节节奏与配色质感，严禁照抄对方商标与版权图片。' : ''}
 
-## 4. 静态期构建验收清单
-1. 在 \`src/styles/global.css\` 中通过 DaisyUI v5 \`@plugin "daisyui/theme"\` 精确注入主色 \`${bp.primaryColor}\` 与辅色 \`${bp.accentColor}\`。
-2. 为所有勾选的展示型模块在 \`seed/*.json\` 中填充高质量多语种（\`${bp.locales.join(', ')}\`）行业演示数据（切忌留存无关 demo 文案，严禁捏造虚假证书编号），并确保 \`src/data/loaders/site-loader.ts\` 统一读数。
-3. 为已勾选的模块完整实现对应的 \`src/pages/[locale]/...\` 列表页与详情页，保持导航栏、页脚链接 100% 可访问无 404。
-4. 完成后运行 \`npx astro check\` 与 \`webdesign_audit_seo_geo\`（传入 \`siteKey: "${siteKey}"\`），确保零类型错误且 SEO/GEO 合规项全绿。
-`;
+## 4. 视觉参考模板与商业审美要求
+${template ? template.agentDesignPrompt : '采用现代克制的商业级设计体系。'}
+- 必须严格遵守 \`.agents/skills/ui-ux-design-system/SKILL.md\` 与 \`.agents/skills/modern-layout-archetypes/SKILL.md\`（反 Emoji 图标、反紫粉霓虹俗套渐变、零裂图、呼吸留白与视觉节奏交替）。
+- 构建完成后必须运行 \`npx astro check\`、\`webdesign_audit_seo_geo\` 与 \`webdesign_audit_ui_quality\` 三重校验！
+${realMaterialsBlock}${objectResearchBlock}`;
 
   for (const rel of SKILL_SYNC_DIRS) {
     const destDir = join(siteDir, rel);
@@ -487,55 +307,71 @@ ${template ? template.agentDesignPrompt : '采用现代克制的 B2B 商务风�
     writeFileSync(join(destDir, 'SKILL.md'), skillMd, 'utf8');
   }
 
-  return { blueprint: bp, contractCount: contractList.length };
+  // 5. 同步生成透明可读的首轮建站提示词（供弹窗确认后自动填入对话框）
+  const initialPrompt = buildInitialBuildPrompt(siteKey, bp, siteTypeSpec, activeModules, refSites);
+
+  return {
+    blueprint: bp,
+    contractCount: contractList.length,
+    skillPath: '.agents/skills/site-build-blueprint/SKILL.md',
+    skillMarkdown: skillMd,
+    initialPrompt,
+  };
+}
+
+function buildInitialBuildPrompt(siteKey, bp, siteTypeSpec, activeModules, refSites) {
+  const refStep =
+    refSites.length > 0
+      ? `\n2. 调用 \`webdesign_inspect_reference_site\`（或已安装的抓取工具）快速拆解以下参考网站的视觉气质与版式节奏：${refSites.map((r) => r.url).join('、')}。`
+      : '';
+
+  return `请为站点「${bp.displayName || siteKey}」（类型：${siteTypeSpec.name}，目录 \`${siteKey}\`）完成首版高质量网站构建。
+
+【核心站点主题】
+${bp.topic || '请结合蓝图配置构建专业商业级网站'}
+
+【已确认栏目（共 ${activeModules.length} 项）】
+${activeModules.map((m) => m.name).join('、')}
+
+【构建执行清单】
+1. 先阅读本工作区已生成的 4 个核心 Skills：\`site-build-blueprint\`、\`ui-ux-design-system\`、\`modern-layout-archetypes\` 与 \`seo-geo-optimization\`。${refStep}
+${refSites.length > 0 ? '3' : '2'}. 在 \`src/styles/global.css\` 注入品牌色板（主色 \`${bp.primaryColor}\`、辅色 \`${bp.accentColor}\`），重构页眉、页脚与首页视觉节奏（拒绝廉价 AI 模板感与裂图）。
+${refSites.length > 0 ? '4' : '3'}. 在 \`seed/\` 填充贴合主题的多语种（${bp.locales.join(', ')}）专业内容（优先采用蓝图中的真实资料），并完整实现已勾选栏目对应的 \`src/pages/[locale]/...\` 页面路由与交互。
+${refSites.length > 0 ? '5' : '4'}. 运行 \`npx astro check\`、\`webdesign_audit_seo_geo\` 与 \`webdesign_audit_ui_quality\` 全部达标后，用简明中文汇报已完成页面与预览路径。`;
 }
 
 /**
- * 编译发送给无头 Agent 的任务 Prompt。
+ * 包装用户实际发送的对话指令（追加无头防阻塞规则、元素精准定位上下文与附件说明）。
  */
-export function compileAgentPrompt({
+export function wrapUserTurnPrompt({
   siteKey,
-  blueprint,
   userMessage,
-  isInitialBuild,
   activePreviewPath = '',
+  pickedElement = null,
   attachments = [],
 }) {
-  const attachNote =
-    attachments.length > 0
-      ? `\n\n【用户随本次指令上传的参考文件】\n${attachments.map((a) => `- \`${a.relPath}\`（${a.name}）`).join('\n')}\n请读取上述文件作为构建参考。`
-      : '';
+  const parts = [String(userMessage || '').trim()];
 
-  const headlessRule = `\n\n【无头工作台执行规范】当前正由 WebDesign 工作台实时驱动并直播给用户：
-- 请勿调用任何等待人工交互的阻塞提问工具；遇到未指定的细节请按行业最佳实践自主决策并在最终回复中简明说明；
-- 直接修改站点代码与 \`seed/*.json\`，保持 \`src/data/site.config.json\` 中 \`dataSource: "mock"\`（除非用户明确要求对接 CMS/部署）；
-- 每次实质性修改完成后，运行 \`npx astro check\` 检查类型，并调用 \`webdesign_audit_seo_geo\`（\`siteKey: "${siteKey}"\`）自检。`;
-
-  if (isInitialBuild) {
-    const topicText = (blueprint.topic || userMessage || '').trim();
-    const extraPrompt =
-      userMessage && userMessage.trim() !== topicText
-        ? `\n\n【用户补充要求】\n${userMessage.trim()}`
-        : '';
-    return `请为站点「${blueprint.displayName || siteKey}」（目录 \`${siteKey}\`）执行完整的 B2B 网站首版构建。
-
-【核心建站主题】
-${topicText}${extraPrompt}${attachNote}
-
-【执行步骤】
-1. 首先阅读本工作区已生成的三个核心 Skills：\`.agents/skills/site-build-blueprint/SKILL.md\`、\`.agents/skills/astro-frontend-design/SKILL.md\` 与 \`.agents/skills/seo-geo-optimization/SKILL.md\`。
-2. 定制 \`src/styles/global.css\` 品牌色板（主色 \`${blueprint.primaryColor}\`、辅色 \`${blueprint.accentColor}\`），并依据选定参考模板改造 \`src/components/SiteHeader.astro\`、\`SiteFooter.astro\` 与首页 \`src/pages/[locale]/index.astro\`。
-3. 为所有已启用栏目在 \`seed/\` 下生成专业、真实的 B2B 多语种（${blueprint.locales.join(', ')}）行业演示内容，并在 \`src/data/loaders/site-loader.ts\` 与 \`src/pages/[locale]/\` 中完整实现对应页面路由。
-4. 运行 \`npx astro check\` 与 \`webdesign_audit_seo_geo\` 校验无误后，用简明中文向用户汇报已完成哪些页面与模块。${headlessRule}`;
+  if (pickedElement && (pickedElement.sourceFile || pickedElement.tag)) {
+    const loc = pickedElement.sourceFile
+      ? `${pickedElement.sourceFile}${pickedElement.sourceLoc ? `:${pickedElement.sourceLoc}` : ''}`
+      : `页面 ${pickedElement.pathname || activePreviewPath}`;
+    parts.push(
+      `\n【用户点选定位的目标元素】\n- 位置：\`${loc}\`\n- 标签：\`<${pickedElement.tag || 'element'}>\`\n- 当前文字摘要：「${pickedElement.text || ''}」\n请优先精准修改该元素对应的源码位置。`,
+    );
+  } else if (activePreviewPath) {
+    parts.push(`\n（用户当前预览路由：\`${activePreviewPath}\`）`);
   }
 
-  const routeHint = activePreviewPath
-    ? `\n（用户当前正在预览页面：\`${activePreviewPath}\`）`
-    : '';
-  return `请基于当前站点工程（\`${siteKey}\`）继续执行以下修改需求：${routeHint}
+  if (attachments.length > 0) {
+    parts.push(
+      `\n【随指令上传的参考文件】\n${attachments.map((a) => `- \`${a.relPath}\`（${a.name}）`).join('\n')}`,
+    );
+  }
 
-【用户修改指令】
-${String(userMessage || '').trim()}${attachNote}
+  parts.push(
+    `\n【无头工作台执行规范】\n- 请勿调用等待人工确认的挂起提问工具，按专业网站设计师与架构师最佳实践直接落地代码；\n- 严禁使用 Emoji 充当 UI 图标，严禁引用不存在的本地图片路径；\n- 修改完成后请确保 \`npx astro check\` 无类型错误。`,
+  );
 
-请遵循 \`.agents/skills/site-build-blueprint/SKILL.md\` 与 \`.agents/skills/astro-frontend-design/SKILL.md\`，精准修改相关页面、组件、样式或 \`seed/\` 数据，完成后验证无语法错误并简明汇报改动点。${headlessRule}`;
+  return parts.join('\n');
 }
