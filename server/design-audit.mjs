@@ -102,6 +102,49 @@ export function auditSiteUiQuality(siteDir, siteKey) {
       : '建议在 src/styles/global.css 中通过 @plugin "daisyui/theme" 声明统一品牌主辅色',
   );
 
+  // 5) 导航栏零 404 路由完整性检查
+  const missingRoutes = [];
+  const siteCfgPath = join(siteDir, 'src', 'data', 'site.config.json');
+  if (existsSync(siteCfgPath)) {
+    try {
+      const cfg = JSON.parse(readFileSync(siteCfgPath, 'utf8'));
+      const navs = Array.isArray(cfg?.navigation) ? cfg.navigation : [];
+      for (const item of navs) {
+        const href = String(item?.href || '').trim().replace(/^\/+|\/+$/g, '');
+        if (!href) continue;
+        const asFile = join(siteDir, 'src', 'pages', '[locale]', `${href}.astro`);
+        const asIndex = join(siteDir, 'src', 'pages', '[locale]', href, 'index.astro');
+        if (!existsSync(asFile) && !existsSync(asIndex)) {
+          missingRoutes.push(`/${href}`);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+  push(
+    'zero-404-nav-routes',
+    missingRoutes.length === 0,
+    '导航栏目零 404 路由完整性校验',
+    missingRoutes.length === 0
+      ? 'site.config.json 中全部导航栏目均已具备对应页面路由，无 404 死链'
+      : `以下导航栏目缺失对应页面文件导致 404：${missingRoutes.join('、')}，请立即在 src/pages/[locale]/ 下补齐`,
+  );
+
+  // 6) 首页视觉重构与章节密度检查
+  const homePath = join(siteDir, 'src', 'pages', '[locale]', 'index.astro');
+  const homeRaw = existsSync(homePath) ? readFileSync(homePath, 'utf8') : '';
+  const sectionCount = (homeRaw.match(/<section\b/gi) || []).length;
+  const hasStarterPlaceholder = /Industrial OEM & Precision Engineering|工业级精密工程与 OEM 制造/.test(homeRaw);
+  push(
+    'homepage-rich-sections',
+    sectionCount >= 5 && !hasStarterPlaceholder,
+    '首页商业级视觉重构与章节密度（≥ 5 个章节且无模板占位语）',
+    sectionCount >= 5 && !hasStarterPlaceholder
+      ? `首页已重构并包含 ${sectionCount} 个节奏交替章节`
+      : `当前首页仅 ${sectionCount} 个章节${hasStarterPlaceholder ? '且仍残留 starter 默认占位文案' : ''}，请按 ui-ux-design-system 彻底重构首页`,
+  );
+
   const passed = checks.filter((c) => c.ok).length;
   return {
     siteKey,

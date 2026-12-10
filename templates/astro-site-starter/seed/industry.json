@@ -1,0 +1,24 @@
+{
+  "collectionSlug": "industry",
+  "items": [
+    {
+      "languageGroupKey": "industry-enterprise-solutions",
+      "locales": {
+        "en-US": {
+          "slug": "enterprise-global-solutions",
+          "title": "Global B2B Enterprise Solutions",
+          "summary": "End-to-end architecture tailored for export-oriented manufacturers and B2B service providers.",
+          "pain_points": "Fragmented brand messaging, slow cross-border page loads, and low conversion from organic search traffic.",
+          "solution": "Edge-cached multilingual storefronts combined with structured technical documentation and instant inquiry workflows."
+        },
+        "zh-CN": {
+          "slug": "enterprise-global-solutions",
+          "title": "全球化 B2B 企业级解决方案",
+          "summary": "面向出海制造与企业服务商的端到端数字官网与精准获客体系。",
+          "pain_points": "海外访问延迟高、多语种产品信息割裂、自然搜索流量难以转化为高质量商机。",
+          "solution": "边缘缓存多语种站群 + 结构化技术参数与案例体系 + 实时 CRM 商机承接闭环。"
+        }
+      }
+    }
+  ]
+}

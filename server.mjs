@@ -347,6 +347,7 @@ async function handleRequest(req, res) {
         : '';
       const generated = materializeBlueprintIntoSite(site.path, site.siteKey, body || {}, {
         objectContextSummary: objSummary,
+        crmOrigin: ctx?.crm?.origin || '',
       });
       sendJson(res, 200, {
         ok: true,

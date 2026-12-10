@@ -1,0 +1,97 @@
+---
+import { ArrowLeft, Building2, CheckCircle2 } from '@lucide/astro';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { buildLocalizedPath, normalizeLocaleCode } from '@/core/i18n/locale';
+import { loadCaseStudyBySlug, loadCompanyProfile } from '@/data/loaders/site-loader';
+
+const locale = normalizeLocaleCode(Astro.params.locale);
+const isZh = locale.toLowerCase().startsWith('zh');
+const slug = String(Astro.params.slug || '');
+const [company, item] = await Promise.all([
+  loadCompanyProfile(locale),
+  loadCaseStudyBySlug(locale, slug),
+]);
+
+if (!item) {
+  return Astro.redirect(buildLocalizedPath(locale, '/cases'));
+}
+---
+<BaseLayout
+  title={`${item.title} | ${company.name}`}
+  description={item.summary}
+  locale={locale}
+  restPath={`/cases/${item.slug}`}
+  company={company}
+>
+  <article class="py-14 sm:py-20">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6">
+      <a
+        href={buildLocalizedPath(locale, '/cases')}
+        class="inline-flex items-center gap-1.5 text-sm font-medium text-base-content/65 hover:text-primary mb-6"
+      >
+        <ArrowLeft class="size-4" />
+        <span>{isZh ? '返回客户案例列表' : 'Back to Case Studies'}</span>
+      </a>
+
+      <div class="flex flex-wrap items-center gap-2 mb-4">
+        {item.industry_label ? <span class="badge badge-primary badge-soft">{item.industry_label}</span> : null}
+        {item.client_name ? (
+          <span class="inline-flex items-center gap-1 text-xs text-base-content/65">
+            <Building2 class="size-3.5" />
+            {item.client_name}
+          </span>
+        ) : null}
+      </div>
+
+      <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight">{item.title}</h1>
+      <p class="mt-4 text-lg text-base-content/75 leading-relaxed">{item.summary}</p>
+
+      {item.metrics?.length ? (
+        <div class="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {item.metrics.map((m) => (
+            <div class="rounded-2xl border border-base-200 bg-base-200/40 p-5">
+              <div class="text-2xl sm:text-3xl font-extrabold text-primary">{m.value}</div>
+              <div class="mt-1 text-xs font-medium text-base-content/65">{m.label}</div>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      <div class="mt-10 space-y-6">
+        {item.challenge ? (
+          <section class="rounded-2xl border border-base-200 bg-base-100 p-6">
+            <h2 class="text-lg font-bold mb-2">{isZh ? '业务挑战' : 'The Challenge'}</h2>
+            <p class="text-sm sm:text-base text-base-content/80 leading-relaxed">{item.challenge}</p>
+          </section>
+        ) : null}
+        {item.solution ? (
+          <section class="rounded-2xl border border-base-200 bg-base-100 p-6">
+            <h2 class="text-lg font-bold mb-2">{isZh ? '解决方案' : 'Our Solution'}</h2>
+            <p class="text-sm sm:text-base text-base-content/80 leading-relaxed">{item.solution}</p>
+          </section>
+        ) : null}
+        {item.result ? (
+          <section class="rounded-2xl border border-primary/25 bg-primary/5 p-6">
+            <h2 class="text-lg font-bold mb-2 inline-flex items-center gap-2 text-primary">
+              <CheckCircle2 class="size-5" />
+              <span>{isZh ? '量化成果' : 'Measurable Results'}</span>
+            </h2>
+            <p class="text-sm sm:text-base text-base-content/85 leading-relaxed">{item.result}</p>
+          </section>
+        ) : null}
+      </div>
+
+      <div class="mt-12 rounded-2xl bg-slate-900 text-white p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div>
+          <h3 class="text-xl font-bold">{isZh ? '希望复制同类增长成果？' : 'Ready for Similar Results?'}</h3>
+          <p class="mt-1 text-sm text-slate-300">
+            {isZh ? '联系我们的方案专家获取针对您业务的定制评估报告。' : 'Talk to our specialists for a tailored roadmap.'}
+          </p>
+        </div>
+        <a href={buildLocalizedPath(locale, '/contact')} class="btn btn-primary shrink-0">
+          {isZh ? '立即预约评估' : 'Request Consultation'}
+        </a>
+      </div>
+    </div>
+  </article>
+</BaseLayout>

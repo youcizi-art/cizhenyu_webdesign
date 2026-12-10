@@ -1,0 +1,40 @@
+{
+  "collectionSlug": "case_study",
+  "items": [
+    {
+      "languageGroupKey": "case-global-expansion",
+      "locales": {
+        "en-US": {
+          "slug": "global-b2b-growth-case",
+          "title": "How a Precision Manufacturer Increased Qualified B2B Inquiries by 240%",
+          "client_name": "Apex Industrial Group",
+          "industry_label": "Manufacturing & Export",
+          "summary": "Rebuilt digital architecture with multilingual SEO/GEO landing pages and structured specification hubs.",
+          "metrics": [
+            { "label": "Qualified Inquiries", "value": "+240%" },
+            { "label": "Organic Keywords", "value": "1,800+" },
+            { "label": "Avg. Response Time", "value": "< 2h" }
+          ],
+          "challenge": "Legacy brochure website lacked technical depth, mobile responsiveness, and structured multilingual product data.",
+          "solution": "Deployed a high-speed edge-rendered architecture with bilingual spec tables, downloadable datasheets, and CRM-integrated RFQ forms.",
+          "result": "Achieved top-3 rankings across 45 core commercial terms within 6 months and doubled enterprise conversion rates."
+        },
+        "zh-CN": {
+          "slug": "global-b2b-growth-case",
+          "title": "标杆制造企业如何通过数字化官网实现有效询盘增长 240%",
+          "client_name": "某精密装备集团",
+          "industry_label": "高端制造与出海",
+          "summary": "通过多语种 SEO/GEO 内容矩阵与结构化选型中心重构品牌官网，打通全球买家获客闭环。",
+          "metrics": [
+            { "label": "有效询盘增长", "value": "+240%" },
+            { "label": "自然排名词数", "value": "1,800+" },
+            { "label": "平均响应时效", "value": "< 2h" }
+          ],
+          "challenge": "原有展示型官网加载缓慢、缺乏专业技术参数与多语种结构化数据，难以承接海外采购商深度评估。",
+          "solution": "基于边缘渲染架构重构双语产品选型表、工程资料下载中心与 CRM 线索直连表单，强化 GEO 语义权威背书。",
+          "result": "上线 6 个月内核心商业词进入首页前列，企业级客户有效询盘转化率翻倍。"
+        }
+      }
+    }
+  ]
+}

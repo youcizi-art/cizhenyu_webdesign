@@ -1,0 +1,60 @@
+---
+import { HelpCircle } from '@lucide/astro';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { buildLocalizedPath, normalizeLocaleCode } from '@/core/i18n/locale';
+import { buildFaqJsonLd } from '@/core/seo/schema-org';
+import { loadCompanyProfile, loadFaqs } from '@/data/loaders/site-loader';
+
+const locale = normalizeLocaleCode(Astro.params.locale);
+const isZh = locale.toLowerCase().startsWith('zh');
+const [company, faqs] = await Promise.all([
+  loadCompanyProfile(locale),
+  loadFaqs(locale),
+]);
+const jsonLdNodes = faqs.length > 0 ? [buildFaqJsonLd(faqs)] : [];
+---
+<BaseLayout
+  title={`${isZh ? '常见问题 FAQ' : 'Frequently Asked Questions'} | ${company.name}`}
+  description={isZh ? `${company.name} 常见问题与专业解答` : `Frequently asked questions and technical answers from ${company.name}`}
+  locale={locale}
+  restPath="/faq"
+  company={company}
+  jsonLdNodes={jsonLdNodes}
+>
+  <section class="border-b border-base-200 bg-base-100 py-16 sm:py-20">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 text-center">
+      <div class="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary mb-4">
+        <HelpCircle class="size-3.5" />
+        <span>{isZh ? '权威解答 · 透明交付' : 'Knowledge Base'}</span>
+      </div>
+      <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight">
+        {isZh ? '常见问题解答' : 'Frequently Asked Questions'}
+      </h1>
+      <p class="mt-4 text-base sm:text-lg text-base-content/70 leading-relaxed">
+        {isZh
+          ? '汇总合作流程、交付标准、服务保障与技术支持等核心问题。'
+          : 'Clear answers on pricing, implementation timelines, compliance, and ongoing support.'}
+      </p>
+    </div>
+  </section>
+
+  <section class="bg-base-200/40 py-16">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 space-y-3">
+      {faqs.map((item, idx) => (
+        <div class="collapse collapse-plus rounded-2xl border border-base-200 bg-base-100 shadow-2xs">
+          <input type="radio" name="faq-accordion" checked={idx === 0} />
+          <div class="collapse-title text-base font-semibold pr-10">{item.question}</div>
+          <div class="collapse-content text-sm sm:text-base text-base-content/75 leading-relaxed">
+            <p>{item.answer}</p>
+          </div>
+        </div>
+      ))}
+
+      <div class="pt-8 text-center">
+        <a href={buildLocalizedPath(locale, '/contact')} class="btn btn-primary px-7">
+          {isZh ? '还有其他问题？直接联系顾问' : 'Still Have Questions? Contact Us'}
+        </a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

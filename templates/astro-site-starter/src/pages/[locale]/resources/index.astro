@@ -1,0 +1,71 @@
+---
+import { Download, FileText } from '@lucide/astro';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { buildLocalizedPath, normalizeLocaleCode } from '@/core/i18n/locale';
+import { loadCompanyProfile, loadResources } from '@/data/loaders/site-loader';
+
+const locale = normalizeLocaleCode(Astro.params.locale);
+const isZh = locale.toLowerCase().startsWith('zh');
+const [company, resources] = await Promise.all([
+  loadCompanyProfile(locale),
+  loadResources(locale),
+]);
+---
+<BaseLayout
+  title={`${isZh ? '资料与白皮书中心' : 'Resources & Downloads'} | ${company.name}`}
+  description={isZh ? `下载 ${company.name} 产品选型手册、白皮书与技术文档` : `Download technical datasheets, whitepapers, and brochures from ${company.name}`}
+  locale={locale}
+  restPath="/resources"
+  company={company}
+>
+  <section class="border-b border-base-200 bg-base-100 py-16 sm:py-20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary mb-4">
+        <FileText class="size-3.5" />
+        <span>{isZh ? '资料下载与文档中心' : 'Technical Library'}</span>
+      </div>
+      <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight max-w-3xl">
+        {isZh ? '资料下载中心' : 'Resources & Downloads'}
+      </h1>
+      <p class="mt-4 text-base sm:text-lg text-base-content/70 max-w-2xl leading-relaxed">
+        {isZh
+          ? '获取最新选型白皮书、规格参数手册与合规认证资料，助力高效采购评估。'
+          : 'Access up-to-date whitepapers, technical specifications, and evaluation checklists.'}
+      </p>
+    </div>
+  </section>
+
+  <section class="bg-base-200/40 py-16">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {resources.map((res) => {
+          const href = res.file_url?.startsWith('http')
+            ? res.file_url
+            : buildLocalizedPath(locale, res.file_url || '/contact');
+          return (
+            <article class="rounded-2xl border border-base-200 bg-base-100 p-6 shadow-xs hover:shadow-md transition-all flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-3">
+                  {res.category_label ? (
+                    <span class="badge badge-primary badge-soft badge-sm">{res.category_label}</span>
+                  ) : <span />}
+                  {res.file_type ? (
+                    <span class="text-xs font-mono text-base-content/55">{res.file_type}</span>
+                  ) : null}
+                </div>
+                <h2 class="text-lg font-bold tracking-tight">{res.title}</h2>
+                <p class="mt-2.5 text-sm text-base-content/75 leading-relaxed">{res.summary}</p>
+              </div>
+              <div class="mt-6">
+                <a href={href} class="btn btn-sm btn-primary btn-outline gap-1.5 w-full">
+                  <Download class="size-3.5" />
+                  <span>{isZh ? '立即获取资料' : 'Access Resource'}</span>
+                </a>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </div>
+  </section>
+</BaseLayout>

@@ -1,0 +1,67 @@
+---
+import { ArrowLeft, CheckCircle2, ShieldAlert } from '@lucide/astro';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { buildLocalizedPath, normalizeLocaleCode } from '@/core/i18n/locale';
+import { loadCompanyProfile, loadIndustryBySlug } from '@/data/loaders/site-loader';
+
+const locale = normalizeLocaleCode(Astro.params.locale);
+const isZh = locale.toLowerCase().startsWith('zh');
+const slug = String(Astro.params.slug || '');
+const [company, item] = await Promise.all([
+  loadCompanyProfile(locale),
+  loadIndustryBySlug(locale, slug),
+]);
+
+if (!item) {
+  return Astro.redirect(buildLocalizedPath(locale, '/industries'));
+}
+---
+<BaseLayout
+  title={`${item.title} | ${company.name}`}
+  description={item.summary}
+  locale={locale}
+  restPath={`/industries/${item.slug}`}
+  company={company}
+>
+  <article class="py-14 sm:py-20">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6">
+      <a
+        href={buildLocalizedPath(locale, '/industries')}
+        class="inline-flex items-center gap-1.5 text-sm font-medium text-base-content/65 hover:text-primary mb-6"
+      >
+        <ArrowLeft class="size-4" />
+        <span>{isZh ? '返回行业解决方案' : 'Back to Industries'}</span>
+      </a>
+
+      <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight">{item.title}</h1>
+      <p class="mt-4 text-lg text-base-content/75 leading-relaxed">{item.summary}</p>
+
+      <div class="mt-10 grid grid-cols-1 md:grid-cols-2 gap-6">
+        {item.pain_points ? (
+          <section class="rounded-2xl border border-base-200 bg-base-100 p-6">
+            <h2 class="text-lg font-bold mb-2 inline-flex items-center gap-2">
+              <ShieldAlert class="size-5 text-amber-600" />
+              <span>{isZh ? '行业核心痛点' : 'Key Pain Points'}</span>
+            </h2>
+            <p class="text-sm sm:text-base text-base-content/80 leading-relaxed">{item.pain_points}</p>
+          </section>
+        ) : null}
+        {item.solution ? (
+          <section class="rounded-2xl border border-primary/25 bg-primary/5 p-6">
+            <h2 class="text-lg font-bold mb-2 inline-flex items-center gap-2 text-primary">
+              <CheckCircle2 class="size-5" />
+              <span>{isZh ? '定制解决方案' : 'Recommended Approach'}</span>
+            </h2>
+            <p class="text-sm sm:text-base text-base-content/85 leading-relaxed">{item.solution}</p>
+          </section>
+        ) : null}
+      </div>
+
+      <div class="mt-12 text-center">
+        <a href={buildLocalizedPath(locale, '/contact')} class="btn btn-primary px-8">
+          {isZh ? '获取该行业专属方案报价' : 'Request Industry Proposal'}
+        </a>
+      </div>
+    </div>
+  </article>
+</BaseLayout>

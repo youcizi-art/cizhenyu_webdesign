@@ -7,6 +7,9 @@ import companySeed from '@seed/company_info.json';
 import productSeed from '@seed/product.json';
 import articleSeed from '@seed/article.json';
 import faqSeed from '@seed/faq.json';
+import caseStudySeed from '@seed/case_study.json';
+import industrySeed from '@seed/industry.json';
+import resourceSeed from '@seed/resource.json';
 import {
   cmsFetchData,
   cmsSubmitForm,
@@ -96,6 +99,39 @@ export interface FaqItem {
   question: string;
   answer: string;
   short_answer?: string;
+}
+
+export interface CaseStudyItem extends SeoFields {
+  slug: string;
+  title: string;
+  client_name?: string;
+  industry_label?: string;
+  summary: string;
+  cover?: string;
+  metrics?: Array<{ label: string; value: string }>;
+  challenge?: string;
+  solution?: string;
+  result?: string;
+  content?: string;
+}
+
+export interface IndustryItem extends SeoFields {
+  slug: string;
+  title: string;
+  summary: string;
+  cover?: string;
+  pain_points?: string;
+  solution?: string;
+  content?: string;
+}
+
+export interface ResourceItem {
+  slug: string;
+  title: string;
+  category_label?: string;
+  file_type?: string;
+  summary: string;
+  file_url?: string;
 }
 
 function pickSeedLocaleRow(
@@ -307,6 +343,99 @@ export async function loadFaqs(locale: string): Promise<FaqItem[]> {
     pageSize: 50,
   });
   return (payload.list || []).map((item) => mapFaqRow(normalizeEntityRow(item)));
+}
+
+function mapCaseStudyRow(row: Record<string, unknown>): CaseStudyItem {
+  return {
+    slug: String(row.slug || row.url_slug || row.id || ''),
+    title: String(row.title || ''),
+    client_name: String(row.client_name || row.client || '').trim() || undefined,
+    industry_label: String(row.industry_label || row.industry || '').trim() || undefined,
+    summary: String(row.summary || row.excerpt || ''),
+    cover: resolveMediaUrl(row.cover) || undefined,
+    metrics: parseSpecArray(row.metrics),
+    challenge: String(row.challenge || '').trim() || undefined,
+    solution: String(row.solution || '').trim() || undefined,
+    result: String(row.result || row.outcome || '').trim() || undefined,
+    content: String(row.content || '').trim() || undefined,
+    ...mapSeoFields(row),
+  };
+}
+
+export async function loadCaseStudies(locale: string): Promise<CaseStudyItem[]> {
+  const loc = normalizeLocaleCode(locale);
+  if (getDataSourceMode() === 'mock') {
+    return extractSeedRows(caseStudySeed as unknown as SeedDocument, loc).map(mapCaseStudyRow);
+  }
+  const path = collectionFullPath('content', 'case_study');
+  const payload = await cmsFetchData<PublicListPayload>(`data/${path}`, {
+    locale: loc,
+    page: 1,
+    pageSize: 50,
+  });
+  return (payload.list || []).map((item) => mapCaseStudyRow(normalizeEntityRow(item)));
+}
+
+export async function loadCaseStudyBySlug(locale: string, slug: string): Promise<CaseStudyItem | null> {
+  const items = await loadCaseStudies(locale);
+  return items.find((c) => c.slug === slug) ?? null;
+}
+
+function mapIndustryRow(row: Record<string, unknown>): IndustryItem {
+  return {
+    slug: String(row.slug || row.url_slug || row.id || ''),
+    title: String(row.title || row.name || ''),
+    summary: String(row.summary || row.description || ''),
+    cover: resolveMediaUrl(row.cover) || undefined,
+    pain_points: String(row.pain_points || '').trim() || undefined,
+    solution: String(row.solution || '').trim() || undefined,
+    content: String(row.content || '').trim() || undefined,
+    ...mapSeoFields(row),
+  };
+}
+
+export async function loadIndustries(locale: string): Promise<IndustryItem[]> {
+  const loc = normalizeLocaleCode(locale);
+  if (getDataSourceMode() === 'mock') {
+    return extractSeedRows(industrySeed as unknown as SeedDocument, loc).map(mapIndustryRow);
+  }
+  const path = collectionFullPath('content', 'industry');
+  const payload = await cmsFetchData<PublicListPayload>(`data/${path}`, {
+    locale: loc,
+    page: 1,
+    pageSize: 50,
+  });
+  return (payload.list || []).map((item) => mapIndustryRow(normalizeEntityRow(item)));
+}
+
+export async function loadIndustryBySlug(locale: string, slug: string): Promise<IndustryItem | null> {
+  const items = await loadIndustries(locale);
+  return items.find((i) => i.slug === slug) ?? null;
+}
+
+function mapResourceRow(row: Record<string, unknown>): ResourceItem {
+  return {
+    slug: String(row.slug || row.url_slug || row.id || ''),
+    title: String(row.title || ''),
+    category_label: String(row.category_label || row.category || '').trim() || undefined,
+    file_type: String(row.file_type || '').trim() || undefined,
+    summary: String(row.summary || row.description || ''),
+    file_url: String(row.file_url || row.download_url || '').trim() || undefined,
+  };
+}
+
+export async function loadResources(locale: string): Promise<ResourceItem[]> {
+  const loc = normalizeLocaleCode(locale);
+  if (getDataSourceMode() === 'mock') {
+    return extractSeedRows(resourceSeed as unknown as SeedDocument, loc).map(mapResourceRow);
+  }
+  const path = collectionFullPath('content', 'resource');
+  const payload = await cmsFetchData<PublicListPayload>(`data/${path}`, {
+    locale: loc,
+    page: 1,
+    pageSize: 50,
+  });
+  return (payload.list || []).map((item) => mapResourceRow(normalizeEntityRow(item)));
 }
 
 export function loadNavItems(locale: string): Array<{ key: string; label: string; href: string }> {

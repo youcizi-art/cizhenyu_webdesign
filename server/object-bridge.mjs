@@ -54,7 +54,7 @@ export function listObjectProjectsSafe(objectDirOverride = '', sitesDirOverride 
 }
 
 /**
- * 读取指定 object 项目的 SITE.md 与 artifacts 关键词/定位摘要，用于建站蓝图反向赋能。
+ * 读取指定 object 项目的 SITE.md 与 artifacts/index.json（最新已审批调研工件：定位、差异化、买家画像、词库等），用于建站蓝图反向赋能。
  */
 export function readObjectProjectResearchSummary(projectId, objectDirOverride = '', sitesDirOverride = '') {
   const pid = String(projectId || '').trim();
@@ -68,25 +68,68 @@ export function readObjectProjectResearchSummary(projectId, objectDirOverride = 
   const siteMd = join(projDir, 'SITE.md');
   if (existsSync(siteMd)) {
     try {
-      chunks.push(`### 运营项目基础档案 (${pid}/SITE.md)\n${readFileSync(siteMd, 'utf8').slice(0, 1400)}`);
+      chunks.push(`### 运营项目基础档案 (${pid}/SITE.md)\n${readFileSync(siteMd, 'utf8').slice(0, 1200)}`);
     } catch {
       // ignore
     }
   }
 
-  // 扫描 artifacts/pool 下最新文本/JSON 工件前段作为关键词与定位参考
-  const poolDir = join(projDir, 'artifacts', 'pool');
-  if (existsSync(poolDir)) {
+  // 优先解析标准 artifacts/index.json 中的最新调研工件（按建站价值排序：定位 > 差异化 > 买家 > 产品优先级 > 获客 > 词库）
+  const indexPath = join(projDir, 'artifacts', 'index.json');
+  const priorityScore = (it) => {
+    const k = `${it.modelId || ''} ${it.outputKey || ''}`.toLowerCase();
+    if (k.includes('competitive_positioning') || k.includes('positioning')) return 100;
+    if (k.includes('acquisition_strategy') || k.includes('buyer_segments')) return 90;
+    if (k.includes('product_priority') || k.includes('market_priority')) return 80;
+    if (k.includes('keyword')) return 70;
+    if (k.includes('geo')) return 60;
+    return 40;
+  };
+
+  let loadedFromIndex = 0;
+  if (existsSync(indexPath)) {
     try {
-      const files = readdirSync(poolDir).filter((f) => /\.(md|json|txt)$/i.test(f)).slice(0, 3);
-      for (const f of files) {
-        const content = readFileSync(join(poolDir, f), 'utf8').slice(0, 800);
-        chunks.push(`### 运营工件片段 (${f})\n${content}`);
+      const idx = JSON.parse(readFileSync(indexPath, 'utf8'));
+      const items = Array.isArray(idx?.items) ? idx.items : [];
+      const latest = items
+        .filter((it) => it && it.relPath && it.isLatest !== false)
+        .sort((a, b) => priorityScore(b) - priorityScore(a))
+        .slice(0, 6);
+
+      for (const it of latest) {
+        const abs = join(projDir, String(it.relPath).replace(/^\/+/, ''));
+        if (!existsSync(abs)) continue;
+        try {
+          const raw = readFileSync(abs, 'utf8').trim();
+          if (!raw) continue;
+          const title = `${it.modelName || it.modelId || '运营模型'} · ${it.label || it.outputKey || it.relPath}`;
+          chunks.push(`### ${title}\n${raw.slice(0, 1100)}`);
+          loadedFromIndex += 1;
+        } catch {
+          // ignore
+        }
       }
     } catch {
       // ignore
     }
   }
+
+  // 兼容旧版 artifacts/pool 目录
+  if (loadedFromIndex === 0) {
+    const poolDir = join(projDir, 'artifacts', 'pool');
+    if (existsSync(poolDir)) {
+      try {
+        const files = readdirSync(poolDir).filter((f) => /\.(md|json|txt)$/i.test(f)).slice(0, 4);
+        for (const f of files) {
+          const content = readFileSync(join(poolDir, f), 'utf8').slice(0, 1000);
+          chunks.push(`### 运营工件片段 (${f})\n${content}`);
+        }
+      } catch {
+        // ignore
+      }
+    }
+  }
+
   return chunks.join('\n\n');
 }
 

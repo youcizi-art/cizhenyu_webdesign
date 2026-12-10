@@ -1,0 +1,26 @@
+{
+  "collectionSlug": "resource",
+  "items": [
+    {
+      "languageGroupKey": "res-buyer-guide",
+      "locales": {
+        "en-US": {
+          "slug": "b2b-selection-whitepaper",
+          "title": "2026 Enterprise Selection & Specification Guide",
+          "category_label": "Whitepaper",
+          "file_type": "PDF · 2.4 MB",
+          "summary": "Comprehensive technical benchmarks, evaluation checklists, and implementation roadmap for procurement teams.",
+          "file_url": "/contact"
+        },
+        "zh-CN": {
+          "slug": "b2b-selection-whitepaper",
+          "title": "2026 企业级选型与实施白皮书",
+          "category_label": "行业白皮书",
+          "file_type": "PDF · 2.4 MB",
+          "summary": "涵盖核心评估指标、交付周期对照表与采购验收清单，助力团队高效决策。",
+          "file_url": "/contact"
+        }
+      }
+    }
+  ]
+}

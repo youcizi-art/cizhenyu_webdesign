@@ -16,7 +16,9 @@ import { MODULE_FIELDS_MAP } from './module-fields.mjs';
 import { getTemplateRecipe } from './template-recipes.mjs';
 
 const SKILL_SYNC_DIRS = [
+  join('.dsh', 'skills', 'site-build-blueprint'),
   join('.agents', 'skills', 'site-build-blueprint'),
+  join('.opencode', 'skills', 'site-build-blueprint'),
   join('.opencode', 'skill', 'site-build-blueprint'),
   join('.cursor', 'skills', 'site-build-blueprint'),
   join('.claude', 'skills', 'site-build-blueprint'),
@@ -120,7 +122,12 @@ export function saveSiteBlueprint(siteDir, siteKey, patch) {
 /**
  * 确定性装配：写入 collections.contract.ts、site.config.json、站点专属 SKILL.md，并同步编译返回首轮提示词供弹窗确认。
  */
-export function materializeBlueprintIntoSite(siteDir, siteKey, blueprint, { objectContextSummary = '' } = {}) {
+export function materializeBlueprintIntoSite(
+  siteDir,
+  siteKey,
+  blueprint,
+  { objectContextSummary = '', crmOrigin = '' } = {},
+) {
   const bp = saveSiteBlueprint(siteDir, siteKey, blueprint);
   const ns = siteKey.replace(/-/g, '_');
   const siteTypeSpec = getSiteTypeSpec(bp.siteType);
@@ -217,6 +224,10 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
       logo: bp.logoPath || existingCfg.brand?.logo || '',
     },
     analytics: bp.analytics,
+    crmWidget: {
+      enabled: Boolean(bp.enableCrmWidget),
+      origin: String(crmOrigin || existingCfg.crmWidget?.origin || '').trim(),
+    },
     conversionDock: {
       enabled: Boolean(bp.enableConversionDock),
       whatsapp: bp.whatsapp || '',
@@ -266,7 +277,7 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
     : '';
 
   const objectResearchBlock = objectContextSummary?.trim()
-    ? `\n## 6. 关联运营项目调研资产（Object → Site 关键词与定位回流）\n${objectContextSummary.trim().slice(0, 4000)}\n`
+    ? `\n## 6. 关联运营项目调研资产（Object → Site 真实定位、差异化、买家画像与词库，必须深度融入首页与内页文案）\n${objectContextSummary.trim().slice(0, 7500)}\n`
     : '';
 
   const skillMd = `---
@@ -285,6 +296,7 @@ description: 站点「${bp.displayName || siteKey}」的专属建站蓝图（类
 - **品牌 Logo**：${bp.logoPath ? `已上传至 \`${bp.logoPath}\`` : '未上传，请采用专业无衬线排版 + `@lucide/astro` 矢量徽标'}
 - **目标语种**：\`${bp.locales.join(', ')}\`（默认：\`${bp.defaultLocale}\`）
 - **联系邮箱 / WhatsApp**：${bp.contactEmail || '（未填）'} / ${bp.whatsapp || '（未填）'}
+- **CRM 在线客服挂件**：${bp.enableCrmWidget ? `已启用（${crmOrigin || '站内 CRM 咨询浮窗'}，已在 site.config.json 写入 crmWidget 配置并在 BaseLayout.astro 渲染，请保持可用且视觉协调）` : '未启用'}
 - **会员鉴权与动静缓存**：${hasMemberFeature ? '已启用会员功能：登录/发帖/个人中心路由必须传 `noStore={true}` 并遵守 `middleware.ts` 会员 Cookie 旁路策略' : '公开静态展示为主，默认享受 48h 边缘 HTML 缓存'}
 
 ## 2. 已勾选的功能栏目与数据契约（共 ${activeModules.length} 项）
@@ -322,22 +334,32 @@ ${realMaterialsBlock}${objectResearchBlock}`;
 function buildInitialBuildPrompt(siteKey, bp, siteTypeSpec, activeModules, refSites) {
   const refStep =
     refSites.length > 0
-      ? `\n2. 调用 \`webdesign_inspect_reference_site\`（或已安装的抓取工具）快速拆解以下参考网站的视觉气质与版式节奏：${refSites.map((r) => r.url).join('、')}。`
+      ? `\n2. 快速分析参考站点（每个参考站最多抓取 1 次首页结构，提取其配色气质、Hero 版式与栏目编排，严禁在抓取上耗费过多步数）：${refSites.map((r) => r.url).join('、')}。`
       : '';
 
-  return `请为站点「${bp.displayName || siteKey}」（类型：${siteTypeSpec.name}，目录 \`${siteKey}\`）完成首版高质量网站构建。
+  const navSummary = activeModules
+    .filter((m) => m.navItem)
+    .map((m) => `${m.name} (\`${m.navItem.href}\`)`)
+    .join('、');
+
+  return `请为站点「${bp.displayName || siteKey}」（类型：${siteTypeSpec.name}，目录 \`${siteKey}\`）完成首版商业旗舰级网站构建。
 
 【核心站点主题】
 ${bp.topic || '请结合蓝图配置构建专业商业级网站'}
 
-【已确认栏目（共 ${activeModules.length} 项）】
-${activeModules.map((m) => m.name).join('、')}
+【必须完整落地且零 404 的栏目】
+${navSummary || activeModules.map((m) => m.name).join('、')}
 
-【构建执行清单】
-1. 先阅读本工作区已生成的 4 个核心 Skills：\`site-build-blueprint\`、\`ui-ux-design-system\`、\`modern-layout-archetypes\` 与 \`seo-geo-optimization\`。${refStep}
-${refSites.length > 0 ? '3' : '2'}. 在 \`src/styles/global.css\` 注入品牌色板（主色 \`${bp.primaryColor}\`、辅色 \`${bp.accentColor}\`），重构页眉、页脚与首页视觉节奏（拒绝廉价 AI 模板感与裂图）。
-${refSites.length > 0 ? '4' : '3'}. 在 \`seed/\` 填充贴合主题的多语种（${bp.locales.join(', ')}）专业内容（优先采用蓝图中的真实资料），并完整实现已勾选栏目对应的 \`src/pages/[locale]/...\` 页面路由与交互。
-${refSites.length > 0 ? '5' : '4'}. 运行 \`npx astro check\`、\`webdesign_audit_seo_geo\` 与 \`webdesign_audit_ui_quality\` 全部达标后，用简明中文汇报已完成页面与预览路径。`;
+【强制执行顺序（高效执行，禁止无效通读）】
+1. 立即阅读 \`site-build-blueprint\`（含关联运营项目调研资产与真实定位）与 \`ui-ux-design-system\` 两个核心 Skill；禁止无意义地逐一通读无关配置文件（探索读取不超过 5 步）。${refStep}
+${refSites.length > 0 ? '3' : '2'}. **优先重构全局视觉与旗舰首页（最高优先级）**：
+   - 重写 \`src/styles/global.css\`，注入品牌色板（主色 \`${bp.primaryColor}\`、辅色 \`${bp.accentColor}\`）与现代排版系统；
+   - 升级 \`SiteHeader.astro\`（玻璃态吸顶导航 + 品牌 Logo + 语言切换 + 醒目 CTA）与 \`SiteFooter.astro\`（多列商业页脚）；
+   - **彻底重构 \`src/pages/[locale]/index.astro\`**（严禁保留 starter 默认简陋结构或默认工业占位文案！），至少打造 6 个视觉节奏交替的高定章节：高对比 Hero 首屏 → 信任指标数据条 → 核心能力/服务 Bento 网格 → 精选产品/方案展示 → 行业/客户案例与量化成果 → 常见问答 FAQ → 深色高转化收口 CTA Banner。
+${refSites.length > 0 ? '4' : '3'}. **填充真实业务数据并确保全栏目内页零 404**：
+   - 将贴合核心主题与关联运营项目调研的多语种（${bp.locales.join(', ')}）高质量内容写入对应 \`seed/*.json\`（company_info、product、case_study、industry、resource、article、faq 等）；
+   - 核验 \`site.config.json\` 中 \`navigation\` 的每一个链接都有对应的 \`src/pages/[locale]/...\` 列表页与详情页（零 404）且设计风格与首页统一。
+${refSites.length > 0 ? '5' : '4'}. **交付前三重门禁校验**：运行 \`npx astro check\`、\`webdesign_audit_ui_quality\`（必须通过零 404 路由与首页章节检测）与 \`webdesign_audit_seo_geo\`，全部达标后简明汇报已完成页面与预览路径。`;
 }
 
 /**
