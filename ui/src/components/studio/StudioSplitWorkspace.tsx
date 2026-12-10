@@ -35,6 +35,7 @@ export interface StudioSplitWorkspaceProps {
   onSubmitPrompt: (val: string) => void;
   onCancelBuild: () => void;
   onRestoreCheckpoint: (hash: string) => void;
+  onOpenModelSettings: () => void;
   onClearPickedElement: () => void;
   onElementPicked: (info: PickedElementInfo) => void;
   onUploadAttachment: (file: File) => Promise<void>;
@@ -82,6 +83,7 @@ export function StudioSplitWorkspace({
   onSubmitPrompt,
   onCancelBuild,
   onRestoreCheckpoint,
+  onOpenModelSettings,
   onClearPickedElement,
   onElementPicked,
   onUploadAttachment,
@@ -104,6 +106,7 @@ export function StudioSplitWorkspace({
         restoringCheckpoint={restoringCheckpoint}
         onPickQuickPrompt={onPromptChange}
         onRestoreCheckpoint={onRestoreCheckpoint}
+        onOpenModelSettings={onOpenModelSettings}
       />
       <FloatingPromptBar
         mode="docked"

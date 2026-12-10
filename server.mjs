@@ -29,9 +29,12 @@ import {
   deployStandaloneSiteViaBridge,
   dispatchToDeployAgent,
   getBridgeContextSafe,
+  getSiteAgentModels,
   injectSeedViaBridge,
   listDeployAgents,
   listDeployTools,
+  runFreeTokenAction,
+  selectSiteAgentModel,
 } from './server/bridge-client.mjs';
 import { restoreSiteCheckpoint } from './server/checkpoint-manager.mjs';
 import { auditSiteUiQuality, scanLaunchReadiness } from './server/design-audit.mjs';
@@ -238,6 +241,27 @@ async function handleRequest(req, res) {
     return;
   }
 
+  if (pathname === '/api/agent-models' && method === 'GET') {
+    const aid = parsedUrl.searchParams.get('agentId') || 'dsh_agent';
+    const data = await getSiteAgentModels(aid);
+    sendJson(res, 200, data);
+    return;
+  }
+
+  if (pathname === '/api/agent-models/select' && method === 'POST') {
+    const body = await readJsonBody(req);
+    const data = await selectSiteAgentModel(body || {});
+    sendJson(res, 200, data);
+    return;
+  }
+
+  if (pathname === '/api/free-token/action' && method === 'POST') {
+    const body = await readJsonBody(req);
+    const data = await runFreeTokenAction(String(body?.action || 'start'));
+    sendJson(res, 200, data);
+    return;
+  }
+
   if (pathname === '/api/open-folder' && method === 'POST') {
     const body = await readJsonBody(req);
     const ctx = await getBridgeContextSafe();
@@ -379,6 +403,8 @@ async function handleRequest(req, res) {
         siteDir: detail.path,
         sessionId: String(body.sessionId || '').trim() || undefined,
         agentId,
+        modelProvider: String(body.modelProvider || '').trim() || undefined,
+        modelId: String(body.modelId || '').trim() || undefined,
         displayPrompt: userMessage,
         compiledPrompt,
         toolIds,

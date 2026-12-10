@@ -23,6 +23,7 @@ export interface AgentProcessTimelineProps {
   restoringCheckpoint: boolean;
   onPickQuickPrompt: (text: string) => void;
   onRestoreCheckpoint: (hash: string) => void;
+  onOpenModelSettings?: () => void;
 }
 
 function formatElapsed(sec: number): string {
@@ -71,6 +72,7 @@ export function AgentProcessTimeline({
   restoringCheckpoint,
   onPickQuickPrompt,
   onRestoreCheckpoint,
+  onOpenModelSettings,
 }: AgentProcessTimelineProps) {
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -92,6 +94,16 @@ export function AgentProcessTimeline({
     [live.events],
   );
   const latestThinking = thinkingEvents[thinkingEvents.length - 1] || null;
+
+  // 若最近一次关键事件为请求错误/重试告警（且之后尚无 tool_call/text 恢复），醒目置顶展示
+  const latestActiveError = useMemo(() => {
+    for (let i = live.events.length - 1; i >= 0; i -= 1) {
+      const ev = live.events[i];
+      if (ev.kind === 'error') return ev;
+      if (ev.kind === 'tool_call' || ev.kind === 'tool_result' || ev.kind === 'text') return null;
+    }
+    return null;
+  }, [live.events]);
   const elapsedSec = live.running && live.startedAtMs ? Math.max(0, Math.floor((nowMs - live.startedAtMs) / 1000)) : 0;
   const quietSec = live.running && live.lastActivityAtMs ? Math.max(0, Math.floor((nowMs - live.lastActivityAtMs) / 1000)) : 0;
 
@@ -229,6 +241,32 @@ export function AgentProcessTimeline({
               </span>
             </div>
           </div>
+
+          {/* 实时请求错误 / 重试延迟告警条（与原生 Agent UI 同步） */}
+          {latestActiveError && (
+            <div className="rounded-xl border border-red-300 bg-red-50/90 px-3 py-2.5 text-xs text-red-900">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 font-semibold text-red-700">
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                  <span>{latestActiveError.title}</span>
+                </div>
+                {onOpenModelSettings && (
+                  <button
+                    type="button"
+                    onClick={onOpenModelSettings}
+                    className="rounded-md border border-red-300 bg-white px-2 py-0.5 text-[11px] font-medium text-red-700 hover:bg-red-100/70"
+                  >
+                    切换模型 / 配置 Free Token
+                  </button>
+                )}
+              </div>
+              {latestActiveError.detail && (
+                <div className="mt-1 whitespace-pre-wrap break-all font-mono text-[11px] leading-relaxed text-red-800/95">
+                  {latestActiveError.detail}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* 专属实时思考过程区 */}
           <div className="rounded-xl border border-violet-200/70 bg-violet-50/55 px-3 py-2.5">

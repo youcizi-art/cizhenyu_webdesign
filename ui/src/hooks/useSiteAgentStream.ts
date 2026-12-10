@@ -287,6 +287,8 @@ export function useSiteAgentStream(
     async (params: {
       prompt: string;
       agentId: string;
+      modelProvider?: string;
+      modelId?: string;
       sessionId?: string | null;
       forceNewSession?: boolean;
       activePreviewPath?: string;

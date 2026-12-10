@@ -253,6 +253,44 @@ export interface BlueprintGenerateResponse {
   site: SiteProject;
 }
 
+export interface AgentModelEntry {
+  id: string;
+  name?: string;
+  description?: string;
+  badge?: string;
+}
+
+export interface AgentModelGroup {
+  id: string;
+  name: string;
+  models: AgentModelEntry[];
+}
+
+export interface AgentModelFailure {
+  id: string;
+  name: string;
+  message: string;
+}
+
+export interface FreeTokenStatus {
+  installed: boolean;
+  running: boolean;
+  url: string;
+  wired: boolean;
+  connections: number;
+  modelsCount: number;
+  defaultModel?: string;
+}
+
+export interface AgentModelCatalogResponse {
+  ok: boolean;
+  agentId: string;
+  default?: { provider?: string; model?: string };
+  groups: AgentModelGroup[];
+  failures: AgentModelFailure[];
+  freeToken: FreeTokenStatus;
+}
+
 export interface PickedElementInfo {
   tag: string;
   text: string;

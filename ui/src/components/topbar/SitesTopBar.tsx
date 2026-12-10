@@ -3,6 +3,7 @@ import { Dropdown, Modal, Select, type MenuProps } from 'antd';
 import {
   AlertTriangle,
   Bot,
+  Cpu,
   ExternalLink,
   FolderOpen,
   Layers,
@@ -24,11 +25,13 @@ export interface SitesTopBarProps {
   currentSite: SiteProject | null;
   agents: DeployAgentInfo[];
   selectedAgentId: string;
+  currentModelLabel?: string;
   viewMode: WorkspaceViewMode;
   previewOpen: boolean;
   busyAction: string | null;
   onSelectSite: (siteKey: string) => void;
   onOpenCreateModal: () => void;
+  onOpenModelModal: () => void;
   onTogglePreviewPane: () => void;
   onReopenBlueprint: () => void;
   onSelectAgent: (agentId: string) => void;
@@ -51,11 +54,13 @@ export function SitesTopBar({
   currentSite,
   agents,
   selectedAgentId,
+  currentModelLabel,
   viewMode,
   previewOpen,
   busyAction,
   onSelectSite,
   onOpenCreateModal,
+  onOpenModelModal,
   onTogglePreviewPane,
   onReopenBlueprint,
   onSelectAgent,
@@ -199,8 +204,17 @@ export function SitesTopBar({
               value={selectedAgentId}
               onChange={onSelectAgent}
               options={agentOptions}
-              className="w-[145px]"
+              className="w-[140px]"
             />
+            <button
+              type="button"
+              title="切换 Agent 模型 / 配置 Free Token 网关"
+              onClick={onOpenModelModal}
+              className="inline-flex h-7 max-w-[165px] items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2 text-xs font-medium text-zinc-700 transition hover:border-blue-300 hover:bg-blue-50/40 hover:text-blue-700"
+            >
+              <Cpu className="h-3.5 w-3.5 shrink-0 text-blue-600" />
+              <span className="truncate">{currentModelLabel || '模型设置'}</span>
+            </button>
           </div>
 
           {currentSite && viewMode === 'studio' && (
