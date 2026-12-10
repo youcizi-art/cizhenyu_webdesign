@@ -1,11 +1,10 @@
 /**
  * 多会话无头 Agent 构建编排与 SSE 实时推送引擎：
- * - 支持每个站点拥有多个独立对话会话（新建、切换、删除），持久化于 .webdesign/sessions.json；
- * - 每轮构建完成后自动生成 Git Checkpoint 快照并挂接到当条助手消息，支持一键版本回退；
- * - 监听站点 src/ 与 seed/ 文件变更，推送 SSE 事件驱动右侧预览热刷新。
+ * - 实时落盘底层 DSH/OpenCode sessionId，确保运行中途停止或删除会话都能精准终止并彻底清理；
+ * - 原子占坑防止并发重复启动相同构建任务；防重停止锁防止连点取消；
+ * - 每轮构建完成后自动生成 Git Checkpoint 快照；监听站点 src/ 与 seed/ 文件变更推送实时进展。
  */
-import { existsSync, mkdirSync, readFileSync, watch, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync } from 'node:fs';
 import {
   cancelSiteAgentTurn,
   deleteSiteAgentSession,
@@ -13,173 +12,23 @@ import {
   startSiteAgentTurn,
 } from './bridge-client.mjs';
 import { createSiteCheckpoint } from './checkpoint-manager.mjs';
+import {
+  appendAssistantMessage,
+  getSiteSessionDetail,
+  listSiteSessions,
+  persistEngineSessionId,
+  readSessionsStore,
+  writeSessionsStore,
+} from './session-store.mjs';
+import { closeSiteFileWatcher, ensureSiteFileWatcher } from './site-file-watcher.mjs';
+
+export { getSiteSessionDetail, listSiteSessions };
 
 /** @type {Map<string, Set<import('node:http').ServerResponse>>} */
 const sseClients = new Map();
 
-/** @type {Map<string, { turnId: string, sessionId: string, agentId: string, cancelled: boolean, lastSeq: number, startedAt: string, phaseText: string, stepCount: number, currentTool: string | null, events: any[] }>} */
+/** @type {Map<string, any>} */
 const activeTurns = new Map();
-
-/** @type {Map<string, { watchers: import('node:fs').FSWatcher[], timer: any }>} */
-const siteWatchers = new Map();
-
-function sessionsFile(siteDir) {
-  return join(siteDir, '.webdesign', 'sessions.json');
-}
-
-function legacyHistoryFile(siteDir) {
-  return join(siteDir, '.webdesign', 'chat-history.json');
-}
-
-function readSessionsStore(siteDir) {
-  const file = sessionsFile(siteDir);
-  if (existsSync(file)) {
-    try {
-      const parsed = JSON.parse(readFileSync(file, 'utf8'));
-      if (Array.isArray(parsed?.sessions)) {
-        return { sessions: parsed.sessions };
-      }
-    } catch {
-      // fall through
-    }
-  }
-  // 平滑迁移旧版单文件 chat-history.json
-  const legacy = legacyHistoryFile(siteDir);
-  if (existsSync(legacy)) {
-    try {
-      const parsed = JSON.parse(readFileSync(legacy, 'utf8'));
-      const msgs = Array.isArray(parsed?.messages) ? parsed.messages : [];
-      if (msgs.length > 0) {
-        const migrated = {
-          id: `chat-${Date.now()}`,
-          title: String(msgs[0]?.content || '初始建站对话').slice(0, 26),
-          agentSessionByEngine: parsed?.sessionIdByAgent || {},
-          messages: msgs,
-          createdAt: msgs[0]?.createdAt || new Date().toISOString(),
-          updatedAt: msgs[msgs.length - 1]?.createdAt || new Date().toISOString(),
-        };
-        const store = { sessions: [migrated] };
-        writeSessionsStore(siteDir, store);
-        return store;
-      }
-    } catch {
-      // ignore
-    }
-  }
-  return { sessions: [] };
-}
-
-function writeSessionsStore(siteDir, store) {
-  const dir = join(siteDir, '.webdesign');
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(sessionsFile(siteDir), `${JSON.stringify(store, null, 2)}\n`, 'utf8');
-}
-
-export function listSiteSessions(siteDir) {
-  const { sessions } = readSessionsStore(siteDir);
-  // 仅返回包含真实消息的历史会话，避免列表出现空的“新对话”占位标签
-  return [...sessions]
-    .filter((s) => Array.isArray(s.messages) && s.messages.length > 0)
-    .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))
-    .map((s) => ({
-      id: s.id,
-      title: s.title || '站点对话',
-      agentId: s.agentId || Object.keys(s.agentSessionByEngine || {})[0] || 'dsh_agent',
-      messageCount: s.messages.length,
-      createdAt: s.createdAt,
-      updatedAt: s.updatedAt,
-    }));
-}
-
-export function getSiteSessionDetail(siteDir, sessionId) {
-  if (!sessionId) return null;
-  const { sessions } = readSessionsStore(siteDir);
-  return sessions.find((s) => s.id === sessionId) || null;
-}
-
-/**
- * 删除单条聊天记录，并同步调用 Deploy Bridge 删除底层对应的 DSH / OpenCode 会话。
- */
-export async function deleteSiteSession(siteDir, sessionId) {
-  const store = readSessionsStore(siteDir);
-  const target = store.sessions.find((s) => s.id === sessionId);
-  const agentPurgeResults = [];
-
-  if (target?.agentSessionByEngine && typeof target.agentSessionByEngine === 'object') {
-    for (const [agentId, engineSessionId] of Object.entries(target.agentSessionByEngine)) {
-      const sid = String(engineSessionId || '').trim();
-      if (!sid) continue;
-      try {
-        const res = await deleteSiteAgentSession(agentId, sid);
-        agentPurgeResults.push({ agentId, sessionId: sid, deleted: Boolean(res?.deleted) });
-      } catch (err) {
-        agentPurgeResults.push({
-          agentId,
-          sessionId: sid,
-          deleted: false,
-          error: err instanceof Error ? err.message : String(err),
-        });
-      }
-    }
-  }
-
-  const before = store.sessions.length;
-  store.sessions = store.sessions.filter((s) => s.id !== sessionId);
-  writeSessionsStore(siteDir, store);
-  return {
-    deleted: before !== store.sessions.length,
-    agentPurgeResults,
-    remaining: listSiteSessions(siteDir),
-  };
-}
-
-/**
- * 删除站点前释放该站点的所有 SSE 连接、fs.watch 目录句柄，并中止活跃构建任务与清理底层关联会话。
- */
-export async function releaseSiteResourcesBeforeDelete(siteKey, siteDir) {
-  // 1. 停止当前正在执行的无头构建
-  const cur = activeTurns.get(siteKey);
-  if (cur) {
-    cur.cancelled = true;
-    activeTurns.delete(siteKey);
-    await cancelSiteAgentTurn(cur.turnId).catch(() => {});
-  }
-  // 2. 关闭该站点的所有 SSE 连接与 fs.watch 目录句柄（防止 Windows 删除目录报 EBUSY）
-  const clients = sseClients.get(siteKey);
-  if (clients) {
-    for (const res of [...clients]) {
-      try {
-        res.end();
-      } catch {
-        // ignore
-      }
-    }
-    sseClients.delete(siteKey);
-  }
-  const entry = siteWatchers.get(siteKey);
-  if (entry) {
-    if (entry.timer) clearTimeout(entry.timer);
-    for (const w of entry.watchers) {
-      try {
-        w.close();
-      } catch {
-        // ignore
-      }
-    }
-    siteWatchers.delete(siteKey);
-  }
-  // 3. 尽力同步清理该站点关联的底层 Agent 会话
-  if (siteDir && existsSync(siteDir)) {
-    const store = readSessionsStore(siteDir);
-    for (const sess of store.sessions) {
-      for (const [agentId, engineSid] of Object.entries(sess.agentSessionByEngine || {})) {
-        if (engineSid) {
-          await deleteSiteAgentSession(agentId, String(engineSid)).catch(() => {});
-        }
-      }
-    }
-  }
-}
 
 export function broadcastSiteEvent(siteKey, eventName, payload) {
   const clients = sseClients.get(siteKey);
@@ -194,79 +43,180 @@ export function broadcastSiteEvent(siteKey, eventName, payload) {
   }
 }
 
-function ensureSiteFileWatcher(siteKey, siteDir) {
-  if (siteWatchers.has(siteKey)) return;
-  const watchers = [];
-  const state = { watchers, timer: null };
-
-  const triggerReload = (relFolder, filename) => {
-    if (!filename) return;
-    const clean = String(filename).replace(/\\/g, '/');
-    if (clean.includes('node_modules') || clean.startsWith('.')) return;
-    const relFile = `${relFolder}/${clean}`;
-    if (state.timer) clearTimeout(state.timer);
-    state.timer = setTimeout(() => {
-      const nowIso = new Date().toISOString();
-      broadcastSiteEvent(siteKey, 'file_changed', {
-        siteKey,
-        file: relFile,
-        timestamp: nowIso,
-      });
-      // 构建期间同步将文件落地作为可视化进度事件推给时间线，提供即时反馈
-      const active = activeTurns.get(siteKey);
-      if (active && !active.cancelled) {
-        active.localSeq = (active.localSeq || 100000) + 1;
-        const fileEv = {
-          seq: active.localSeq,
-          kind: 'tool_result',
-          title: `已更新文件 ${relFile}`,
-          detail: '右侧实时预览将自动同步最新页面改动',
-          status: 'success',
-          timestamp: nowIso,
-        };
-        active.events.push(fileEv);
-        if (active.events.length > 300) active.events = active.events.slice(-300);
-        broadcastSiteEvent(siteKey, 'turn_progress', {
-          turnId: active.turnId,
-          sessionId: active.sessionId,
-          phaseText: `正在更新工程文件：${relFile}`,
-          stepCount: active.stepCount,
-          currentTool: active.currentTool,
-          elapsedMs: Date.now() - active.startedAtMs,
-          events: [fileEv],
-        });
-      }
-    }, 350);
+/**
+ * 删除单条聊天记录：
+ * 1. 若该对话正在运行，先强制中止当前无头构建任务并同步等待底层 DSH/OpenCode 停止（防止后台继续消耗 Token）；
+ * 2. 合并已落盘及运行态捕获的底层引擎 sessionId，并携带 workspacePath+title 兜底彻底清除底层会话。
+ */
+export async function deleteSiteSession(siteKey, siteDir, sessionId) {
+  const purgeTargets = new Map(); // key: `${agentId}::${sid}`
+  const addTarget = (agentId, sid) => {
+    const a = String(agentId || '').trim() || 'dsh_agent';
+    const s = String(sid || '').trim();
+    purgeTargets.set(`${a}::${s}`, { agentId: a, sessionId: s });
   };
 
-  for (const sub of ['src', 'seed']) {
-    const target = join(siteDir, sub);
-    if (!existsSync(target)) continue;
-    try {
-      const w = watch(target, { recursive: true }, (_ev, fname) => triggerReload(sub, fname));
-      w.on('error', () => {});
-      watchers.push(w);
-    } catch {
-      // ignore
+  // 1. 若该会话正处于活跃运行状态，必须先同步停止底层任务
+  const cur = activeTurns.get(siteKey);
+  if (cur && (cur.sessionId === sessionId || !cur.sessionId)) {
+    cur.cancelled = true;
+    const turnId = cur.turnId;
+    if (cur.engineSessionId) {
+      addTarget(cur.agentId, cur.engineSessionId);
+    }
+    if (turnId && !String(turnId).startsWith('pending-')) {
+      const snap = await getSiteAgentTurnStatus(turnId, cur.lastSeq || 0).catch(() => null);
+      if (snap?.sessionId) {
+        cur.engineSessionId = snap.sessionId;
+        addTarget(cur.agentId, snap.sessionId);
+      }
+      await cancelSiteAgentTurn(turnId).catch(() => {});
+    }
+    activeTurns.delete(siteKey);
+    broadcastSiteEvent(siteKey, 'turn_done', {
+      turnId: cur.turnId,
+      sessionId,
+      status: 'cancelled',
+      ok: false,
+      error: null,
+      message: null,
+    });
+  }
+
+  // 2. 读取本地记录并汇总所有需清除的底层会话 ID
+  const store = readSessionsStore(siteDir);
+  const target = store.sessions.find((s) => s.id === sessionId);
+  if (target?.agentSessionByEngine && typeof target.agentSessionByEngine === 'object') {
+    for (const [agentId, engineSid] of Object.entries(target.agentSessionByEngine)) {
+      if (String(engineSid || '').trim()) {
+        addTarget(agentId, engineSid);
+      }
     }
   }
-  siteWatchers.set(siteKey, state);
+  // 兼容旧版未落盘 sessionId 的历史记录：按 workspacePath + title 交由 Rust Bridge 兜底匹配清除
+  if (purgeTargets.size === 0 && target) {
+    addTarget(target.agentId || 'dsh_agent', '');
+  }
+
+  const agentPurgeResults = [];
+  for (const item of purgeTargets.values()) {
+    try {
+      const res = await deleteSiteAgentSession(item.agentId, item.sessionId, {
+        workspacePath: siteDir,
+        title: target?.title ? `WebDesign · ${siteKey} · ${target.title}` : '',
+      });
+      agentPurgeResults.push({
+        agentId: item.agentId,
+        sessionId: item.sessionId,
+        deleted: Boolean(res?.deleted),
+      });
+    } catch (err) {
+      agentPurgeResults.push({
+        agentId: item.agentId,
+        sessionId: item.sessionId,
+        deleted: false,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  const before = store.sessions.length;
+  store.sessions = store.sessions.filter((s) => s.id !== sessionId);
+  writeSessionsStore(siteDir, store);
+  return {
+    deleted: before !== store.sessions.length,
+    agentPurgeResults,
+    remaining: listSiteSessions(siteDir),
+  };
+}
+
+/**
+ * 删除站点前释放该站点的所有 SSE 连接、fs.watch 目录句柄，并中止活跃构建任务与彻底清理底层关联会话。
+ */
+export async function releaseSiteResourcesBeforeDelete(siteKey, siteDir) {
+  const cur = activeTurns.get(siteKey);
+  if (cur) {
+    cur.cancelled = true;
+    activeTurns.delete(siteKey);
+    if (cur.turnId && !String(cur.turnId).startsWith('pending-')) {
+      const snap = await getSiteAgentTurnStatus(cur.turnId, cur.lastSeq || 0).catch(() => null);
+      if (snap?.sessionId && cur.sessionId) {
+        persistEngineSessionId(siteDir, cur.sessionId, cur.agentId, snap.sessionId);
+      }
+      await cancelSiteAgentTurn(cur.turnId).catch(() => {});
+    }
+  }
+
+  const clients = sseClients.get(siteKey);
+  if (clients) {
+    for (const res of [...clients]) {
+      try {
+        res.end();
+      } catch {
+        // ignore
+      }
+    }
+    sseClients.delete(siteKey);
+  }
+  closeSiteFileWatcher(siteKey);
+
+  if (siteDir && existsSync(siteDir)) {
+    const store = readSessionsStore(siteDir);
+    for (const sess of store.sessions) {
+      const entries = Object.entries(sess.agentSessionByEngine || {});
+      if (entries.length > 0) {
+        for (const [agentId, engineSid] of entries) {
+          if (engineSid) {
+            await deleteSiteAgentSession(agentId, String(engineSid), {
+              workspacePath: siteDir,
+              title: sess.title ? `WebDesign · ${siteKey} · ${sess.title}` : '',
+            }).catch(() => {});
+          }
+        }
+      } else {
+        await deleteSiteAgentSession(sess.agentId || 'dsh_agent', '', {
+          workspacePath: siteDir,
+          title: sess.title ? `WebDesign · ${siteKey} · ${sess.title}` : '',
+        }).catch(() => {});
+      }
+    }
+  }
+}
+
+function bindSiteWatcher(siteKey, siteDir) {
+  ensureSiteFileWatcher(siteKey, siteDir, (relFile) => {
+    const nowIso = new Date().toISOString();
+    broadcastSiteEvent(siteKey, 'file_changed', { siteKey, file: relFile, timestamp: nowIso });
+    const active = activeTurns.get(siteKey);
+    if (active && !active.cancelled) {
+      active.localSeq = (active.localSeq || 100000) + 1;
+      const fileEv = {
+        seq: active.localSeq,
+        kind: 'tool_result',
+        title: `已更新文件 ${relFile}`,
+        detail: '右侧实时预览将自动同步最新页面改动',
+        status: 'success',
+        timestamp: nowIso,
+      };
+      active.events.push(fileEv);
+      if (active.events.length > 300) active.events = active.events.slice(-300);
+      broadcastSiteEvent(siteKey, 'turn_progress', {
+        turnId: active.turnId,
+        sessionId: active.sessionId,
+        phaseText: `正在更新工程文件：${relFile}`,
+        stepCount: active.stepCount,
+        currentTool: active.currentTool,
+        elapsedMs: Date.now() - active.startedAtMs,
+        events: [fileEv],
+      });
+    }
+  });
 }
 
 function releaseSiteFileWatcherIfIdle(siteKey) {
   const clients = sseClients.get(siteKey);
   if (clients && clients.size > 0) return;
-  const entry = siteWatchers.get(siteKey);
-  if (!entry) return;
-  if (entry.timer) clearTimeout(entry.timer);
-  for (const w of entry.watchers) {
-    try {
-      w.close();
-    } catch {
-      // ignore
-    }
-  }
-  siteWatchers.delete(siteKey);
+  closeSiteFileWatcher(siteKey);
 }
 
 export function attachSiteSseClient(siteKey, siteDir, req, res) {
@@ -284,7 +234,7 @@ export function attachSiteSseClient(siteKey, siteDir, req, res) {
     sseClients.set(siteKey, set);
   }
   set.add(res);
-  ensureSiteFileWatcher(siteKey, siteDir);
+  bindSiteWatcher(siteKey, siteDir);
 
   const active = activeTurns.get(siteKey);
   if (active) {
@@ -336,7 +286,7 @@ export function getActiveTurnSnapshot(siteKey) {
 }
 
 /**
- * 在指定会话中启动无头 Agent 构建/改站回合，并后台推送 SSE、自动打 Git 快照。
+ * 在指定会话中启动无头 Agent 构建/改站回合，并后台推送 SSE、实时落盘 engineSessionId 与自动打 Git 快照。
  */
 export async function startHeadlessBuildTurn({
   siteKey,
@@ -353,14 +303,16 @@ export async function startHeadlessBuildTurn({
     throw new Error('当前站点已有构建任务正在运行，请等待完成或先点击停止');
   }
 
-  // 在任何 await 之前立即同步占坑，彻底防止并发连点创建多个相同构建任务
   const startedAtMs = Date.now();
   const placeholderTurnId = `pending-${startedAtMs}`;
   const runState = {
     turnId: placeholderTurnId,
+    siteDir,
     sessionId: '',
+    engineSessionId: '',
     agentId,
     cancelled: false,
+    stopPromise: null,
     lastSeq: 0,
     localSeq: 100000,
     startedAt: new Date(startedAtMs).toISOString(),
@@ -375,7 +327,6 @@ export async function startHeadlessBuildTurn({
   try {
     const store = readSessionsStore(siteDir);
     let targetSess = sessionId ? store.sessions.find((s) => s.id === sessionId) : null;
-    // 若目标会话属于另一个 Agent 引擎（DSH 与 OpenCode 会话不互通），强制另起新会话避免上下文污染
     if (targetSess && targetSess.agentId && targetSess.agentId !== agentId) {
       targetSess = null;
     }
@@ -396,11 +347,11 @@ export async function startHeadlessBuildTurn({
     }
 
     runState.sessionId = targetSess.id;
-
-    // 构建前打一次起始基线快照，保障首轮也可回退
     createSiteCheckpoint(siteDir, `before: ${displayPrompt.slice(0, 40)}`);
 
     const priorEngineSessionId = targetSess.agentSessionByEngine?.[agentId] || '';
+    if (priorEngineSessionId) runState.engineSessionId = priorEngineSessionId;
+
     const userMsg = {
       id: `u-${Date.now()}`,
       role: 'user',
@@ -439,6 +390,10 @@ export async function startHeadlessBuildTurn({
 
     const turnId = started.turnId;
     runState.turnId = turnId;
+    if (started.sessionId) {
+      runState.engineSessionId = started.sessionId;
+      persistEngineSessionId(siteDir, targetSess.id, agentId, started.sessionId);
+    }
     runState.phaseText = '已连接无头 Agent，模型正在读取蓝图并深度思考…';
 
     broadcastSiteEvent(siteKey, 'turn_progress', {
@@ -477,19 +432,6 @@ export async function startHeadlessBuildTurn({
   }
 }
 
-function appendAssistantMessage(siteDir, chatSessionId, engineSessionId, agentId, assistantMsg) {
-  const store = readSessionsStore(siteDir);
-  const sess = store.sessions.find((s) => s.id === chatSessionId);
-  if (!sess) return;
-  if (engineSessionId) {
-    sess.agentSessionByEngine = sess.agentSessionByEngine || {};
-    sess.agentSessionByEngine[agentId] = engineSessionId;
-  }
-  sess.messages.push(assistantMsg);
-  sess.updatedAt = assistantMsg.createdAt;
-  writeSessionsStore(siteDir, store);
-}
-
 async function pollTurnLoop({
   siteKey,
   siteDir,
@@ -501,10 +443,10 @@ async function pollTurnLoop({
   onCompleted,
 }) {
   let consecutiveErrors = 0;
-  let latestEngineSid = '';
+  let latestEngineSid = runState.engineSessionId || '';
   let lastBroadcastAt = Date.now();
   try {
-    while (activeTurns.get(siteKey)?.turnId === turnId) {
+    while (activeTurns.get(siteKey)?.turnId === turnId && !runState.cancelled) {
       let status;
       try {
         status = await getSiteAgentTurnStatus(turnId, runState.lastSeq);
@@ -516,7 +458,13 @@ async function pollTurnLoop({
         continue;
       }
 
-      if (status.sessionId) latestEngineSid = status.sessionId;
+      // 首次拿到 engineSessionId 立刻持久化到 sessions.json，绝不拖延到 done
+      if (status.sessionId && status.sessionId !== latestEngineSid) {
+        latestEngineSid = status.sessionId;
+        runState.engineSessionId = latestEngineSid;
+        persistEngineSessionId(siteDir, chatSessionId, agentId, latestEngineSid);
+      }
+
       const nextPhase = status.phaseText || runState.phaseText;
       const nextStep = status.stepCount ?? runState.stepCount;
       const nextTool = status.currentTool ?? null;
@@ -591,6 +539,7 @@ async function pollTurnLoop({
       await new Promise((r) => setTimeout(r, 650));
     }
   } catch (err) {
+    if (runState.cancelled) return;
     const msg = err instanceof Error ? err.message : String(err);
     activeTurns.delete(siteKey);
     const errMsg = {
@@ -617,10 +566,65 @@ async function pollTurnLoop({
   }
 }
 
+/**
+ * 停止当前构建任务（内置防重复停止锁，同步等待底层 DSH/OpenCode 完成取消后再释放运行态）。
+ */
 export async function stopHeadlessBuildTurn(siteKey) {
   const cur = activeTurns.get(siteKey);
   if (!cur) return { ok: true, stopped: false };
+  if (cur.stopPromise) return cur.stopPromise;
+
   cur.cancelled = true;
-  await cancelSiteAgentTurn(cur.turnId);
-  return { ok: true, stopped: true, turnId: cur.turnId };
+  cur.phaseText = '正在停止构建任务并终止底层 Agent，请稍候…';
+  broadcastSiteEvent(siteKey, 'turn_progress', {
+    turnId: cur.turnId,
+    sessionId: cur.sessionId,
+    phaseText: cur.phaseText,
+    stepCount: cur.stepCount,
+    currentTool: null,
+    elapsedMs: Date.now() - (cur.startedAtMs || Date.now()),
+    events: [],
+  });
+
+  cur.stopPromise = (async () => {
+    try {
+      if (cur.turnId && !String(cur.turnId).startsWith('pending-')) {
+        const snap = await getSiteAgentTurnStatus(cur.turnId, cur.lastSeq || 0).catch(() => null);
+        if (snap?.sessionId) {
+          cur.engineSessionId = snap.sessionId;
+          persistEngineSessionId(cur.siteDir, cur.sessionId, cur.agentId, snap.sessionId);
+        }
+        await cancelSiteAgentTurn(cur.turnId).catch(() => {});
+      }
+      const stopMsg = {
+        id: `a-${Date.now()}`,
+        role: 'assistant',
+        agentId: cur.agentId,
+        status: 'cancelled',
+        ok: false,
+        content: '已手动停止当前构建任务，底层 Agent 推理已终止。',
+        error: null,
+        steps: cur.events.slice(-60),
+        checkpointHash: null,
+        createdAt: new Date().toISOString(),
+      };
+      if (cur.siteDir && cur.sessionId) {
+        appendAssistantMessage(cur.siteDir, cur.sessionId, cur.engineSessionId, cur.agentId, stopMsg);
+      }
+      activeTurns.delete(siteKey);
+      broadcastSiteEvent(siteKey, 'turn_done', {
+        turnId: cur.turnId,
+        sessionId: cur.sessionId,
+        status: 'cancelled',
+        ok: false,
+        error: null,
+        message: stopMsg,
+      });
+      return { ok: true, stopped: true, turnId: cur.turnId };
+    } finally {
+      activeTurns.delete(siteKey);
+    }
+  })();
+
+  return cur.stopPromise;
 }

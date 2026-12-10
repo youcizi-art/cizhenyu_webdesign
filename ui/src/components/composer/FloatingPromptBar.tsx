@@ -8,6 +8,7 @@ export interface FloatingPromptBarProps {
   value: string;
   placeholder: string;
   isBuilding: boolean;
+  isStopping?: boolean;
   disabled?: boolean;
   summaryBadges?: Array<{ label: string; highlight?: boolean }>;
   pickedElement?: PickedElementInfo | null;
@@ -30,6 +31,7 @@ export function FloatingPromptBar({
   value,
   placeholder,
   isBuilding,
+  isStopping = false,
   disabled,
   summaryBadges = [],
   pickedElement = null,
@@ -135,16 +137,25 @@ export function FloatingPromptBar({
           onChange={onChange}
           loading={isBuilding}
           readOnly={isBuilding}
-          disabled={disabled}
-          placeholder={isBuilding ? '无头 Agent 正在构建站点中，可点击右侧按钮停止…' : placeholder}
+          disabled={Boolean(disabled || isStopping)}
+          placeholder={
+            isStopping
+              ? '正在停止构建任务并终止底层 Agent，请稍候，无需重复点击…'
+              : isBuilding
+                ? '无头 Agent 正在构建站点中，可点击右侧按钮停止…'
+                : placeholder
+          }
           autoSize={{ minRows: mode === 'floating' ? 2 : 1, maxRows: 6 }}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           onSubmit={(msg) => {
-            if (isBuilding || disabled) return;
+            if (isBuilding || isStopping || disabled) return;
             onSubmit(msg);
           }}
-          onCancel={onCancel}
+          onCancel={() => {
+            if (isStopping) return;
+            onCancel();
+          }}
           prefix={
             <button
               type="button"

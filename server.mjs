@@ -262,12 +262,12 @@ async function handleRequest(req, res) {
     return;
   }
 
-  // 多会话删除路由：DELETE /api/sites/:siteKey/sessions/:sessionId（同步删除底层 DSH / OpenCode 会话）
+  // 多会话删除路由：DELETE /api/sites/:siteKey/sessions/:sessionId（先强制停止活跃任务，再同步彻底清除底层 DSH / OpenCode 会话）
   const delSessMatch = pathname.match(/^\/api\/sites\/([a-zA-Z0-9-_]+)\/sessions\/([a-zA-Z0-9-_]+)$/);
   if (delSessMatch && method === 'DELETE') {
     const ctx = await getBridgeContextSafe();
     const detail = getSiteDetail(delSessMatch[1], ctx?.sitesDir || '');
-    const out = await deleteSiteSession(detail.path, delSessMatch[2]);
+    const out = await deleteSiteSession(detail.siteKey, detail.path, delSessMatch[2]);
     sendJson(res, 200, { ok: true, ...out });
     return;
   }

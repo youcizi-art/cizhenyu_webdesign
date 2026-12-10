@@ -26,6 +26,7 @@ export interface StudioSplitWorkspaceProps {
   uploadingAttachment: boolean;
   previewBusy: boolean;
   restoringCheckpoint: boolean;
+  deletingSessionId: string | null;
   fileChangeTick: number;
   onSelectSession: (id: string) => void;
   onStartNewChat: () => void;
@@ -72,6 +73,7 @@ export function StudioSplitWorkspace({
   uploadingAttachment,
   previewBusy,
   restoringCheckpoint,
+  deletingSessionId,
   fileChangeTick,
   onSelectSession,
   onStartNewChat,
@@ -108,6 +110,7 @@ export function StudioSplitWorkspace({
         value={promptValue}
         placeholder="输入构建或修改指令（支持点击右侧「点选元素」精准指改），按 Enter 发送…"
         isBuilding={live.running}
+        isStopping={live.stopping}
         pickedElement={pickedElement}
         attachments={attachments}
         uploadingAttachment={uploadingAttachment}
@@ -128,6 +131,7 @@ export function StudioSplitWorkspace({
         activeSessionId={activeSessionId}
         collapsed={sidebarCollapsed}
         isBuilding={live.running}
+        deletingSessionId={deletingSessionId}
         onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
         onSelectSession={onSelectSession}
         onStartNewChat={onStartNewChat}

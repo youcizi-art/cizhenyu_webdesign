@@ -12,6 +12,7 @@ import { apiJson } from './useSitesWorkspace';
 
 export interface LiveBuildState {
   running: boolean;
+  stopping: boolean;
   turnId: string | null;
   sessionId: string | null;
   agentId: string | null;
@@ -26,6 +27,7 @@ export interface LiveBuildState {
 
 const IDLE_LIVE: LiveBuildState = {
   running: false,
+  stopping: false,
   turnId: null,
   sessionId: null,
   agentId: null,
@@ -52,12 +54,15 @@ export function useSiteAgentStream(
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [live, setLive] = useState<LiveBuildState>(IDLE_LIVE);
   const [loadingWorkspace, setLoadingWorkspace] = useState(false);
+  const [deletingSessionId, setDeletingSessionId] = useState<string | null>(null);
 
   const activeSessionRef = useRef<string | null>(null);
   activeSessionRef.current = activeSessionId;
   const liveRef = useRef<LiveBuildState>(IDLE_LIVE);
   liveRef.current = live;
   const submittingRef = useRef<boolean>(false);
+  const stoppingRef = useRef<boolean>(false);
+  const deletingSessionRef = useRef<boolean>(false);
 
   const fileChangedRef = useRef(onFileChanged);
   const turnSettledRef = useRef(onTurnSettled);
@@ -86,8 +91,9 @@ export function useSiteAgentStream(
         setMessages(data.messages || []);
         if (data.activeTurn?.running) {
           const now = Date.now();
-          setLive({
+          setLive((prev) => ({
             running: true,
+            stopping: prev.stopping,
             turnId: data.activeTurn.turnId || null,
             sessionId: data.activeTurn.sessionId || null,
             agentId: data.activeTurn.agentId || null,
@@ -96,9 +102,9 @@ export function useSiteAgentStream(
             currentTool: data.activeTurn.currentTool || null,
             toolCalls: [],
             events: data.activeTurn.events || [],
-            startedAtMs: now,
+            startedAtMs: prev.startedAtMs || now,
             lastActivityAtMs: now,
-          });
+          }));
         } else if (!submittingRef.current) {
           setLive(IDLE_LIVE);
         }
@@ -125,6 +131,7 @@ export function useSiteAgentStream(
           const now = Date.now();
           setLive((prev) => ({
             running: true,
+            stopping: prev.stopping,
             turnId: d.turnId || null,
             sessionId: d.sessionId || null,
             agentId: d.agentId || null,
@@ -137,6 +144,7 @@ export function useSiteAgentStream(
             lastActivityAtMs: now,
           }));
         } else if (!submittingRef.current) {
+          stoppingRef.current = false;
           setLive(IDLE_LIVE);
         }
       } catch {
@@ -162,6 +170,7 @@ export function useSiteAgentStream(
         const now = Date.now();
         setLive((prev) => ({
           running: true,
+          stopping: false,
           turnId: d.turnId || prev.turnId,
           sessionId: d.sessionId || prev.sessionId,
           agentId: d.agentId || prev.agentId,
@@ -216,6 +225,7 @@ export function useSiteAgentStream(
           setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
         }
         submittingRef.current = false;
+        stoppingRef.current = false;
         setLive(IDLE_LIVE);
         turnSettledRef.current?.();
       } catch {
@@ -246,16 +256,28 @@ export function useSiteAgentStream(
 
   const deleteSession = useCallback(
     async (sessionId: string) => {
-      if (!siteKey) return;
-      const res = await apiJson<{ ok: boolean; remaining: ChatSessionSummary[] }>(
-        `/api/sites/${encodeURIComponent(siteKey)}/sessions/${encodeURIComponent(sessionId)}`,
-        { method: 'DELETE' },
-      );
-      const nextList = res.remaining || [];
-      setSessions(nextList);
-      if (activeSessionRef.current === sessionId) {
-        setActiveSessionId(null);
-        setMessages([]);
+      if (!siteKey || deletingSessionRef.current) return;
+      deletingSessionRef.current = true;
+      setDeletingSessionId(sessionId);
+      try {
+        const res = await apiJson<{ ok: boolean; remaining: ChatSessionSummary[] }>(
+          `/api/sites/${encodeURIComponent(siteKey)}/sessions/${encodeURIComponent(sessionId)}`,
+          { method: 'DELETE' },
+        );
+        const nextList = res.remaining || [];
+        setSessions(nextList);
+        if (activeSessionRef.current === sessionId) {
+          setActiveSessionId(null);
+          setMessages([]);
+        }
+        if (liveRef.current.sessionId === sessionId) {
+          stoppingRef.current = false;
+          submittingRef.current = false;
+          setLive(IDLE_LIVE);
+        }
+      } finally {
+        deletingSessionRef.current = false;
+        setDeletingSessionId(null);
       }
     },
     [siteKey],
@@ -279,6 +301,7 @@ export function useSiteAgentStream(
       const now = Date.now();
       setLive({
         running: true,
+        stopping: false,
         turnId: `pending-${now}`,
         sessionId: params.forceNewSession ? null : (params.sessionId ?? activeSessionRef.current ?? null),
         agentId: params.agentId,
@@ -321,11 +344,24 @@ export function useSiteAgentStream(
     [siteKey],
   );
 
+  /** 停止构建（带同步防重复点击锁，等待底层 DSH/OpenCode 真正终止后再恢复交互） */
   const stopBuild = useCallback(async () => {
-    if (!siteKey) return;
+    if (!siteKey || stoppingRef.current || !liveRef.current.running) return;
+    stoppingRef.current = true;
     submittingRef.current = false;
-    await apiJson(`/api/sites/${encodeURIComponent(siteKey)}/build-stop`, { method: 'POST' });
-    setLive(IDLE_LIVE);
+    setLive((prev) => ({
+      ...prev,
+      stopping: true,
+      phaseText: '正在安全停止构建任务并终止底层 Agent，请稍候…',
+    }));
+    try {
+      await apiJson(`/api/sites/${encodeURIComponent(siteKey)}/build-stop`, { method: 'POST' });
+      setLive(IDLE_LIVE);
+    } catch {
+      setLive((prev) => ({ ...prev, stopping: false }));
+    } finally {
+      stoppingRef.current = false;
+    }
   }, [siteKey]);
 
   return {
@@ -336,6 +372,7 @@ export function useSiteAgentStream(
     messages,
     live,
     loadingWorkspace,
+    deletingSessionId,
     refreshWorkspace,
     selectSession,
     startNewChat,

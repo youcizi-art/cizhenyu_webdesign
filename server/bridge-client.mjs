@@ -166,12 +166,17 @@ export async function cancelSiteAgentTurn(turnId) {
   return bridgeRequest('POST', '/v1/site-agent/turn/cancel', { turnId }, 20000);
 }
 
-export async function deleteSiteAgentSession(agentId, sessionId) {
+export async function deleteSiteAgentSession(agentId, sessionId, extra = {}) {
   return bridgeRequest(
     'POST',
     '/v1/site-agent/session/delete',
-    { agentId, sessionId },
-    30000,
+    {
+      agentId,
+      sessionId: sessionId || '',
+      workspacePath: extra.workspacePath || '',
+      title: extra.title || '',
+    },
+    35000,
   );
 }
 

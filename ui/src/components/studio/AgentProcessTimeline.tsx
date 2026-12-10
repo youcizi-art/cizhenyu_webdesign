@@ -187,14 +187,28 @@ export function AgentProcessTimeline({
       )}
 
       {live.running && (
-        <div className="space-y-2.5 rounded-2xl border border-blue-200/90 bg-blue-50/40 p-3.5 shadow-xs">
+        <div
+          className={`space-y-2.5 rounded-2xl border p-3.5 shadow-xs ${
+            live.stopping
+              ? 'border-amber-300/90 bg-amber-50/60'
+              : 'border-blue-200/90 bg-blue-50/40'
+          }`}
+        >
           {/* 顶部实时状态与计时器 */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2 text-xs font-semibold text-blue-950">
-              <span className="relative flex h-2.5 w-2.5 shrink-0">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-blue-500 opacity-75" />
-                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-blue-600" />
-              </span>
+            <div
+              className={`flex min-w-0 items-center gap-2 text-xs font-semibold ${
+                live.stopping ? 'text-amber-900' : 'text-blue-950'
+              }`}
+            >
+              {live.stopping ? (
+                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-amber-600" />
+              ) : (
+                <span className="relative flex h-2.5 w-2.5 shrink-0">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-blue-500 opacity-75" />
+                  <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-blue-600" />
+                </span>
+              )}
               <span className="truncate">{live.phaseText || '无头 Agent 正在构建站点…'}</span>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">

@@ -530,6 +530,7 @@ export function App() {
             uploadingAttachment={uploadingAttachment}
             previewBusy={ws.busyAction === 'preview'}
             restoringCheckpoint={ws.busyAction === 'restore'}
+            deletingSessionId={stream.deletingSessionId}
             fileChangeTick={fileChangeTick}
             onSelectSession={handleSelectHistorySession}
             onStartNewChat={() => stream.startNewChat()}

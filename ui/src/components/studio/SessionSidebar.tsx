@@ -1,5 +1,5 @@
 import { Popconfirm } from 'antd';
-import { MessageSquare, PanelLeftClose, PanelLeftOpen, Plus, Trash2 } from 'lucide-react';
+import { Loader2, MessageSquare, PanelLeftClose, PanelLeftOpen, Plus, Trash2 } from 'lucide-react';
 import type { ChatSessionSummary } from '../../types/studio';
 
 export interface SessionSidebarProps {
@@ -7,6 +7,7 @@ export interface SessionSidebarProps {
   activeSessionId: string | null;
   collapsed: boolean;
   isBuilding: boolean;
+  deletingSessionId?: string | null;
   onToggleCollapse: () => void;
   onSelectSession: (id: string) => void;
   onStartNewChat: () => void;
@@ -23,6 +24,7 @@ export function SessionSidebar({
   activeSessionId,
   collapsed,
   isBuilding,
+  deletingSessionId = null,
   onToggleCollapse,
   onSelectSession,
   onStartNewChat,
@@ -124,11 +126,12 @@ export function SessionSidebar({
                   </span>
 
                   <Popconfirm
-                    title="删除此对话？"
-                    description="将同步删除底层 DSH / OpenCode 中对应的会话记录。"
-                    okText="删除"
+                    title="彻底删除此对话？"
+                    description="若该对话正在运行，将先强制停止底层 Agent 任务并同步彻底清除 DSH / OpenCode 会话记录。"
+                    okText="彻底删除"
                     okButtonProps={{ danger: true }}
                     cancelText="取消"
+                    disabled={Boolean(deletingSessionId)}
                     onConfirm={(e) => {
                       e?.stopPropagation();
                       onDeleteSession(s.id);
@@ -137,12 +140,18 @@ export function SessionSidebar({
                   >
                     <button
                       type="button"
-                      title="删除对话并同步清理底层 Agent 会话"
-                      disabled={isBuilding && active}
+                      title="停止并彻底删除此对话及底层 Agent 会话"
+                      disabled={Boolean(deletingSessionId)}
                       onClick={(e) => e.stopPropagation()}
-                      className="rounded p-1 text-zinc-400 opacity-0 transition hover:bg-red-50 hover:text-red-600 group-hover:opacity-100 disabled:opacity-20"
+                      className={`rounded p-1 text-zinc-400 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-40 ${
+                        deletingSessionId === s.id ? 'opacity-100 text-red-500' : 'opacity-0 group-hover:opacity-100'
+                      }`}
                     >
-                      <Trash2 className="h-3 w-3" />
+                      {deletingSessionId === s.id ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-3 w-3" />
+                      )}
                     </button>
                   </Popconfirm>
                 </div>
