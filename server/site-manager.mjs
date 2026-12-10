@@ -310,8 +310,35 @@ export function deleteSiteProject(siteKeyRaw, sitesDirOverride = '') {
   }
   killInstallJob(siteKey);
   stopSitePreview(siteKey);
-  rmSync(siteDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
-  return { deleted: siteKey };
+
+  // Windows 下 .git 对象文件默认带只读属性，rmSync 易报 EPERM；先清除只读位再递归物理删除
+  if (process.platform === 'win32') {
+    try {
+      spawnSync('attrib', ['-R', '-H', '-S', '/S', '/D', join(siteDir, '*')], {
+        windowsHide: true,
+        timeout: 15000,
+      });
+    } catch {
+      // ignore
+    }
+  }
+
+  try {
+    rmSync(siteDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 350 });
+  } catch (err) {
+    if (process.platform === 'win32' && existsSync(siteDir)) {
+      spawnSync('cmd.exe', ['/d', '/s', '/c', `rd /s /q "${siteDir}"`], {
+        windowsHide: true,
+        timeout: 15000,
+      });
+    }
+    if (existsSync(siteDir)) {
+      throw new Error(
+        `物理删除目录失败（请先关闭占用该目录的编辑器或终端）：${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
+  return { deleted: siteKey, path: siteDir.replace(/\\/g, '/') };
 }
 
 export function extractCollectionsFromContractTs(siteDir) {

@@ -243,6 +243,34 @@ export function App() {
     [ws],
   );
 
+  /** 切换顶栏 Agent 引擎：因 DSH RPC 与 OpenCode CLI 会话上下文不互通，若当前处于已有历史会话则自动切到唯一新对话态 */
+  const handleSelectAgentEngine = useCallback(
+    (nextAgentId: string) => {
+      if (nextAgentId === ws.selectedAgentId) return;
+      ws.setSelectedAgentId(nextAgentId);
+      if (stream.activeSessionId) {
+        stream.startNewChat();
+        ws.setNotice({
+          kind: 'info',
+          text: `已切换至 ${nextAgentId === 'opencode_agent' ? 'OpenCode (CLI)' : 'DSH Agent (RPC)'}。由于不同 Agent 的会话上下文不互通，已为您切换到新对话（站点代码文件共享）。`,
+        });
+      }
+    },
+    [ws, stream],
+  );
+
+  /** 点击左侧历史对话：自动对齐该对话所属的 Agent 引擎，确保上下文续聊不串线 */
+  const handleSelectHistorySession = useCallback(
+    (sessionId: string) => {
+      const target = stream.sessions.find((s) => s.id === sessionId);
+      if (target?.agentId && target.agentId !== ws.selectedAgentId) {
+        ws.setSelectedAgentId(target.agentId);
+      }
+      void stream.selectSession(sessionId);
+    },
+    [stream, ws],
+  );
+
   const handleTriggerCmsSetupByAgent = useCallback(() => {
     if (!ws.currentSite) return;
     setViewMode('studio');
@@ -266,12 +294,12 @@ export function App() {
           onOpenCreateModal={() => setCreateOpen(true)}
           onTogglePreviewPane={() => setPreviewOpen((v) => !v)}
           onReopenBlueprint={() => setViewMode('blueprint')}
-          onSelectAgent={ws.setSelectedAgentId}
+          onSelectAgent={handleSelectAgentEngine}
           onOpenPublishDrawer={() => setPublishOpen(true)}
           onOpenFolder={(k) => void ws.openFolder(k)}
           onOpenNativeAgent={(k) => void ws.openNativeAgentUi(k)}
           onRetryInstall={(k) => void ws.retryInstall(k)}
-          onDeleteSite={(k) => void ws.deleteSite(k)}
+          onDeleteSite={(k) => ws.deleteSite(k)}
           onRefresh={() => void ws.loadBootstrap(false)}
         />
 
@@ -447,9 +475,13 @@ export function App() {
             previewBusy={ws.busyAction === 'preview'}
             restoringCheckpoint={ws.busyAction === 'restore'}
             fileChangeTick={fileChangeTick}
-            onSelectSession={(id) => void stream.selectSession(id)}
-            onCreateSession={() => void stream.createSession('新对话')}
-            onDeleteSession={(id) => void stream.deleteSession(id)}
+            onSelectSession={handleSelectHistorySession}
+            onStartNewChat={() => stream.startNewChat()}
+            onDeleteSession={(id) => {
+              void stream.deleteSession(id).then(() => {
+                ws.setNotice({ kind: 'info', text: '已删除该对话并同步清理底层 Agent 会话记录。' });
+              });
+            }}
             onPromptChange={setPromptValue}
             onSubmitPrompt={(val) => void handleSendChatPrompt(val)}
             onCancelBuild={() => void stream.stopBuild()}

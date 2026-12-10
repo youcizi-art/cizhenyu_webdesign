@@ -166,6 +166,15 @@ export async function cancelSiteAgentTurn(turnId) {
   return bridgeRequest('POST', '/v1/site-agent/turn/cancel', { turnId }, 20000);
 }
 
+export async function deleteSiteAgentSession(agentId, sessionId) {
+  return bridgeRequest(
+    'POST',
+    '/v1/site-agent/session/delete',
+    { agentId, sessionId },
+    30000,
+  );
+}
+
 export async function injectSeedViaBridge(payload) {
   return bridgeRequest('POST', '/v1/cms/inject-seed', payload, 180000);
 }

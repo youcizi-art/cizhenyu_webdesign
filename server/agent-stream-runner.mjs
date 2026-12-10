@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, readFileSync, watch, writeFileSync } from 'node:
 import { join } from 'node:path';
 import {
   cancelSiteAgentTurn,
+  deleteSiteAgentSession,
   getSiteAgentTurnStatus,
   startSiteAgentTurn,
 } from './bridge-client.mjs';
@@ -76,51 +77,108 @@ function writeSessionsStore(siteDir, store) {
 
 export function listSiteSessions(siteDir) {
   const { sessions } = readSessionsStore(siteDir);
+  // 仅返回包含真实消息的历史会话，避免列表出现空的“新对话”占位标签
   return [...sessions]
+    .filter((s) => Array.isArray(s.messages) && s.messages.length > 0)
     .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))
     .map((s) => ({
       id: s.id,
-      title: s.title || '新对话',
-      messageCount: Array.isArray(s.messages) ? s.messages.length : 0,
+      title: s.title || '站点对话',
+      agentId: s.agentId || Object.keys(s.agentSessionByEngine || {})[0] || 'dsh_agent',
+      messageCount: s.messages.length,
       createdAt: s.createdAt,
       updatedAt: s.updatedAt,
     }));
 }
 
 export function getSiteSessionDetail(siteDir, sessionId) {
+  if (!sessionId) return null;
   const { sessions } = readSessionsStore(siteDir);
-  if (sessionId) {
-    const found = sessions.find((s) => s.id === sessionId);
-    if (found) return found;
+  return sessions.find((s) => s.id === sessionId) || null;
+}
+
+/**
+ * 删除单条聊天记录，并同步调用 Deploy Bridge 删除底层对应的 DSH / OpenCode 会话。
+ */
+export async function deleteSiteSession(siteDir, sessionId) {
+  const store = readSessionsStore(siteDir);
+  const target = store.sessions.find((s) => s.id === sessionId);
+  const agentPurgeResults = [];
+
+  if (target?.agentSessionByEngine && typeof target.agentSessionByEngine === 'object') {
+    for (const [agentId, engineSessionId] of Object.entries(target.agentSessionByEngine)) {
+      const sid = String(engineSessionId || '').trim();
+      if (!sid) continue;
+      try {
+        const res = await deleteSiteAgentSession(agentId, sid);
+        agentPurgeResults.push({ agentId, sessionId: sid, deleted: Boolean(res?.deleted) });
+      } catch (err) {
+        agentPurgeResults.push({
+          agentId,
+          sessionId: sid,
+          deleted: false,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
   }
-  const sorted = [...sessions].sort((a, b) =>
-    String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')),
-  );
-  return sorted[0] || null;
-}
 
-export function createSiteSession(siteDir, title = '新对话') {
-  const store = readSessionsStore(siteDir);
-  const now = new Date().toISOString();
-  const sess = {
-    id: `chat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    title: String(title || '新对话').trim().slice(0, 40) || '新对话',
-    agentSessionByEngine: {},
-    messages: [],
-    createdAt: now,
-    updatedAt: now,
-  };
-  store.sessions.unshift(sess);
-  writeSessionsStore(siteDir, store);
-  return sess;
-}
-
-export function deleteSiteSession(siteDir, sessionId) {
-  const store = readSessionsStore(siteDir);
   const before = store.sessions.length;
   store.sessions = store.sessions.filter((s) => s.id !== sessionId);
   writeSessionsStore(siteDir, store);
-  return { deleted: before !== store.sessions.length, remaining: listSiteSessions(siteDir) };
+  return {
+    deleted: before !== store.sessions.length,
+    agentPurgeResults,
+    remaining: listSiteSessions(siteDir),
+  };
+}
+
+/**
+ * 删除站点前释放该站点的所有 SSE 连接、fs.watch 目录句柄，并中止活跃构建任务与清理底层关联会话。
+ */
+export async function releaseSiteResourcesBeforeDelete(siteKey, siteDir) {
+  // 1. 停止当前正在执行的无头构建
+  const cur = activeTurns.get(siteKey);
+  if (cur) {
+    cur.cancelled = true;
+    activeTurns.delete(siteKey);
+    await cancelSiteAgentTurn(cur.turnId).catch(() => {});
+  }
+  // 2. 关闭该站点的所有 SSE 连接与 fs.watch 目录句柄（防止 Windows 删除目录报 EBUSY）
+  const clients = sseClients.get(siteKey);
+  if (clients) {
+    for (const res of [...clients]) {
+      try {
+        res.end();
+      } catch {
+        // ignore
+      }
+    }
+    sseClients.delete(siteKey);
+  }
+  const entry = siteWatchers.get(siteKey);
+  if (entry) {
+    if (entry.timer) clearTimeout(entry.timer);
+    for (const w of entry.watchers) {
+      try {
+        w.close();
+      } catch {
+        // ignore
+      }
+    }
+    siteWatchers.delete(siteKey);
+  }
+  // 3. 尽力同步清理该站点关联的底层 Agent 会话
+  if (siteDir && existsSync(siteDir)) {
+    const store = readSessionsStore(siteDir);
+    for (const sess of store.sessions) {
+      for (const [agentId, engineSid] of Object.entries(sess.agentSessionByEngine || {})) {
+        if (engineSid) {
+          await deleteSiteAgentSession(agentId, String(engineSid)).catch(() => {});
+        }
+      }
+    }
+  }
 }
 
 export function broadcastSiteEvent(siteKey, eventName, payload) {
@@ -271,19 +329,24 @@ export async function startHeadlessBuildTurn({
 
   const store = readSessionsStore(siteDir);
   let targetSess = sessionId ? store.sessions.find((s) => s.id === sessionId) : null;
+  // 若目标会话属于另一个 Agent 引擎（DSH 与 OpenCode 会话不互通），强制另起新会话避免上下文污染
+  if (targetSess && targetSess.agentId && targetSess.agentId !== agentId) {
+    targetSess = null;
+  }
   if (!targetSess) {
     const autoTitle = displayPrompt.replace(/\s+/g, ' ').trim().slice(0, 26) || '站点构建对话';
     targetSess = {
       id: `chat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       title: autoTitle,
+      agentId,
       agentSessionByEngine: {},
       messages: [],
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
     store.sessions.unshift(targetSess);
-  } else if (targetSess.messages.length === 0 && targetSess.title === '新对话') {
-    targetSess.title = displayPrompt.replace(/\s+/g, ' ').trim().slice(0, 26) || '新对话';
+  } else if (!targetSess.agentId) {
+    targetSess.agentId = agentId;
   }
 
   // 构建前打一次起始基线快照，保障首轮也可回退

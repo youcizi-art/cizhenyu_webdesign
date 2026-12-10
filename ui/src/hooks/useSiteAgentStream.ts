@@ -216,24 +216,11 @@ export function useSiteAgentStream(
     [refreshWorkspace],
   );
 
-  const createSession = useCallback(
-    async (title = '新对话') => {
-      if (!siteKey) return null;
-      const res = await apiJson<{
-        ok: boolean;
-        session: { id: string };
-        sessions: ChatSessionSummary[];
-      }>(`/api/sites/${encodeURIComponent(siteKey)}/sessions`, {
-        method: 'POST',
-        body: JSON.stringify({ title }),
-      });
-      setSessions(res.sessions || []);
-      setActiveSessionId(res.session.id);
-      setMessages([]);
-      return res.session.id;
-    },
-    [siteKey],
-  );
+  /** Gemini 风格新建对话：切回唯一空白新对话态，不产生空占位标签 */
+  const startNewChat = useCallback(() => {
+    setActiveSessionId(null);
+    setMessages([]);
+  }, []);
 
   const deleteSession = useCallback(
     async (sessionId: string) => {
@@ -245,13 +232,11 @@ export function useSiteAgentStream(
       const nextList = res.remaining || [];
       setSessions(nextList);
       if (activeSessionRef.current === sessionId) {
-        const nextId = nextList[0]?.id || null;
-        setActiveSessionId(nextId);
-        if (nextId) await refreshWorkspace(nextId);
-        else setMessages([]);
+        setActiveSessionId(null);
+        setMessages([]);
       }
     },
-    [siteKey, refreshWorkspace],
+    [siteKey],
   );
 
   const startBuild = useCallback(
@@ -301,7 +286,7 @@ export function useSiteAgentStream(
     loadingWorkspace,
     refreshWorkspace,
     selectSession,
-    createSession,
+    startNewChat,
     deleteSession,
     startBuild,
     stopBuild,

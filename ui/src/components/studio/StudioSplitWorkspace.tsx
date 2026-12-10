@@ -28,7 +28,7 @@ export interface StudioSplitWorkspaceProps {
   restoringCheckpoint: boolean;
   fileChangeTick: number;
   onSelectSession: (id: string) => void;
-  onCreateSession: () => void;
+  onStartNewChat: () => void;
   onDeleteSession: (id: string) => void;
   onPromptChange: (val: string) => void;
   onSubmitPrompt: (val: string) => void;
@@ -74,7 +74,7 @@ export function StudioSplitWorkspace({
   restoringCheckpoint,
   fileChangeTick,
   onSelectSession,
-  onCreateSession,
+  onStartNewChat,
   onDeleteSession,
   onPromptChange,
   onSubmitPrompt,
@@ -130,7 +130,7 @@ export function StudioSplitWorkspace({
         isBuilding={live.running}
         onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
         onSelectSession={onSelectSession}
-        onCreateSession={onCreateSession}
+        onStartNewChat={onStartNewChat}
         onDeleteSession={onDeleteSession}
       />
 

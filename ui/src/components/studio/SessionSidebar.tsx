@@ -1,3 +1,4 @@
+import { Popconfirm } from 'antd';
 import { MessageSquare, PanelLeftClose, PanelLeftOpen, Plus, Trash2 } from 'lucide-react';
 import type { ChatSessionSummary } from '../../types/studio';
 
@@ -8,13 +9,14 @@ export interface SessionSidebarProps {
   isBuilding: boolean;
   onToggleCollapse: () => void;
   onSelectSession: (id: string) => void;
-  onCreateSession: () => void;
+  onStartNewChat: () => void;
   onDeleteSession: (id: string) => void;
 }
 
 /**
- * 构建与预览工作台最左侧「聊天会话记录栏」（类似现代 Agent UI）：
- * 支持新建对话、切换历史会话与删除会话记录，可一键折叠释放宽屏空间。
+ * Gemini 风格聊天会话记录栏：
+ * - 用户未切换到已有对话时默认处于唯一「新对话」草稿态，列表仅展示发过消息的真实历史对话；
+ * - 不能同时创建多个空白新对话；删除对话时同步清理底层 DSH / OpenCode 会话。
  */
 export function SessionSidebar({
   sessions,
@@ -23,9 +25,11 @@ export function SessionSidebar({
   isBuilding,
   onToggleCollapse,
   onSelectSession,
-  onCreateSession,
+  onStartNewChat,
   onDeleteSession,
 }: SessionSidebarProps) {
+  const isInNewChat = activeSessionId === null;
+
   if (collapsed) {
     return (
       <aside className="flex w-11 shrink-0 flex-col items-center gap-2 border-r border-zinc-200/80 bg-zinc-50/70 py-3">
@@ -39,10 +43,10 @@ export function SessionSidebar({
         </button>
         <button
           type="button"
-          title="新建对话"
-          disabled={isBuilding}
-          onClick={onCreateSession}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-white transition hover:bg-zinc-800 disabled:opacity-45"
+          title={isInNewChat ? '当前已在新对话中' : '新建对话'}
+          disabled={isBuilding || isInNewChat}
+          onClick={onStartNewChat}
+          className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-white transition hover:bg-zinc-800 disabled:opacity-40"
         >
           <Plus className="h-4 w-4" />
         </button>
@@ -53,7 +57,7 @@ export function SessionSidebar({
   return (
     <aside className="flex w-56 shrink-0 flex-col border-r border-zinc-200/80 bg-zinc-50/60">
       <div className="flex h-11 shrink-0 items-center justify-between border-b border-zinc-200/70 px-3">
-        <span className="text-xs font-semibold text-zinc-700">构建对话记录</span>
+        <span className="text-xs font-semibold text-zinc-700">历史对话</span>
         <button
           type="button"
           title="收起侧栏"
@@ -67,23 +71,28 @@ export function SessionSidebar({
       <div className="p-2.5">
         <button
           type="button"
-          disabled={isBuilding}
-          onClick={onCreateSession}
-          className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-zinc-200/90 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 shadow-2xs transition hover:border-zinc-300 hover:bg-zinc-50 disabled:opacity-50"
+          disabled={isBuilding || isInNewChat}
+          onClick={onStartNewChat}
+          className={`flex w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+            isInNewChat
+              ? 'border-blue-200 bg-blue-50/70 text-blue-700'
+              : 'border-zinc-200/90 bg-white text-zinc-800 shadow-2xs hover:border-zinc-300 hover:bg-zinc-50'
+          } disabled:cursor-default disabled:opacity-80`}
         >
           <Plus className="h-3.5 w-3.5" />
-          <span>新建对话</span>
+          <span>{isInNewChat ? '当前为新对话' : '新建对话'}</span>
         </button>
       </div>
 
       <div className="flex-1 space-y-1 overflow-y-auto px-2 pb-3">
         {sessions.length === 0 ? (
           <div className="px-2 py-6 text-center text-[11px] text-zinc-400">
-            暂无历史对话，发送首条指令即可开始构建。
+            暂无历史对话，发送首条指令后将自动归档在此。
           </div>
         ) : (
           sessions.map((s) => {
             const active = s.id === activeSessionId;
+            const engineTag = s.agentId === 'opencode_agent' ? 'OC' : 'DSH';
             return (
               <div
                 key={s.id}
@@ -102,25 +111,41 @@ export function SessionSidebar({
                     : 'text-zinc-600 hover:bg-zinc-200/50 hover:text-zinc-900'
                 }`}
               >
-                <div className="flex min-w-0 items-center gap-2">
+                <div className="flex min-w-0 items-center gap-1.5">
                   <MessageSquare
                     className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-blue-600' : 'text-zinc-400'}`}
                   />
                   <span className="truncate">{s.title}</span>
                 </div>
 
-                <button
-                  type="button"
-                  title="删除该条聊天记录"
-                  disabled={isBuilding && active}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onDeleteSession(s.id);
-                  }}
-                  className="shrink-0 rounded p-1 text-zinc-400 opacity-0 transition hover:bg-red-50 hover:text-red-600 group-hover:opacity-100 disabled:opacity-20"
-                >
-                  <Trash2 className="h-3 w-3" />
-                </button>
+                <div className="flex shrink-0 items-center gap-1">
+                  <span className="rounded bg-zinc-100 px-1 py-0.5 text-[9px] font-medium text-zinc-500">
+                    {engineTag}
+                  </span>
+
+                  <Popconfirm
+                    title="删除此对话？"
+                    description="将同步删除底层 DSH / OpenCode 中对应的会话记录。"
+                    okText="删除"
+                    okButtonProps={{ danger: true }}
+                    cancelText="取消"
+                    onConfirm={(e) => {
+                      e?.stopPropagation();
+                      onDeleteSession(s.id);
+                    }}
+                    onCancel={(e) => e?.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      title="删除对话并同步清理底层 Agent 会话"
+                      disabled={isBuilding && active}
+                      onClick={(e) => e.stopPropagation()}
+                      className="rounded p-1 text-zinc-400 opacity-0 transition hover:bg-red-50 hover:text-red-600 group-hover:opacity-100 disabled:opacity-20"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </Popconfirm>
+                </div>
               </div>
             );
           })

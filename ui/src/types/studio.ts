@@ -202,6 +202,7 @@ export interface AgentStreamEvent {
 export interface ChatSessionSummary {
   id: string;
   title: string;
+  agentId?: string;
   messageCount: number;
   createdAt: string;
   updatedAt: string;

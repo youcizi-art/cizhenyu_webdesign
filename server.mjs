@@ -11,11 +11,11 @@ import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import {
   attachSiteSseClient,
-  createSiteSession,
   deleteSiteSession,
   getActiveTurnSnapshot,
   getSiteSessionDetail,
   listSiteSessions,
+  releaseSiteResourcesBeforeDelete,
   startHeadlessBuildTurn,
   stopHeadlessBuildTurn,
 } from './server/agent-stream-runner.mjs';
@@ -254,12 +254,12 @@ async function handleRequest(req, res) {
     return;
   }
 
-  // 多会话删除路由：DELETE /api/sites/:siteKey/sessions/:sessionId
+  // 多会话删除路由：DELETE /api/sites/:siteKey/sessions/:sessionId（同步删除底层 DSH / OpenCode 会话）
   const delSessMatch = pathname.match(/^\/api\/sites\/([a-zA-Z0-9-_]+)\/sessions\/([a-zA-Z0-9-_]+)$/);
   if (delSessMatch && method === 'DELETE') {
     const ctx = await getBridgeContextSafe();
     const detail = getSiteDetail(delSessMatch[1], ctx?.sitesDir || '');
-    const out = deleteSiteSession(detail.path, delSessMatch[2]);
+    const out = await deleteSiteSession(detail.path, delSessMatch[2]);
     sendJson(res, 200, { ok: true, ...out });
     return;
   }
@@ -273,6 +273,8 @@ async function handleRequest(req, res) {
     const objectDir = ctx?.objectDir || '';
 
     if (!subAction && method === 'DELETE') {
+      const detail = getSiteDetail(siteKey, sitesDir);
+      await releaseSiteResourcesBeforeDelete(detail.siteKey, detail.path);
       sendJson(res, 200, { ok: true, ...deleteSiteProject(siteKey, sitesDir) });
       return;
     }
@@ -281,9 +283,11 @@ async function handleRequest(req, res) {
       const site = getSiteDetail(siteKey, sitesDir);
       const blueprint = readSiteBlueprint(site.path, site.siteKey);
       const sessions = listSiteSessions(site.path);
-      const reqSessId = parsedUrl.searchParams.get('sessionId') || '';
-      const activeSession = getSiteSessionDetail(site.path, reqSessId);
       const activeTurn = getActiveTurnSnapshot(site.siteKey);
+      const reqSessId = parsedUrl.searchParams.get('sessionId') || '';
+      // Gemini 风格：用户未显式切换到已有历史对话且无活跃构建时，默认处于唯一“新对话”空白态
+      const targetSessId = reqSessId || (activeTurn.running ? activeTurn.sessionId || '' : '');
+      const activeSession = targetSessId ? getSiteSessionDetail(site.path, targetSessId) : null;
       sendJson(res, 200, {
         ok: true,
         site,
@@ -293,14 +297,6 @@ async function handleRequest(req, res) {
         messages: activeSession?.messages || [],
         activeTurn,
       });
-      return;
-    }
-
-    if (subAction === 'sessions' && method === 'POST') {
-      const body = await readJsonBody(req);
-      const site = getSiteDetail(siteKey, sitesDir);
-      const created = createSiteSession(site.path, body.title || '新对话');
-      sendJson(res, 200, { ok: true, session: created, sessions: listSiteSessions(site.path) });
       return;
     }
 
