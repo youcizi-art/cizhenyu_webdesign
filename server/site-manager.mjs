@@ -20,6 +20,7 @@ import { ROOT, resolveSitesRoot, sanitizeSiteKey } from './paths.mjs';
 import {
   ensurePersistStateDisabled,
   getPreviewStatus,
+  killOrphanProcessesForSite,
   normalizeSiteFilesystemAccess,
   startPreviewForSite,
   stopAllPreviews,
@@ -298,7 +299,7 @@ export function refreshSiteInjectedAssets(siteKeyRaw, sitesDirOverride = '') {
   return detail;
 }
 
-export function deleteSiteProject(siteKeyRaw, sitesDirOverride = '') {
+export async function deleteSiteProject(siteKeyRaw, sitesDirOverride = '') {
   const siteKey = sanitizeSiteKey(siteKeyRaw);
   const sitesRoot = resolve(resolveSitesRoot(sitesDirOverride));
   const siteDir = resolve(join(sitesRoot, siteKey));
@@ -310,8 +311,12 @@ export function deleteSiteProject(siteKeyRaw, sitesDirOverride = '') {
   }
   killInstallJob(siteKey);
   stopSitePreview(siteKey);
+  killOrphanProcessesForSite(siteKey, siteDir);
 
-  // Windows 下 .git 对象文件默认带只读属性，rmSync 易报 EPERM；先清除只读位再递归物理删除
+  // 等待 Windows 异步回收刚关闭的 fs.watch / 子进程目录句柄，避免立即删除报 EPERM
+  await new Promise((r) => setTimeout(r, 450));
+
+  // Windows 下 .git 对象与部分目录可能带只读/ACL 限制：先清只读位并复位当前用户写权限
   if (process.platform === 'win32') {
     try {
       spawnSync('attrib', ['-R', '-H', '-S', '/S', '/D', join(siteDir, '*')], {
@@ -323,20 +328,31 @@ export function deleteSiteProject(siteKeyRaw, sitesDirOverride = '') {
     }
   }
 
-  try {
-    rmSync(siteDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 350 });
-  } catch (err) {
-    if (process.platform === 'win32' && existsSync(siteDir)) {
-      spawnSync('cmd.exe', ['/d', '/s', '/c', `rd /s /q "${siteDir}"`], {
-        windowsHide: true,
-        timeout: 15000,
-      });
+  let lastErr = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      rmSync(siteDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 350 });
+      if (!existsSync(siteDir)) break;
+    } catch (err) {
+      lastErr = err;
+      if (process.platform === 'win32' && existsSync(siteDir)) {
+        if (attempt === 0) {
+          normalizeSiteFilesystemAccess(siteDir, { deep: true });
+          await new Promise((r) => setTimeout(r, 400));
+        }
+        spawnSync('cmd.exe', ['/d', '/s', '/c', `rd /s /q "${siteDir}"`], {
+          windowsHide: true,
+          timeout: 20000,
+        });
+      }
     }
-    if (existsSync(siteDir)) {
-      throw new Error(
-        `物理删除目录失败（请先关闭占用该目录的编辑器或终端）：${err instanceof Error ? err.message : String(err)}`,
-      );
-    }
+  }
+
+  if (existsSync(siteDir)) {
+    const rawMsg = lastErr instanceof Error ? lastErr.message : String(lastErr || '权限被拒绝或目录被占用');
+    throw new Error(
+      `物理删除目录失败（可能有终端、编辑器或后台进程正在占用 ${siteDir}，请关闭后重试）：${rawMsg}`,
+    );
   }
   return { deleted: siteKey, path: siteDir.replace(/\\/g, '/') };
 }

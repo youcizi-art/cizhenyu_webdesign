@@ -88,7 +88,7 @@ function killPidTree(pid, child = null) {
 /**
  * 精准清理指定站点目录残留的孤儿 astro / workerd 进程（按站点路径匹配，绝不误杀其他程序）。
  */
-function killOrphanProcessesForSite(siteKey, siteDir) {
+export function killOrphanProcessesForSite(siteKey, siteDir) {
   const persisted = readPersistedPreviews();
   if (persisted[siteKey]?.pid) {
     killPidTree(persisted[siteKey].pid);

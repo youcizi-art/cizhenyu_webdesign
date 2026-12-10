@@ -109,7 +109,7 @@ export const SITE_TYPES = [
     description: '产品横向对比评分表、Top 榜单、优缺点红绿卡、评测长文与外链转化追踪（Affiliate CTA）。',
     supportsIndustryPresets: false,
     supportsMembership: false,
-    recommendedTemplate: 'global-oem-catalog',
+    recommendedTemplate: 'home-living-showcase',
     defaultModules: [
       'company_info',
       'content_block',

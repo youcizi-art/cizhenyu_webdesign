@@ -54,9 +54,16 @@ export function App() {
 
   const stream = useSiteAgentStream(ws.selectedSiteKey, handleFileChanged, handleTurnSettled);
 
-  // 切换站点时的单向首页路由：已执行过首次构建的站点永久直达三栏工作台；新站点进蓝图初始化
+  // 切换站点时的单向首页路由：已执行过首次构建的站点永久直达三栏工作台；新站点进蓝图初始化；无站点时重置弹窗状态
   useEffect(() => {
-    if (!ws.currentSite) return;
+    if (!ws.currentSite) {
+      setPublishOpen(false);
+      setConfirmModalResult(null);
+      setAttachments([]);
+      setPickedElement(null);
+      setPromptValue('');
+      return;
+    }
     setAttachments([]);
     setPickedElement(null);
     setPromptValue('');
@@ -279,9 +286,32 @@ export function App() {
     );
   }, [ws.currentSite, handleSendChatPrompt]);
 
+  const deletingSiteKey = ws.busyAction?.startsWith('delete:')
+    ? ws.busyAction.slice('delete:'.length)
+    : null;
+
   return (
     <ConfigProvider locale={zhCN} theme={{ token: { colorPrimary: '#2563eb', borderRadius: 10 } }}>
-      <div className="flex h-screen flex-col overflow-hidden bg-[#fafafa] text-zinc-900">
+      <div className="relative flex h-screen flex-col overflow-hidden bg-[#fafafa] text-zinc-900">
+        {deletingSiteKey && (
+          <div
+            role="status"
+            aria-live="assertive"
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-zinc-950/40 backdrop-blur-xs"
+          >
+            <div className="mx-4 flex w-full max-w-sm flex-col items-center rounded-2xl border border-zinc-200/80 bg-white px-6 py-7 text-center shadow-2xl">
+              <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-red-50 text-red-600">
+                <Loader2 className="h-5 w-5 animate-spin" />
+              </div>
+              <h3 className="text-sm font-semibold text-zinc-900">
+                正在物理删除站点「{deletingSiteKey}」…
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-zinc-500">
+                正在停止关联进程、同步清理底层 Agent 会话并移除本地磁盘目录，请稍候，期间请勿进行其他操作。
+              </p>
+            </div>
+          </div>
+        )}
         <SitesTopBar
           sites={ws.bootstrap?.sites || []}
           currentSite={ws.currentSite}

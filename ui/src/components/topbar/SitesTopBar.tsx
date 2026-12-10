@@ -86,8 +86,10 @@ export function SitesTopBar({
 
   const handleConfirmDelete = async () => {
     if (!currentSite) return;
-    await onDeleteSite(currentSite.siteKey);
+    const targetKey = currentSite.siteKey;
+    // 先关闭确认弹窗，交由全局全屏 Loading 遮罩锁屏直至物理删除彻底完成
     setDeleteModalOpen(false);
+    await onDeleteSite(targetKey);
   };
 
   const moreMenuItems: MenuProps['items'] = currentSite

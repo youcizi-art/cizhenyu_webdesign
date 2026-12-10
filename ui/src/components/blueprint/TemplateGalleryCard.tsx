@@ -95,6 +95,13 @@ export function TemplateGalleryCard({
   currentIndustryId,
   onSelectTemplate,
 }: TemplateGalleryCardProps) {
+  // 将与当前所选行业专属对应的模板置顶，方便用户第一时间定位
+  const orderedTemplates = [...templates].sort((a, b) => {
+    const aMatch = a.industries.includes(currentIndustryId) ? 1 : 0;
+    const bMatch = b.industries.includes(currentIndustryId) ? 1 : 0;
+    return bMatch - aMatch;
+  });
+
   return (
     <section className="rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-xs">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
@@ -104,15 +111,18 @@ export function TemplateGalleryCard({
             <h2 className="text-base font-semibold tracking-tight text-zinc-900">
               3. 选择视觉与版式参考模板（选填）
             </h2>
+            <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600">
+              共 {templates.length} 套 · 与行业一一对应
+            </span>
           </div>
           <p className="mt-0.5 text-xs text-zinc-500">
-            底层保持统一 Astro v7 高性能内核，所选卡片将作为首屏结构、信息密度与视觉层次的设计蓝本注入 Agent。
+            底层保持统一 Astro v7 高性能内核，切换 B2B 细分行业会自动匹配对应专属模板；也可自由任选其他版式作为设计蓝本。
           </p>
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {templates.map((tpl) => {
+        {orderedTemplates.map((tpl) => {
           const selected = selectedTemplateId === tpl.id;
           const recommended = tpl.industries.includes(currentIndustryId);
           return (
@@ -137,13 +147,17 @@ export function TemplateGalleryCard({
 
               <div className="mt-3 flex items-start justify-between gap-2">
                 <div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <h3 className="text-sm font-semibold text-zinc-900">{tpl.name}</h3>
-                    {recommended && (
+                    {recommended ? (
                       <span className="rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 ring-1 ring-emerald-200/80">
-                        契合当前行业
+                        当前行业专属
                       </span>
-                    )}
+                    ) : tpl.badge ? (
+                      <span className="rounded-full bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600">
+                        {tpl.badge}
+                      </span>
+                    ) : null}
                   </div>
                   <p className="mt-0.5 text-[11px] text-zinc-500">{tpl.subtitle}</p>
                 </div>

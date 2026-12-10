@@ -153,13 +153,21 @@ function openExternalUrl(url) {
 }
 
 function openLocalFolder(folderPath) {
-  const [cmd, args] =
-    process.platform === 'win32'
-      ? ['explorer.exe', [folderPath.replace(/\//g, '\\')]]
-      : process.platform === 'darwin'
-        ? ['open', [folderPath]]
-        : ['xdg-open', [folderPath]];
-  spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  if (!folderPath || !existsSync(folderPath)) {
+    throw new Error(`本地目录不存在: ${folderPath}`);
+  }
+  if (process.platform === 'win32') {
+    const winPath = folderPath.replace(/\//g, '\\');
+    // NOTE: explorer.exe 是 GUI 进程，绝对不能传 windowsHide: true，否则资源管理器窗口会被系统隐藏无反应
+    spawn('explorer.exe', [winPath], {
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: false,
+    }).unref();
+    return;
+  }
+  const [cmd, args] = process.platform === 'darwin' ? ['open', [folderPath]] : ['xdg-open', [folderPath]];
+  spawn(cmd, args, { detached: true, stdio: 'ignore' }).unref();
 }
 
 /** 自动注入建站核心工具 + 本机已安装就绪的参考站抓取与浏览器巡检 MCP */
@@ -275,7 +283,7 @@ async function handleRequest(req, res) {
     if (!subAction && method === 'DELETE') {
       const detail = getSiteDetail(siteKey, sitesDir);
       await releaseSiteResourcesBeforeDelete(detail.siteKey, detail.path);
-      sendJson(res, 200, { ok: true, ...deleteSiteProject(siteKey, sitesDir) });
+      sendJson(res, 200, { ok: true, ...(await deleteSiteProject(siteKey, sitesDir)) });
       return;
     }
 
