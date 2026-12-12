@@ -180,27 +180,6 @@ export async function deleteSiteAgentSession(agentId, sessionId, extra = {}) {
   );
 }
 
-export async function getSiteAgentModels(agentId = 'dsh_agent') {
-  const q = new URLSearchParams({ agentId: String(agentId || 'dsh_agent') });
-  return bridgeRequest('GET', `/v1/site-agent/models?${q.toString()}`, undefined, 30000);
-}
-
-export async function selectSiteAgentModel(payload) {
-  return bridgeRequest('POST', '/v1/site-agent/models/select', payload, 45000);
-}
-
-export async function upsertSiteAgentProvider(payload) {
-  return bridgeRequest('POST', '/v1/site-agent/providers/upsert', payload, 45000);
-}
-
-export async function deleteSiteAgentProvider(payload) {
-  return bridgeRequest('POST', '/v1/site-agent/providers/delete', payload, 45000);
-}
-
-export async function runFreeTokenAction(action) {
-  return bridgeRequest('POST', '/v1/site-agent/free-token/action', { action }, 45000);
-}
-
 export async function injectSeedViaBridge(payload) {
   return bridgeRequest('POST', '/v1/cms/inject-seed', payload, 180000);
 }

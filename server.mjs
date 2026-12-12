@@ -28,17 +28,12 @@ import {
   wrapUserTurnPrompt,
 } from './server/blueprint-compiler.mjs';
 import {
-  deleteSiteAgentProvider,
   deployStandaloneSiteViaBridge,
   dispatchToDeployAgent,
   getBridgeContextSafe,
-  getSiteAgentModels,
   injectSeedViaBridge,
   listDeployAgents,
   listDeployTools,
-  runFreeTokenAction,
-  selectSiteAgentModel,
-  upsertSiteAgentProvider,
 } from './server/bridge-client.mjs';
 import { restoreSiteCheckpoint } from './server/checkpoint-manager.mjs';
 import { auditSiteUiQuality, scanLaunchReadiness } from './server/design-audit.mjs';
@@ -266,41 +261,6 @@ async function handleRequest(req, res) {
       agents: agentsRes.agents || [],
       catalog: getCatalogPayload(),
     });
-    return;
-  }
-
-  if (pathname === '/api/agent-models' && method === 'GET') {
-    const aid = parsedUrl.searchParams.get('agentId') || 'dsh_agent';
-    const data = await getSiteAgentModels(aid);
-    sendJson(res, 200, data);
-    return;
-  }
-
-  if (pathname === '/api/agent-models/select' && method === 'POST') {
-    const body = await readJsonBody(req);
-    const data = await selectSiteAgentModel(body || {});
-    sendJson(res, 200, data);
-    return;
-  }
-
-  if (pathname === '/api/agent-models/provider' && method === 'POST') {
-    const body = await readJsonBody(req);
-    const data = await upsertSiteAgentProvider(body || {});
-    sendJson(res, 200, data);
-    return;
-  }
-
-  if (pathname === '/api/agent-models/provider' && method === 'DELETE') {
-    const body = await readJsonBody(req);
-    const data = await deleteSiteAgentProvider(body || {});
-    sendJson(res, 200, data);
-    return;
-  }
-
-  if (pathname === '/api/free-token/action' && method === 'POST') {
-    const body = await readJsonBody(req);
-    const data = await runFreeTokenAction(String(body?.action || 'start'));
-    sendJson(res, 200, data);
     return;
   }
 

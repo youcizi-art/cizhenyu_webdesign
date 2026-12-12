@@ -7,9 +7,7 @@ import { BlueprintWizard } from './components/blueprint/BlueprintWizard';
 import { PublishDrawer } from './components/studio/PublishDrawer';
 import { StudioSplitWorkspace } from './components/studio/StudioSplitWorkspace';
 import { CreateSiteModal } from './components/topbar/CreateSiteModal';
-import { ModelSettingsModal } from './components/topbar/ModelSettingsModal';
 import { SitesTopBar, type WorkspaceViewMode } from './components/topbar/SitesTopBar';
-import { useAgentModels } from './hooks/useAgentModels';
 import { useSiteAgentStream } from './hooks/useSiteAgentStream';
 import { useSitesWorkspace } from './hooks/useSitesWorkspace';
 import type {
@@ -30,7 +28,6 @@ import './styles/globals.css';
 export function App() {
   const ws = useSitesWorkspace();
   const [createOpen, setCreateOpen] = useState(false);
-  const [modelModalOpen, setModelModalOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [viewMode, setViewMode] = useState<WorkspaceViewMode>('blueprint');
   const [previewOpen, setPreviewOpen] = useState(true);
@@ -53,7 +50,6 @@ export function App() {
   }, [ws.loadBootstrap]);
 
   const stream = useSiteAgentStream(ws.selectedSiteKey, handleFileChanged, handleTurnSettled);
-  const agentModels = useAgentModels(ws.selectedAgentId, ws.setNotice);
 
   // 切换站点时的单向首页路由：已执行过首次构建的站点永久直达三栏工作台；新站点进蓝图初始化；无站点时重置弹窗状态
   useEffect(() => {
@@ -217,8 +213,6 @@ export function App() {
         await stream.startBuild({
           prompt: trimmed,
           agentId: ws.selectedAgentId,
-          modelProvider: agentModels.currentProvider || undefined,
-          modelId: agentModels.currentModel || undefined,
           sessionId: options?.forceNewSession ? null : stream.activeSessionId,
           forceNewSession: Boolean(options?.forceNewSession),
           activePreviewPath,
@@ -232,7 +226,7 @@ export function App() {
         ws.setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
       }
     },
-    [ws, stream, agentModels.currentProvider, agentModels.currentModel, activePreviewPath, pickedElement, attachments],
+    [ws, stream, activePreviewPath, pickedElement, attachments],
   );
 
   /** 蓝图弹窗确认后：进入三栏工作台、自动新建聊天记录并立即自动执行首轮构建 */
@@ -329,16 +323,11 @@ export function App() {
           currentSite={ws.currentSite}
           agents={ws.bootstrap?.agents || []}
           selectedAgentId={ws.selectedAgentId}
-          currentModelLabel={agentModels.currentModel || undefined}
           viewMode={viewMode}
           previewOpen={previewOpen}
           busyAction={ws.busyAction}
           onSelectSite={(k) => ws.setSelectedSiteKey(k)}
           onOpenCreateModal={() => setCreateOpen(true)}
-          onOpenModelModal={() => {
-            setModelModalOpen(true);
-            void agentModels.refreshModels();
-          }}
           onTogglePreviewPane={() => setPreviewOpen((v) => !v)}
           onReopenBlueprint={() => setViewMode('blueprint')}
           onSelectAgent={handleSelectAgentEngine}
@@ -440,10 +429,6 @@ export function App() {
             onSubmitPrompt={(val) => void handleSendChatPrompt(val)}
             onCancelBuild={() => void stream.stopBuild()}
             onRestoreCheckpoint={(hash) => void handleRestoreCheckpoint(hash)}
-            onOpenModelSettings={() => {
-              setModelModalOpen(true);
-              void agentModels.refreshModels();
-            }}
             onClearPickedElement={() => setPickedElement(null)}
             onElementPicked={(info) => {
               setPickedElement(info);
@@ -478,20 +463,6 @@ export function App() {
               setViewMode('blueprint');
             }
           }}
-        />
-
-        <ModelSettingsModal
-          open={modelModalOpen}
-          agentId={ws.selectedAgentId}
-          catalog={agentModels.catalog}
-          loading={agentModels.loading}
-          errorText={agentModels.errorText}
-          onClose={() => setModelModalOpen(false)}
-          onRefresh={agentModels.refreshModels}
-          onSelectModel={agentModels.selectModel}
-          onSaveProvider={agentModels.saveProvider}
-          onDeleteProvider={agentModels.deleteProvider}
-          onFreeTokenAction={agentModels.runFreeToken}
         />
 
         <BlueprintConfirmModal

@@ -32,7 +32,8 @@
       "cms": true,
       "crm": true,
       "cf": true,
-      "project": false
+      "project": false,
+      "agentModel": true
     }
   },
   "env": [

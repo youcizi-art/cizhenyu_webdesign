@@ -253,68 +253,6 @@ export interface BlueprintGenerateResponse {
   site: SiteProject;
 }
 
-export interface AgentModelEntry {
-  id: string;
-  name?: string;
-  description?: string;
-  badge?: string;
-}
-
-export interface AgentModelGroup {
-  id: string;
-  name: string;
-  models: AgentModelEntry[];
-}
-
-export interface AgentModelFailure {
-  id: string;
-  name: string;
-  message: string;
-}
-
-export interface FreeTokenStatus {
-  installed: boolean;
-  running: boolean;
-  url: string;
-  wired: boolean;
-  connections: number;
-  modelsCount: number;
-  defaultModel?: string;
-}
-
-export interface AgentConfiguredProvider {
-  id: string;
-  name: string;
-  api: 'openai-completions' | 'openai-responses' | 'anthropic-messages' | 'google-generative-ai' | string;
-  baseURL: string;
-  apiKeyEnv?: string;
-  hasApiKey: boolean;
-  models: string[];
-  managedByFreeToken?: boolean;
-  source?: 'dsh' | 'opencode';
-}
-
-export interface UpsertAgentProviderPayload {
-  providerId: string;
-  displayName: string;
-  api: string;
-  baseURL: string;
-  apiKey?: string;
-  models: string[];
-  setAsDefault?: boolean;
-  defaultModelId?: string;
-}
-
-export interface AgentModelCatalogResponse {
-  ok: boolean;
-  agentId: string;
-  default?: { provider?: string; model?: string };
-  groups: AgentModelGroup[];
-  failures: AgentModelFailure[];
-  providers?: AgentConfiguredProvider[];
-  freeToken: FreeTokenStatus;
-}
-
 export interface PickedElementInfo {
   tag: string;
   text: string;

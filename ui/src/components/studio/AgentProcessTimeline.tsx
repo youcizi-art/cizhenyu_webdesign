@@ -23,7 +23,6 @@ export interface AgentProcessTimelineProps {
   restoringCheckpoint: boolean;
   onPickQuickPrompt: (text: string) => void;
   onRestoreCheckpoint: (hash: string) => void;
-  onOpenModelSettings?: () => void;
 }
 
 function formatElapsed(sec: number): string {
@@ -72,7 +71,6 @@ export function AgentProcessTimeline({
   restoringCheckpoint,
   onPickQuickPrompt,
   onRestoreCheckpoint,
-  onOpenModelSettings,
 }: AgentProcessTimelineProps) {
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -250,15 +248,9 @@ export function AgentProcessTimeline({
                   <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                   <span>{latestActiveError.title}</span>
                 </div>
-                {onOpenModelSettings && (
-                  <button
-                    type="button"
-                    onClick={onOpenModelSettings}
-                    className="rounded-md border border-red-300 bg-white px-2 py-0.5 text-[11px] font-medium text-red-700 hover:bg-red-100/70"
-                  >
-                    切换模型 / 配置 Free Token
-                  </button>
-                )}
+                <span className="rounded-md border border-red-300 bg-white px-2 py-0.5 text-[11px] font-medium text-red-700">
+                  请到 Deploy 顶栏「模型与接入」切换模型或配置 Free Token
+                </span>
               </div>
               {latestActiveError.detail && (
                 <div className="mt-1 whitespace-pre-wrap break-all font-mono text-[11px] leading-relaxed text-red-800/95">
