@@ -19,6 +19,12 @@ import {
   inspectSiteCmsContract,
 } from './server/site-manager.mjs';
 import { auditSiteUiQuality, inspectReferenceSite } from './server/design-audit.mjs';
+import {
+  listSitePuckBlocks,
+  readSitePageAst,
+  registerCustomPuckBlock,
+  writeSitePageAst,
+} from './server/puck-store.mjs';
 
 const SERVER_NAME = 'cizhenyu-webdesign';
 const SERVER_VERSION = '0.2.0';
@@ -139,6 +145,64 @@ const TOOLS = [
       required: ['siteKey', 'confirm'],
     },
   },
+  {
+    name: 'webdesign_list_puck_blocks',
+    description:
+      '列出指定站点当前所有可用的 Puck 可视化区块（含内置高定商业区块与 AI 定制区块），供编排页面 AST 时参考。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        siteKey: { type: 'string', description: '站点标识' },
+      },
+      required: ['siteKey'],
+    },
+  },
+  {
+    name: 'webdesign_read_page_ast',
+    description:
+      '读取指定站点某个页面在目标语种下的 Puck JSON AST（seed/pages/<pageKey>.json）。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        siteKey: { type: 'string', description: '站点标识' },
+        pageKey: { type: 'string', description: '页面标识（默认 home）' },
+        locale: { type: 'string', description: '语种代码（如 en-US、zh-CN）' },
+      },
+      required: ['siteKey'],
+    },
+  },
+  {
+    name: 'webdesign_write_page_ast',
+    description:
+      '校验并写入指定站点页面的 Puck JSON AST（seed/pages/<pageKey>.json），写入后 Puck 可视化画布与预览会自动热刷新。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        siteKey: { type: 'string', description: '站点标识' },
+        pageKey: { type: 'string', description: '页面标识（例如 home）' },
+        locale: { type: 'string', description: '语种代码（如 en-US、zh-CN）' },
+        route: { type: 'string', description: '可选：路由路径（home 默认 /）' },
+        data: {
+          type: 'object',
+          description: '标准 Puck Data JSON ({ root: { props }, content: [{ type, props }] })',
+        },
+      },
+      required: ['siteKey', 'pageKey', 'locale', 'data'],
+    },
+  },
+  {
+    name: 'webdesign_register_custom_block',
+    description:
+      '当你在站点 src/blocks/custom/<BlockName>.tsx 编写了新的定制 Puck 区块后，调用此工具将其自动注册到 src/blocks/custom/index.ts 并立即出现在 Puck 左侧组件库。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        siteKey: { type: 'string', description: '站点标识' },
+        blockName: { type: 'string', description: 'PascalCase 区块名称（例如 ValveSelectorBlock）' },
+      },
+      required: ['siteKey', 'blockName'],
+    },
+  },
 ];
 
 function send(msg) {
@@ -198,6 +262,32 @@ async function callTool(name, args) {
         syncCmsFrontendSite: detail.dataSource === 'cms',
       });
       return { ok: true, build: built, deploy: deployed };
+    }
+    case 'webdesign_list_puck_blocks': {
+      const ctx = await getBridgeContextSafe();
+      const detail = getSiteDetail(args.siteKey, ctx?.sitesDir || '');
+      return listSitePuckBlocks(detail.path);
+    }
+    case 'webdesign_read_page_ast': {
+      const ctx = await getBridgeContextSafe();
+      const detail = getSiteDetail(args.siteKey, ctx?.sitesDir || '');
+      return readSitePageAst(detail.path, args.pageKey || 'home', args.locale || detail.defaultLocale || 'en-US');
+    }
+    case 'webdesign_write_page_ast': {
+      const ctx = await getBridgeContextSafe();
+      const detail = getSiteDetail(args.siteKey, ctx?.sitesDir || '');
+      return writeSitePageAst(
+        detail.path,
+        args.pageKey || 'home',
+        args.locale || detail.defaultLocale || 'en-US',
+        args.data,
+        args.route || '',
+      );
+    }
+    case 'webdesign_register_custom_block': {
+      const ctx = await getBridgeContextSafe();
+      const detail = getSiteDetail(args.siteKey, ctx?.sitesDir || '');
+      return registerCustomPuckBlock(detail.path, args.blockName);
     }
     default:
       throw new Error(`未知工具: ${name}`);

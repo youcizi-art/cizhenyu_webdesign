@@ -1,0 +1,9 @@
+{
+  "primaryColor": "#1d4ed8",
+  "accentColor": "#0f766e",
+  "surfaceTone": "light",
+  "radiusStyle": "rounded",
+  "fontHeading": "Inter, system-ui, -apple-system, sans-serif",
+  "fontBody": "Inter, system-ui, -apple-system, sans-serif",
+  "maxWidth": "7xl"
+}

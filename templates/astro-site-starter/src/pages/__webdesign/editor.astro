@@ -1,0 +1,57 @@
+---
+import '@/styles/global.css';
+import { normalizeLocaleCode } from '@/core/i18n/locale';
+import {
+  loadArticles,
+  loadCaseStudies,
+  loadCompanyProfile,
+  loadFaqs,
+  loadProducts,
+} from '@/data/loaders/site-loader';
+import { loadSeedPageAst } from '@/puck/page-loader';
+import { PuckEditorApp } from '@/puck/PuckEditorApp';
+
+export const prerender = false;
+
+if (!import.meta.env.DEV) {
+  return new Response('Not Found', { status: 404 });
+}
+
+const pageKey = (Astro.url.searchParams.get('pageKey') || 'home').replace(/[^a-zA-Z0-9-_]/g, '');
+const locale = normalizeLocaleCode(Astro.url.searchParams.get('locale') || 'en-US');
+
+const [company, products, articles, cases, faqs] = await Promise.all([
+  loadCompanyProfile(locale),
+  loadProducts(locale),
+  loadArticles(locale),
+  loadCaseStudies(locale),
+  loadFaqs(locale),
+]);
+
+const initialData = loadSeedPageAst(pageKey, locale) || {
+  root: {
+    props: {
+      title: `${company.name} | ${company.slogan}`,
+      description: company.summary,
+    },
+  },
+  content: [],
+};
+---
+<!doctype html>
+<html lang={locale}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>WebDesign Visual Editor · {pageKey} ({locale})</title>
+  </head>
+  <body class="m-0 p-0 bg-zinc-50">
+    <PuckEditorApp
+      client:only="react"
+      pageKey={pageKey}
+      locale={locale}
+      initialData={initialData}
+      siteData={{ locale, isEditor: true, company, products, articles, cases, faqs }}
+    />
+  </body>
+</html>

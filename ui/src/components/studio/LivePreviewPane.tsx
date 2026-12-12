@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Crosshair,
   ExternalLink,
+  Eye,
   Home,
+  LayoutTemplate,
   Loader2,
   Monitor,
   Play,
@@ -15,6 +17,7 @@ import {
 import type { PickedElementInfo, SiteProject } from '../../types/studio';
 
 type ViewportSize = 'desktop' | 'tablet' | 'mobile';
+type PaneMode = 'editor' | 'preview';
 
 export interface LivePreviewPaneProps {
   site: SiteProject;
@@ -28,6 +31,7 @@ export interface LivePreviewPaneProps {
   onRetryInstall: () => void;
   onActivePathChange?: (path: string) => void;
   onElementPicked?: (info: PickedElementInfo) => void;
+  onAiPromptDraft?: (draft: string) => void;
 }
 
 function normalizePath(raw: string): string {
@@ -67,8 +71,11 @@ export function LivePreviewPane({
   onRetryInstall,
   onActivePathChange,
   onElementPicked,
+  onAiPromptDraft,
 }: LivePreviewPaneProps) {
   const defaultHomePath = `/${site.defaultLocale || 'en-US'}/`;
+  const [paneMode, setPaneMode] = useState<PaneMode>('editor');
+  const [editorLocale, setEditorLocale] = useState<string>(site.defaultLocale || 'en-US');
   const [viewport, setViewport] = useState<ViewportSize>('desktop');
   const [routePath, setRoutePath] = useState<string>(defaultHomePath);
   const [committedPath, setCommittedPath] = useState<string>(defaultHomePath);
@@ -90,7 +97,9 @@ export function LivePreviewPane({
   );
 
   useEffect(() => {
-    const def = `/${site.defaultLocale || 'en-US'}/`;
+    const defLoc = site.defaultLocale || 'en-US';
+    const def = `/${defLoc}/`;
+    setEditorLocale(defLoc);
     setRoutePath(def);
     setCommittedPath(def);
     setPickerActive(false);
@@ -121,11 +130,27 @@ export function LivePreviewPane({
         if (ev.data.payload) {
           onElementPicked?.(ev.data.payload as PickedElementInfo);
         }
+        return;
+      }
+      if (ev.data.type === 'webdesign:ai-optimize-page') {
+        const pk = String(ev.data.pageKey || 'home');
+        const loc = String(ev.data.locale || editorLocale);
+        onAiPromptDraft?.(
+          `请使用 webdesign_read_page_ast 与 webdesign_write_page_ast 优化当前站点页面 "${pk}"（语种 ${loc}）的 Puck 区块文案、排版节奏与转化结构，保持商业级高级质感。`,
+        );
+        return;
+      }
+      if (ev.data.type === 'webdesign:ai-fix-block') {
+        const bname = String(ev.data.blockName || 'UnknownBlock');
+        const errMsg = String(ev.data.error || '');
+        onAiPromptDraft?.(
+          `Puck 画布中的区块「${bname}」渲染异常（错误：${errMsg}），请检查对应区块源码或 seed/pages JSON 数据并自动修复。`,
+        );
       }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [onActivePathChange, onElementPicked]);
+  }, [onActivePathChange, onElementPicked, onAiPromptDraft, editorLocale]);
 
   const handleIframeLoad = () => {
     try {
@@ -150,77 +175,133 @@ export function LivePreviewPane({
 
   const baseUrl = site.preview?.url ? site.preview.url.replace(/\/$/, '') : '';
   const currentNormalizedPath = normalizePath(routePath);
-  const iframeSrc = buildPreviewIframeSrc(baseUrl, committedPath, reloadNonce);
+  const editorPath = `/__webdesign/editor?pageKey=home&locale=${encodeURIComponent(editorLocale)}`;
+  const iframeSrc =
+    paneMode === 'editor'
+      ? buildPreviewIframeSrc(baseUrl, editorPath, reloadNonce)
+      : buildPreviewIframeSrc(baseUrl, committedPath, reloadNonce);
 
   const widthClass =
-    viewport === 'mobile'
-      ? 'w-[390px] max-w-full'
-      : viewport === 'tablet'
-        ? 'w-[768px] max-w-full'
-        : 'w-full';
+    paneMode === 'editor'
+      ? 'w-full'
+      : viewport === 'mobile'
+        ? 'w-[390px] max-w-full'
+        : viewport === 'tablet'
+          ? 'w-[768px] max-w-full'
+          : 'w-full';
 
   return (
     <div className="flex h-full flex-col bg-zinc-100/70">
       <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-zinc-200/80 bg-white px-3">
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          <div className="flex items-center gap-1 rounded-md bg-zinc-100 p-0.5">
+          {/* 可视化编辑 (Puck) / 实时预览 模式切换 */}
+          <div className="flex shrink-0 items-center gap-0.5 rounded-lg bg-zinc-100 p-0.5 text-[11px] font-medium">
             <button
               type="button"
-              title="桌面视口"
-              onClick={() => setViewport('desktop')}
-              className={`rounded p-1 transition ${
-                viewport === 'desktop' ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-500 hover:text-zinc-900'
+              onClick={() => setPaneMode('editor')}
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 transition ${
+                paneMode === 'editor'
+                  ? 'bg-white text-blue-700 shadow-xs'
+                  : 'text-zinc-600 hover:text-zinc-900'
               }`}
             >
-              <Monitor className="h-3.5 w-3.5" />
+              <LayoutTemplate className="h-3.5 w-3.5" />
+              <span>可视化编辑</span>
             </button>
             <button
               type="button"
-              title="平板视口"
-              onClick={() => setViewport('tablet')}
-              className={`rounded p-1 transition ${
-                viewport === 'tablet' ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-500 hover:text-zinc-900'
+              onClick={() => setPaneMode('preview')}
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 transition ${
+                paneMode === 'preview'
+                  ? 'bg-white text-zinc-900 shadow-xs'
+                  : 'text-zinc-600 hover:text-zinc-900'
               }`}
             >
-              <Tablet className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              title="移动端视口"
-              onClick={() => setViewport('mobile')}
-              className={`rounded p-1 transition ${
-                viewport === 'mobile' ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-500 hover:text-zinc-900'
-              }`}
-            >
-              <Smartphone className="h-3.5 w-3.5" />
+              <Eye className="h-3.5 w-3.5" />
+              <span>实时预览</span>
             </button>
           </div>
 
-          <button
-            type="button"
-            title="回到站点首页"
-            onClick={() => navigateToPath(defaultHomePath)}
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900"
-          >
-            <Home className="h-3.5 w-3.5" />
-          </button>
+          {paneMode === 'editor' ? (
+            <div className="flex items-center gap-1.5 text-xs">
+              <span className="hidden text-zinc-400 lg:inline">语种</span>
+              <select
+                value={editorLocale}
+                onChange={(e) => {
+                  setEditorLocale(e.target.value);
+                  setReloadNonce((n) => n + 1);
+                }}
+                className="h-7 rounded-md border border-zinc-200 bg-zinc-50 px-2 text-xs font-medium text-zinc-800 outline-none focus:border-blue-500"
+              >
+                {(site.locales?.length ? site.locales : ['en-US', 'zh-CN']).map((loc) => (
+                  <option key={loc} value={loc}>
+                    {loc}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center gap-1 rounded-md bg-zinc-100 p-0.5">
+                <button
+                  type="button"
+                  title="桌面视口"
+                  onClick={() => setViewport('desktop')}
+                  className={`rounded p-1 transition ${
+                    viewport === 'desktop' ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-500 hover:text-zinc-900'
+                  }`}
+                >
+                  <Monitor className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  title="平板视口"
+                  onClick={() => setViewport('tablet')}
+                  className={`rounded p-1 transition ${
+                    viewport === 'tablet' ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-500 hover:text-zinc-900'
+                  }`}
+                >
+                  <Tablet className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  title="移动端视口"
+                  onClick={() => setViewport('mobile')}
+                  className={`rounded p-1 transition ${
+                    viewport === 'mobile' ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-500 hover:text-zinc-900'
+                  }`}
+                >
+                  <Smartphone className="h-3.5 w-3.5" />
+                </button>
+              </div>
 
-          <div className="flex min-w-0 flex-1 items-center rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs">
-            <span className="shrink-0 text-zinc-400">{baseUrl || 'http://127.0.0.1:4321'}</span>
-            <input
-              value={routePath}
-              onChange={(e) => {
-                setRoutePath(e.target.value);
-                onActivePathChange?.(e.target.value);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  navigateToPath(routePath);
-                }
-              }}
-              className="min-w-0 flex-1 bg-transparent text-zinc-800 outline-none"
-            />
-          </div>
+              <button
+                type="button"
+                title="回到站点首页"
+                onClick={() => navigateToPath(defaultHomePath)}
+                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900"
+              >
+                <Home className="h-3.5 w-3.5" />
+              </button>
+
+              <div className="flex min-w-0 flex-1 items-center rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs">
+                <span className="shrink-0 text-zinc-400">{baseUrl || 'http://127.0.0.1:4321'}</span>
+                <input
+                  value={routePath}
+                  onChange={(e) => {
+                    setRoutePath(e.target.value);
+                    onActivePathChange?.(e.target.value);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      navigateToPath(routePath);
+                    }
+                  }}
+                  className="min-w-0 flex-1 bg-transparent text-zinc-800 outline-none"
+                />
+              </div>
+            </>
+          )}
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">

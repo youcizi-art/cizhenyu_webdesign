@@ -1,0 +1,208 @@
+{
+  "pageKey": "home",
+  "route": "/",
+  "locales": {
+    "en-US": {
+      "root": {
+        "props": {
+          "title": "Precision Industrial Manufacturing | Global B2B Partner",
+          "description": "ISO 9001 certified manufacturer delivering precision engineering, OEM/ODM customization, and global B2B supply chain reliability."
+        }
+      },
+      "content": [
+        {
+          "type": "HeroSplit",
+          "props": {
+            "id": "hero-main-en",
+            "badge": "ISO 9001 Verified Manufacturer",
+            "headline": "Precision Industrial Solutions Built for Global Supply Chains",
+            "subheadline": "Direct factory engineering with strict QA inspection, rapid OEM/ODM prototyping, and dependable worldwide delivery.",
+            "primaryCtaLabel": "Request a Quote",
+            "primaryCtaHref": "/contact",
+            "secondaryCtaLabel": "Explore Products",
+            "secondaryCtaHref": "/products",
+            "imageUrl": "",
+            "theme": "light",
+            "showHighlights": true
+          }
+        },
+        {
+          "type": "GeoAnswerBlock",
+          "props": {
+            "id": "geo-home-en",
+            "label": "Executive Summary",
+            "useCompanySummary": true,
+            "answer": ""
+          }
+        },
+        {
+          "type": "ProductGridBlock",
+          "props": {
+            "id": "products-home-en",
+            "eyebrow": "PRODUCT CATALOG",
+            "heading": "Featured Products & Solutions",
+            "subtitle": "Engineered to international standards with full technical documentation.",
+            "limit": 6,
+            "columns": 3,
+            "ctaLabel": "View All Products"
+          }
+        },
+        {
+          "type": "FeatureGrid",
+          "props": {
+            "id": "features-home-en",
+            "eyebrow": "CAPABILITIES",
+            "heading": "Why Global Buyers Partner With Us",
+            "subtitle": "Transparent engineering workflows, certified raw materials, and dependable global fulfillment.",
+            "columns": 3,
+            "items": [
+              {
+                "title": "Strict Quality Assurance",
+                "description": "Multi-stage dimensional and performance testing with full batch traceability before shipment."
+              },
+              {
+                "title": "Flexible OEM & ODM",
+                "description": "Fast CAD engineering review, custom tooling, and private-label packaging tailored to your market."
+              },
+              {
+                "title": "Global Delivery Network",
+                "description": "Export-grade packaging with ocean, air, and door-to-door logistics across 60+ countries."
+              }
+            ]
+          }
+        },
+        {
+          "type": "CaseShowcaseBlock",
+          "props": {
+            "id": "cases-home-en",
+            "heading": "Proven Global Case Studies",
+            "subtitle": "Real-world engineering deliveries across key international industries.",
+            "limit": 3
+          }
+        },
+        {
+          "type": "FaqAccordionBlock",
+          "props": {
+            "id": "faq-home-en",
+            "heading": "Frequently Asked Questions",
+            "limit": 6
+          }
+        },
+        {
+          "type": "SmartFormBlock",
+          "props": {
+            "id": "form-home-en",
+            "formId": "homepage-inquiry",
+            "heading": "Get a Custom Quote Within 24 Hours",
+            "subtitle": "Share your drawings, target quantities, or custom specifications for a direct factory proposal.",
+            "submitLabel": "Send Inquiry",
+            "syncCrm": true,
+            "activepiecesFlowName": "",
+            "activepiecesWebhookUrl": ""
+          }
+        }
+      ]
+    },
+    "zh-CN": {
+      "root": {
+        "props": {
+          "title": "精密工业制造专家 | 全球 B2B 供应链合作伙伴",
+          "description": "通过 ISO 9001 质量体系认证的源头制造商，提供精密加工、OEM/ODM 定制与全球稳定交付服务。"
+        }
+      },
+      "content": [
+        {
+          "type": "HeroSplit",
+          "props": {
+            "id": "hero-main-zh",
+            "badge": "ISO 9001 认证源头工厂",
+            "headline": "面向全球供应链的精密工业制造解决方案",
+            "subheadline": "源头工厂直供，全流程严格质检、敏捷 OEM/ODM 定制打样，保障欧美与全球市场稳定交付。",
+            "primaryCtaLabel": "获取专属报价",
+            "primaryCtaHref": "/contact",
+            "secondaryCtaLabel": "浏览产品中心",
+            "secondaryCtaHref": "/products",
+            "imageUrl": "",
+            "theme": "light",
+            "showHighlights": true
+          }
+        },
+        {
+          "type": "GeoAnswerBlock",
+          "props": {
+            "id": "geo-home-zh",
+            "label": "核心定位摘要",
+            "useCompanySummary": true,
+            "answer": ""
+          }
+        },
+        {
+          "type": "ProductGridBlock",
+          "props": {
+            "id": "products-home-zh",
+            "eyebrow": "核心产品矩阵",
+            "heading": "主推产品与工程解决方案",
+            "subtitle": "严格遵循国际标准制造，支持完整技术参数与多语种资料对接。",
+            "limit": 6,
+            "columns": 3,
+            "ctaLabel": "查看全部产品"
+          }
+        },
+        {
+          "type": "FeatureGrid",
+          "props": {
+            "id": "features-home-zh",
+            "eyebrow": "交付保障",
+            "heading": "为什么全球采购商选择与我们长期合作",
+            "subtitle": "透明可控的工程制造流程、可追溯认证原料与高效国际物流交付。",
+            "columns": 3,
+            "items": [
+              {
+                "title": "全流程严格质检",
+                "description": "出厂前多道尺寸与性能测试，提供完整批次追溯报告。"
+              },
+              {
+                "title": "敏捷 OEM / ODM 定制",
+                "description": "快速响应图纸评审、专属开模打样与品牌定制包装。"
+              },
+              {
+                "title": "全球化交付网络",
+                "description": "出口级安全包装，覆盖 60+ 国家海运、空运与门到门服务。"
+              }
+            ]
+          }
+        },
+        {
+          "type": "CaseShowcaseBlock",
+          "props": {
+            "id": "cases-home-zh",
+            "heading": "全球客户交付案例",
+            "subtitle": "真实落地的海外工程与长期供货合作实践。",
+            "limit": 3
+          }
+        },
+        {
+          "type": "FaqAccordionBlock",
+          "props": {
+            "id": "faq-home-zh",
+            "heading": "采购常见问题",
+            "limit": 6
+          }
+        },
+        {
+          "type": "SmartFormBlock",
+          "props": {
+            "id": "form-home-zh",
+            "formId": "homepage-inquiry",
+            "heading": "24 小时内获取工厂专属报价",
+            "subtitle": "提交您的图纸、预计采购量或定制需求，工程师团队将快速响应。",
+            "submitLabel": "立即提交询盘",
+            "syncCrm": true,
+            "activepiecesFlowName": "",
+            "activepiecesWebhookUrl": ""
+          }
+        }
+      ]
+    }
+  }
+}

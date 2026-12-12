@@ -163,6 +163,7 @@ export function StudioSplitWorkspace({
                 onRetryInstall={onRetryInstall}
                 onActivePathChange={onActivePathChange}
                 onElementPicked={onElementPicked}
+                onAiPromptDraft={onPromptChange}
               />
             </Panel>
           </PanelGroup>

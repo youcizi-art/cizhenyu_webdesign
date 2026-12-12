@@ -1,31 +1,41 @@
 ---
-import { ArrowRight, Award, BookOpen, CheckCircle2, Layers, ShieldCheck, Sparkles } from '@lucide/astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import GeoAnswer from '@/core/geo/GeoAnswer.astro';
 import { getSiteOrigin } from '@/core/cms/runtime-env';
-import { buildLocalizedPath, normalizeLocaleCode } from '@/core/i18n/locale';
+import { normalizeLocaleCode } from '@/core/i18n/locale';
 import { buildFaqJsonLd, buildOrganizationJsonLd } from '@/core/seo/schema-org';
 import {
   loadArticles,
   loadCaseStudies,
   loadCompanyProfile,
   loadFaqs,
-  loadIndustries,
   loadProducts,
 } from '@/data/loaders/site-loader';
+import { loadSeedPageAst } from '@/puck/page-loader';
+import { PuckPageView } from '@/puck/PuckPageView';
 
 const locale = normalizeLocaleCode(Astro.params.locale);
-const isZh = locale.toLowerCase().startsWith('zh');
 const origin = getSiteOrigin(Astro.url.origin);
 
-const [company, products, cases, industries, articles, faqs] = await Promise.all([
+const [company, products, cases, articles, faqs] = await Promise.all([
   loadCompanyProfile(locale),
   loadProducts(locale),
   loadCaseStudies(locale),
-  loadIndustries(locale),
   loadArticles(locale),
   loadFaqs(locale),
 ]);
+
+const pageAst = loadSeedPageAst('home', locale) || {
+  root: {
+    props: {
+      title: `${company.name} | ${company.slogan}`,
+      description: company.summary,
+    },
+  },
+  content: [],
+};
+
+const pageTitle = String((pageAst.root?.props as Record<string, unknown> | undefined)?.title || `${company.name} | ${company.slogan}`);
+const pageDesc = String((pageAst.root?.props as Record<string, unknown> | undefined)?.description || company.summary);
 
 const jsonLdNodes: Array<Record<string, unknown>> = [
   buildOrganizationJsonLd(company, origin),
@@ -35,270 +45,16 @@ if (faqs.length > 0) {
 }
 ---
 <BaseLayout
-  title={`${company.name} | ${company.slogan}`}
-  description={company.summary}
+  title={pageTitle}
+  description={pageDesc}
   locale={locale}
   restPath="/"
   company={company}
   jsonLdNodes={jsonLdNodes}
 >
-  {/* 1. 高对比非对称首屏 Hero */}
-  <section class="relative overflow-hidden border-b border-base-200 bg-base-100 py-16 sm:py-24">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-      <div class="lg:col-span-7">
-        <div class="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3.5 py-1.5 text-xs font-semibold text-primary mb-5">
-          <Sparkles class="size-3.5" />
-          <span>{company.name}</span>
-        </div>
-        <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.08] text-base-content">
-          {company.slogan}
-        </h1>
-        <p class="mt-5 text-base sm:text-lg text-base-content/75 max-w-2xl leading-relaxed">
-          {company.summary}
-        </p>
-
-        <div class="mt-8 flex flex-wrap gap-3">
-          <a class="btn btn-primary btn-lg gap-2 shadow-sm" href={buildLocalizedPath(locale, '/contact')}>
-            <span>{isZh ? '预约方案评估' : 'Request Consultation'}</span>
-            <ArrowRight class="size-4" />
-          </a>
-          <a class="btn btn-outline btn-lg" href={buildLocalizedPath(locale, '/products')}>
-            {isZh ? '浏览产品与方案' : 'Explore Solutions'}
-          </a>
-        </div>
-
-        <div class="mt-7">
-          <GeoAnswer
-            label={isZh ? '核心定位摘要' : 'Executive Summary'}
-            answer={company.short_answer}
-          />
-        </div>
-      </div>
-
-      <div class="lg:col-span-5">
-        <div class="rounded-3xl border border-base-200 bg-slate-950 text-white p-6 sm:p-8 shadow-xl">
-          <div class="flex items-center justify-between text-xs text-slate-400 border-b border-white/10 pb-4">
-            <span class="inline-flex items-center gap-1.5 font-medium text-slate-200">
-              <ShieldCheck class="size-4 text-primary" />
-              {isZh ? '核心交付能力总览' : 'Verified Delivery Snapshot'}
-            </span>
-            <span class="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
-              {isZh ? '全球交付' : 'Global Ready'}
-            </span>
-          </div>
-          {company.highlights?.length ? (
-            <div class="mt-6 grid grid-cols-2 gap-4">
-              {company.highlights.slice(0, 4).map((h) => (
-                <div class="rounded-2xl bg-white/5 border border-white/10 p-4">
-                  <div class="text-2xl sm:text-3xl font-extrabold text-white">{h.metric}</div>
-                  <div class="mt-1 text-xs text-slate-300">{h.label}</div>
-                </div>
-              ))}
-            </div>
-          ) : null}
-          <div class="mt-6 pt-5 border-t border-white/10 flex items-center justify-between text-xs text-slate-300">
-            <span>{isZh ? '支持多语种定制与专属顾问对接' : 'Multilingual & dedicated specialist support'}</span>
-            <CheckCircle2 class="size-4 text-emerald-400 shrink-0" />
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  {/* 2. 核心产品与服务矩阵 */}
-  {products.length > 0 ? (
-    <section class="bg-base-200/40 py-16 sm:py-24">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex flex-wrap items-end justify-between gap-4 mb-10">
-          <div>
-            <h2 class="text-2xl sm:text-3xl font-bold tracking-tight">
-              {isZh ? '核心产品与解决方案' : 'Core Products & Solutions'}
-            </h2>
-            <p class="mt-2 text-sm sm:text-base text-base-content/70">
-              {isZh ? '标准化架构与可定制规格，满足全球企业级采购与增长需求。' : 'Structured offerings engineered for reliability and measurable ROI.'}
-            </p>
-          </div>
-          <a href={buildLocalizedPath(locale, '/products')} class="btn btn-sm btn-ghost gap-1">
-            <span>{isZh ? '查看全部' : 'View All'}</span>
-            <ArrowRight class="size-3.5" />
-          </a>
-        </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {products.slice(0, 6).map((p) => (
-            <article class="rounded-2xl border border-base-200 bg-base-100 p-6 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between">
-              <div>
-                {p.category_label ? (
-                  <div class="badge badge-soft badge-primary badge-sm mb-3">{p.category_label}</div>
-                ) : null}
-                <h3 class="text-lg font-bold tracking-tight">{p.title}</h3>
-                <p class="mt-2.5 text-sm text-base-content/75 leading-relaxed">{p.summary}</p>
-              </div>
-              <div class="mt-5 pt-4 border-t border-base-200/70">
-                <a class="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline" href={buildLocalizedPath(locale, `/products/${p.slug}`)}>
-                  <span>{isZh ? '查看详情与规格' : 'View Details'}</span>
-                  <ArrowRight class="size-3.5" />
-                </a>
-              </div>
-            </article>
-          ))}
-        </div>
-      </div>
-    </section>
-  ) : null}
-
-  {/* 3. 标杆客户案例与量化成果 */}
-  {cases.length > 0 ? (
-    <section class="bg-base-100 py-16 sm:py-24 border-t border-base-200">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex flex-wrap items-end justify-between gap-4 mb-10">
-          <div>
-            <div class="inline-flex items-center gap-1.5 text-xs font-semibold text-primary mb-2">
-              <Award class="size-4" />
-              <span>{isZh ? '真实交付成果' : 'Proven Impact'}</span>
-            </div>
-            <h2 class="text-2xl sm:text-3xl font-bold tracking-tight">
-              {isZh ? '客户成功案例' : 'Featured Case Studies'}
-            </h2>
-          </div>
-          <a href={buildLocalizedPath(locale, '/cases')} class="btn btn-sm btn-ghost gap-1">
-            <span>{isZh ? '全部案例' : 'All Cases'}</span>
-            <ArrowRight class="size-3.5" />
-          </a>
-        </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {cases.slice(0, 2).map((c) => (
-            <article class="rounded-2xl border border-base-200 bg-base-200/30 p-6 sm:p-7 hover:shadow-md transition-all">
-              {c.industry_label ? <span class="badge badge-primary badge-soft badge-sm mb-3">{c.industry_label}</span> : null}
-              <h3 class="text-xl font-bold tracking-tight">{c.title}</h3>
-              <p class="mt-2.5 text-sm text-base-content/75 leading-relaxed">{c.summary}</p>
-              {c.metrics?.length ? (
-                <div class="mt-5 grid grid-cols-3 gap-3 border-t border-base-200 pt-4">
-                  {c.metrics.slice(0, 3).map((m) => (
-                    <div>
-                      <div class="text-lg font-extrabold text-primary">{m.value}</div>
-                      <div class="text-xs text-base-content/60">{m.label}</div>
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-              <div class="mt-5">
-                <a href={buildLocalizedPath(locale, `/cases/${c.slug}`)} class="btn btn-sm btn-outline gap-1.5">
-                  <span>{isZh ? '查看案例详情' : 'Read Case Study'}</span>
-                  <ArrowRight class="size-3.5" />
-                </a>
-              </div>
-            </article>
-          ))}
-        </div>
-      </div>
-    </section>
-  ) : null}
-
-  {/* 4. 行业方案与权威洞察 */}
-  {(industries.length > 0 || articles.length > 0) ? (
-    <section class="bg-base-200/40 py-16 sm:py-24 border-t border-base-200">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
-        <div class="lg:col-span-5 space-y-4">
-          <div class="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
-            <Layers class="size-4" />
-            <span>{isZh ? '垂直行业赋能' : 'Industry Focus'}</span>
-          </div>
-          <h2 class="text-2xl sm:text-3xl font-bold tracking-tight">
-            {isZh ? '行业解决方案' : 'Industry Solutions'}
-          </h2>
-          <div class="space-y-3 pt-2">
-            {industries.slice(0, 3).map((ind) => (
-              <a
-                href={buildLocalizedPath(locale, `/industries/${ind.slug}`)}
-                class="block rounded-2xl border border-base-200 bg-base-100 p-5 hover:border-primary/40 hover:shadow-sm transition-all"
-              >
-                <div class="font-bold text-base">{ind.title}</div>
-                <p class="mt-1.5 text-sm text-base-content/70 line-clamp-2">{ind.summary}</p>
-              </a>
-            ))}
-          </div>
-        </div>
-
-        <div class="lg:col-span-7 space-y-4">
-          <div class="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
-            <BookOpen class="size-4" />
-            <span>{isZh ? '深度指南与洞察' : 'Insights & Guides'}</span>
-          </div>
-          <div class="flex items-center justify-between">
-            <h2 class="text-2xl sm:text-3xl font-bold tracking-tight">
-              {isZh ? '最新专业文章' : 'Latest Insights'}
-            </h2>
-            <a href={buildLocalizedPath(locale, '/articles')} class="btn btn-sm btn-ghost gap-1">
-              <span>{isZh ? '全部文章' : 'All Articles'}</span>
-              <ArrowRight class="size-3.5" />
-            </a>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-            {articles.slice(0, 4).map((a) => (
-              <article class="rounded-2xl border border-base-200 bg-base-100 p-5 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between">
-                <div>
-                  <h3 class="font-bold text-base leading-snug">{a.title}</h3>
-                  <p class="mt-2 text-xs sm:text-sm text-base-content/70 line-clamp-3">{a.summary}</p>
-                </div>
-                <a href={buildLocalizedPath(locale, `/articles/${a.slug}`)} class="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
-                  <span>{isZh ? '阅读全文' : 'Read More'}</span>
-                  <ArrowRight class="size-3" />
-                </a>
-              </article>
-            ))}
-          </div>
-        </div>
-      </div>
-    </section>
-  ) : null}
-
-  {/* 5. 常见问题 FAQ */}
-  {faqs.length > 0 ? (
-    <section class="bg-base-100 py-16 sm:py-24 border-t border-base-200">
-      <div class="max-w-4xl mx-auto px-4 sm:px-6">
-        <div class="text-center mb-10">
-          <h2 class="text-2xl sm:text-3xl font-bold tracking-tight">
-            {isZh ? '常见问题解答' : 'Frequently Asked Questions'}
-          </h2>
-          <p class="mt-2 text-sm text-base-content/65">
-            {isZh ? '快速了解合作流程、交付标准与售后支持' : 'Clear answers to key technical and procurement questions.'}
-          </p>
-        </div>
-        <div class="space-y-3">
-          {faqs.slice(0, 5).map((item, idx) => (
-            <div class="collapse collapse-plus rounded-2xl border border-base-200 bg-base-100 shadow-2xs">
-              <input type="radio" name="home-faq" checked={idx === 0} />
-              <div class="collapse-title font-semibold text-sm sm:text-base">{item.question}</div>
-              <div class="collapse-content text-sm text-base-content/75 leading-relaxed">
-                <p>{item.answer}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  ) : null}
-
-  {/* 6. 深色高转化收口 CTA Banner */}
-  <section class="bg-slate-950 text-white py-16 sm:py-20">
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 text-center">
-      <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight">
-        {isZh ? '准备好开启您的项目合作了吗？' : 'Ready to Accelerate Your Next Project?'}
-      </h2>
-      <p class="mt-4 text-sm sm:text-base text-slate-300 max-w-2xl mx-auto leading-relaxed">
-        {isZh
-          ? '提交您的业务需求，我们的专业顾问将在 24 小时内为您提供定制化方案与报价评估。'
-          : 'Share your project requirements and receive a tailored technical proposal within 24 hours.'}
-      </p>
-      <div class="mt-8 flex flex-wrap justify-center gap-3">
-        <a href={buildLocalizedPath(locale, '/contact')} class="btn btn-primary btn-lg gap-2">
-          <span>{isZh ? '立即获取定制方案' : 'Get a Custom Proposal'}</span>
-          <ArrowRight class="size-4" />
-        </a>
-        <a href={buildLocalizedPath(locale, '/resources')} class="btn btn-outline btn-lg text-white border-white/25 hover:bg-white/10">
-          {isZh ? '下载选型资料' : 'Download Resources'}
-        </a>
-      </div>
-    </div>
-  </section>
+  {/* 生产态零水合输出 Puck 页面 AST，完整保留 SEO/GEO 与 48h 边缘 HTML 缓存 */}
+  <PuckPageView
+    data={pageAst}
+    siteData={{ locale, isEditor: false, company, products, articles, cases, faqs }}
+  />
 </BaseLayout>
