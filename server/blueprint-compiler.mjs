@@ -38,28 +38,36 @@ function writeJsonPretty(file, value) {
   writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
 }
 
-export function defaultBlueprintForSite(siteKey, siteCfg = {}) {
-  const siteType = getSiteTypeSpec('b2b');
-  const preset = getIndustryPreset('industrial-machinery');
+export function defaultBlueprintForSite(siteKey, siteCfg = {}, positioning = {}) {
+  const siteType = getSiteTypeSpec(positioning.siteType || 'b2b');
+  const useIndustry = Boolean(siteType.supportsIndustryPresets);
+  const industryId = useIndustry
+    ? String(positioning.industryId || 'industrial-machinery').trim() || 'industrial-machinery'
+    : '';
+  const preset = useIndustry && industryId ? getIndustryPreset(industryId) : null;
+  const modulesSource = preset?.defaultModules || siteType.defaultModules;
   return {
     version: 2,
     siteKey,
     siteType: siteType.id,
-    topic: '',
-    industryId: preset.id,
-    customIndustryName: '',
+    topic: String(positioning.topic || '').trim(),
+    industryId,
+    customIndustryName:
+      useIndustry && industryId === 'custom'
+        ? String(positioning.customIndustryName || '').trim()
+        : '',
     displayName: siteCfg.displayName || siteKey,
     slogan: siteCfg.brand?.tagline || '',
     contactEmail: '',
     whatsapp: '',
     logoPath: '',
-    primaryColor: siteCfg.brand?.primaryColor || preset.primaryColor,
-    accentColor: siteCfg.brand?.accentColor || preset.accentColor,
-    surfaceMode: siteCfg.brand?.surfaceMode || 'light',
-    daisyTheme: siteCfg.theme || preset.defaultTheme,
+    primaryColor: siteCfg.brand?.primaryColor || preset?.primaryColor || '#0F4C81',
+    accentColor: siteCfg.brand?.accentColor || preset?.accentColor || '#F59E0B',
+    surfaceMode: siteCfg.brand?.surfaceMode || preset?.surfaceMode || 'light',
+    daisyTheme: siteCfg.theme || preset?.defaultTheme || 'corporate',
     locales: Array.isArray(siteCfg.locales) && siteCfg.locales.length ? siteCfg.locales : ['en-US', 'zh-CN'],
     defaultLocale: siteCfg.defaultLocale || 'en-US',
-    selectedModules: normalizeSelectedModules(preset.defaultModules, siteType.id),
+    selectedModules: normalizeSelectedModules(modulesSource, siteType.id),
     enableCrmWidget: false,
     enableConversionDock: true,
     analytics: {
@@ -71,7 +79,7 @@ export function defaultBlueprintForSite(siteKey, siteCfg = {}) {
     referenceSites: [],
     realBusinessMaterials: '',
     linkedObjectProjectId: '',
-    templateId: preset.recommendedTemplate,
+    templateId: preset?.recommendedTemplate || siteType.recommendedTemplate,
     hasBuiltOnce: false,
     updatedAt: new Date().toISOString(),
   };

@@ -468,9 +468,11 @@ export function App() {
         <CreateSiteModal
           open={createOpen}
           loading={ws.busyAction === 'create'}
+          siteTypes={catalog?.siteTypes || []}
+          industries={catalog?.industries || []}
           onClose={() => setCreateOpen(false)}
-          onSubmit={async (siteKey, displayName) => {
-            const created = await ws.createSite(siteKey, displayName);
+          onSubmit={async (input) => {
+            const created = await ws.createSite(input);
             if (created) {
               setCreateOpen(false);
               setViewMode('blueprint');

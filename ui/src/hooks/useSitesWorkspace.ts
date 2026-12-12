@@ -94,18 +94,25 @@ export function useSitesWorkspace() {
     (bootstrap?.sites || []).find((s) => s.siteKey === selectedSiteKey) || null;
 
   const createSite = useCallback(
-    async (siteKey: string, displayName: string) => {
+    async (input: {
+      siteKey: string;
+      displayName: string;
+      topic: string;
+      siteType: string;
+      industryId: string;
+      customIndustryName: string;
+    }) => {
       setBusyAction('create');
       try {
         const res = await apiJson<{ ok: boolean; site: SiteProject }>('/api/sites', {
           method: 'POST',
-          body: JSON.stringify({ siteKey, displayName }),
+          body: JSON.stringify(input),
         });
         await loadBootstrap(true);
         setSelectedSiteKey(res.site.siteKey);
         setNotice({
           kind: 'success',
-          text: `站点「${res.site.displayName}」已创建，请先完成建站蓝图配置（仅主题必填）。`,
+          text: `站点「${res.site.displayName}」已创建，定位与主题已写入蓝图，可继续完善或直接生成。`,
         });
         return res.site;
       } catch (err) {

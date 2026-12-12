@@ -14,7 +14,7 @@ import {
 } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { generateSiteAgentsMd, validateCmsContract } from './platform-spec.mjs';
-import { readSiteBlueprint } from './blueprint-compiler.mjs';
+import { defaultBlueprintForSite, readSiteBlueprint } from './blueprint-compiler.mjs';
 import { ensureSiteGitRepo } from './checkpoint-manager.mjs';
 import { ROOT, resolveSitesRoot, sanitizeSiteKey } from './paths.mjs';
 import {
@@ -244,6 +244,10 @@ export function listSites(sitesDirOverride = '') {
  */
 export function createSiteProject(input, sitesDirOverride = '') {
   const siteKey = sanitizeSiteKey(input.siteKey);
+  const topic = String(input.topic || '').trim();
+  if (!topic) {
+    throw new Error('请填写一句话描述你要建什么网站');
+  }
   const sitesRoot = resolveSitesRoot(sitesDirOverride);
   const siteDir = join(sitesRoot, siteKey);
 
@@ -268,6 +272,19 @@ export function createSiteProject(input, sitesDirOverride = '') {
     displayName,
     dataSource: 'mock',
   });
+
+  // 将「定位与主题」写入初始蓝图，供后续向导预填与生成蓝图使用
+  const initialBlueprint = defaultBlueprintForSite(
+    siteKey,
+    { ...existingCfg, displayName },
+    {
+      topic,
+      siteType: String(input.siteType || 'b2b').trim() || 'b2b',
+      industryId: String(input.industryId || '').trim(),
+      customIndustryName: String(input.customIndustryName || '').trim(),
+    },
+  );
+  writeJsonPretty(join(siteDir, 'src', 'data', 'site.blueprint.json'), initialBlueprint);
 
   const wranglerPath = join(siteDir, 'wrangler.jsonc');
   const existingWrangler = readJsonSafe(wranglerPath, null);
