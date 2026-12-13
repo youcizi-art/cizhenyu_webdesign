@@ -51,6 +51,27 @@ export function App() {
 
   const stream = useSiteAgentStream(ws.selectedSiteKey, handleFileChanged, handleTurnSettled);
 
+  // 可选：向 Deploy 壳窗广播当前站点摘要，并响应外置专员完成后的刷新信号（脱离壳窗独立运行时自动静默忽略）
+  useEffect(() => {
+    if (window.parent === window) return;
+    const siteName = ws.currentSite?.siteKey || '未选择站点';
+    window.parent.postMessage(
+      { type: 'cizhenyu:context', summary: `WebDesign 站点：${siteName} · 当前视图：${viewMode}` },
+      '*',
+    );
+  }, [ws.currentSite?.siteKey, viewMode]);
+
+  useEffect(() => {
+    const onMsg = (evt: MessageEvent) => {
+      if (evt.data?.type === 'cizhenyu:refresh') {
+        void ws.loadBootstrap(true);
+        setFileChangeTick((t) => t + 1);
+      }
+    };
+    window.addEventListener('message', onMsg);
+    return () => window.removeEventListener('message', onMsg);
+  }, [ws.loadBootstrap]);
+
   // 切换站点时的单向首页路由：已执行过首次构建的站点永久直达三栏工作台；新站点进蓝图初始化；无站点时重置弹窗状态
   useEffect(() => {
     if (!ws.currentSite) {

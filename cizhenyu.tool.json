@@ -33,7 +33,11 @@
       "crm": true,
       "cf": true,
       "project": false,
-      "agentModel": true
+      "agentModel": true,
+      "coworker": true,
+      "approvals": true,
+      "routines": true,
+      "computer": false
     }
   },
   "env": [
