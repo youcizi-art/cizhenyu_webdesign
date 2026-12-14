@@ -112,7 +112,7 @@ export function useSitesWorkspace() {
         setSelectedSiteKey(res.site.siteKey);
         setNotice({
           kind: 'success',
-          text: `站点「${res.site.displayName}」已创建，定位与主题已写入蓝图，可继续完善或直接生成。`,
+          text: `站点「${res.site.displayName}」已创建，可继续完善蓝图或进入 Agent。`,
         });
         return res.site;
       } catch (err) {

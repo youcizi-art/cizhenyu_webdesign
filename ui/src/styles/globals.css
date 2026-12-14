@@ -55,3 +55,26 @@
 .wd-floating-sender .ant-sender-content {
   padding: 6px 10px;
 }
+
+/* 顶栏 Select 与 h-8 按钮对齐（32px） */
+.wd-topbar-select.ant-select {
+  height: 32px;
+}
+
+.wd-topbar-select .ant-select-selector {
+  height: 32px !important;
+  min-height: 32px !important;
+  padding-inline: 11px !important;
+  align-items: center;
+}
+
+.wd-topbar-select .ant-select-selection-item,
+.wd-topbar-select .ant-select-selection-placeholder {
+  line-height: 30px !important;
+  display: flex !important;
+  align-items: center;
+}
+
+.wd-topbar-select.ant-select-borderless .ant-select-selector {
+  padding-inline: 4px 8px !important;
+}

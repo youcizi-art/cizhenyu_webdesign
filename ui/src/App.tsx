@@ -3,13 +3,18 @@ import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { FolderPlus, Layers, Loader2, X } from 'lucide-react';
 import { BlueprintConfirmModal } from './components/blueprint/BlueprintConfirmModal';
-import { BlueprintWizard } from './components/blueprint/BlueprintWizard';
 import { PublishDrawer } from './components/studio/PublishDrawer';
 import { StudioSplitWorkspace } from './components/studio/StudioSplitWorkspace';
-import { CreateSiteModal } from './components/topbar/CreateSiteModal';
 import { SitesTopBar, type WorkspaceViewMode } from './components/topbar/SitesTopBar';
+import {
+  draftFromSiteBlueprint,
+  emptySetupDraft,
+  SiteSetupWizard,
+  type SetupWizardMode,
+  type SiteSetupDraft,
+} from './components/wizard/SiteSetupWizard';
 import { useSiteAgentStream } from './hooks/useSiteAgentStream';
-import { useSitesWorkspace } from './hooks/useSitesWorkspace';
+import { apiJson, useSitesWorkspace } from './hooks/useSitesWorkspace';
 import type {
   B2bIndustryPreset,
   BlueprintGenerateResponse,
@@ -21,15 +26,17 @@ import type {
 import './styles/globals.css';
 
 /**
- * WebDesign Studio v2 主应用：
- * - 单向初始化流转：新站点默认进入建站蓝图（8 大站点类型 + 12+1 B2B 行业 + 多参考站）→ 保存同步生成 Skill & 提示词 → 弹窗确认自动填入对话框；
- * - 首次构建后永久以「三栏式构建与预览工作台」为首页（左：多会话记录新建/切换/删除；中：对话思维链 + Checkpoint 回退；右：可开关且支持点选元素的实时预览窗）。
+ * 磁帧鱼 WebDesign Studio：
+ * 统一 6 步建站向导（身份→描述→类型→视觉→模块→资料）→ 确认后进入三栏 Agent 工作台。
  */
 export function App() {
   const ws = useSitesWorkspace();
-  const [createOpen, setCreateOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
-  const [viewMode, setViewMode] = useState<WorkspaceViewMode>('blueprint');
+  const [viewMode, setViewMode] = useState<WorkspaceViewMode>('studio');
+  const [setupMode, setSetupMode] = useState<SetupWizardMode | null>(null);
+  const [setupDraft, setSetupDraft] = useState<SiteSetupDraft>(() => emptySetupDraft());
+  const [setupInitialStep, setSetupInitialStep] = useState(0);
+  const [ensuringSite, setEnsuringSite] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(true);
   const [promptValue, setPromptValue] = useState('');
   const [pickedElement, setPickedElement] = useState<PickedElementInfo | null>(null);
@@ -51,15 +58,15 @@ export function App() {
 
   const stream = useSiteAgentStream(ws.selectedSiteKey, handleFileChanged, handleTurnSettled);
 
-  // 可选：向 Deploy 壳窗广播当前站点摘要，并响应外置专员完成后的刷新信号（脱离壳窗独立运行时自动静默忽略）
   useEffect(() => {
     if (window.parent === window) return;
     const siteName = ws.currentSite?.siteKey || '未选择站点';
+    const phase = setupMode ? `向导(${setupMode})` : viewMode;
     window.parent.postMessage(
-      { type: 'cizhenyu:context', summary: `WebDesign 站点：${siteName} · 当前视图：${viewMode}` },
+      { type: 'cizhenyu:context', summary: `WebDesign 站点：${siteName} · ${phase}` },
       '*',
     );
-  }, [ws.currentSite?.siteKey, viewMode]);
+  }, [ws.currentSite?.siteKey, viewMode, setupMode]);
 
   useEffect(() => {
     const onMsg = (evt: MessageEvent) => {
@@ -72,7 +79,7 @@ export function App() {
     return () => window.removeEventListener('message', onMsg);
   }, [ws.loadBootstrap]);
 
-  // 切换站点时的单向首页路由：已执行过首次构建的站点永久直达三栏工作台；新站点进蓝图初始化；无站点时重置弹窗状态
+  // 切换站点：已构建 → 工作台；未构建 → 配置向导（从视觉步起）；无站点则清空
   useEffect(() => {
     if (!ws.currentSite) {
       setPublishOpen(false);
@@ -80,18 +87,43 @@ export function App() {
       setAttachments([]);
       setPickedElement(null);
       setPromptValue('');
+      if (setupMode !== 'create') setSetupMode(null);
       return;
     }
     setAttachments([]);
     setPickedElement(null);
     setPromptValue('');
     setConfirmModalResult(null);
+
+    if (setupMode === 'create') {
+      // 刚在向导内创建成功：保持 create 会话，等待蓝图加载后继续步骤 4+
+      return;
+    }
+
     if (ws.currentSite.hasBuiltOnce || stream.live.running) {
+      setSetupMode(null);
       setViewMode('studio');
     } else {
+      setSetupDraft(draftFromSiteBlueprint(ws.currentSite, stream.blueprint));
+      setSetupInitialStep(3);
+      setSetupMode('configure');
       setViewMode('blueprint');
     }
   }, [ws.currentSite?.siteKey]);
+
+  // 创建成功后 draft 与蓝图对齐（尤其 displayName）
+  useEffect(() => {
+    if (setupMode !== 'create' || !ws.currentSite || !stream.blueprint) return;
+    setSetupDraft((prev) => ({
+      ...prev,
+      siteKey: ws.currentSite!.siteKey,
+      displayName: stream.blueprint?.displayName || prev.displayName,
+      topic: stream.blueprint?.topic || prev.topic,
+      siteType: stream.blueprint?.siteType || prev.siteType,
+      industryId: stream.blueprint?.industryId || prev.industryId,
+      customIndustryName: stream.blueprint?.customIndustryName || prev.customIndustryName,
+    }));
+  }, [setupMode, ws.currentSite?.siteKey, stream.blueprint?.updatedAt]);
 
   const catalog = ws.bootstrap?.catalog;
   const blueprint = stream.blueprint;
@@ -103,52 +135,83 @@ export function App() {
     [stream.setBlueprint],
   );
 
-  const currentSiteType = useMemo(
-    () => catalog?.siteTypes.find((t) => t.id === blueprint?.siteType) || catalog?.siteTypes[0],
-    [catalog, blueprint?.siteType],
-  );
+  const updateDraft = useCallback((patch: Partial<SiteSetupDraft>) => {
+    setSetupDraft((prev) => ({ ...prev, ...patch }));
+  }, []);
 
-  const currentIndustry = useMemo(
-    () => catalog?.industries.find((i) => i.id === blueprint?.industryId) || catalog?.industries[0],
-    [catalog, blueprint?.industryId],
-  );
+  const currentSiteType = useMemo(() => {
+    const typeId = blueprint?.siteType || setupDraft.siteType;
+    return catalog?.siteTypes.find((t) => t.id === typeId) || catalog?.siteTypes[0];
+  }, [catalog, blueprint?.siteType, setupDraft.siteType]);
+
+  const currentIndustry = useMemo(() => {
+    const id = blueprint?.industryId || setupDraft.industryId;
+    return catalog?.industries.find((i) => i.id === id) || null;
+  }, [catalog, blueprint?.industryId, setupDraft.industryId]);
 
   const availableModules = useMemo(() => {
-    if (!catalog || !blueprint) return [];
+    if (!catalog) return [];
+    const siteType = blueprint?.siteType || setupDraft.siteType;
     return catalog.modules.filter(
       (m) =>
         m.siteTypes.includes('all') ||
-        m.siteTypes.includes(blueprint.siteType) ||
-        blueprint.siteType === 'custom',
+        m.siteTypes.includes(siteType) ||
+        siteType === 'custom',
     );
-  }, [catalog, blueprint]);
+  }, [catalog, blueprint?.siteType, setupDraft.siteType]);
+
+  const syncDraftIntoBlueprint = useCallback(() => {
+    if (!blueprint) return;
+    updateBlueprintLocal({
+      topic: setupDraft.topic.trim(),
+      displayName: setupDraft.displayName.trim() || blueprint.displayName,
+      siteType: setupDraft.siteType,
+      industryId: setupDraft.industryId,
+      customIndustryName: setupDraft.customIndustryName,
+    });
+  }, [blueprint, setupDraft, updateBlueprintLocal]);
 
   const handleSelectSiteType = useCallback(
     (spec: SiteTypeSpec) => {
-      const nextModules =
-        spec.id === 'b2b' && currentIndustry ? currentIndustry.defaultModules : spec.defaultModules;
-      updateBlueprintLocal({
+      const industry =
+        spec.id === 'b2b'
+          ? catalog?.industries.find((i) => i.id === setupDraft.industryId)
+          : null;
+      const nextModules = industry ? industry.defaultModules : spec.defaultModules;
+      updateDraft({
         siteType: spec.id,
-        selectedModules: nextModules,
-        templateId: spec.recommendedTemplate,
+        industryId: spec.supportsIndustryPresets ? setupDraft.industryId : '',
+        customIndustryName: spec.supportsIndustryPresets ? setupDraft.customIndustryName : '',
       });
+      if (blueprint) {
+        updateBlueprintLocal({
+          siteType: spec.id,
+          selectedModules: nextModules,
+          templateId: industry?.recommendedTemplate || spec.recommendedTemplate,
+          industryId: spec.supportsIndustryPresets ? setupDraft.industryId : '',
+          customIndustryName: spec.supportsIndustryPresets ? setupDraft.customIndustryName : '',
+        });
+      }
     },
-    [currentIndustry, updateBlueprintLocal],
+    [catalog, setupDraft.industryId, setupDraft.customIndustryName, blueprint, updateDraft, updateBlueprintLocal],
   );
 
   const handleSelectIndustry = useCallback(
     (ind: B2bIndustryPreset) => {
-      updateBlueprintLocal({
-        industryId: ind.id,
-        primaryColor: ind.primaryColor,
-        accentColor: ind.accentColor,
-        surfaceMode: ind.surfaceMode,
-        daisyTheme: ind.defaultTheme,
-        selectedModules: ind.defaultModules,
-        templateId: ind.recommendedTemplate,
-      });
+      updateDraft({ industryId: ind.id });
+      if (blueprint) {
+        updateBlueprintLocal({
+          industryId: ind.id,
+          primaryColor: ind.primaryColor,
+          accentColor: ind.accentColor,
+          surfaceMode: ind.surfaceMode,
+          daisyTheme: ind.defaultTheme,
+          selectedModules: ind.defaultModules,
+          templateId: ind.recommendedTemplate,
+        });
+      }
     },
-    [updateBlueprintLocal],
+    [blueprint, updateDraft, updateBlueprintLocal],
   );
 
   const handleToggleModule = useCallback(
@@ -205,21 +268,105 @@ export function App() {
     [ws],
   );
 
-  /** 保存蓝图并同步生成 SKILL.md + 首轮提示词，弹出确认弹窗 */
+  const openCreateWizard = useCallback(() => {
+    setSetupDraft(emptySetupDraft(catalog?.siteTypes[0]?.id || 'b2b'));
+    setSetupInitialStep(0);
+    setSetupMode('create');
+    setViewMode('blueprint');
+  }, [catalog?.siteTypes]);
+
+  const openConfigureWizard = useCallback(() => {
+    if (!ws.currentSite) return;
+    setSetupDraft(draftFromSiteBlueprint(ws.currentSite, stream.blueprint));
+    setSetupInitialStep(3);
+    setSetupMode('configure');
+    setViewMode('blueprint');
+  }, [ws.currentSite, stream.blueprint]);
+
+  const closeSetupWizard = useCallback(() => {
+    setSetupMode(null);
+    if (ws.currentSite?.hasBuiltOnce) {
+      setViewMode('studio');
+    } else if (ws.currentSite) {
+      setViewMode('studio');
+    } else {
+      setViewMode('studio');
+    }
+  }, [ws.currentSite]);
+
+  const ensureSiteCreated = useCallback(async () => {
+    if (ws.currentSite && ws.currentSite.siteKey === setupDraft.siteKey.trim().toLowerCase()) {
+      syncDraftIntoBlueprint();
+      return true;
+    }
+    if (setupMode === 'configure' && ws.currentSite) {
+      syncDraftIntoBlueprint();
+      return true;
+    }
+    setEnsuringSite(true);
+    try {
+      const created = await ws.createSite({
+        siteKey: setupDraft.siteKey.trim().toLowerCase(),
+        displayName: setupDraft.displayName.trim(),
+        topic: setupDraft.topic.trim(),
+        siteType: setupDraft.siteType,
+        industryId: setupDraft.industryId,
+        customIndustryName: setupDraft.customIndustryName,
+      });
+      return Boolean(created);
+    } finally {
+      setEnsuringSite(false);
+    }
+  }, [ws, setupDraft, setupMode, syncDraftIntoBlueprint]);
+
   const handleSaveAndGenerateBlueprint = useCallback(async () => {
-    if (!ws.currentSite || !blueprint) return;
-    if (!blueprint.topic.trim()) {
-      ws.setNotice({ kind: 'error', text: '请先填写「站点主题 / 核心业务描述」（唯一必填项）。' });
+    const ok = await ensureSiteCreated();
+    const siteKey = setupDraft.siteKey.trim().toLowerCase() || ws.selectedSiteKey;
+    if (!ok || !siteKey) return;
+
+    let bp = stream.blueprint;
+    if (!bp || bp.siteKey.replace(/_/g, '-') !== siteKey) {
+      try {
+        const wsData = await apiJson<{ blueprint: SiteBlueprint }>(
+          `/api/sites/${encodeURIComponent(siteKey)}/workspace`,
+        );
+        bp = wsData.blueprint;
+        stream.setBlueprint(bp);
+      } catch {
+        bp = stream.blueprint;
+      }
+    }
+    if (!bp) {
+      ws.setNotice({ kind: 'error', text: '站点蓝图尚未就绪，请稍后重试。' });
       return;
     }
+
+    const merged: SiteBlueprint = {
+      ...bp,
+      topic: setupDraft.topic.trim() || bp.topic,
+      displayName: setupDraft.displayName.trim() || bp.displayName,
+      siteType: setupDraft.siteType || bp.siteType,
+      industryId: setupDraft.industryId,
+      customIndustryName: setupDraft.customIndustryName,
+    };
+
+    if (!merged.topic.trim()) {
+      ws.setNotice({ kind: 'error', text: '请先填写网站描述。' });
+      return;
+    }
+
     try {
-      const res = await ws.generateBlueprint(ws.currentSite.siteKey, blueprint);
+      const res = await ws.generateBlueprint(siteKey, merged);
       stream.setBlueprint(res.blueprint);
       setConfirmModalResult(res);
     } catch (err) {
       ws.setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
     }
-  }, [ws, blueprint, stream]);
+  }, [ensureSiteCreated, ws, stream, setupDraft]);
+
+  const handleSkipToAgent = useCallback(async () => {
+    await handleSaveAndGenerateBlueprint();
+  }, [handleSaveAndGenerateBlueprint]);
 
   const handleSendChatPrompt = useCallback(
     async (rawInput: string, options?: { forceNewSession?: boolean }) => {
@@ -250,10 +397,10 @@ export function App() {
     [ws, stream, activePreviewPath, pickedElement, attachments],
   );
 
-  /** 蓝图弹窗确认后：进入三栏工作台、自动新建聊天记录并立即自动执行首轮构建 */
   const handleConfirmBlueprintAndBuild = useCallback(
     (finalPrompt: string) => {
       setConfirmModalResult(null);
+      setSetupMode(null);
       setViewMode('studio');
       setPreviewOpen(true);
       stream.startNewChat();
@@ -270,14 +417,11 @@ export function App() {
     async (hash: string) => {
       if (!ws.currentSite) return;
       const res = await ws.restoreCheckpoint(ws.currentSite.siteKey, hash);
-      if (res) {
-        setFileChangeTick((t) => t + 1);
-      }
+      if (res) setFileChangeTick((t) => t + 1);
     },
     [ws],
   );
 
-  /** 切换顶栏 Agent 引擎：因 DSH RPC 与 OpenCode CLI 会话上下文不互通，若当前处于已有历史会话则自动切到唯一新对话态 */
   const handleSelectAgentEngine = useCallback(
     (nextAgentId: string) => {
       if (nextAgentId === ws.selectedAgentId) return;
@@ -293,7 +437,6 @@ export function App() {
     [ws, stream],
   );
 
-  /** 点击左侧历史对话：自动对齐该对话所属的 Agent 引擎，确保上下文续聊不串线 */
   const handleSelectHistorySession = useCallback(
     (sessionId: string) => {
       const target = stream.sessions.find((s) => s.id === sessionId);
@@ -307,6 +450,7 @@ export function App() {
 
   const handleTriggerCmsSetupByAgent = useCallback(() => {
     if (!ws.currentSite) return;
+    setSetupMode(null);
     setViewMode('studio');
     void handleSendChatPrompt(
       `请严格按照 cms-crm-deploy-workflow 规范：先校验 collections.contract.ts，调用 cmsmcp 为站点 ${ws.currentSite.siteKey} 幂等创建导航分组、所需模型与全部集合（按站点类型配置公开/提交/会员策略），然后调用 deploy_inject_seed（confirm: true）将 seed/ 多语种数据与媒体灌入 CMS，并将 dataSource 切换为 "cms"。`,
@@ -316,6 +460,16 @@ export function App() {
   const deletingSiteKey = ws.busyAction?.startsWith('delete:')
     ? ws.busyAction.slice('delete:'.length)
     : null;
+
+  const showWizard = Boolean(setupMode && catalog);
+  const draftKey = setupDraft.siteKey.trim().toLowerCase();
+  const wizardSite =
+    setupMode === 'configure'
+      ? ws.currentSite
+      : ws.currentSite && ws.currentSite.siteKey === draftKey
+        ? ws.currentSite
+        : null;
+  const wizardBlueprint = wizardSite ? blueprint : null;
 
   return (
     <ConfigProvider locale={zhCN} theme={{ token: { colorPrimary: '#2563eb', borderRadius: 10 } }}>
@@ -334,23 +488,27 @@ export function App() {
                 正在物理删除站点「{deletingSiteKey}」…
               </h3>
               <p className="mt-1.5 text-xs leading-relaxed text-zinc-500">
-                正在停止关联进程、同步清理底层 Agent 会话并移除本地磁盘目录，请稍候，期间请勿进行其他操作。
+                正在停止关联进程、同步清理底层 Agent 会话并移除本地磁盘目录，请稍候。
               </p>
             </div>
           </div>
         )}
+
         <SitesTopBar
           sites={ws.bootstrap?.sites || []}
           currentSite={ws.currentSite}
           agents={ws.bootstrap?.agents || []}
           selectedAgentId={ws.selectedAgentId}
-          viewMode={viewMode}
+          viewMode={showWizard ? 'blueprint' : 'studio'}
           previewOpen={previewOpen}
           busyAction={ws.busyAction}
-          onSelectSite={(k) => ws.setSelectedSiteKey(k)}
-          onOpenCreateModal={() => setCreateOpen(true)}
+          onSelectSite={(k) => {
+            setSetupMode(null);
+            ws.setSelectedSiteKey(k);
+          }}
+          onOpenCreateModal={openCreateWizard}
           onTogglePreviewPane={() => setPreviewOpen((v) => !v)}
-          onReopenBlueprint={() => setViewMode('blueprint')}
+          onReopenBlueprint={openConfigureWizard}
           onSelectAgent={handleSelectAgentEngine}
           onOpenPublishDrawer={() => setPublishOpen(true)}
           onOpenFolder={(k) => void ws.openFolder(k)}
@@ -377,7 +535,37 @@ export function App() {
           </div>
         )}
 
-        {!ws.currentSite ? (
+        {showWizard ? (
+          <SiteSetupWizard
+            mode={setupMode!}
+            site={wizardSite}
+            draft={setupDraft}
+            onChangeDraft={updateDraft}
+            blueprint={wizardBlueprint}
+            catalog={catalog!}
+            availableModules={availableModules}
+            currentSiteType={currentSiteType || null}
+            currentIndustry={currentIndustry}
+            objectProjects={ws.bootstrap?.objectProjects || []}
+            crmLoggedIn={Boolean(ws.bootstrap?.context?.crm?.loggedIn)}
+            selectedAgentId={ws.selectedAgentId}
+            uploadingLogo={uploadingLogo}
+            creating={ws.busyAction === 'create'}
+            generating={ws.busyAction === 'generate-blueprint'}
+            ensuringSite={ensuringSite}
+            onSelectAgent={handleSelectAgentEngine}
+            onSelectSiteType={handleSelectSiteType}
+            onSelectIndustry={handleSelectIndustry}
+            onToggleModule={handleToggleModule}
+            onChangeBlueprint={updateBlueprintLocal}
+            onUploadLogo={handleUploadLogo}
+            onEnsureSiteCreated={ensureSiteCreated}
+            onSkipToAgent={handleSkipToAgent}
+            onGenerateBlueprint={handleSaveAndGenerateBlueprint}
+            onClose={closeSetupWizard}
+            initialStep={setupInitialStep}
+          />
+        ) : !ws.currentSite ? (
           <main className="flex flex-1 flex-col items-center justify-center p-6 text-center">
             <div className="max-w-md rounded-3xl border border-zinc-200/80 bg-white p-10 shadow-sm">
               <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-zinc-900 text-white shadow-sm">
@@ -385,44 +573,21 @@ export function App() {
               </div>
               <h1 className="text-xl font-bold tracking-tight text-zinc-900">开始构建你的下一代站点</h1>
               <p className="mt-2 text-xs leading-relaxed text-zinc-500">
-                支持 B2B 官网、资讯媒体、独立博客、轻论坛社区、问答知识库、联盟导购与单页落地页。先在{' '}
+                统一向导完成定位与蓝图配置，也可在类型步骤直接进入 Agent。站点目录：{' '}
                 <code className="rounded bg-zinc-100 px-1 py-0.5 text-zinc-700">
                   {ws.bootstrap?.sitesRoot || '{workRoot}/sites'}
-                </code>{' '}
-                中创建一个站点项目即可开始。
+                </code>
               </p>
               <button
                 type="button"
-                onClick={() => setCreateOpen(true)}
-                className="mt-6 inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-zinc-800 active:scale-[0.98]"
+                onClick={openCreateWizard}
+                className="mt-6 inline-flex cursor-pointer items-center gap-2 rounded-xl bg-zinc-900 px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-zinc-800 active:scale-[0.98]"
               >
                 <FolderPlus className="h-4 w-4" />
-                <span>新建第一个 sites 站点</span>
+                <span>新建站点项目</span>
               </button>
             </div>
           </main>
-        ) : viewMode === 'blueprint' && blueprint && catalog ? (
-          <BlueprintWizard
-            site={ws.currentSite}
-            blueprint={blueprint}
-            catalog={catalog}
-            availableModules={availableModules}
-            currentSiteType={currentSiteType || null}
-            currentIndustry={currentIndustry || null}
-            objectProjects={ws.bootstrap?.objectProjects || []}
-            crmLoggedIn={Boolean(ws.bootstrap?.context?.crm?.loggedIn)}
-            selectedAgentId={ws.selectedAgentId}
-            uploadingLogo={uploadingLogo}
-            generating={ws.busyAction === 'generate-blueprint'}
-            onSelectAgent={handleSelectAgentEngine}
-            onSelectSiteType={handleSelectSiteType}
-            onSelectIndustry={handleSelectIndustry}
-            onToggleModule={handleToggleModule}
-            onChangeBlueprint={updateBlueprintLocal}
-            onUploadLogo={handleUploadLogo}
-            onGenerateBlueprint={handleSaveAndGenerateBlueprint}
-            onReturnStudio={() => setViewMode('studio')}
-          />
         ) : (
           <StudioSplitWorkspace
             site={ws.currentSite}
@@ -470,21 +635,6 @@ export function App() {
             onActivePathChange={setActivePreviewPath}
           />
         )}
-
-        <CreateSiteModal
-          open={createOpen}
-          loading={ws.busyAction === 'create'}
-          siteTypes={catalog?.siteTypes || []}
-          industries={catalog?.industries || []}
-          onClose={() => setCreateOpen(false)}
-          onSubmit={async (input) => {
-            const created = await ws.createSite(input);
-            if (created) {
-              setCreateOpen(false);
-              setViewMode('blueprint');
-            }
-          }}
-        />
 
         <BlueprintConfirmModal
           open={Boolean(confirmModalResult)}

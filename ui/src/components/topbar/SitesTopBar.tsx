@@ -98,7 +98,7 @@ export function SitesTopBar({
           ? [
               {
                 key: 'reopen-blueprint',
-                label: '重新配置建站蓝图',
+                label: '重新打开建站向导',
                 icon: <SlidersHorizontal className="h-3.5 w-3.5" />,
                 onClick: onReopenBlueprint,
               },
@@ -133,12 +133,18 @@ export function SitesTopBar({
       ]
     : [];
 
+  /** 顶栏控件统一高度：与 Ant Design Select middle（32px）对齐 */
+  const ctrlH = 'h-8';
+  const selectStyles = {
+    root: { height: 32 },
+  } as const;
+
   return (
     <>
-      <header className="sticky top-0 z-30 flex h-13 shrink-0 items-center justify-between gap-3 border-b border-zinc-200/80 bg-white/85 px-4 backdrop-blur-md">
+      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-zinc-200/80 bg-white/85 px-4 backdrop-blur-md">
         <div className="flex min-w-0 items-center gap-2">
           <div className="flex items-center gap-1.5 pr-1">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900 text-white shadow-xs">
+            <div className={`flex ${ctrlH} w-8 items-center justify-center rounded-lg bg-zinc-900 text-white shadow-xs`}>
               <Layers className="h-4 w-4" />
             </div>
             <span className="hidden text-sm font-semibold tracking-tight text-zinc-900 sm:inline">
@@ -149,13 +155,13 @@ export function SitesTopBar({
           <span className="text-zinc-300">/</span>
 
           <Select
-            size="small"
             showSearch
             optionFilterProp="label"
             placeholder="选择 sites 项目"
             value={currentSite?.siteKey || undefined}
             onChange={(v) => onSelectSite(v)}
-            className="min-w-[170px] max-w-[230px]"
+            className="wd-topbar-select min-w-[170px] max-w-[230px]"
+            styles={selectStyles}
             options={sites.map((s) => ({
               value: s.siteKey,
               label: s.displayName !== s.siteKey ? `${s.displayName} (${s.siteKey})` : s.siteKey,
@@ -165,7 +171,7 @@ export function SitesTopBar({
           <button
             type="button"
             onClick={onOpenCreateModal}
-            className="inline-flex h-7 items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 transition hover:border-zinc-300 hover:bg-zinc-50 active:scale-[0.98]"
+            className={`inline-flex ${ctrlH} cursor-pointer items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 transition hover:border-zinc-300 hover:bg-zinc-50 active:scale-[0.98]`}
           >
             <Plus className="h-3.5 w-3.5" />
             <span>添加</span>
@@ -177,14 +183,14 @@ export function SitesTopBar({
               title="物理删除当前站点项目"
               disabled={Boolean(busyAction)}
               onClick={() => setDeleteModalOpen(true)}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-500 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-45"
+              className={`inline-flex ${ctrlH} w-8 cursor-pointer items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-500 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-45`}
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
           )}
 
           {currentSite?.installStatus === 'installing' && (
-            <span className="hidden items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-amber-200/80 md:inline-flex">
+            <span className="hidden items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-700 ring-1 ring-amber-200/80 md:inline-flex">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500" />
               后台安装依赖中
             </span>
@@ -192,14 +198,16 @@ export function SitesTopBar({
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5">
-            <Bot className="h-3.5 w-3.5 text-zinc-500" />
+          <div className={`flex ${ctrlH} items-center gap-2 rounded-md border border-zinc-200 bg-white pl-2 pr-0.5`}>
+            <Bot className="h-5 w-5 shrink-0 text-zinc-700" strokeWidth={2} aria-hidden />
             <Select
-              size="small"
               value={selectedAgentId}
               onChange={onSelectAgent}
               options={agentOptions}
-              className="w-[140px]"
+              variant="borderless"
+              className="wd-topbar-select w-[148px]"
+              styles={selectStyles}
+              popupMatchSelectWidth={false}
             />
           </div>
 
@@ -207,7 +215,7 @@ export function SitesTopBar({
             <button
               type="button"
               onClick={onTogglePreviewPane}
-              className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition ${
+              className={`inline-flex ${ctrlH} cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition ${
                 previewOpen
                   ? 'border-blue-200 bg-blue-50/70 text-blue-700 hover:bg-blue-50'
                   : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
@@ -226,7 +234,7 @@ export function SitesTopBar({
             type="button"
             title="刷新状态"
             onClick={onRefresh}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900"
+            className={`inline-flex ${ctrlH} w-8 cursor-pointer items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900`}
           >
             <RefreshCw className="h-3.5 w-3.5" />
           </button>
@@ -237,7 +245,7 @@ export function SitesTopBar({
                 type="button"
                 disabled={Boolean(busyAction)}
                 onClick={onOpenPublishDrawer}
-                className="inline-flex h-7 items-center gap-1.5 rounded-md bg-blue-600 px-3 text-xs font-medium text-white shadow-xs transition hover:bg-blue-700 active:scale-[0.98] disabled:opacity-50"
+                className={`inline-flex ${ctrlH} cursor-pointer items-center gap-1.5 rounded-md bg-blue-600 px-3 text-xs font-medium text-white shadow-xs transition hover:bg-blue-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50`}
               >
                 <Rocket className="h-3.5 w-3.5" />
                 <span>交付与上线</span>
@@ -247,7 +255,7 @@ export function SitesTopBar({
                 <button
                   type="button"
                   aria-label="更多站点操作"
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900"
+                  className={`inline-flex ${ctrlH} w-8 cursor-pointer items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900`}
                 >
                   <MoreHorizontal className="h-4 w-4" />
                 </button>
