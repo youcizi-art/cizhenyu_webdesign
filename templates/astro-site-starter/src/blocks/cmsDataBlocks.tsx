@@ -77,7 +77,7 @@ export const ProductGridBlockConfig: ComponentConfig<ProductGridBlockProps> = {
   defaultProps: {
     eyebrow: 'PRODUCT CATALOG',
     heading: 'Featured Products & Solutions',
-    subtitle: 'Dynamically synced with your site seed data and Cizhenyu CMS.',
+    subtitle: 'Dynamically synced with your site seed data and 磁帧鱼 CMS.',
     limit: 6,
     columns: 3,
     ctaLabel: 'View All Products',

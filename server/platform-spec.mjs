@@ -157,7 +157,7 @@ export function generateSiteAgentsMd(siteKey, displayName) {
   const ns = siteKey.replace(/-/g, '_');
   return `# ${displayName || siteKey} — Astro v7 单站开发与全链路交付指南
 
-本工作区是由 **WebDesign Studio** 初始化的独立 **Astro v7 (\`^7.4.12\`) + Tailwind CSS v4 + DaisyUI v5 + Lucide 图标 + \`@astrojs/cloudflare\` v14** 前端站点工程（站点目录标识：\`${siteKey}\`，CMS 集合命名空间：\`${ns}_*\`）。
+本工作区是由 **磁帧鱼 WebDesign Studio** 初始化的独立 **Astro v7 (\`^7.4.12\`) + Tailwind CSS v4 + DaisyUI v5 + Lucide 图标 + \`@astrojs/cloudflare\` v14** 前端站点工程（站点目录标识：\`${siteKey}\`，CMS 集合命名空间：\`${ns}_*\`）。
 
 ## 1. 已注入项目的三大核心 Skills（动手前必读）
 请在 \`.agents/skills/\`（或 \`.opencode/skill/\`）下按当前任务阶段查阅对应规范：

@@ -1,6 +1,6 @@
-# Cizhenyu WebDesign Studio (`webdesign`)
+# 磁帧鱼 WebDesign Studio (`webdesign`)
 
-Manus.im 风格的 Astro v7 B2B 独立站可视化构建与实时预览工作台（Deploy `workbench` + `mcp` 协议工具）。
+磁帧鱼平台下的 Astro v7 B2B 独立站可视化构建与实时预览工作台（Deploy `workbench` + `mcp` 协议工具）。
 
 ## 核心特性
 

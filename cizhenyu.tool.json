@@ -1,11 +1,11 @@
 {
   "protocolVersion": 1,
   "id": "webdesign",
-  "name": "WebDesign Studio",
+  "name": "磁帧鱼 WebDesign Studio",
   "category": "web",
   "tier": "recommended",
   "defaultLocale": "zh-CN",
-  "description": "Astro v7 前端站点装配启动器：一键在 sites/ 目录创建预置 SEO/GEO 的基础工程、安装依赖并挂载 CMS/CRM/Deploy 全能力打开 Agent 对话建站。",
+  "description": "磁帧鱼 WebDesign：Astro v7 前端站点装配启动器，一键在 sites/ 目录创建预置 SEO/GEO 的基础工程、安装依赖并挂载 CMS/CRM/Deploy 全能力打开 Agent 对话建站。",
   "source": {
     "github": "https://github.com/youcizi-art/cizhenyu_webdesign",
     "defaultRef": "master"

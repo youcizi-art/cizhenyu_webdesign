@@ -5,7 +5,7 @@ description: Astro v7 + Tailwind CSS v4 + DaisyUI v5 + Lucide 图标单站前端
 
 # Astro v7 + DaisyUI v5 前端视觉设计与交互规范
 
-当前工作区是由 **WebDesign Studio** 初始化的独立 **Astro v7 (`^7.4.12`) + `@astrojs/cloudflare` v14** 前端站点工程，已预装商业级设计体系：
+当前工作区是由 **磁帧鱼 WebDesign Studio** 初始化的独立 **Astro v7 (`^7.4.12`) + `@astrojs/cloudflare` v14** 前端站点工程，已预装商业级设计体系：
 - **Tailwind CSS v4 (`@tailwindcss/vite`)**
 - **DaisyUI v5（MIT 开源免费语义组件与主题引擎）**
 - **`@tailwindcss/typography`（`prose` 富文本出版级排版）**

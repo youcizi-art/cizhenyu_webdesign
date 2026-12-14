@@ -171,7 +171,7 @@ export function syncSiteToObjectProject(
   writeFileSync(metaPath, `${JSON.stringify(meta, null, 2)}\n`, 'utf8');
 
   const siteMdPath = join(projDir, 'SITE.md');
-  const md = `# ${meta.displayName}\n\n- **项目标识**：\`${meta.siteKey}\`（目录 \`${folder}\`）\n- **关联站点 URL**：${meta.siteOrigin || '（未设置）'}\n- **来源**：由 WebDesign Studio 自动孵化同步\n`;
+  const md = `# ${meta.displayName}\n\n- **项目标识**：\`${meta.siteKey}\`（目录 \`${folder}\`）\n- **关联站点 URL**：${meta.siteOrigin || '（未设置）'}\n- **来源**：由磁帧鱼 WebDesign Studio 自动孵化同步\n`;
   writeFileSync(siteMdPath, md, 'utf8');
 
   return {

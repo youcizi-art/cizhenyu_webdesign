@@ -18,7 +18,7 @@ export interface PuckSiteDataContextValue {
 }
 
 const DEFAULT_COMPANY: CompanyProfile = {
-  name: 'Cizhenyu Brand',
+  name: '磁帧鱼 Brand',
   slogan: 'Precision Engineering for Global Partners',
   summary: 'Modern industrial solutions built for performance, reliability, and global delivery.',
   short_answer: 'A verified global manufacturer delivering precision components with ISO quality control.',
