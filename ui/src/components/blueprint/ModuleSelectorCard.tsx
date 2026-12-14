@@ -1,4 +1,4 @@
-import { Blocks, Check, Lock, RotateCcw } from 'lucide-react';
+import { Check, Lock, RotateCcw } from 'lucide-react';
 import type { ModuleGroupSpec, SiteModuleItem } from '../../types/studio';
 
 export interface ModuleSelectorCardProps {
@@ -13,7 +13,7 @@ export interface ModuleSelectorCardProps {
 }
 
 /**
- * 通用多站点类型功能模块勾选矩阵：按当前站点类型动态展示适配的 CMS 集合与会员交互能力。
+ * 栏目与功能模块勾选矩阵。
  */
 export function ModuleSelectorCard({
   siteTypeName,
@@ -28,56 +28,49 @@ export function ModuleSelectorCard({
   const selectedSet = new Set(selectedModules);
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
-            <Blocks className="h-4 w-4 text-blue-600" />
-            <h3 className="text-sm font-semibold tracking-tight text-zinc-900">
-              栏目与功能模块矩阵
-            </h3>
-            <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700">
-              已选 {selectedModules.length} / {modules.length}
-            </span>
-          </div>
-          <p className="mt-0.5 text-xs text-zinc-500">
-            已按「{siteTypeName} · {presetLabel}」自动预选推荐模块，可按需增删；保存时同步编译 CMS 集合契约。
+          <p className="text-sm text-zinc-600">
+            已按「{siteTypeName}
+            {presetLabel ? ` · ${presetLabel}` : ''}」预选{' '}
+            <span className="font-semibold text-zinc-900">
+              {selectedModules.length}/{modules.length}
+            </span>{' '}
+            个模块，可按需增删。
           </p>
         </div>
-
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={onSelectAll}
-            className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900"
+            className="cursor-pointer rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-600 transition hover:border-zinc-300 hover:text-zinc-900"
           >
-            全选可用
+            全选
           </button>
           <button
             type="button"
             onClick={onResetPreset}
-            className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-600 transition hover:border-zinc-300 hover:text-zinc-900"
           >
-            <RotateCcw className="h-3.5 w-3.5" />
-            <span>恢复默认推荐</span>
+            <RotateCcw className="h-3 w-3" />
+            恢复推荐
           </button>
         </div>
       </div>
 
-      <div className="space-y-5">
+      <div className="space-y-6">
         {groups.map((grp) => {
           const items = modules.filter((m) => m.group === grp.id);
           if (items.length === 0) return null;
           return (
             <div key={grp.id}>
-              <div className="mb-2.5 flex items-baseline gap-2">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-800">
-                  {grp.label}
-                </h3>
-                <span className="text-[11px] text-zinc-400">{grp.description}</span>
+              <div className="mb-2.5">
+                <h3 className="text-sm font-medium text-zinc-800">{grp.label}</h3>
+                <p className="mt-0.5 text-xs text-zinc-500">{grp.description}</p>
               </div>
 
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {items.map((mod) => {
                   const checked = selectedSet.has(mod.id);
                   return (
@@ -86,35 +79,36 @@ export function ModuleSelectorCard({
                       type="button"
                       disabled={mod.locked}
                       onClick={() => onToggleModule(mod.id)}
-                      className={`group flex items-start gap-2.5 rounded-xl border p-3 text-left transition ${
+                      className={`group flex items-start gap-3 rounded-2xl border px-3.5 py-3 text-left transition ${
                         checked
-                          ? 'border-blue-500/70 bg-blue-50/40 ring-1 ring-blue-500/15'
-                          : 'border-zinc-200/80 bg-white hover:border-zinc-300 hover:bg-zinc-50/60'
-                      } ${mod.locked ? 'cursor-default opacity-95' : 'cursor-pointer'}`}
+                          ? 'border-zinc-900 bg-zinc-900 text-white'
+                          : 'border-zinc-200 bg-[#fafaf8] text-zinc-800 hover:border-zinc-300 hover:bg-white'
+                      } ${mod.locked ? 'cursor-default opacity-90' : 'cursor-pointer'}`}
                     >
-                      <div
-                        className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition ${
+                      <span
+                        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
                           checked
-                            ? 'border-blue-600 bg-blue-600 text-white'
-                            : 'border-zinc-300 bg-white text-transparent group-hover:border-zinc-400'
+                            ? 'bg-white text-zinc-900'
+                            : 'border border-zinc-300 bg-white'
                         }`}
                       >
-                        {mod.locked ? <Lock className="h-2.5 w-2.5" /> : <Check className="h-3 w-3" />}
-                      </div>
+                        {mod.locked ? (
+                          <Lock className="h-2.5 w-2.5 text-zinc-500" />
+                        ) : checked ? (
+                          <Check className="h-3 w-3" strokeWidth={3} />
+                        ) : null}
+                      </span>
 
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="truncate text-xs font-semibold text-zinc-900">
-                            {mod.name}
-                          </span>
-                          <code className="shrink-0 rounded bg-zinc-100 px-1 py-0.5 text-[10px] text-zinc-500">
-                            {mod.isFeatureOnly ? '会员特性' : mod.logical}
-                          </code>
-                        </div>
-                        <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-zinc-500">
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-medium">{mod.name}</span>
+                        <span
+                          className={`mt-1 block text-[12px] leading-relaxed ${
+                            checked ? 'text-zinc-400' : 'text-zinc-500'
+                          }`}
+                        >
                           {mod.shortDesc}
-                        </p>
-                      </div>
+                        </span>
+                      </span>
                     </button>
                   );
                 })}
