@@ -55,12 +55,10 @@ export interface SiteSetupWizardProps {
   currentIndustry: B2bIndustryPreset | null;
   objectProjects: ObjectProjectSummary[];
   crmLoggedIn: boolean;
-  selectedAgentId: string;
   uploadingLogo: boolean;
   creating: boolean;
   generating: boolean;
   ensuringSite: boolean;
-  onSelectAgent: (agentId: string) => void;
   onSelectSiteType: (spec: SiteTypeSpec) => void;
   onSelectIndustry: (industry: B2bIndustryPreset) => void;
   onToggleModule: (moduleId: string) => void;
@@ -92,12 +90,10 @@ export function SiteSetupWizard({
   currentIndustry,
   objectProjects,
   crmLoggedIn,
-  selectedAgentId,
   uploadingLogo,
   creating,
   generating,
   ensuringSite,
-  onSelectAgent,
   onSelectSiteType,
   onSelectIndustry,
   onToggleModule,
@@ -191,7 +187,7 @@ export function SiteSetupWizard({
   };
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f3f1ec]">
+    <div className="wd-wizard-enter relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f3f1ec]">
       <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute -left-24 top-0 h-[420px] w-[420px] rounded-full bg-[#d9e2d0]/40 blur-3xl" />
         <div className="absolute -right-16 bottom-0 h-[380px] w-[380px] rounded-full bg-[#cfd8e6]/50 blur-3xl" />
@@ -214,34 +210,21 @@ export function SiteSetupWizard({
             {titlePrefix}
           </h1>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <div className="flex h-8 items-center rounded-md border border-zinc-300/80 bg-white/70 px-2 backdrop-blur">
-            <select
-              value={selectedAgentId}
-              onChange={(e) => onSelectAgent(e.target.value)}
-              className="cursor-pointer appearance-none bg-transparent py-1 pl-1 pr-5 text-sm text-zinc-700 outline-none"
-              aria-label="选择 Agent"
-            >
-              <option value="dsh_agent">DSH Agent</option>
-              <option value="opencode_agent">OpenCode</option>
-            </select>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={busy}
-            aria-label="关闭向导"
-            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-zinc-300/80 bg-white/70 text-zinc-600 backdrop-blur transition hover:border-zinc-400 hover:text-zinc-900 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={busy}
+          aria-label="关闭向导"
+          className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-zinc-300/80 bg-white/70 text-zinc-600 backdrop-blur transition hover:border-zinc-400 hover:text-zinc-900 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          <X className="h-4 w-4" />
+        </button>
       </header>
 
       <div className="relative z-10 mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col overflow-hidden px-6 pb-6 sm:px-10 sm:pb-8">
-        <div className="grid min-h-0 flex-1 gap-8 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-14">
+        <div className="grid min-h-0 flex-1 gap-8 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-14">
           <nav
-            className="hidden min-h-0 lg:flex lg:flex-col lg:justify-center lg:gap-1 lg:overflow-y-auto"
+            className="hidden min-h-0 lg:flex lg:flex-col lg:justify-center lg:gap-1.5 lg:overflow-y-auto"
             aria-label="建站步骤"
           >
             {STEPS.map((s, i) => {
@@ -256,20 +239,28 @@ export function SiteSetupWizard({
                   onClick={() => {
                     if (i < step || jumpable) goStep(i);
                   }}
-                  className={`rounded-2xl px-4 py-3 text-left transition ${
+                  className={`flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left transition ${
                     active
                       ? 'cursor-pointer bg-zinc-900 text-white shadow-lg shadow-zinc-900/15'
                       : done
                         ? 'cursor-pointer text-zinc-800 hover:bg-white/70'
                         : jumpable
-                          ? 'cursor-pointer text-zinc-400 hover:bg-white/50 hover:text-zinc-700'
+                          ? 'cursor-pointer text-zinc-500 hover:bg-white/50 hover:text-zinc-700'
                           : 'cursor-not-allowed text-zinc-400'
                   }`}
                 >
-                  <span className="block text-[11px] font-semibold tracking-[0.14em] text-zinc-400">
-                    {s.index}
+                  <span
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums tracking-wide ${
+                      active
+                        ? 'bg-white/15 text-white ring-1 ring-white/25'
+                        : done
+                          ? 'bg-zinc-900 text-white'
+                          : 'bg-white/80 text-zinc-500 ring-1 ring-zinc-200'
+                    }`}
+                  >
+                    {done && !active ? <Check className="h-3.5 w-3.5" strokeWidth={2.5} /> : s.index}
                   </span>
-                  <span className="mt-1 block text-sm font-medium">{s.title}</span>
+                  <span className="truncate text-sm font-medium">{s.title}</span>
                 </button>
               );
             })}

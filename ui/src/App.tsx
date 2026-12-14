@@ -548,12 +548,10 @@ export function App() {
             currentIndustry={currentIndustry}
             objectProjects={ws.bootstrap?.objectProjects || []}
             crmLoggedIn={Boolean(ws.bootstrap?.context?.crm?.loggedIn)}
-            selectedAgentId={ws.selectedAgentId}
             uploadingLogo={uploadingLogo}
             creating={ws.busyAction === 'create'}
             generating={ws.busyAction === 'generate-blueprint'}
             ensuringSite={ensuringSite}
-            onSelectAgent={handleSelectAgentEngine}
             onSelectSiteType={handleSelectSiteType}
             onSelectIndustry={handleSelectIndustry}
             onToggleModule={handleToggleModule}
