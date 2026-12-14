@@ -1,6 +1,12 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react';
 import { Modal } from 'antd';
-import { Briefcase, Check, Compass, FolderPlus, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Loader2, X } from 'lucide-react';
 import type { B2bIndustryPreset, SiteTypeSpec } from '../../types/studio';
 
 export interface CreateSiteInput {
@@ -22,10 +28,18 @@ export interface CreateSiteModalProps {
 }
 
 const DEFAULT_SITE_TYPE = 'b2b';
-const DEFAULT_INDUSTRY = 'industrial-machinery';
+
+const STEPS = [
+  { id: 'identity', title: '站点身份', hint: '标识与名称' },
+  { id: 'topic', title: '网站描述', hint: '一句话定位' },
+  { id: 'type', title: '站点类型', hint: '结构与行业' },
+] as const;
+
+type StepIndex = 0 | 1 | 2;
 
 /**
- * 新建 sites/ 前端站点弹窗：站点标识 + 名称，并前置「定位与主题」（一句话描述、站点类型、B2B 细分行业）。
+ * 新建 sites/ 前端站点：三步向导（身份 → 描述 → 类型/行业）。
+ * 每步只做一件事，避免信息堆叠与标签化视觉噪音。
  */
 export function CreateSiteModal({
   open,
@@ -35,11 +49,12 @@ export function CreateSiteModal({
   onClose,
   onSubmit,
 }: CreateSiteModalProps) {
+  const [step, setStep] = useState<StepIndex>(0);
   const [siteKey, setSiteKey] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [topic, setTopic] = useState('');
   const [siteType, setSiteType] = useState(DEFAULT_SITE_TYPE);
-  const [industryId, setIndustryId] = useState(DEFAULT_INDUSTRY);
+  const [industryId, setIndustryId] = useState('');
   const [customIndustryName, setCustomIndustryName] = useState('');
 
   const currentSiteType = useMemo(
@@ -47,237 +62,372 @@ export function CreateSiteModal({
     [siteTypes, siteType],
   );
   const showIndustrySelector = Boolean(currentSiteType?.supportsIndustryPresets);
-  const currentIndustry = industries.find((i) => i.id === industryId);
+  const cleanedKey = siteKey.trim().toLowerCase();
+  const keyLooksValid = /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(cleanedKey);
+  const canGoStep1 = Boolean(cleanedKey && keyLooksValid);
+  const canGoStep2 = Boolean(topic.trim());
+  const canSubmit = canGoStep1 && canGoStep2 && !loading;
 
   useEffect(() => {
     if (!open) return;
+    setStep(0);
     setSiteKey('');
     setDisplayName('');
     setTopic('');
     setSiteType(siteTypes[0]?.id || DEFAULT_SITE_TYPE);
-    setIndustryId(industries[0]?.id || DEFAULT_INDUSTRY);
+    setIndustryId('');
     setCustomIndustryName('');
-  }, [open, siteTypes, industries]);
-
-  const canSubmit = Boolean(siteKey.trim() && topic.trim() && !loading);
+  }, [open, siteTypes]);
 
   const handleSelectSiteType = (spec: SiteTypeSpec) => {
     setSiteType(spec.id);
     if (!spec.supportsIndustryPresets) {
       setIndustryId('');
       setCustomIndustryName('');
-    } else if (!industryId) {
-      setIndustryId(industries[0]?.id || DEFAULT_INDUSTRY);
     }
+  };
+
+  const goNext = () => {
+    if (step === 0 && !canGoStep1) return;
+    if (step === 1 && !canGoStep2) return;
+    if (step < 2) setStep((s) => (s + 1) as StepIndex);
+  };
+
+  const goBack = () => {
+    if (step > 0) setStep((s) => (s - 1) as StepIndex);
   };
 
   const handleSubmit = async (e?: FormEvent) => {
     e?.preventDefault();
-    const cleanedKey = siteKey.trim();
-    const cleanedTopic = topic.trim();
-    if (!cleanedKey || !cleanedTopic || loading) return;
+    if (!canSubmit) return;
     await onSubmit({
       siteKey: cleanedKey,
       displayName: displayName.trim(),
-      topic: cleanedTopic,
+      topic: topic.trim(),
       siteType: currentSiteType?.id || siteType || DEFAULT_SITE_TYPE,
       industryId: showIndustrySelector ? industryId : '',
-      customIndustryName: showIndustrySelector && industryId === 'custom' ? customIndustryName.trim() : '',
+      customIndustryName:
+        showIndustrySelector && industryId === 'custom' ? customIndustryName.trim() : '',
     });
+  };
+
+  const handleFormKeyDown = (e: KeyboardEvent<HTMLFormElement>) => {
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+    const tag = (e.target as HTMLElement).tagName;
+    if (tag === 'TEXTAREA') return;
+    e.preventDefault();
+    if (step < 2) goNext();
+    else void handleSubmit();
   };
 
   return (
     <Modal
       open={open}
-      onCancel={onClose}
+      onCancel={loading ? undefined : onClose}
       footer={null}
       centered
-      width={780}
+      width={580}
       destroyOnClose
-      title={
-        <div className="flex items-center gap-2 text-zinc-900">
-          <FolderPlus className="h-4 w-4 text-blue-600" />
-          <span className="font-semibold">新建站点项目 (sites/)</span>
-        </div>
-      }
+      closable={false}
+      maskClosable={!loading}
+      styles={{
+        content: {
+          padding: 0,
+          overflow: 'hidden',
+          borderRadius: 20,
+          boxShadow: '0 24px 80px rgba(15, 23, 42, 0.14)',
+        },
+        body: { padding: 0 },
+      }}
     >
-      <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 max-h-[min(72vh,720px)] space-y-5 overflow-y-auto pr-1">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="wd-new-site-key" className="mb-1.5 block text-xs font-medium text-zinc-700">
-              站点标识 (siteKey) <span className="text-red-500">*</span>
-            </label>
-            <input
-              id="wd-new-site-key"
-              autoFocus
-              value={siteKey}
-              onChange={(e) => setSiteKey(e.target.value)}
-              placeholder="例如：acme-dental（将创建于 sites/acme-dental）"
-              className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-            />
-            <p className="mt-1 text-xs text-zinc-500">
-              仅使用英文字母、数字与连字符，同时作为 CMS 集合命名空间前缀。
-            </p>
-          </div>
-
-          <div>
-            <label htmlFor="wd-new-site-name" className="mb-1.5 block text-xs font-medium text-zinc-700">
-              名称（选填）
-            </label>
-            <input
-              id="wd-new-site-name"
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              placeholder="例如：Acme Dental 精密牙科官网"
-              className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-            />
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-blue-200/80 bg-gradient-to-br from-blue-50/60 via-white to-white p-4">
-          <label
-            htmlFor="wd-new-site-topic"
-            className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm font-semibold text-zinc-900"
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <Sparkles className="h-4 w-4 text-blue-600" />
-              <span>一句话描述你要建什么网站</span>
-            </span>
-            <span className="rounded-full bg-blue-600 px-2.5 py-0.5 text-[10px] font-semibold text-white">
-              必填
-            </span>
-          </label>
-          <textarea
-            id="wd-new-site-topic"
-            rows={2}
-            value={topic}
-            onChange={(e) => setTopic(e.target.value)}
-            placeholder="例如：专注欧美市场的工业阀门与不锈钢管件外贸制造商官网，主打 OEM/ODM 定制与全球批发询盘"
-            className="w-full resize-none rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-sm leading-relaxed text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
-          />
-          <p className="mt-2 text-xs text-zinc-500">
-            写清行业、核心产品或目标受众；创建后仍可在蓝图向导中微调。
-          </p>
-        </div>
-
-        <div>
-          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Compass className="h-4 w-4 text-blue-600" />
-              <h3 className="text-sm font-semibold text-zinc-900">选择站点类型</h3>
-            </div>
-            <span className="text-xs text-zinc-500">自动匹配 CMS 模型、页面结构与推荐模板</span>
-          </div>
-
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            {siteTypes.map((st) => {
-              const active = st.id === (currentSiteType?.id || siteType);
-              return (
-                <button
-                  key={st.id}
-                  type="button"
-                  onClick={() => handleSelectSiteType(st)}
-                  className={`group flex flex-col justify-between rounded-xl border p-3 text-left transition-all duration-200 ${
-                    active
-                      ? 'border-blue-600 bg-blue-50/50 shadow-xs ring-2 ring-blue-600/15'
-                      : 'border-zinc-200/80 bg-white hover:border-zinc-300 hover:shadow-sm'
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="text-xs font-semibold text-zinc-900">{st.name}</span>
-                      <span
-                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition ${
-                          active
-                            ? 'border-blue-600 bg-blue-600 text-white'
-                            : 'border-zinc-300 bg-white text-transparent group-hover:border-zinc-400'
-                        }`}
-                      >
-                        <Check className="h-2.5 w-2.5" />
-                      </span>
-                    </div>
-                    <p className="mt-1.5 line-clamp-2 text-[11px] leading-relaxed text-zinc-500">
-                      {st.description}
-                    </p>
-                  </div>
-                  <div className="mt-2.5">
-                    <span
-                      className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                        st.id === 'b2b'
-                          ? 'bg-blue-100/80 text-blue-800'
-                          : st.supportsMembership
-                            ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'
-                            : 'bg-zinc-100 text-zinc-600'
-                      }`}
-                    >
-                      {st.badge}
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {showIndustrySelector && (
-          <div className="rounded-2xl border border-zinc-200/80 bg-zinc-50/60 p-4">
-            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Briefcase className="h-4 w-4 text-zinc-600" />
-                <h3 className="text-sm font-semibold text-zinc-900">B2B 细分行业（选填）</h3>
-              </div>
-              <span className="text-xs text-zinc-500">联动预选行业专属栏目与视觉版式</span>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              {industries.map((ind) => {
-                const active = ind.id === industryId;
-                return (
-                  <button
-                    key={ind.id}
-                    type="button"
-                    onClick={() => setIndustryId(ind.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
-                      active
-                        ? 'border-zinc-900 bg-zinc-900 text-white shadow-2xs'
-                        : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50'
-                    }`}
-                  >
-                    {active && <Check className="h-3 w-3" />}
-                    <span>{ind.name}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {industryId === 'custom' ? (
-              <input
-                value={customIndustryName}
-                onChange={(e) => setCustomIndustryName(e.target.value)}
-                placeholder="输入你的细分行业名称（选填）"
-                className="mt-3 w-full max-w-md rounded-xl border border-blue-200 bg-white px-3.5 py-2 text-xs text-zinc-900 outline-none focus:border-blue-500"
-              />
-            ) : currentIndustry?.tagline ? (
-              <p className="mt-2.5 text-xs text-zinc-500">{currentIndustry.tagline}</p>
-            ) : null}
-          </div>
-        )}
-
-        <div className="flex items-center justify-end gap-2 border-t border-zinc-100 pt-3">
+      <form
+        onSubmit={(e) => void handleSubmit(e)}
+        onKeyDown={handleFormKeyDown}
+        className="flex flex-col"
+      >
+        {/* Header */}
+        <div className="relative border-b border-zinc-100 px-8 pb-5 pt-7">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-zinc-200 bg-white px-3.5 py-2 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50"
+            disabled={loading}
+            aria-label="关闭"
+            className="absolute right-5 top-5 flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 disabled:opacity-40"
           >
-            取消
+            <X className="h-4 w-4" />
           </button>
-          <button
-            type="submit"
-            disabled={!canSubmit}
-            className="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {loading ? '正在初始化工程…' : '创建站点'}
-          </button>
+
+          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-zinc-400">
+            新建站点
+          </p>
+          <h2 className="mt-1.5 text-[22px] font-semibold tracking-tight text-zinc-900">
+            {STEPS[step].title}
+          </h2>
+          <p className="mt-1 text-sm text-zinc-500">{STEPS[step].hint}</p>
+
+          {/* Step rail */}
+          <div className="mt-6 flex items-center gap-2">
+            {STEPS.map((s, i) => {
+              const active = i === step;
+              const done = i < step;
+              return (
+                <div key={s.id} className="flex flex-1 items-center gap-2">
+                  <div
+                    className={`h-1 flex-1 rounded-full transition-colors duration-300 ${
+                      done || active ? 'bg-zinc-900' : 'bg-zinc-200'
+                    }`}
+                  />
+                </div>
+              );
+            })}
+          </div>
+          <div className="mt-2.5 flex justify-between text-[11px] text-zinc-400">
+            {STEPS.map((s, i) => (
+              <span
+                key={s.id}
+                className={i === step ? 'font-medium text-zinc-700' : undefined}
+              >
+                {i + 1}. {s.title}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        {/* Body */}
+        <div className="max-h-[min(52vh,440px)] min-h-[260px] overflow-y-auto px-8 py-7">
+          {step === 0 && (
+            <div className="space-y-6 animate-[fadeIn_200ms_ease-out]">
+              <div>
+                <label
+                  htmlFor="wd-new-site-key"
+                  className="mb-2 block text-sm font-medium text-zinc-800"
+                >
+                  站点标识
+                </label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-zinc-400">
+                    sites/
+                  </span>
+                  <input
+                    id="wd-new-site-key"
+                    autoFocus
+                    value={siteKey}
+                    onChange={(e) =>
+                      setSiteKey(e.target.value.toLowerCase().replace(/\s+/g, '-'))
+                    }
+                    placeholder="acme-dental"
+                    className="w-full rounded-xl border border-zinc-200 bg-zinc-50/80 py-3 pl-[3.6rem] pr-3.5 text-[15px] text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-zinc-400 focus:bg-white focus:ring-4 focus:ring-zinc-900/5"
+                  />
+                </div>
+                <p className="mt-2 text-xs leading-relaxed text-zinc-500">
+                  仅英文字母、数字与连字符。将作为目录名与 CMS 命名空间前缀。
+                </p>
+                {cleanedKey && !keyLooksValid ? (
+                  <p className="mt-1.5 text-xs text-red-600">
+                    格式无效：请使用小写字母、数字，单词间用连字符分隔。
+                  </p>
+                ) : null}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="wd-new-site-name"
+                  className="mb-2 block text-sm font-medium text-zinc-800"
+                >
+                  显示名称
+                  <span className="ml-2 font-normal text-zinc-400">选填</span>
+                </label>
+                <input
+                  id="wd-new-site-name"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  placeholder="例如：Acme Dental 精密牙科"
+                  className="w-full rounded-xl border border-zinc-200 bg-zinc-50/80 px-3.5 py-3 text-[15px] text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-zinc-400 focus:bg-white focus:ring-4 focus:ring-zinc-900/5"
+                />
+              </div>
+            </div>
+          )}
+
+          {step === 1 && (
+            <div className="animate-[fadeIn_200ms_ease-out]">
+              <label
+                htmlFor="wd-new-site-topic"
+                className="mb-2 block text-sm font-medium text-zinc-800"
+              >
+                一句话描述你要建什么网站
+              </label>
+              <textarea
+                id="wd-new-site-topic"
+                autoFocus
+                rows={5}
+                value={topic}
+                onChange={(e) => setTopic(e.target.value)}
+                placeholder="例如：面向欧美市场的工业阀门与不锈钢管件制造商官网，主打 OEM/ODM 定制与全球批发询盘"
+                className="w-full resize-none rounded-xl border border-zinc-200 bg-zinc-50/80 px-4 py-3.5 text-[15px] leading-relaxed text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-zinc-400 focus:bg-white focus:ring-4 focus:ring-zinc-900/5"
+              />
+              <p className="mt-2.5 text-xs leading-relaxed text-zinc-500">
+                写清行业、核心产品或目标受众即可。创建后仍可在蓝图向导中细化。
+              </p>
+            </div>
+          )}
+
+          {step === 2 && (
+            <div className="space-y-6 animate-[fadeIn_200ms_ease-out]">
+              <div>
+                <p className="mb-3 text-sm font-medium text-zinc-800">选择站点类型</p>
+                <div className="space-y-1.5">
+                  {siteTypes.map((st) => {
+                    const active = st.id === (currentSiteType?.id || siteType);
+                    return (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => handleSelectSiteType(st)}
+                        className={`flex w-full items-start gap-3 rounded-xl px-3.5 py-3 text-left transition ${
+                          active
+                            ? 'bg-zinc-900 text-white'
+                            : 'bg-zinc-50 text-zinc-800 hover:bg-zinc-100'
+                        }`}
+                      >
+                        <span
+                          className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                            active
+                              ? 'border-white/40 bg-white text-zinc-900'
+                              : 'border-zinc-300 bg-white'
+                          }`}
+                        >
+                          {active ? <Check className="h-2.5 w-2.5" strokeWidth={3} /> : null}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-medium">{st.name}</span>
+                          <span
+                            className={`mt-0.5 block text-xs leading-relaxed ${
+                              active ? 'text-zinc-300' : 'text-zinc-500'
+                            }`}
+                          >
+                            {st.description}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {showIndustrySelector && (
+                <div>
+                  <p className="mb-3 text-sm font-medium text-zinc-800">
+                    细分行业
+                    <span className="ml-2 font-normal text-zinc-400">选填，可跳过</span>
+                  </p>
+                  <div className="space-y-1 rounded-xl border border-zinc-200 bg-white p-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIndustryId('');
+                        setCustomIndustryName('');
+                      }}
+                      className={`flex w-full items-center rounded-lg px-3 py-2 text-left text-sm transition ${
+                        !industryId
+                          ? 'bg-zinc-100 font-medium text-zinc-900'
+                          : 'text-zinc-600 hover:bg-zinc-50'
+                      }`}
+                    >
+                      暂不指定行业
+                    </button>
+                    {industries.map((ind) => {
+                      const active = ind.id === industryId;
+                      return (
+                        <button
+                          key={ind.id}
+                          type="button"
+                          onClick={() => setIndustryId(ind.id)}
+                          className={`flex w-full flex-col rounded-lg px-3 py-2 text-left transition ${
+                            active
+                              ? 'bg-zinc-100 text-zinc-900'
+                              : 'text-zinc-600 hover:bg-zinc-50'
+                          }`}
+                        >
+                          <span className={`text-sm ${active ? 'font-medium' : ''}`}>
+                            {ind.name}
+                          </span>
+                          {ind.tagline ? (
+                            <span className="mt-0.5 text-[11px] leading-snug text-zinc-500">
+                              {ind.tagline}
+                            </span>
+                          ) : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {industryId === 'custom' ? (
+                    <input
+                      value={customIndustryName}
+                      onChange={(e) => setCustomIndustryName(e.target.value)}
+                      placeholder="输入你的细分行业名称"
+                      className="mt-2.5 w-full rounded-xl border border-zinc-200 bg-zinc-50/80 px-3.5 py-2.5 text-sm text-zinc-900 outline-none transition focus:border-zinc-400 focus:bg-white focus:ring-4 focus:ring-zinc-900/5"
+                    />
+                  ) : null}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="flex items-center justify-between border-t border-zinc-100 px-8 py-4">
+          <div>
+            {step > 0 ? (
+              <button
+                type="button"
+                onClick={goBack}
+                disabled={loading}
+                className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2.5 text-sm font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 disabled:opacity-40"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                上一步
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={loading}
+                className="rounded-xl px-3 py-2.5 text-sm font-medium text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-800 disabled:opacity-40"
+              >
+                取消
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            {step < 2 ? (
+              <button
+                type="button"
+                onClick={goNext}
+                disabled={step === 0 ? !canGoStep1 : !canGoStep2}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-35"
+              >
+                下一步
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={!canSubmit}
+                className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-35"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    正在创建…
+                  </>
+                ) : (
+                  '创建站点'
+                )}
+              </button>
+            )}
+          </div>
         </div>
       </form>
     </Modal>
