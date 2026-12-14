@@ -110,16 +110,24 @@ export function CreateSiteModal({
   const goNext = () => {
     if (step === 0 && !canPassIdentity) return;
     if (step === 1 && !canPassTopic) return;
-    if (step < 2) setStep((s) => (s + 1) as StepIndex);
+    if (step >= 2) return;
+    // 推迟到当前指针事件结束后再换步，避免「继续」被同步替换成「创建」后误触创建
+    window.setTimeout(() => {
+      setStep((s) => (s < 2 ? ((s + 1) as StepIndex) : s));
+    }, 0);
   };
 
   const goBack = () => {
     if (step > 0) setStep((s) => (s - 1) as StepIndex);
   };
 
-  const handleSubmit = async (e?: FormEvent) => {
-    e?.preventDefault();
-    if (!canSubmit) return;
+  /**
+   * 仅允许在最后一步、且必填齐全时创建。
+   * 绝不能走 form 原生 submit：React 18 会在同一次点击里把「继续」同步换成 submit 按钮，
+   * 导致未完成向导就误触发创建。
+   */
+  const handleCreate = async () => {
+    if (step !== 2 || !canSubmit) return;
     await onSubmit({
       siteKey: cleanedKey,
       displayName: displayName.trim(),
@@ -131,18 +139,21 @@ export function CreateSiteModal({
     });
   };
 
+  const onFormSubmit = (e: FormEvent) => {
+    e.preventDefault();
+  };
+
   const onFormKeyDown = (e: KeyboardEvent<HTMLFormElement>) => {
     if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
     if ((e.target as HTMLElement).tagName === 'TEXTAREA') {
       if (e.metaKey || e.ctrlKey) {
         e.preventDefault();
-        goNext();
+        if (step < 2) goNext();
       }
       return;
     }
     e.preventDefault();
     if (step < 2) goNext();
-    else void handleSubmit();
   };
 
   const meta = STEPS[step];
@@ -191,7 +202,7 @@ export function CreateSiteModal({
       </header>
 
       <form
-        onSubmit={(e) => void handleSubmit(e)}
+        onSubmit={onFormSubmit}
         onKeyDown={onFormKeyDown}
         className="relative z-10 mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col overflow-hidden px-6 pb-6 sm:px-10 sm:pb-8"
       >
@@ -464,7 +475,11 @@ export function CreateSiteModal({
               {step < 2 ? (
                 <button
                   type="button"
-                  onClick={goNext}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    goNext();
+                  }}
                   disabled={step === 0 ? !canPassIdentity : !canPassTopic}
                   className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-zinc-900 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-zinc-900/20 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-35"
                 >
@@ -473,7 +488,12 @@ export function CreateSiteModal({
                 </button>
               ) : (
                 <button
-                  type="submit"
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    void handleCreate();
+                  }}
                   disabled={!canSubmit}
                   className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-zinc-900 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-zinc-900/20 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-35"
                 >
