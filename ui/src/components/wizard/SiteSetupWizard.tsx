@@ -17,20 +17,16 @@ import type {
   SiteProject,
   SiteTypeSpec,
 } from '../../types/studio';
+import {
+  type SetupWizardMode,
+  type SiteSetupDraft,
+} from '../../lib/setupDraft';
 import { ModuleSelectorCard } from '../blueprint/ModuleSelectorCard';
 import { StepBrandAndOps } from '../blueprint/StepBrandAndOps';
 import { StepVisualAndRefs } from '../blueprint/StepVisualAndRefs';
 
-export type SetupWizardMode = 'create' | 'configure';
-
-export interface SiteSetupDraft {
-  siteKey: string;
-  displayName: string;
-  topic: string;
-  siteType: string;
-  industryId: string;
-  customIndustryName: string;
-}
+export type { SetupWizardMode, SiteSetupDraft };
+export { draftFromSiteBlueprint, emptySetupDraft } from '../../lib/setupDraft';
 
 const STEPS = [
   { id: 'identity', index: '01', title: '站点身份', subtitle: '标识与显示名称' },
@@ -606,27 +602,3 @@ export function SiteSetupWizard({
   );
 }
 
-export function emptySetupDraft(defaultSiteType = 'b2b'): SiteSetupDraft {
-  return {
-    siteKey: '',
-    displayName: '',
-    topic: '',
-    siteType: defaultSiteType,
-    industryId: '',
-    customIndustryName: '',
-  };
-}
-
-export function draftFromSiteBlueprint(
-  site: SiteProject,
-  blueprint: SiteBlueprint | null,
-): SiteSetupDraft {
-  return {
-    siteKey: site.siteKey,
-    displayName: blueprint?.displayName || site.displayName || '',
-    topic: blueprint?.topic || site.topic || '',
-    siteType: blueprint?.siteType || site.siteType || 'b2b',
-    industryId: blueprint?.industryId || '',
-    customIndustryName: blueprint?.customIndustryName || '',
-  };
-}
