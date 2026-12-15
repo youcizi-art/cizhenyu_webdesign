@@ -112,17 +112,22 @@ export function App() {
   }, [ws.currentSite?.siteKey]);
 
   // 创建成功后 draft 与蓝图对齐（尤其 displayName）
+  // 仅当 draft 已指向当前站点时同步；空 draft 的「添加」新建不得用旧站信息预填
   useEffect(() => {
     if (setupMode !== 'create' || !ws.currentSite || !stream.blueprint) return;
-    setSetupDraft((prev) => ({
-      ...prev,
-      siteKey: ws.currentSite!.siteKey,
-      displayName: stream.blueprint?.displayName || prev.displayName,
-      topic: stream.blueprint?.topic || prev.topic,
-      siteType: stream.blueprint?.siteType || prev.siteType,
-      industryId: stream.blueprint?.industryId || prev.industryId,
-      customIndustryName: stream.blueprint?.customIndustryName || prev.customIndustryName,
-    }));
+    setSetupDraft((prev) => {
+      const key = prev.siteKey.trim().toLowerCase();
+      if (!key || key !== ws.currentSite!.siteKey) return prev;
+      return {
+        ...prev,
+        siteKey: ws.currentSite!.siteKey,
+        displayName: stream.blueprint?.displayName || prev.displayName,
+        topic: stream.blueprint?.topic || prev.topic,
+        siteType: stream.blueprint?.siteType || prev.siteType,
+        industryId: stream.blueprint?.industryId || prev.industryId,
+        customIndustryName: stream.blueprint?.customIndustryName || prev.customIndustryName,
+      };
+    });
   }, [setupMode, ws.currentSite?.siteKey, stream.blueprint?.updatedAt]);
 
   const catalog = ws.bootstrap?.catalog;
