@@ -1,0 +1,30 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { NewsChannelExplorer } from '@/components/NewsChannelExplorer';
+import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
+import { loadArticles, loadChannels, loadCompanyProfile } from '@/data/loaders/site-loader';
+
+const rawLocale = Astro.params.locale || getDefaultLocale();
+if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/articles'), 302);
+const locale = rawLocale;
+const isZh = locale.toLowerCase().startsWith('zh');
+const [company, channels, articles] = await Promise.all([
+  loadCompanyProfile(locale),
+  loadChannels(locale),
+  loadArticles(locale),
+]);
+---
+<BaseLayout
+  title={`${isZh ? '深度报道' : 'In-Depth Reports'} | ${company.name}`}
+  description={company.summary}
+  locale={locale}
+  restPath="/articles"
+  company={company}
+>
+  <section class="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+    <h1 class="text-3xl font-extrabold tracking-tight">{isZh ? '全部深度报道' : 'All In-Depth Reports'}</h1>
+    <div class="mt-8">
+      <NewsChannelExplorer client:load articles={articles} channels={channels} locale={locale} />
+    </div>
+  </section>
+</BaseLayout>

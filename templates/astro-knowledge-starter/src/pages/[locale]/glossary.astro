@@ -1,0 +1,24 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
+import { loadCompanyProfile, loadGlossary } from '@/data/loaders/site-loader';
+
+const rawLocale = Astro.params.locale || getDefaultLocale();
+if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/glossary'), 302);
+const locale = rawLocale;
+const isZh = locale.toLowerCase().startsWith('zh');
+const [company, items] = await Promise.all([loadCompanyProfile(locale), loadGlossary(locale)]);
+---
+<BaseLayout title={`${isZh ? '术语词典' : 'Glossary'} | ${company.name}`} description={company.summary} locale={locale} restPath="/glossary" company={company}>
+  <section class="mx-auto max-w-5xl px-4 py-12 sm:px-6">
+    <h1 class="text-3xl font-extrabold tracking-tight">{isZh ? '专业术语词典' : 'Domain Glossary'}</h1>
+    <div class="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2">
+      {items.map((g) => (
+        <div class="rounded-2xl border border-base-300 bg-base-100 p-5">
+          <h2 class="font-bold text-lg">{g.entity_name}</h2>
+          <p class="mt-2 text-sm leading-relaxed text-base-content/75">{g.summary}</p>
+        </div>
+      ))}
+    </div>
+  </section>
+</BaseLayout>

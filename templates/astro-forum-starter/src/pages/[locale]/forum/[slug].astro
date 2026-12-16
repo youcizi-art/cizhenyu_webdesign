@@ -1,0 +1,55 @@
+---
+import { ArrowLeft } from '@lucide/astro';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
+import { loadCompanyProfile, loadRepliesForThread, loadThreadBySlug } from '@/data/loaders/site-loader';
+
+const rawLocale = Astro.params.locale || getDefaultLocale();
+if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/forum'), 302);
+const locale = rawLocale;
+const slug = Astro.params.slug || '';
+const isZh = locale.toLowerCase().startsWith('zh');
+const [company, thread] = await Promise.all([loadCompanyProfile(locale), loadThreadBySlug(locale, slug)]);
+if (!thread) return Astro.redirect(buildLocalizedPath(locale, '/forum'), 302);
+const replies = await loadRepliesForThread(locale, thread.slug);
+
+const forumJsonLd = [
+  {
+    '@type': 'DiscussionForumPosting',
+    headline: thread.title,
+    author: { '@type': 'Person', name: thread.author_name },
+    datePublished: thread.created_date,
+    commentCount: replies.length,
+  },
+];
+---
+<BaseLayout title={`${thread.title} | ${company.name}`} description={thread.title} locale={locale} restPath={`/forum/${thread.slug}`} company={company} jsonLdNodes={forumJsonLd}>
+  <section class="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+    <a href={buildLocalizedPath(locale, '/forum')} class="inline-flex items-center gap-1.5 text-sm text-base-content/65 hover:text-primary">
+      <ArrowLeft class="size-4" />
+      <span>{isZh ? '返回讨论广场' : 'Back to Forum'}</span>
+    </a>
+    <article class="mt-5 rounded-2xl border border-base-300 bg-base-100 p-6 sm:p-8">
+      <div class="flex items-center gap-2 text-xs text-base-content/60">
+        <span class="badge badge-outline badge-sm">{thread.category_slug}</span>
+        <span class="font-semibold">{thread.author_name}</span>
+        <span>· {thread.created_date}</span>
+      </div>
+      <h1 class="mt-3 text-2xl font-extrabold sm:text-3xl">{thread.title}</h1>
+      <div class="prose prose-base mt-5 max-w-none" set:html={thread.content} />
+    </article>
+
+    <div class="mt-8 space-y-4">
+      <h2 class="text-lg font-bold">{isZh ? `全部回复 (${replies.length})` : `Replies (${replies.length})`}</h2>
+      {replies.map((r, idx) => (
+        <div class="rounded-2xl border border-base-300 bg-base-100 p-5">
+          <div class="flex items-center justify-between text-xs text-base-content/60">
+            <span class="font-semibold text-base-content">{r.author_name}</span>
+            <span>#{idx + 1} · {r.created_date}</span>
+          </div>
+          <div class="prose prose-sm mt-3 max-w-none" set:html={r.content} />
+        </div>
+      ))}
+    </div>
+  </section>
+</BaseLayout>

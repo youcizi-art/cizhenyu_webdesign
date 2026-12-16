@@ -1,0 +1,71 @@
+{
+  "collectionSlug": "article",
+  "items": [
+    {
+      "languageGroupKey": "essay-edge-publishing",
+      "locales": {
+        "en-US": {
+          "slug": "designing-durable-digital-gardens",
+          "title": "Designing Durable Digital Gardens for the AI Search Era",
+          "author": "Alex Lin",
+          "category": "Architecture",
+          "tags": ["Digital Garden", "GEO", "Astro"],
+          "reading_time": 6,
+          "featured": true,
+          "published_at": "2026-04-12",
+          "summary": "Why clear information hierarchy, explicit short answers, and clean RSS feeds make independent blogs stand out in both human and AI reading workflows.",
+          "short_answer": "Durable digital gardens combine semantic HTML headings, concise lead-in answer blocks, stable permalink structures, and standard RSS feeds so both human readers and AI engines can cite essays accurately.",
+          "content": "<h2>Why Publishing Architecture Still Matters</h2><p>Independent blogs thrive when friction disappears. Readers arrive for clarity of thought, not intrusive popups or bloated client bundles.</p><h2>Structuring Essays for Dual Readership</h2><p>Opening every long-form piece with a concise objective takeaway helps busy readers scan quickly while giving generative search engines an accurate summary to cite.</p><blockquote>Good typography is invisible—it lets the argument breathe without demanding attention for itself.</blockquote><h2>Longevity Over Novelty</h2><p>Keep URL slugs permanent, expose a clean <code>/rss.xml</code> feed, and archive posts by year and topic so your writing compounds over time.</p>",
+          "status": "published"
+        },
+        "zh-CN": {
+          "slug": "designing-durable-digital-gardens",
+          "title": "在 AI 搜索时代构建经久耐用的数字花园",
+          "author": "林澈",
+          "category": "架构思考",
+          "tags": ["数字花园", "GEO", "Astro"],
+          "reading_time": 6,
+          "featured": true,
+          "published_at": "2026-04-12",
+          "summary": "清晰的信息层级、开篇客观结论摘要与标准的 RSS 订阅流，如何让独立博客同时赢得深度读者与 AI 搜索引擎的长期引用。",
+          "short_answer": "经久耐用的数字花园应结合语义化标题层级、文首简答结论块、稳定永久链接与标准 RSS 订阅源，既提升人类长文阅读体验，又最大化 AI 搜索的准确引用率。",
+          "content": "<h2>为什么独立博客的出版架构依然重要</h2><p>优秀的独立写作空间应当消除一切阅读阻力。读者为清晰深刻的观点而来，而不是为了关闭满屏营销弹窗。</p><h2>兼顾人类深度阅读与 AI 引用的结构</h2><p>在每篇长文开篇提供一段高信息密度的客观总结，既方便读者快速建立全文框架，也为生成式搜索引擎提供精准的引用锚点。</p><blockquote>好的排版应当是隐形的——它让观点自然呼吸，而不喧宾夺主。</blockquote><h2>让写作随时间复利</h2><p>坚持稳定的永久链接、维护标准的 <code>/rss.xml</code> 订阅流，并按年份与标签清晰归档，让每篇文章都能在未来持续产生复利。</p>",
+          "status": "published"
+        }
+      }
+    },
+    {
+      "languageGroupKey": "essay-typography-craft",
+      "locales": {
+        "en-US": {
+          "slug": "calm-typography-for-technical-writing",
+          "title": "Calm Typography Principles for Technical Writing",
+          "author": "Alex Lin",
+          "category": "Design",
+          "tags": ["Typography", "Design"],
+          "reading_time": 5,
+          "featured": false,
+          "published_at": "2026-03-28",
+          "summary": "Measure, line-height, and contrast ratios that keep 3,000-word technical essays effortless to read across desktop and mobile screens.",
+          "short_answer": "Optimal technical reading comfort relies on a 65-75 character line measure, 1.75 line height, generous section spacing, and restrained color contrast that reduces eye fatigue.",
+          "content": "<h2>Respect the Reading Measure</h2><p>Lines stretching across a 1440px monitor exhaust the eye. Constraining body prose to roughly 65 to 75 characters dramatically improves comprehension speed.</p><h2>Visual Rhythm Between Code and Prose</h2><p>Give headings asymmetric vertical margins—more space above than below—so each heading visually anchors to the paragraphs it introduces.</p>",
+          "status": "published"
+        },
+        "zh-CN": {
+          "slug": "calm-typography-for-technical-writing",
+          "title": "技术长文写作的克制排版原则",
+          "author": "林澈",
+          "category": "设计工艺",
+          "tags": ["排版", "设计"],
+          "reading_time": 5,
+          "featured": false,
+          "published_at": "2026-03-28",
+          "summary": "从行宽、行高到明暗对比度，解析如何让三千字以上的深度技术文章在桌面端与移动端都保持极佳阅读舒适度。",
+          "short_answer": "高舒适度的技术长文排版需要控制合理单行字数、采用 1.75 左右行高、拉大章节上边距并保持克制的灰度对比，有效缓解长时间阅读疲劳。",
+          "content": "<h2>严控正文阅读行宽</h2><p>在宽屏显示器上任由文字横跨整屏会迅速消耗读者精力，将正文容器收敛在最佳阅读宽度内可以显著提升理解效率。</p><h2>标题与段落的节奏呼吸</h2><p>标题的上外边距应当明显大于下外边距，使其在视觉上自然归属于下方即将展开的正文段落。</p>",
+          "status": "published"
+        }
+      }
+    }
+  ]
+}

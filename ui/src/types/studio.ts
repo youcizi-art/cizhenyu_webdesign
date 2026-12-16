@@ -26,6 +26,8 @@ export interface SiteProject {
   hasBlueprint: boolean;
   hasBuiltOnce: boolean;
   siteType: string;
+  installedTemplateDir?: string;
+  hasDedicatedTemplate?: boolean;
   topic: string;
   updatedAt: string;
 }
@@ -55,6 +57,7 @@ export interface SiteBlueprint {
   version: number;
   siteKey: string;
   siteType: string;
+  installedTemplateDir?: string;
   topic: string;
   industryId: string;
   customIndustryName: string;
@@ -69,9 +72,12 @@ export interface SiteBlueprint {
   daisyTheme: string;
   locales: string[];
   defaultLocale: string;
+  routingMode?: string;
   selectedModules: string[];
   enableCrmWidget: boolean;
   enableConversionDock: boolean;
+  enableNewsletter?: boolean;
+  affiliateDisclosure?: string;
   analytics: SiteAnalyticsConfig;
   referenceSites: ReferenceSiteEntry[];
   realBusinessMaterials: string;
@@ -85,6 +91,8 @@ export interface SiteTypeSpec {
   id: string;
   name: string;
   badge: string;
+  templateDir?: string;
+  hasDedicatedTemplate?: boolean;
   description: string;
   supportsIndustryPresets: boolean;
   supportsMembership: boolean;
@@ -109,7 +117,7 @@ export interface SiteModuleItem {
   group: string;
   groupSubPath: string;
   presentationMode: 'list' | 'single_form';
-  apiMode: 'public_read' | 'submit_only';
+  apiMode: 'public_read' | 'submit_only' | 'member_write' | 'member_read';
   routeHint: string;
   siteTypes: string[];
   locked: boolean;
@@ -148,6 +156,7 @@ export interface TemplateRecipeCard {
   name: string;
   subtitle: string;
   badge: string;
+  siteTypes?: string[];
   industries: string[];
   previewTheme: {
     bg: string;

@@ -1,0 +1,56 @@
+{
+  "siteKey": "affiliate_demo",
+  "siteType": "affiliate",
+  "installedTemplateDir": "astro-affiliate-starter",
+  "displayName": "BenchMark Pick",
+  "siteOrigin": "http://127.0.0.1:4321",
+  "dataSource": "mock",
+  "theme": "emerald",
+  "defaultLocale": "en-US",
+  "locales": ["en-US", "zh-CN"],
+  "routingMode": "prefix_always",
+  "enabledModules": [
+    "company_info",
+    "content_block",
+    "nav_menu",
+    "nav_menu_item",
+    "offer",
+    "roundup",
+    "article",
+    "content_category",
+    "faq"
+  ],
+  "cache": {
+    "revalidateSeconds": 172800,
+    "revalidateSecretEnv": "REVALIDATE_SECRET"
+  },
+  "hooks": {
+    "revalidateUrl": "/api/revalidate"
+  },
+  "aiCrawlers": {
+    "allowSearch": true,
+    "disallowTraining": true
+  },
+  "brand": {
+    "primaryColor": "#0f766e",
+    "accentColor": "#d97706",
+    "surfaceMode": "light",
+    "tagline": "Lab-tested comparisons, transparent verdicts, and verified deals."
+  },
+  "affiliate": {
+    "disclosure": "Disclosure: We independently test and review every product. When you buy through links on our site, we may earn an affiliate commission at no extra cost to you."
+  },
+  "conversionDock": {
+    "enabled": false,
+    "whatsapp": "",
+    "email": ""
+  },
+  "navigation": [
+    { "key": "home", "href": "/", "labels": { "en-US": "Home", "zh-CN": "首页" } },
+    { "key": "roundups", "href": "/roundups", "labels": { "en-US": "Top Picks", "zh-CN": "对比榜单" } },
+    { "key": "reviews", "href": "/reviews", "labels": { "en-US": "Reviews", "zh-CN": "评测库" } },
+    { "key": "articles", "href": "/articles", "labels": { "en-US": "Guides", "zh-CN": "选购指南" } },
+    { "key": "about", "href": "/about", "labels": { "en-US": "Methodology", "zh-CN": "评测标准" } }
+  ],
+  "customHeadScript": ""
+}

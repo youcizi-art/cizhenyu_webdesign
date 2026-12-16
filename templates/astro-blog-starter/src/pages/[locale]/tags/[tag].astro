@@ -1,0 +1,40 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
+import { loadArticles, loadCompanyProfile } from '@/data/loaders/site-loader';
+
+const rawLocale = Astro.params.locale || getDefaultLocale();
+if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/articles'), 302);
+const locale = rawLocale;
+const tag = decodeURIComponent(Astro.params.tag || '');
+const isZh = locale.toLowerCase().startsWith('zh');
+
+const [company, allArticles] = await Promise.all([
+  loadCompanyProfile(locale),
+  loadArticles(locale),
+]);
+const filtered = allArticles.filter((a) => a.tags.some((t) => t.toLowerCase() === tag.toLowerCase()));
+---
+<BaseLayout
+  title={`#${tag} | ${company.name}`}
+  description={`${isZh ? '标签归档' : 'Tag archive'}: ${tag}`}
+  locale={locale}
+  restPath={`/tags/${encodeURIComponent(tag)}`}
+  company={company}
+>
+  <section class="mx-auto max-w-4xl px-4 py-14 sm:px-6">
+    <p class="text-xs font-semibold uppercase tracking-widest text-primary">Tag</p>
+    <h1 class="mt-2 text-3xl font-extrabold tracking-tight">#{tag}</h1>
+    <div class="mt-8 divide-y divide-base-300/70">
+      {filtered.map((art) => (
+        <article class="py-6">
+          <time class="font-mono text-xs text-base-content/55">{art.published_at}</time>
+          <h2 class="mt-1 text-xl font-bold">
+            <a href={buildLocalizedPath(locale, `/articles/${art.slug}`)} class="hover:text-primary">{art.title}</a>
+          </h2>
+          <p class="mt-2 text-sm text-base-content/75">{art.summary}</p>
+        </article>
+      ))}
+    </div>
+  </section>
+</BaseLayout>

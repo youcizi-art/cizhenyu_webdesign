@@ -4,6 +4,7 @@ import type { TemplateRecipeCard } from '../../types/studio';
 export interface TemplateGalleryCardProps {
   templates: TemplateRecipeCard[];
   selectedTemplateId: string;
+  currentSiteType?: string;
   currentIndustryId: string;
   onSelectTemplate: (templateId: string) => void;
 }
@@ -65,10 +66,17 @@ function TemplateWireframePreview({ tpl }: { tpl: TemplateRecipeCard }) {
 export function TemplateGalleryCard({
   templates,
   selectedTemplateId,
+  currentSiteType = 'b2b',
   currentIndustryId,
   onSelectTemplate,
 }: TemplateGalleryCardProps) {
-  const orderedTemplates = [...templates].sort((a, b) => {
+  const matchedByType = templates.filter((tpl) => {
+    if (!tpl.siteTypes || tpl.siteTypes.length === 0) return currentSiteType === 'b2b' || currentSiteType === 'custom';
+    return tpl.siteTypes.includes(currentSiteType) || currentSiteType === 'custom';
+  });
+  const pool = matchedByType.length > 0 ? matchedByType : templates;
+
+  const orderedTemplates = [...pool].sort((a, b) => {
     const aMatch = a.industries.includes(currentIndustryId) ? 1 : 0;
     const bMatch = b.industries.includes(currentIndustryId) ? 1 : 0;
     return bMatch - aMatch;

@@ -97,7 +97,8 @@ export function validateCmsContract(siteKey, collections = []) {
       modelSlug = `${ns}_${modelSlug}`;
     }
 
-    const apiMode = col.apiMode === 'submit_only' ? 'submit_only' : 'public_read';
+    const allowedApiModes = new Set(['public_read', 'submit_only', 'member_write', 'member_read']);
+    const apiMode = allowedApiModes.has(col.apiMode) ? col.apiMode : 'public_read';
     const fields = Array.isArray(col.fields) ? col.fields : [];
     const seenFields = new Set();
 

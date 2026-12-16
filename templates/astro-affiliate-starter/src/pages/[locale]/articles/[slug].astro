@@ -1,0 +1,36 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import GeoAnswer from '@/core/geo/GeoAnswer.astro';
+import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
+import { loadArticleBySlug, loadCompanyProfile } from '@/data/loaders/site-loader';
+
+const rawLocale = Astro.params.locale || getDefaultLocale();
+if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/articles'), 302);
+const locale = rawLocale;
+const slug = Astro.params.slug || '';
+const isZh = locale.toLowerCase().startsWith('zh');
+const [company, article] = await Promise.all([
+  loadCompanyProfile(locale),
+  loadArticleBySlug(locale, slug),
+]);
+if (!article) return Astro.redirect(buildLocalizedPath(locale, '/articles'), 302);
+---
+<BaseLayout
+  title={`${article.title} | ${company.name}`}
+  description={article.summary}
+  locale={locale}
+  restPath={`/articles/${article.slug}`}
+  company={company}
+  ogType="article"
+>
+  <article class="mx-auto max-w-3xl px-4 py-14 sm:px-6">
+    <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">{article.title}</h1>
+    <p class="mt-3 text-base text-base-content/75">{article.summary}</p>
+    {article.short_answer && (
+      <div class="mt-6">
+        <GeoAnswer label={isZh ? '核心选购建议' : 'Quick Recommendation'} answer={article.short_answer} />
+      </div>
+    )}
+    <div class="prose prose-lg mt-8 max-w-none" set:html={article.content} />
+  </article>
+</BaseLayout>

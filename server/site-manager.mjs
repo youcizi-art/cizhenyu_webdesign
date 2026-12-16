@@ -26,10 +26,14 @@ import {
   stopAllPreviews,
   stopSitePreview,
 } from './preview-manager.mjs';
+import {
+  DEFAULT_FALLBACK_TEMPLATE,
+  readTemplateManifest,
+  resolveTemplateForSiteType,
+} from './template-registry.mjs';
 
 export { getPreviewStatus, stopAllPreviews, stopSitePreview };
 
-const STARTER_DIR = join(ROOT, 'templates', 'astro-site-starter');
 const SKILLS_SRC_DIR = join(ROOT, 'skills');
 
 const AGENT_SKILL_REL_DIRS = [
@@ -203,6 +207,7 @@ export function getSiteDetail(siteKeyRaw, sitesDirOverride = '') {
     existsSync(join(siteDir, 'dist', 'index.html'));
   const stat = statSync(siteDir);
 
+  const resolvedTpl = resolveTemplateForSiteType(blueprint.siteType || 'b2b');
   return {
     siteKey,
     namespace: siteKey.replace(/-/g, '_'),
@@ -218,6 +223,9 @@ export function getSiteDetail(siteKeyRaw, sitesDirOverride = '') {
     hasBlueprint: hasBlueprintFile,
     hasBuiltOnce: Boolean(blueprint.hasBuiltOnce || chatHistoryExists || hasDist),
     siteType: blueprint.siteType || 'b2b',
+    installedTemplateDir:
+      siteCfg.installedTemplateDir || blueprint.installedTemplateDir || DEFAULT_FALLBACK_TEMPLATE,
+    hasDedicatedTemplate: resolvedTpl.hasDedicatedTemplate,
     topic: blueprint.topic || '',
     updatedAt: stat.mtime.toISOString(),
   };
@@ -254,12 +262,18 @@ export function createSiteProject(input, sitesDirOverride = '') {
   if (existsSync(join(siteDir, 'package.json'))) {
     throw new Error(`站点 "${siteKey}" 已存在，请直接点击「用 Agent 打开」`);
   }
-  if (!existsSync(STARTER_DIR)) {
-    throw new Error(`缺少 Astro 基础工程模板: ${STARTER_DIR}`);
+
+  const requestedSiteType = String(input.siteType || 'b2b').trim() || 'b2b';
+  const resolvedTpl = resolveTemplateForSiteType(requestedSiteType);
+  if (!existsSync(resolvedTpl.templatePath)) {
+    throw new Error(`缺少 Astro 基础工程模板: ${resolvedTpl.templatePath}`);
   }
 
   mkdirSync(siteDir, { recursive: true });
-  cpSync(STARTER_DIR, siteDir, { recursive: true });
+  cpSync(resolvedTpl.templatePath, siteDir, {
+    recursive: true,
+    filter: (src) => !/[\\/](?:node_modules|\.astro|dist|\.git)(?:[\\/]|$)/.test(src),
+  });
 
   const displayName = String(input.displayName || '').trim() || siteKey;
   const ns = siteKey.replace(/-/g, '_');
@@ -269,6 +283,8 @@ export function createSiteProject(input, sitesDirOverride = '') {
   writeJsonPretty(siteCfgFile, {
     ...existingCfg,
     siteKey: ns,
+    siteType: requestedSiteType,
+    installedTemplateDir: resolvedTpl.templateDirName,
     displayName,
     dataSource: 'mock',
   });
@@ -279,7 +295,8 @@ export function createSiteProject(input, sitesDirOverride = '') {
     { ...existingCfg, displayName },
     {
       topic,
-      siteType: String(input.siteType || 'b2b').trim() || 'b2b',
+      siteType: requestedSiteType,
+      installedTemplateDir: resolvedTpl.templateDirName,
       industryId: String(input.industryId || '').trim(),
       customIndustryName: String(input.customIndustryName || '').trim(),
     },
@@ -301,6 +318,135 @@ export function createSiteProject(input, sitesDirOverride = '') {
   triggerSiteNpmInstall(siteKey, sitesRoot);
 
   return getSiteDetail(siteKey, sitesRoot);
+}
+
+/**
+ * 首次构建前无损切换站点类型并重装对应独立模板：
+ * - 保留 .webdesign/、.git/、node_modules/ 与已上传 Logo；
+ * - 仅当 package.json 依赖清单发生变化时才重新触发 npm install；
+ * - 若站点已完成过构建 (hasBuiltOnce=true)，拒绝覆盖以保护用户独立修改后的源码。
+ */
+export function reinstallSiteTemplate(siteKeyRaw, nextSiteTypeRaw, sitesDirOverride = '') {
+  const siteKey = sanitizeSiteKey(siteKeyRaw);
+  const sitesRoot = resolveSitesRoot(sitesDirOverride);
+  const siteDir = join(sitesRoot, siteKey);
+  if (!existsSync(join(siteDir, 'package.json'))) {
+    throw new Error(`站点不存在: ${siteKey}`);
+  }
+
+  const detail = getSiteDetail(siteKey, sitesRoot);
+  const nextSiteType = String(nextSiteTypeRaw || 'b2b').trim() || 'b2b';
+  const targetTpl = resolveTemplateForSiteType(nextSiteType);
+
+  if (detail.installedTemplateDir === targetTpl.templateDirName) {
+    return { switched: false, site: detail };
+  }
+  if (detail.hasBuiltOnce) {
+    throw new Error('该站点已完成构建并独立演进，为保护你的源码修改，不支持直接覆盖更换站点类型模板；请新建站点。');
+  }
+  if (!existsSync(targetTpl.templatePath)) {
+    throw new Error(`缺少目标站点模板: ${targetTpl.templatePath}`);
+  }
+
+  killInstallJob(siteKey);
+  stopSitePreview(siteKey);
+
+  // 备份已上传的 Logo 文件与旧 package.json 依赖摘要
+  const oldPkg = readJsonSafe(join(siteDir, 'package.json'), {});
+  const oldDepsSig = JSON.stringify({
+    dependencies: oldPkg?.dependencies || {},
+    devDependencies: oldPkg?.devDependencies || {},
+  });
+  const savedLogos = [];
+  for (const relDir of ['public', join('seed', 'media')]) {
+    const dir = join(siteDir, relDir);
+    if (!existsSync(dir)) continue;
+    for (const ent of readdirSync(dir, { withFileTypes: true })) {
+      if (ent.isFile() && /^logo\.[a-z0-9]+$/i.test(ent.name)) {
+        savedLogos.push({
+          relPath: join(relDir, ent.name),
+          buf: readFileSync(join(dir, ent.name)),
+        });
+      }
+    }
+  }
+
+  const oldBlueprint = readSiteBlueprint(siteDir, siteKey);
+  const keepTopEntries = new Set(['.git', '.webdesign', 'node_modules']);
+  for (const ent of readdirSync(siteDir, { withFileTypes: true })) {
+    if (keepTopEntries.has(ent.name)) continue;
+    rmSync(join(siteDir, ent.name), { recursive: true, force: true, maxRetries: 4, retryDelay: 200 });
+  }
+
+  cpSync(targetTpl.templatePath, siteDir, {
+    recursive: true,
+    filter: (src) => !/[\\/](?:node_modules|\.astro|dist|\.git)(?:[\\/]|$)/.test(src),
+  });
+
+  // 恢复用户已上传的 Logo
+  for (const item of savedLogos) {
+    const targetFile = join(siteDir, item.relPath);
+    mkdirSync(resolve(targetFile, '..'), { recursive: true });
+    writeFileSync(targetFile, item.buf);
+  }
+
+  const ns = siteKey.replace(/-/g, '_');
+  const displayName = oldBlueprint.displayName || detail.displayName || siteKey;
+  const siteCfgFile = join(siteDir, 'src', 'data', 'site.config.json');
+  const newTplCfg = readJsonSafe(siteCfgFile, {});
+  writeJsonPretty(siteCfgFile, {
+    ...newTplCfg,
+    siteKey: ns,
+    siteType: nextSiteType,
+    installedTemplateDir: targetTpl.templateDirName,
+    displayName,
+    dataSource: 'mock',
+  });
+
+  const nextBlueprint = defaultBlueprintForSite(
+    siteKey,
+    { ...newTplCfg, displayName },
+    {
+      topic: oldBlueprint.topic,
+      siteType: nextSiteType,
+      installedTemplateDir: targetTpl.templateDirName,
+      industryId: nextSiteType === 'b2b' ? oldBlueprint.industryId : '',
+      customIndustryName: nextSiteType === 'b2b' ? oldBlueprint.customIndustryName : '',
+    },
+  );
+  nextBlueprint.logoPath = oldBlueprint.logoPath || '';
+  nextBlueprint.referenceSites = oldBlueprint.referenceSites || [];
+  nextBlueprint.realBusinessMaterials = oldBlueprint.realBusinessMaterials || '';
+  nextBlueprint.linkedObjectProjectId = oldBlueprint.linkedObjectProjectId || '';
+  writeJsonPretty(join(siteDir, 'src', 'data', 'site.blueprint.json'), nextBlueprint);
+
+  const wranglerPath = join(siteDir, 'wrangler.jsonc');
+  const existingWrangler = readJsonSafe(wranglerPath, null);
+  if (existingWrangler) {
+    existingWrangler.name = `site-${siteKey}`;
+    writeJsonPretty(wranglerPath, existingWrangler);
+  }
+
+  writeFileSync(join(siteDir, 'AGENTS.md'), generateSiteAgentsMd(siteKey, displayName), 'utf8');
+  syncSkillsIntoSite(siteDir);
+  ensurePersistStateDisabled(siteDir);
+
+  const newPkg = readJsonSafe(join(siteDir, 'package.json'), {});
+  const newDepsSig = JSON.stringify({
+    dependencies: newPkg?.dependencies || {},
+    devDependencies: newPkg?.devDependencies || {},
+  });
+  const hasAstroModules = existsSync(join(siteDir, 'node_modules', 'astro'));
+  if (!hasAstroModules || oldDepsSig !== newDepsSig) {
+    triggerSiteNpmInstall(siteKey, sitesRoot);
+  }
+
+  return {
+    switched: true,
+    templateDirName: targetTpl.templateDirName,
+    blueprint: nextBlueprint,
+    site: getSiteDetail(siteKey, sitesRoot),
+  };
 }
 
 /**
@@ -450,17 +596,29 @@ export function auditSiteSeoGeo(siteKeyRaw, sitesDirOverride = '') {
     '保障 Cloudflare 高并发命中率与后台更新精准清缓存'
   );
 
-  const localePagesDir = join(siteDir, 'src', 'pages', '[locale]');
+  const tplManifest = readTemplateManifest(siteDir);
+  const auditRules = tplManifest?.auditRules || {};
+  const minGeoPages = typeof auditRules.minGeoAnswerPages === 'number' ? auditRules.minGeoAnswerPages : 2;
+
   const pageFiles = [];
   const walkAstro = (dir) => {
     if (!existsSync(dir)) return;
     for (const ent of readdirSync(dir, { withFileTypes: true })) {
       const full = join(dir, ent.name);
-      if (ent.isDirectory()) walkAstro(full);
-      else if (ent.name.endsWith('.astro')) pageFiles.push(full);
+      if (ent.isDirectory()) {
+        if (ent.name === 'api' || ent.name === '__webdesign' || ent.name === '.well-known') continue;
+        walkAstro(full);
+      } else if (ent.name.endsWith('.astro') && ent.name !== '404.astro') {
+        pageFiles.push(full);
+      }
     }
   };
-  walkAstro(localePagesDir);
+  const localePagesDir = join(siteDir, 'src', 'pages', '[locale]');
+  if (existsSync(localePagesDir)) {
+    walkAstro(localePagesDir);
+  } else {
+    walkAstro(join(siteDir, 'src', 'pages'));
+  }
 
   const missingH1 = [];
   let geoAnswerUsedCount = 0;
@@ -479,15 +637,36 @@ export function auditSiteSeoGeo(siteKeyRaw, sitesDirOverride = '') {
     'SEO',
     pageFiles.length > 0 && missingH1.length === 0,
     `业务页面唯一 H1 标签检查（共 ${pageFiles.length} 页）`,
-    missingH1.length === 0 ? '全部多语言页面均包含 H1 标题' : `缺少 H1 的页面: ${missingH1.join(', ')}`
+    missingH1.length === 0 ? '全部业务页面均包含 H1 标题' : `缺少 H1 的页面: ${missingH1.join(', ')}`
   );
   push(
     'geo-answer-usage',
     'GEO',
-    geoAnswerUsedCount >= 2,
+    geoAnswerUsedCount >= minGeoPages,
     `核心页面 GeoAnswer 覆盖率（已接入 ${geoAnswerUsedCount} 类页面）`,
-    geoAnswerUsedCount >= 2 ? '首页与详情页已挂载 GEO 简答摘要' : '建议至少在首页与详情页挂载 <GeoAnswer />'
+    geoAnswerUsedCount >= minGeoPages
+      ? '核心页面已挂载 GEO 简答摘要'
+      : `建议至少在 ${minGeoPages} 个核心页面挂载 <GeoAnswer />`
   );
+
+  if (auditRules.requireRssFeed) {
+    push(
+      'rss-feed',
+      'SEO',
+      existsSync(join(siteDir, 'src', 'pages', 'rss.xml.ts')),
+      'RSS 订阅源 /rss.xml',
+      '为阅读器与聚合分发渠道提供标准 RSS XML 订阅流'
+    );
+  }
+  if (auditRules.requireAffiliateGoRoute) {
+    push(
+      'affiliate-go-route',
+      'SEO',
+      existsSync(join(siteDir, 'src', 'pages', 'go', '[slug].ts')),
+      '联盟外链追踪跳板 /go/[slug]',
+      '统一收口联盟外链并输出 noindex 响应头，保护站点 SEO 权重'
+    );
+  }
 
   const companySeed = readJsonSafe(join(siteDir, 'seed', 'company_info.json'), {});
   const defLoc = detail.defaultLocale || 'en-US';

@@ -1,0 +1,22 @@
+{
+  "collectionSlug": "faq",
+  "items": [
+    {
+      "languageGroupKey": "aff-faq-1",
+      "locales": {
+        "en-US": {
+          "question": "How does BenchMark Pick earn money from product recommendations?",
+          "answer": "When you click an outbound /go/ link and complete a purchase, the merchant may pay us a small affiliate commission at zero extra cost to you. This never influences our test scores.",
+          "sort_order": 1,
+          "status": "published"
+        },
+        "zh-CN": {
+          "question": "通过本站推荐链接购买会比直接去官网贵吗？",
+          "answer": "不会。通过本站 /go/ 链接下单不会增加你的任何费用，使用页面提供的专属优惠码通常还能享受更低成交价。",
+          "sort_order": 1,
+          "status": "published"
+        }
+      }
+    }
+  ]
+}

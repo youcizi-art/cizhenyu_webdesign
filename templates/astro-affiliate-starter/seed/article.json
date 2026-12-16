@@ -1,0 +1,30 @@
+{
+  "collectionSlug": "article",
+  "items": [
+    {
+      "languageGroupKey": "guide-buying-desk",
+      "locales": {
+        "en-US": {
+          "slug": "how-to-choose-a-standing-desk",
+          "title": "How to Choose a Standing Desk Without Overpaying",
+          "author": "Editorial Lab",
+          "published_at": "2026-04-10",
+          "summary": "Dual motor vs single motor, three-stage legs, and the exact stability specs that actually matter when shopping.",
+          "short_answer": "Prioritize three-stage dual-motor frames with at least 250 lb load capacity and a 5+ year warranty; avoid paying extra for gimmicky touchscreens.",
+          "content": "<h2>Focus on Frame Engineering First</h2><p>The tabletop gets all the visual attention, yet frame rigidity and column overlap determine whether your monitor shakes while typing.</p>",
+          "status": "published"
+        },
+        "zh-CN": {
+          "slug": "how-to-choose-a-standing-desk",
+          "title": "升降桌避坑选购指南：看懂这 3 个核心参数不花冤枉钱",
+          "author": "评测实验室",
+          "published_at": "2026-04-10",
+          "summary": "拆解单/双电机差异、三节立柱稳固原理以及质保条款里的隐藏细节，帮你精准匹配预算。",
+          "short_answer": "选购升降桌应优先看三节立柱双电机架构、100kg 以上承重以及 5 年以上电机质保，无需为花哨手控屏支付过高溢价。",
+          "content": "<h2>先看桌架结构，再选桌板材质</h2><p>决定长期使用体验的是立柱重叠长度与钢材壁厚，这直接关系到站姿打字时显示器是否晃动。</p>",
+          "status": "published"
+        }
+      }
+    }
+  ]
+}

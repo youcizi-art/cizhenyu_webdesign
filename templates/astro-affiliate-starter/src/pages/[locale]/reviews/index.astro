@@ -1,0 +1,27 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { ComparisonMatrix } from '@/components/ComparisonMatrix';
+import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
+import { loadCompanyProfile, loadOffers } from '@/data/loaders/site-loader';
+
+const rawLocale = Astro.params.locale || getDefaultLocale();
+if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/reviews'), 302);
+const locale = rawLocale;
+const isZh = locale.toLowerCase().startsWith('zh');
+const [company, offers] = await Promise.all([loadCompanyProfile(locale), loadOffers(locale)]);
+---
+<BaseLayout
+  title={`${isZh ? '产品评测库' : 'All Reviews'} | ${company.name}`}
+  description={company.summary}
+  locale={locale}
+  restPath="/reviews"
+  company={company}
+>
+  <section class="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+    <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">{isZh ? '全部实测评测库' : 'All Product Reviews'}</h1>
+    <p class="mt-2 text-base text-base-content/70">{company.slogan}</p>
+    <div class="mt-8">
+      <ComparisonMatrix client:load offers={offers} locale={locale} />
+    </div>
+  </section>
+</BaseLayout>

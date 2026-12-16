@@ -1,0 +1,63 @@
+{
+  "collectionSlug": "article",
+  "items": [
+    {
+      "languageGroupKey": "news-edge-ai-2026",
+      "locales": {
+        "en-US": {
+          "slug": "edge-inference-clusters-reshape-cloud-spend",
+          "title": "Edge Inference Clusters Reshape Enterprise Cloud Budgets in 2026",
+          "author": "Claire Holloway",
+          "channel": "AI & Compute",
+          "published_at": "2026-04-15",
+          "featured": true,
+          "summary": "Mid-market SaaS operators are shifting routine inference workloads to regional edge nodes, cutting latency by 40% while stabilizing GPU outlays.",
+          "short_answer": "In 2026, enterprises moving routine inference to regional edge clusters report up to 40% lower latency and 25% more predictable compute spend compared with centralized GPU queues.",
+          "content": "<h2>The Shift Toward Regional Inference</h2><p>Over the past two quarters, enterprise infrastructure teams have steadily decoupled high-frequency inference from centralized training clusters.</p><h2>Budget Discipline Over Raw Scale</h2><p>CFOs are now prioritizing cost-per-million-tokens and predictable latency SLAs over headline model size.</p>",
+          "status": "published"
+        },
+        "zh-CN": {
+          "slug": "edge-inference-clusters-reshape-cloud-spend",
+          "title": "边缘推理集群正在重塑 2026 年企业级云算力预算",
+          "author": "周明轩",
+          "channel": "AI 与算力",
+          "published_at": "2026-04-15",
+          "featured": true,
+          "summary": "越来越多企业将高频推理任务迁移至区域边缘节点，端到端延迟降低约 40%，同时显著平滑了 GPU 账单波动。",
+          "short_answer": "2026 年采用区域边缘推理集群的企业平均实现约 40% 延迟下降与 25% 算力成本可预测性提升。",
+          "content": "<h2>高频推理加速向区域节点下沉</h2><p>过去两个季度，企业基础设施团队普遍将训练集群与线上高频推理集群解耦部署。</p><h2>预算从追逐参数转向单位推理成本</h2><p>技术决策者愈发关注百万 Token 综合成本与稳定 SLA 响应指标。</p>",
+          "status": "published"
+        }
+      }
+    },
+    {
+      "languageGroupKey": "news-grid-storage",
+      "locales": {
+        "en-US": {
+          "slug": "industrial-microgrids-accelerate-european-manufacturing",
+          "title": "Industrial Microgrids Accelerate Across European Precision Manufacturing",
+          "author": "Henrik Lind",
+          "channel": "Clean Energy",
+          "published_at": "2026-04-13",
+          "featured": false,
+          "summary": "Factories pairing onsite LFP battery storage with dynamic tariff software are shaving peak electricity costs by nearly one-third.",
+          "short_answer": "European manufacturers deploying onsite LFP storage microgrids are reducing peak power charges by 28%–33% while insulating production lines from grid volatility.",
+          "content": "<h2>Storage Moves From Backup to Core Cost Lever</h2><p>Onsite battery systems are no longer treated purely as outage insurance; automated arbitrage now pays back capital expenditure within 36 months.</p>",
+          "status": "published"
+        },
+        "zh-CN": {
+          "slug": "industrial-microgrids-accelerate-european-manufacturing",
+          "title": "工商业微电网在欧洲精密制造园区加速落地",
+          "author": "陈知远",
+          "channel": "新能源",
+          "published_at": "2026-04-13",
+          "featured": false,
+          "summary": "厂区磷酸铁锂储能系统结合动态电价调度软件，帮助精密制造工厂将峰时用电成本削减近三分之一。",
+          "short_answer": "部署厂区储能微电网的欧洲制造企业峰时电费平均降低 28% 至 33%，投资回收期缩短至三年以内。",
+          "content": "<h2>储能从备用电源升级为降本中枢</h2><p>随着电价峰谷差拉大，工商业储能已成为制造业提升毛利的核心基础设施。</p>",
+          "status": "published"
+        }
+      }
+    }
+  ]
+}

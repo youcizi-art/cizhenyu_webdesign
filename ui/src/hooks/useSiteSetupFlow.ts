@@ -132,6 +132,9 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
 
   const handleSelectSiteType = useCallback(
     (spec: SiteTypeSpec) => {
+      if (setupMode === 'configure' && ws.currentSite?.hasBuiltOnce) {
+        return;
+      }
       const industry =
         spec.id === 'b2b'
           ? catalog?.industries.find((i) => i.id === setupDraft.industryId)
@@ -153,6 +156,8 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
       }
     },
     [
+      setupMode,
+      ws.currentSite?.hasBuiltOnce,
       catalog,
       setupDraft.industryId,
       setupDraft.customIndustryName,
@@ -239,18 +244,56 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
   }, [setViewMode]);
 
   const ensureSiteCreated = useCallback(async () => {
-    if (ws.currentSite && ws.currentSite.siteKey === setupDraft.siteKey.trim().toLowerCase()) {
+    const targetSiteKey = setupDraft.siteKey.trim().toLowerCase();
+    const isExistingCurrent =
+      (ws.currentSite && ws.currentSite.siteKey === targetSiteKey) ||
+      (setupMode === 'configure' && Boolean(ws.currentSite));
+
+    if (isExistingCurrent && ws.currentSite) {
+      // 未构建前若用户退回 Step 03 切换了站点类型，自动调用后端无损重装目标独立模板
+      const targetSpec = catalog?.siteTypes.find((t) => t.id === setupDraft.siteType);
+      const needsReinstall =
+        !ws.currentSite.hasBuiltOnce &&
+        Boolean(setupDraft.siteType) &&
+        Boolean(targetSpec?.templateDir) &&
+        ws.currentSite.installedTemplateDir !== targetSpec?.templateDir;
+
+      if (needsReinstall) {
+        setEnsuringSite(true);
+        try {
+          const res = await apiJson<{
+            ok: boolean;
+            switched: boolean;
+            blueprint?: SiteBlueprint;
+          }>(`/api/sites/${encodeURIComponent(ws.currentSite.siteKey)}/switch-template`, {
+            method: 'POST',
+            body: JSON.stringify({ siteType: setupDraft.siteType }),
+          });
+          if (res.blueprint) {
+            stream.setBlueprint(res.blueprint);
+          }
+          await ws.loadBootstrap(true);
+          ws.setNotice({
+            kind: 'info',
+            text: `已切换并安装「${targetSpec?.name || setupDraft.siteType}」独立模板工程。`,
+          });
+          return true;
+        } catch (err) {
+          ws.setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
+          return false;
+        } finally {
+          setEnsuringSite(false);
+        }
+      }
+
       syncDraftIntoBlueprint();
       return true;
     }
-    if (setupMode === 'configure' && ws.currentSite) {
-      syncDraftIntoBlueprint();
-      return true;
-    }
+
     setEnsuringSite(true);
     try {
       const created = await ws.createSite({
-        siteKey: setupDraft.siteKey.trim().toLowerCase(),
+        siteKey: targetSiteKey,
         displayName: setupDraft.displayName.trim(),
         topic: setupDraft.topic.trim(),
         siteType: setupDraft.siteType,
@@ -261,7 +304,7 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
     } finally {
       setEnsuringSite(false);
     }
-  }, [ws, setupDraft, setupMode, syncDraftIntoBlueprint]);
+  }, [ws, stream, catalog, setupDraft, setupMode, syncDraftIntoBlueprint]);
 
   const handleSaveAndGenerateBlueprint = useCallback(async () => {
     const ok = await ensureSiteCreated();

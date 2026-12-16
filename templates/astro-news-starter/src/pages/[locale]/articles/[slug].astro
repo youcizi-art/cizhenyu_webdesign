@@ -1,0 +1,61 @@
+---
+import { ArrowLeft } from '@lucide/astro';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import GeoAnswer from '@/core/geo/GeoAnswer.astro';
+import { BriefingSubscribe } from '@/components/BriefingSubscribe';
+import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
+import { loadArticleBySlug, loadCompanyProfile } from '@/data/loaders/site-loader';
+
+const rawLocale = Astro.params.locale || getDefaultLocale();
+if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/articles'), 302);
+const locale = rawLocale;
+const slug = Astro.params.slug || '';
+const isZh = locale.toLowerCase().startsWith('zh');
+const [company, article] = await Promise.all([loadCompanyProfile(locale), loadArticleBySlug(locale, slug)]);
+if (!article) return Astro.redirect(buildLocalizedPath(locale, '/articles'), 302);
+
+const newsJsonLd = [
+  {
+    '@type': 'NewsArticle',
+    headline: article.title,
+    description: article.summary,
+    datePublished: article.published_at,
+    author: { '@type': 'Person', name: article.author },
+    publisher: { '@type': 'NewsMediaOrganization', name: company.name },
+  },
+];
+---
+<BaseLayout
+  title={`${article.title} | ${company.name}`}
+  description={article.summary}
+  locale={locale}
+  restPath={`/articles/${article.slug}`}
+  company={company}
+  ogType="article"
+  jsonLdNodes={newsJsonLd}
+>
+  <article class="mx-auto max-w-3xl px-4 py-12 sm:px-6">
+    <a href={buildLocalizedPath(locale, '/articles')} class="inline-flex items-center gap-1.5 text-sm text-base-content/65 hover:text-primary">
+      <ArrowLeft class="size-4" />
+      <span>{isZh ? '返回深度报道' : 'Back to Reports'}</span>
+    </a>
+    <div class="mt-5 flex items-center gap-3 text-xs text-base-content/60">
+      <span class="font-bold uppercase text-primary">{article.channel}</span>
+      <span>·</span>
+      <span>{article.author}</span>
+      <span>·</span>
+      <time>{article.published_at}</time>
+    </div>
+    <h1 class="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl leading-tight">{article.title}</h1>
+    <p class="mt-4 text-lg leading-relaxed text-base-content/75">{article.summary}</p>
+    {article.short_answer && (
+      <div class="mt-6">
+        <GeoAnswer label={isZh ? '核心要点速览' : 'Executive Summary'} answer={article.short_answer} />
+      </div>
+    )}
+    <div class="prose prose-lg mt-8 max-w-none" set:html={article.content} />
+    <div class="mt-12">
+      <BriefingSubscribe client:load locale={locale} />
+    </div>
+  </article>
+</BaseLayout>

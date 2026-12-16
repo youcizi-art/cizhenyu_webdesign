@@ -1,0 +1,30 @@
+{
+  "collectionSlug": "question",
+  "items": [
+    {
+      "languageGroupKey": "qa-1",
+      "locales": {
+        "en-US": {
+          "slug": "how-to-trigger-instant-doc-revalidation",
+          "title": "How do I trigger instant cache revalidation after editing a doc?",
+          "topic": "Operations",
+          "author_name": "Daniel Park",
+          "content": "<p>We updated an API reference page in CMS and want the edge cache to refresh immediately rather than waiting 48 hours.</p>",
+          "solved": true,
+          "short_answer": "Send a signed POST request to /api/revalidate with the updated collection slug or path, or enable the built-in CMS FrontendSite webhook for automatic purging.",
+          "status": "published"
+        },
+        "zh-CN": {
+          "slug": "how-to-trigger-instant-doc-revalidation",
+          "title": "在后台更新知识文档后，如何立即刷新全球边缘缓存？",
+          "topic": "运维部署",
+          "author_name": "周明",
+          "content": "<p>我们在 CMS 后台修订了一篇接口文档，希望线上文档秒级生效，而不是等待 48 小时自然过期。</p>",
+          "solved": true,
+          "short_answer": "通过 CMS 注册的 FrontendSite 回调或携带 REVALIDATE_SECRET 向 /api/revalidate 发送 POST 请求即可精准刷新目标文档路径。",
+          "status": "published"
+        }
+      }
+    }
+  ]
+}

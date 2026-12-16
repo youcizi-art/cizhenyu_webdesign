@@ -1,0 +1,24 @@
+{
+  "collectionSlug": "page",
+  "items": [
+    {
+      "languageGroupKey": "page-overview",
+      "locales": {
+        "en-US": {
+          "slug": "overview",
+          "title": "Architecture Overview",
+          "summary": "Start building custom pages, interactive React islands, and CMS collections freely.",
+          "content": "<p>This custom starter keeps your project clean so you can design bespoke layouts and models without fighting pre-baked templates.</p>",
+          "status": "published"
+        },
+        "zh-CN": {
+          "slug": "overview",
+          "title": "自由架构说明",
+          "summary": "可按需自由扩展任意页面、React 交互岛屿与 CMS 集合。",
+          "content": "<p>本纯净底座保留了完整的发布、缓存与 CMS 协议能力，去掉了所有无关业务样板代码。</p>",
+          "status": "published"
+        }
+      }
+    }
+  ]
+}

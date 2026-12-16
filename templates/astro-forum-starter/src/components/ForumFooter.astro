@@ -1,0 +1,17 @@
+---
+import type { CompanyProfile } from '@/data/loaders/site-loader';
+
+interface Props {
+  locale: string;
+  company: CompanyProfile;
+}
+
+const { company } = Astro.props;
+const year = new Date().getFullYear();
+---
+<footer class="mt-20 border-t border-base-300 bg-base-200/35 py-8">
+  <div class="mx-auto flex max-w-6xl items-center justify-between px-4 text-sm text-base-content/60 sm:px-6">
+    <span><strong class="text-base-content">{company.name}</strong> · © {year}</span>
+    <a href="/llms.txt" class="hover:text-primary">llms.txt</a>
+  </div>
+</footer>

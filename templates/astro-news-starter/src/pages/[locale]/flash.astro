@@ -1,0 +1,43 @@
+---
+import { Radio } from '@lucide/astro';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
+import { loadCompanyProfile, loadFlashNews } from '@/data/loaders/site-loader';
+
+const rawLocale = Astro.params.locale || getDefaultLocale();
+if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/flash'), 302);
+const locale = rawLocale;
+const isZh = locale.toLowerCase().startsWith('zh');
+const [company, flashes] = await Promise.all([loadCompanyProfile(locale), loadFlashNews(locale)]);
+---
+<BaseLayout
+  title={`${isZh ? '7×24 快讯' : 'Newsflash'} | ${company.name}`}
+  description={company.summary}
+  locale={locale}
+  restPath="/flash"
+  company={company}
+  shortCache
+>
+  <section class="mx-auto max-w-4xl px-4 py-12 sm:px-6">
+    <div class="flex items-center gap-2 text-rose-600 text-xs font-bold uppercase tracking-wider">
+      <Radio class="size-4" />
+      <span>Live Wire</span>
+    </div>
+    <h1 class="mt-2 text-3xl font-extrabold tracking-tight">{isZh ? '7×24 行业实时快讯' : '24/7 Industry Newsflash'}</h1>
+    <div class="mt-8 space-y-6 border-l-2 border-base-300 pl-6">
+      {flashes.map((fl) => (
+        <article class="relative">
+          <span class="absolute -left-[31px] top-1.5 size-3 rounded-full bg-primary ring-4 ring-base-100"></span>
+          <div class="flex items-center gap-2 text-xs text-base-content/55">
+            <span class="font-mono font-semibold">{fl.published_time}</span>
+            <span>·</span>
+            <span>{fl.channel}</span>
+            {fl.is_breaking ? <span class="badge badge-error badge-xs text-white">Breaking</span> : null}
+          </div>
+          <h2 class="mt-1 text-lg font-bold">{fl.title}</h2>
+          <p class="mt-1.5 text-sm leading-relaxed text-base-content/75">{fl.summary}</p>
+        </article>
+      ))}
+    </div>
+  </section>
+</BaseLayout>

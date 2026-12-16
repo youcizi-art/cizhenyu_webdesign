@@ -13,7 +13,11 @@ import {
   normalizeSelectedModules,
 } from './site-catalog.mjs';
 import { MODULE_FIELDS_MAP } from './module-fields.mjs';
-import { getTemplateRecipe } from './template-recipes.mjs';
+import {
+  findVisualRecipeById,
+  readTemplateManifest,
+  resolveTemplateForSiteType,
+} from './template-registry.mjs';
 
 const SKILL_SYNC_DIRS = [
   join('.dsh', 'skills', 'site-build-blueprint'),
@@ -40,16 +44,30 @@ function writeJsonPretty(file, value) {
 
 export function defaultBlueprintForSite(siteKey, siteCfg = {}, positioning = {}) {
   const siteType = getSiteTypeSpec(positioning.siteType || 'b2b');
+  const resolvedTpl = resolveTemplateForSiteType(siteType.id);
+  const tplManifest = resolvedTpl.manifest || {};
+  const tplDefaults = tplManifest.defaultConfig || {};
   const useIndustry = Boolean(siteType.supportsIndustryPresets);
   const industryId = useIndustry
     ? String(positioning.industryId || 'industrial-machinery').trim() || 'industrial-machinery'
     : '';
   const preset = useIndustry && industryId ? getIndustryPreset(industryId) : null;
-  const modulesSource = preset?.defaultModules || siteType.defaultModules;
+  const modulesSource = preset?.defaultModules || tplDefaults.defaultModules || siteType.defaultModules;
+  const defaultLocales =
+    Array.isArray(siteCfg.locales) && siteCfg.locales.length
+      ? siteCfg.locales
+      : Array.isArray(tplDefaults.locales) && tplDefaults.locales.length
+        ? tplDefaults.locales
+        : ['en-US', 'zh-CN'];
+
   return {
     version: 2,
     siteKey,
     siteType: siteType.id,
+    installedTemplateDir:
+      positioning.installedTemplateDir ||
+      siteCfg.installedTemplateDir ||
+      resolvedTpl.templateDirName,
     topic: String(positioning.topic || '').trim(),
     industryId,
     customIndustryName:
@@ -61,15 +79,29 @@ export function defaultBlueprintForSite(siteKey, siteCfg = {}, positioning = {})
     contactEmail: '',
     whatsapp: '',
     logoPath: '',
-    primaryColor: siteCfg.brand?.primaryColor || preset?.primaryColor || '#0F4C81',
-    accentColor: siteCfg.brand?.accentColor || preset?.accentColor || '#F59E0B',
-    surfaceMode: siteCfg.brand?.surfaceMode || preset?.surfaceMode || 'light',
-    daisyTheme: siteCfg.theme || preset?.defaultTheme || 'corporate',
-    locales: Array.isArray(siteCfg.locales) && siteCfg.locales.length ? siteCfg.locales : ['en-US', 'zh-CN'],
-    defaultLocale: siteCfg.defaultLocale || 'en-US',
+    primaryColor: siteCfg.brand?.primaryColor || preset?.primaryColor || tplDefaults.primaryColor || '#0F4C81',
+    accentColor: siteCfg.brand?.accentColor || preset?.accentColor || tplDefaults.accentColor || '#F59E0B',
+    surfaceMode: siteCfg.brand?.surfaceMode || preset?.surfaceMode || tplDefaults.surfaceMode || 'light',
+    daisyTheme: siteCfg.theme || preset?.defaultTheme || tplDefaults.daisyTheme || 'corporate',
+    locales: defaultLocales,
+    defaultLocale: siteCfg.defaultLocale || tplDefaults.defaultLocale || defaultLocales[0] || 'en-US',
+    routingMode: siteCfg.routingMode || tplDefaults.routingMode || 'prefix_always',
     selectedModules: normalizeSelectedModules(modulesSource, siteType.id),
     enableCrmWidget: false,
-    enableConversionDock: true,
+    enableConversionDock:
+      typeof tplDefaults.enableConversionDock === 'boolean'
+        ? tplDefaults.enableConversionDock
+        : siteType.id === 'b2b',
+    enableNewsletter:
+      typeof tplDefaults.enableNewsletter === 'boolean'
+        ? tplDefaults.enableNewsletter
+        : ['blog', 'news', 'affiliate'].includes(siteType.id),
+    affiliateDisclosure:
+      siteCfg.affiliate?.disclosure ||
+      tplDefaults.affiliateDisclosure ||
+      (siteType.id === 'affiliate'
+        ? 'Disclosure: We independently test and review every product. When you buy through links on our site, we may earn an affiliate commission at no extra cost to you.'
+        : ''),
     analytics: {
       ga4Id: '',
       gtmId: '',
@@ -79,7 +111,7 @@ export function defaultBlueprintForSite(siteKey, siteCfg = {}, positioning = {})
     referenceSites: [],
     realBusinessMaterials: '',
     linkedObjectProjectId: '',
-    templateId: preset?.recommendedTemplate || siteType.recommendedTemplate,
+    templateId: preset?.recommendedTemplate || tplDefaults.recommendedTemplate || siteType.recommendedTemplate,
     hasBuiltOnce: false,
     updatedAt: new Date().toISOString(),
   };
@@ -196,7 +228,7 @@ export interface CmsCollectionContract {
   reuseGlobalModel: boolean;
   groupSubPath: string;
   presentationMode: 'list' | 'single_form';
-  apiMode: 'public_read' | 'submit_only';
+  apiMode: 'public_read' | 'submit_only' | 'member_write' | 'member_read';
   fields: CmsFieldSpec[];
 }
 
@@ -206,23 +238,32 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
   mkdirSync(resolve(contractPath, '..'), { recursive: true });
   writeFileSync(contractPath, contractTs, 'utf8');
 
-  // 2. 更新 site.config.json（品牌、语种、导航、埋点槽位、转化浮窗）
+  // 2. 更新 site.config.json（品牌、语种、导航、已启用模块开关、埋点槽位、转化浮窗与站点类型专属配置）
   const siteCfgPath = join(siteDir, 'src', 'data', 'site.config.json');
   const existingCfg = readJsonSafe(siteCfgPath, {});
-  const navItems = [{ key: 'home', href: '/', labels: { 'en-US': 'Home', 'zh-CN': '首页' } }];
-  for (const mod of activeModules) {
-    if (mod.navItem && !navItems.some((n) => n.key === mod.navItem.key)) {
-      navItems.push(mod.navItem);
+  const tplManifest = readTemplateManifest(siteDir);
+  const navItems =
+    bp.siteType === 'landing' && Array.isArray(existingCfg.navigation) && existingCfg.navigation.length > 0
+      ? existingCfg.navigation
+      : [{ key: 'home', href: '/', labels: { 'en-US': 'Home', 'zh-CN': '首页' } }];
+  if (bp.siteType !== 'landing') {
+    for (const mod of activeModules) {
+      if (mod.navItem && !navItems.some((n) => n.key === mod.navItem.key)) {
+        navItems.push(mod.navItem);
+      }
     }
   }
   writeJsonPretty(siteCfgPath, {
     ...existingCfg,
     siteKey: ns,
     siteType: bp.siteType,
+    installedTemplateDir: bp.installedTemplateDir || existingCfg.installedTemplateDir || 'astro-site-starter',
     displayName: bp.displayName || existingCfg.displayName || siteKey,
     theme: bp.daisyTheme || existingCfg.theme || 'corporate',
     defaultLocale: bp.defaultLocale,
     locales: bp.locales,
+    routingMode: bp.routingMode || existingCfg.routingMode || 'prefix_always',
+    enabledModules: bp.selectedModules,
     brand: {
       ...(existingCfg.brand || {}),
       primaryColor: bp.primaryColor,
@@ -241,14 +282,35 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
       whatsapp: bp.whatsapp || '',
       email: bp.contactEmail || '',
     },
+    newsletter: {
+      enabled: Boolean(bp.enableNewsletter),
+    },
+    ...(bp.siteType === 'affiliate'
+      ? {
+          affiliate: {
+            ...(existingCfg.affiliate || {}),
+            disclosure: bp.affiliateDisclosure || existingCfg.affiliate?.disclosure || '',
+          },
+        }
+      : {}),
     navigation: navItems,
   });
 
-  // 3. 同步 seed/seed.manifest.json 语种
+  // 3. 同步 seed/seed.manifest.json 语种与实际存在的 seedOrder
   const manifestPath = join(siteDir, 'seed', 'seed.manifest.json');
   const existingManifest = readJsonSafe(manifestPath, null);
   if (existingManifest) {
-    writeJsonPretty(manifestPath, { ...existingManifest, locales: bp.locales });
+    const candidateSeeds = activeModules
+      .filter((m) => !m.isFeatureOnly && m.apiMode !== 'submit_only')
+      .map((m) => `${m.logical}.json`)
+      .filter((f) => existsSync(join(siteDir, 'seed', f)));
+    const nextSeedOrder =
+      candidateSeeds.length > 0 ? candidateSeeds : existingManifest.seedOrder || ['company_info.json'];
+    writeJsonPretty(manifestPath, {
+      ...existingManifest,
+      locales: bp.locales,
+      seedOrder: nextSeedOrder,
+    });
   }
 
   // 4. 动态生成站点专属 SKILL.md
@@ -259,7 +321,7 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
         ? `自定义行业：${bp.customIndustryName.trim()}`
         : `${industry.name}（${industry.tagline}）`
       : `按站点类型「${siteTypeSpec.name}」定位`;
-  const template = getTemplateRecipe(bp.templateId);
+  const template = findVisualRecipeById(bp.templateId);
   const hasMemberFeature = selectedSet.has('member_auth');
 
   const moduleLines = activeModules
@@ -327,8 +389,8 @@ ${realMaterialsBlock}${objectResearchBlock}`;
     writeFileSync(join(destDir, 'SKILL.md'), skillMd, 'utf8');
   }
 
-  // 5. 同步生成透明可读的首轮建站提示词（供弹窗确认后自动填入对话框）
-  const initialPrompt = buildInitialBuildPrompt(siteKey, bp, siteTypeSpec, activeModules, refSites);
+  // 5. 同步生成透明可读的首轮建站提示词（优先使用独立模板自带的 agentBuildGuide）
+  const initialPrompt = buildInitialBuildPrompt(siteKey, bp, siteTypeSpec, activeModules, refSites, tplManifest);
 
   return {
     blueprint: bp,
@@ -339,7 +401,7 @@ ${realMaterialsBlock}${objectResearchBlock}`;
   };
 }
 
-function buildInitialBuildPrompt(siteKey, bp, siteTypeSpec, activeModules, refSites) {
+function buildInitialBuildPrompt(siteKey, bp, siteTypeSpec, activeModules, refSites, tplManifest = null) {
   const refStep =
     refSites.length > 0
       ? `\n2. 快速分析参考站点（每个参考站最多抓取 1 次首页结构，提取其配色气质、Hero 版式与栏目编排，严禁在抓取上耗费过多步数）：${refSites.map((r) => r.url).join('、')}。`
@@ -350,6 +412,18 @@ function buildInitialBuildPrompt(siteKey, bp, siteTypeSpec, activeModules, refSi
     .map((m) => `${m.name} (\`${m.navItem.href}\`)`)
     .join('、');
 
+  const customGuide = tplManifest?.agentBuildGuide;
+  const homepageDirective =
+    customGuide?.homepageArchitecture ||
+    '**彻底重构 `src/pages/[locale]/index.astro`**（严禁保留 starter 默认简陋结构或默认占位文案！），至少打造 6 个视觉节奏交替的高定章节：高对比 Hero 首屏 → 信任指标数据条 → 核心能力/服务 Bento 网格 → 精选产品/方案展示 → 行业/客户案例与量化成果 → 常见问答 FAQ → 深色高转化收口 CTA Banner。';
+  const seedDirective =
+    customGuide?.seedDataGuide ||
+    `将贴合核心主题与关联运营项目调研的多语种（${bp.locales.join(', ')}）高质量内容写入对应 \`seed/*.json\`（company_info、product、case_study、industry、resource、article、faq 等）；`;
+  const extraRules =
+    Array.isArray(customGuide?.keyChecklist) && customGuide.keyChecklist.length > 0
+      ? `\n【本站点类型专属构建要点（${tplManifest.name || siteTypeSpec.name}）】\n${customGuide.keyChecklist.map((line) => `- ${line}`).join('\n')}\n`
+      : '';
+
   return `请为站点「${bp.displayName || siteKey}」（类型：${siteTypeSpec.name}，目录 \`${siteKey}\`）完成首版商业旗舰级网站构建。
 
 【核心站点主题】
@@ -357,17 +431,17 @@ ${bp.topic || '请结合蓝图配置构建专业商业级网站'}
 
 【必须完整落地且零 404 的栏目】
 ${navSummary || activeModules.map((m) => m.name).join('、')}
-
+${extraRules}
 【强制执行顺序（高效执行，禁止无效通读）】
 1. 立即阅读 \`site-build-blueprint\`（含关联运营项目调研资产与真实定位）与 \`ui-ux-design-system\` 两个核心 Skill；禁止无意义地逐一通读无关配置文件（探索读取不超过 5 步）。${refStep}
 ${refSites.length > 0 ? '3' : '2'}. **优先重构全局视觉与旗舰首页（最高优先级）**：
    - 重写 \`src/styles/global.css\`，注入品牌色板（主色 \`${bp.primaryColor}\`、辅色 \`${bp.accentColor}\`）与现代排版系统；
-   - 升级 \`SiteHeader.astro\`（玻璃态吸顶导航 + 品牌 Logo + 语言切换 + 醒目 CTA）与 \`SiteFooter.astro\`（多列商业页脚）；
-   - **彻底重构 \`src/pages/[locale]/index.astro\`**（严禁保留 starter 默认简陋结构或默认工业占位文案！），至少打造 6 个视觉节奏交替的高定章节：高对比 Hero 首屏 → 信任指标数据条 → 核心能力/服务 Bento 网格 → 精选产品/方案展示 → 行业/客户案例与量化成果 → 常见问答 FAQ → 深色高转化收口 CTA Banner。
+   - 升级顶栏导航与页脚组件，确保与「${siteTypeSpec.name}」的交互心智一致；
+   - ${homepageDirective}
 ${refSites.length > 0 ? '4' : '3'}. **填充真实业务数据并确保全栏目内页零 404**：
-   - 将贴合核心主题与关联运营项目调研的多语种（${bp.locales.join(', ')}）高质量内容写入对应 \`seed/*.json\`（company_info、product、case_study、industry、resource、article、faq 等）；
-   - 核验 \`site.config.json\` 中 \`navigation\` 的每一个链接都有对应的 \`src/pages/[locale]/...\` 列表页与详情页（零 404）且设计风格与首页统一。
-${refSites.length > 0 ? '5' : '4'}. **交付前三重门禁校验**：运行 \`npx astro check\`、\`webdesign_audit_ui_quality\`（必须通过零 404 路由与首页章节检测）与 \`webdesign_audit_seo_geo\`，全部达标后简明汇报已完成页面与预览路径。`;
+   - ${seedDirective}
+   - 核验 \`site.config.json\` 中 \`navigation\` 的每一个站内链接都有对应页面路由（零 404）且设计风格与首页统一。
+${refSites.length > 0 ? '5' : '4'}. **交付前三重门禁校验**：运行 \`npx astro check\`、\`webdesign_audit_ui_quality\` 与 \`webdesign_audit_seo_geo\`，全部达标后简明汇报已完成页面与预览路径。`;
 }
 
 /**

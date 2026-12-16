@@ -1,0 +1,87 @@
+{
+  "id": "astro-affiliate-starter",
+  "siteType": "affiliate",
+  "name": "联盟营销 / 评测导购独立模板",
+  "description": "面向独立评测媒体、SaaS/硬件对比导购与联盟变现站的专用架构，内置多维交互式对比矩阵、红绿优缺点卡片、FTC 免责声明条与 /go/[slug] 联盟外链跳板。",
+  "defaultConfig": {
+    "locales": ["en-US", "zh-CN"],
+    "defaultLocale": "en-US",
+    "routingMode": "prefix_always",
+    "primaryColor": "#0f766e",
+    "accentColor": "#d97706",
+    "surfaceMode": "light",
+    "daisyTheme": "emerald",
+    "recommendedTemplate": "pro-review-matrix",
+    "enableConversionDock": false,
+    "enableNewsletter": true,
+    "affiliateDisclosure": "Disclosure: We independently test and review every product. When you buy through links on our site, we may earn an affiliate commission at no extra cost to you.",
+    "defaultModules": [
+      "company_info",
+      "content_block",
+      "nav_menu",
+      "nav_menu_item",
+      "offer",
+      "roundup",
+      "article",
+      "content_category",
+      "faq"
+    ]
+  },
+  "visualRecipes": [
+    {
+      "id": "pro-review-matrix",
+      "name": "专业实验室评测与横向对比榜",
+      "subtitle": "客观评分卡 · 动态参数对比矩阵 · 优惠码一键复制",
+      "badge": "联盟营销专属",
+      "siteTypes": ["affiliate"],
+      "industries": [],
+      "previewTheme": {
+        "bg": "#fcfcfb",
+        "surface": "#ffffff",
+        "primary": "#0f766e",
+        "accent": "#d97706",
+        "heroStyle": "catalog-grid"
+      },
+      "layoutHighlights": [
+        "参考 Wirecutter / RTINGS 客观信任感美学，顶部固定 FTC 合规免责声明条",
+        "首屏直出交互式横向评分对比表（按评分排序/搜索筛选）与红绿优缺点实测卡片"
+      ],
+      "agentDesignPrompt": "【视觉参考模板：专业实验室评测与横向对比榜 (pro-review-matrix)】\n- 整体调性：高信任度客观消费评测美学，深青绿主色配琥珀金评分徽章，白底高对比确保价格、评分、优缺点一目了然。\n- 首页节奏：FTC 透明声明条 → 客观评测定位 Hero → 交互式横向对比矩阵 (ComparisonMatrix) → 编辑推荐单品评测卡片网格 → 深度买手选购指南 → FAQ。"
+    },
+    {
+      "id": "saas-deals-directory",
+      "name": "SaaS 软件对比与优惠导购站",
+      "subtitle": "清晰功能对比 · 限时优惠码 · 高转化 /go/ 外链",
+      "badge": "联盟营销专属",
+      "siteTypes": ["affiliate"],
+      "industries": [],
+      "previewTheme": {
+        "bg": "#f8fafc",
+        "surface": "#ffffff",
+        "primary": "#2563eb",
+        "accent": "#10b981",
+        "heroStyle": "bento-modern"
+      },
+      "layoutHighlights": [
+        "清爽现代科技导购布局，突出软件定价阶梯、核心替代方案对比与专属折扣码",
+        "所有外链按钮统一走 /go/[slug] 跳板并强制携带 rel=\"sponsored nofollow noopener\""
+      ],
+      "agentDesignPrompt": "【视觉参考模板：SaaS 软件对比与优惠导购站 (saas-deals-directory)】\n- 整体调性：现代软件目录与深度横评风格，钴蓝主色配翡翠绿优惠标签，重点呈现「最佳综合 / 性价比首选 / 企业级推荐」分层结论。"
+    }
+  ],
+  "agentBuildGuide": {
+    "homepageArchitecture": "围绕高信任导购转化重构 `src/pages/[locale]/index.astro`：客观测试方法论 Hero（含 `<GeoAnswer />`）→ 交互式 Top 对比矩阵（复用 `ComparisonMatrix.tsx`）→ 编辑精选单品评测卡 → 热门对比榜单 (`roundup`) → 选购指南 (`article`) → 常见问答 (`faq`)。",
+    "seedDataGuide": "在 `seed/offer.json` 写入 4~6 款真实领域评测单品（含 `rating`、`price_text`、`badge_label`、`pros`、`cons`、`specs_json`、`coupon_code`、`affiliate_url`），并在 `seed/roundup.json` 与 `seed/article.json` 补齐对比榜单与买手指南。",
+    "keyChecklist": [
+      "保留顶部 FTC 联盟免责声明条（AffiliateDisclosure）与 /about 评测透明度说明",
+      "所有联盟跳转按钮必须指向 `/go/${offer.slug}` 且包含 `rel=\"sponsored nofollow noopener\"`",
+      "保持 `/reviews`、`/reviews/[slug]`、`/roundups`、`/roundups/[slug]`、`/articles` 全链路零 404"
+    ]
+  },
+  "auditRules": {
+    "minHomepageSections": 4,
+    "minGeoAnswerPages": 2,
+    "requireAffiliateGoRoute": true,
+    "requireSponsoredRel": true
+  }
+}

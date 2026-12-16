@@ -1,0 +1,59 @@
+{
+  "collectionSlug": "thread",
+  "items": [
+    {
+      "languageGroupKey": "thread-welcome",
+      "locales": {
+        "en-US": {
+          "slug": "welcome-to-craftcircle-guidelines",
+          "title": "Welcome to CraftCircle — Community Guidelines & Introductions",
+          "category_slug": "discussion",
+          "author_name": "Community Mod",
+          "content": "<p>Welcome! Introduce yourself below, share what you are building this month, and keep discussions constructive and helpful.</p>",
+          "is_pinned": true,
+          "reply_count": 2,
+          "created_date": "2026-04-10",
+          "status": "published"
+        },
+        "zh-CN": {
+          "slug": "welcome-to-craftcircle-guidelines",
+          "title": "欢迎来到 CraftCircle —— 社区公约与新人自我介绍帖",
+          "category_slug": "discussion",
+          "author_name": "社区管理员",
+          "content": "<p>欢迎加入！请在本帖下方简单介绍你正在折腾的项目，一起保持友善、高信噪比的交流氛围。</p>",
+          "is_pinned": true,
+          "reply_count": 2,
+          "created_date": "2026-04-10",
+          "status": "published"
+        }
+      }
+    },
+    {
+      "languageGroupKey": "thread-showcase-1",
+      "locales": {
+        "en-US": {
+          "slug": "show-edge-analytics-dashboard",
+          "title": "Show CraftCircle: Built a zero-cookie edge analytics dashboard in 2 weekends",
+          "category_slug": "showcase",
+          "author_name": "Samira K.",
+          "content": "<p>Wanted lightweight privacy-first pageview stats without adding 50KB scripts. Happy to hear feedback on the layout!</p>",
+          "is_pinned": false,
+          "reply_count": 1,
+          "created_date": "2026-04-14",
+          "status": "published"
+        },
+        "zh-CN": {
+          "slug": "show-edge-analytics-dashboard",
+          "title": "作品分享：用两个周末做了一个零 Cookie 的边缘统计看板",
+          "category_slug": "showcase",
+          "author_name": "林一凡",
+          "content": "<p>一直想要一款不拖慢首屏速度的轻量统计工具，欢迎大家体验并提改进意见！</p>",
+          "is_pinned": false,
+          "reply_count": 1,
+          "created_date": "2026-04-14",
+          "status": "published"
+        }
+      }
+    }
+  ]
+}

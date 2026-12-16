@@ -1,0 +1,65 @@
+---
+import { Tag } from '@lucide/astro';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
+import { loadAllTags, loadArticles, loadCompanyProfile } from '@/data/loaders/site-loader';
+
+const rawLocale = Astro.params.locale || getDefaultLocale();
+if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/articles'), 302);
+const locale = rawLocale;
+const isZh = locale.toLowerCase().startsWith('zh');
+
+const [company, articles, tags] = await Promise.all([
+  loadCompanyProfile(locale),
+  loadArticles(locale),
+  loadAllTags(locale),
+]);
+---
+<BaseLayout
+  title={`${isZh ? '全部文章' : 'Essays'} | ${company.name}`}
+  description={company.summary}
+  locale={locale}
+  restPath="/articles"
+  company={company}
+>
+  <section class="mx-auto max-w-4xl px-4 py-14 sm:px-6">
+    <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">{isZh ? '全部文章' : 'All Essays'}</h1>
+    <p class="mt-3 text-base text-base-content/70">
+      {isZh ? `共收录 ${articles.length} 篇独立长文与工程笔记。` : `${articles.length} published essays and notes.`}
+    </p>
+
+    {tags.length > 0 && (
+      <div class="mt-6 flex flex-wrap gap-2">
+        {tags.map((t) => (
+          <a
+            href={buildLocalizedPath(locale, `/tags/${encodeURIComponent(t.tag)}`)}
+            class="inline-flex items-center gap-1 rounded-full border border-base-300 px-3 py-1 text-xs font-medium hover:border-primary hover:text-primary"
+          >
+            <Tag class="size-3" />
+            <span>{t.tag} ({t.count})</span>
+          </a>
+        ))}
+      </div>
+    )}
+
+    <div class="mt-8 divide-y divide-base-300/70">
+      {articles.map((art) => (
+        <article class="py-7">
+          <div class="flex flex-wrap items-center gap-3 text-xs text-base-content/55">
+            <time datetime={art.published_at}>{art.published_at}</time>
+            <span>·</span>
+            <span>{art.category}</span>
+            <span>·</span>
+            <span>{art.reading_time} min</span>
+          </div>
+          <h2 class="mt-2 text-xl font-bold">
+            <a href={buildLocalizedPath(locale, `/articles/${art.slug}`)} class="hover:text-primary">
+              {art.title}
+            </a>
+          </h2>
+          <p class="mt-2 text-sm leading-relaxed text-base-content/75">{art.summary}</p>
+        </article>
+      ))}
+    </div>
+  </section>
+</BaseLayout>

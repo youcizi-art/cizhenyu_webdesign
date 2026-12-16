@@ -1,0 +1,88 @@
+---
+import { BookOpen, CheckCircle, HelpCircle } from '@lucide/astro';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import GeoAnswer from '@/core/geo/GeoAnswer.astro';
+import { KnowledgeSearchBar } from '@/components/KnowledgeSearchBar';
+import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
+import { loadCompanyProfile, loadDocPages, loadGlossary, loadQuestions } from '@/data/loaders/site-loader';
+
+const rawLocale = Astro.params.locale || getDefaultLocale();
+if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/'), 302);
+const locale = rawLocale;
+const isZh = locale.toLowerCase().startsWith('zh');
+
+const [company, docs, questions, glossary] = await Promise.all([
+  loadCompanyProfile(locale),
+  loadDocPages(locale),
+  loadQuestions(locale),
+  loadGlossary(locale),
+]);
+
+const searchEntries = [
+  ...docs.map((d) => ({ kind: 'doc' as const, title: d.title, summary: d.summary, href: buildLocalizedPath(locale, `/docs/${d.slug}`), badge: d.space_slug })),
+  ...questions.map((q) => ({ kind: 'qa' as const, title: q.title, summary: q.short_answer || q.topic, href: buildLocalizedPath(locale, `/questions/${q.slug}`), badge: q.solved ? (isZh ? '已解决' : 'Solved') : q.topic })),
+];
+---
+<BaseLayout title={`${company.name} — ${company.slogan}`} description={company.summary} locale={locale} restPath="/" company={company}>
+  <section class="border-b border-base-300 bg-base-200/45 py-16">
+    <div class="mx-auto max-w-4xl px-4 text-center sm:px-6">
+      <h1 class="text-3xl font-extrabold tracking-tight sm:text-5xl">{company.name}</h1>
+      <p class="mt-3 text-base text-base-content/75 sm:text-lg">{company.slogan}</p>
+      <div class="mt-8">
+        <KnowledgeSearchBar client:load entries={searchEntries} locale={locale} />
+      </div>
+      <div class="mt-8 text-left">
+        <GeoAnswer label={isZh ? '知识库定位' : 'Knowledge Hub Scope'} answer={company.short_answer || company.summary} />
+      </div>
+    </div>
+  </section>
+
+  <section class="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+    <div class="flex items-center justify-between">
+      <h2 class="flex items-center gap-2 text-2xl font-bold"><BookOpen class="size-5 text-primary" /><span>{isZh ? '结构化文档空间' : 'Documentation Spaces'}</span></h2>
+      <a href={buildLocalizedPath(locale, '/docs')} class="text-sm font-semibold text-primary hover:underline">{isZh ? '进入文档树 →' : 'Browse Docs →'}</a>
+    </div>
+    <div class="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2">
+      {docs.map((d) => (
+        <a href={buildLocalizedPath(locale, `/docs/${d.slug}`)} class="rounded-2xl border border-base-300 bg-base-100 p-6 transition hover:border-primary hover:shadow-sm">
+          <span class="badge badge-outline badge-xs">{d.space_slug}</span>
+          <h3 class="mt-2.5 text-lg font-bold">{d.title}</h3>
+          <p class="mt-1.5 text-sm text-base-content/70">{d.summary}</p>
+        </a>
+      ))}
+    </div>
+  </section>
+
+  <section class="border-t border-base-300/70 bg-base-200/25 py-14">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6 grid grid-cols-1 gap-10 lg:grid-cols-12">
+      <div class="lg:col-span-8">
+        <div class="flex items-center justify-between">
+          <h2 class="flex items-center gap-2 text-2xl font-bold"><HelpCircle class="size-5 text-emerald-600" /><span>{isZh ? '社区精选问答' : 'Verified Community Q&A'}</span></h2>
+          <a href={buildLocalizedPath(locale, '/questions')} class="text-sm font-semibold text-primary hover:underline">{isZh ? '全部问答 →' : 'All Q&A →'}</a>
+        </div>
+        <div class="mt-5 space-y-3">
+          {questions.map((q) => (
+            <a href={buildLocalizedPath(locale, `/questions/${q.slug}`)} class="block rounded-xl border border-base-300 bg-base-100 p-5 transition hover:border-primary">
+              <div class="flex items-center gap-2 text-xs">
+                {q.solved && <span class="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 font-semibold text-emerald-700"><CheckCircle class="size-3" />{isZh ? '已采纳最佳答案' : 'Solved'}</span>}
+                <span class="text-base-content/55">{q.topic}</span>
+              </div>
+              <h3 class="mt-2 font-bold">{q.title}</h3>
+            </a>
+          ))}
+        </div>
+      </div>
+      <div class="lg:col-span-4">
+        <h2 class="text-xl font-bold">{isZh ? '术语速查' : 'Key Glossary Terms'}</h2>
+        <div class="mt-5 space-y-3">
+          {glossary.map((g) => (
+            <div class="rounded-xl border border-base-300 bg-base-100 p-4">
+              <div class="font-bold text-sm">{g.entity_name}</div>
+              <p class="mt-1 text-xs leading-relaxed text-base-content/70">{g.summary}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

@@ -1,0 +1,29 @@
+---
+import { CheckCircle } from '@lucide/astro';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
+import { loadCompanyProfile, loadQuestions } from '@/data/loaders/site-loader';
+
+const rawLocale = Astro.params.locale || getDefaultLocale();
+if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/questions'), 302);
+const locale = rawLocale;
+const isZh = locale.toLowerCase().startsWith('zh');
+const [company, questions] = await Promise.all([loadCompanyProfile(locale), loadQuestions(locale)]);
+---
+<BaseLayout title={`${isZh ? '问答广场' : 'Community Q&A'} | ${company.name}`} description={company.summary} locale={locale} restPath="/questions" company={company}>
+  <section class="mx-auto max-w-5xl px-4 py-12 sm:px-6">
+    <h1 class="text-3xl font-extrabold tracking-tight">{isZh ? '社区问答广场' : 'Community Q&A'}</h1>
+    <div class="mt-8 space-y-4">
+      {questions.map((q) => (
+        <a href={buildLocalizedPath(locale, `/questions/${q.slug}`)} class="block rounded-2xl border border-base-300 bg-base-100 p-6 transition hover:border-primary">
+          <div class="flex items-center gap-2 text-xs">
+            {q.solved && <span class="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 font-semibold text-emerald-700"><CheckCircle class="size-3.5" />{isZh ? '已解决' : 'Solved'}</span>}
+            <span class="badge badge-ghost badge-sm">{q.topic}</span>
+            <span class="text-base-content/55">{q.author_name}</span>
+          </div>
+          <h2 class="mt-2.5 text-xl font-bold">{q.title}</h2>
+        </a>
+      ))}
+    </div>
+  </section>
+</BaseLayout>

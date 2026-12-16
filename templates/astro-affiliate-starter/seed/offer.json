@@ -1,0 +1,111 @@
+{
+  "collectionSlug": "offer",
+  "items": [
+    {
+      "languageGroupKey": "offer-alpha-pro",
+      "locales": {
+        "en-US": {
+          "slug": "aerodesk-pro-x1",
+          "title": "AeroDesk Pro X1 Standing Desk",
+          "brand": "AeroDesk",
+          "badge_label": "Best Overall",
+          "rating": 9.4,
+          "price_text": "$599",
+          "merchant_name": "AeroDesk Official",
+          "coupon_code": "PICK10",
+          "cta_text": "Check Price",
+          "affiliate_url": "https://example.com/deals/aerodesk-pro-x1",
+          "pros": ["Rock-solid dual-motor stability at full height", "Whisper-quiet 42 dB lift mechanism", "10-year frame and motor warranty"],
+          "cons": ["Heavy tabletop requires two people to assemble", "Cable tray sold separately"],
+          "specs_json": [
+            { "label": "Load Capacity", "value": "355 lbs" },
+            { "label": "Height Range", "value": "24.5\" - 50.2\"" },
+            { "label": "Warranty", "value": "10 Years" }
+          ],
+          "verdict": "The most stable mid-range standing desk we tested in 2026, pairing commercial-grade dual motors with a generous 10-year warranty.",
+          "short_answer": "AeroDesk Pro X1 earns our Best Overall pick (9.4/10) for its 355 lb dual-motor stability, quiet 42 dB operation, and 10-year warranty at $599.",
+          "content": "<h2>Real-World Stability Testing</h2><p>Even at 48 inches height with dual 27-inch monitors mounted, front-to-back wobble measured under 2mm during fast typing.</p><h2>Value Verdict</h2><p>Using code <strong>PICK10</strong> brings the total well below competing commercial frames while keeping full 10-year coverage.</p>",
+          "sort_order": 1,
+          "status": "published"
+        },
+        "zh-CN": {
+          "slug": "aerodesk-pro-x1",
+          "title": "AeroDesk Pro X1 双电机升降桌",
+          "brand": "AeroDesk",
+          "badge_label": "综合最佳",
+          "rating": 9.4,
+          "price_text": "¥3,299",
+          "merchant_name": "品牌官方旗舰店",
+          "coupon_code": "PICK10",
+          "cta_text": "去官网查底价",
+          "affiliate_url": "https://example.com/deals/aerodesk-pro-x1",
+          "pros": ["高升程下双电机依然稳固无明显晃动", "42 dB 静音升降体验", "整机结构与电机 10 年质保"],
+          "cons": ["实木桌板较重，建议两人协作安装", "理线槽需额外选配"],
+          "specs_json": [
+            { "label": "最大承重", "value": "160 kg" },
+            { "label": "升降范围", "value": "62 - 127 cm" },
+            { "label": "官方质保", "value": "10 年" }
+          ],
+          "verdict": "2026 年实测稳定性最出色的中高端升降桌，双电机承重充沛且提供长达 10 年质保。",
+          "short_answer": "AeroDesk Pro X1 以 9.4/10 获评综合最佳，具备 160kg 承重、42 dB 低噪升降与 10 年质保。",
+          "content": "<h2>高升程稳固性实测</h2><p>在承载双 27 寸显示器支架并升至 120cm 高度时，高速打字前后晃动幅度控制在 2mm 以内。</p><h2>购买建议</h2><p>结账使用专属优惠码 <strong>PICK10</strong> 可享额外立减，性价比优势明显。</p>",
+          "sort_order": 1,
+          "status": "published"
+        }
+      }
+    },
+    {
+      "languageGroupKey": "offer-budget-pick",
+      "locales": {
+        "en-US": {
+          "slug": "flexrise-lite-s2",
+          "title": "FlexRise Lite S2 Compact Desk",
+          "brand": "FlexRise",
+          "badge_label": "Best Value",
+          "rating": 8.7,
+          "price_text": "$329",
+          "merchant_name": "FlexRise Direct",
+          "coupon_code": "SAVE25",
+          "cta_text": "View Deal",
+          "affiliate_url": "https://example.com/deals/flexrise-lite-s2",
+          "pros": ["Unbeatable under-$350 price point", "Quick 25-minute solo assembly", "4 memory height presets included"],
+          "cons": ["Single motor lifts slightly slower", "5-year warranty vs 10-year on flagship"],
+          "specs_json": [
+            { "label": "Load Capacity", "value": "220 lbs" },
+            { "label": "Height Range", "value": "27.5\" - 47.2\"" },
+            { "label": "Warranty", "value": "5 Years" }
+          ],
+          "verdict": "If you want a reliable standing desk under $350 for a compact home office, FlexRise Lite S2 nails every essential.",
+          "short_answer": "FlexRise Lite S2 (8.7/10) is our Best Value recommendation at $329, offering 220 lb load capacity and 25-minute assembly for smaller workspaces.",
+          "content": "<h2>Who Should Buy FlexRise Lite S2</h2><p>Ideal for apartment setups and single-monitor workstations where budget and easy assembly matter most.</p>",
+          "sort_order": 2,
+          "status": "published"
+        },
+        "zh-CN": {
+          "slug": "flexrise-lite-s2",
+          "title": "FlexRise Lite S2 轻巧升降桌",
+          "brand": "FlexRise",
+          "badge_label": "性价比首选",
+          "rating": 8.7,
+          "price_text": "¥1,699",
+          "merchant_name": "官方直营店",
+          "coupon_code": "SAVE25",
+          "cta_text": "查看优惠",
+          "affiliate_url": "https://example.com/deals/flexrise-lite-s2",
+          "pros": ["两千元内极具竞争力的售价", "单人 25 分钟即可完成安装", "标配 4 档记忆高度手控器"],
+          "cons": ["单电机升降速度略慢于旗舰双电机", "5 年质保略短于高端型号"],
+          "specs_json": [
+            { "label": "最大承重", "value": "100 kg" },
+            { "label": "升降范围", "value": "70 - 120 cm" },
+            { "label": "官方质保", "value": "5 年" }
+          ],
+          "verdict": "预算有限且桌面空间紧凑用户的理想入门选择，核心功能完整无短板。",
+          "short_answer": "FlexRise Lite S2（8.7/10）是高性价比首选，提供 100kg 承重与 25 分钟快装体验。",
+          "content": "<h2>适用人群</h2><p>非常适合租房或小户型书房的单显示器办公场景，兼顾预算与核心升降体验。</p>",
+          "sort_order": 2,
+          "status": "published"
+        }
+      }
+    }
+  ]
+}

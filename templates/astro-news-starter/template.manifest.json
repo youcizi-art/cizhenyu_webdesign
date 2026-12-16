@@ -1,0 +1,85 @@
+{
+  "id": "astro-news-starter",
+  "siteType": "news",
+  "name": "资讯门户 / 行业媒体独立模板",
+  "description": "面向垂直行业媒体、科技资讯与商业情报门户的报刊级高密度架构，内置头条焦点矩阵、7×24 快讯流、多频道筛选、站内搜索岛屿、RSS 订阅与邮件简报。",
+  "defaultConfig": {
+    "locales": ["en-US", "zh-CN"],
+    "defaultLocale": "en-US",
+    "routingMode": "prefix_always",
+    "primaryColor": "#0f172a",
+    "accentColor": "#dc2626",
+    "surfaceMode": "light",
+    "daisyTheme": "corporate",
+    "recommendedTemplate": "tech-newsroom-grid",
+    "enableConversionDock": false,
+    "enableNewsletter": true,
+    "defaultModules": [
+      "company_info",
+      "content_block",
+      "nav_menu",
+      "nav_menu_item",
+      "article",
+      "flash_news",
+      "content_category",
+      "page",
+      "subscriber"
+    ]
+  },
+  "visualRecipes": [
+    {
+      "id": "tech-newsroom-grid",
+      "name": "科技编辑部与快讯矩阵",
+      "subtitle": "头条焦点大图 · 7×24 快讯侧栏 · 多频道高密度阅读",
+      "badge": "资讯门户专属",
+      "siteTypes": ["news"],
+      "industries": [],
+      "previewTheme": {
+        "bg": "#ffffff",
+        "surface": "#f8fafc",
+        "primary": "#0f172a",
+        "accent": "#dc2626",
+        "heroStyle": "editorial-grid"
+      },
+      "layoutHighlights": [
+        "参考 Bloomberg / TechCrunch 现代编辑部布局：左 8 头条焦点 + 右 4 实时快讯流",
+        "支持频道 Tab 切换、站内搜索弹窗岛屿、/rss.xml 与 NewsArticle 结构化数据"
+      ],
+      "agentDesignPrompt": "【视觉参考模板：科技编辑部与快讯矩阵 (tech-newsroom-grid)】\n- 整体调性：高信息密度、权威冷静的现代新闻编辑部质感，纯白底配深石墨黑标题与突发红（red-600）快讯标签。\n- 首页节奏：顶部多频道导航 + 搜索入口 → 头条焦点左 8 右 4（右侧 7×24 快讯时间线）→ 分频道专题推荐矩阵 → 最新深度报道列表 → 每日简报 Newsletter 订阅横幅。"
+    },
+    {
+      "id": "industry-magazine-portal",
+      "name": "行业深度智库与商业杂志",
+      "subtitle": "杂志级专题封面 · 专栏作者背书 · 深度洞察订阅",
+      "badge": "资讯门户专属",
+      "siteTypes": ["news"],
+      "industries": [],
+      "previewTheme": {
+        "bg": "#fafaf9",
+        "surface": "#ffffff",
+        "primary": "#1e3a8a",
+        "accent": "#d97706",
+        "heroStyle": "clean-center"
+      },
+      "layoutHighlights": [
+        "参考 Economist / FT 商业杂志排版，大字号衬线/无衬线标题搭配克制细线分隔",
+        "突出作者专栏、独家分析标签与邮件早报订阅转化"
+      ],
+      "agentDesignPrompt": "【视觉参考模板：行业深度智库与商业杂志 (industry-magazine-portal)】\n- 整体调性：典雅稳重的商业周刊视觉，暖白纸感底色配深海蓝与暖琥珀点缀，适合金融、制造、医疗与新能源行业媒体。"
+    }
+  ],
+  "agentBuildGuide": {
+    "homepageArchitecture": "围绕高频资讯分发重构 `src/pages/[locale]/index.astro`：头条焦点 + 7×24 快讯时间线双栏矩阵 → 频道分类快筛（复用 `NewsChannelExplorer.tsx`）→ 深度报道列表 → 每日简报邮件订阅横幅。",
+    "seedDataGuide": "在 `seed/article.json` 填充 5~6 篇分属不同频道的多语种深度报道，在 `seed/flash_news.json` 填充 4~6 条 7×24 行业快讯，在 `seed/content_category.json` 定义 3~5 个核心新闻频道。",
+    "keyChecklist": [
+      "保留 `/rss.xml` 标准订阅源与 `NewsArticle` JSON-LD 结构化数据",
+      "保持 `/articles`、`/articles/[slug]`、`/flash`、`/about` 全链路零 404",
+      "新闻首页与快讯页注意采用较短缓存 TTL，文章正文享 48h 长缓存"
+    ]
+  },
+  "auditRules": {
+    "minHomepageSections": 4,
+    "minGeoAnswerPages": 2,
+    "requireRssFeed": true
+  }
+}

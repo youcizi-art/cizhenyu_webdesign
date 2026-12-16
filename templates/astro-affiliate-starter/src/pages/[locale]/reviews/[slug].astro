@@ -1,0 +1,130 @@
+---
+import { ArrowLeft, CheckCircle2, ExternalLink, Star, XCircle } from '@lucide/astro';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import GeoAnswer from '@/core/geo/GeoAnswer.astro';
+import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
+import { loadCompanyProfile, loadOfferBySlug } from '@/data/loaders/site-loader';
+
+const rawLocale = Astro.params.locale || getDefaultLocale();
+if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/reviews'), 302);
+const locale = rawLocale;
+const slug = Astro.params.slug || '';
+const isZh = locale.toLowerCase().startsWith('zh');
+
+const [company, offer] = await Promise.all([
+  loadCompanyProfile(locale),
+  loadOfferBySlug(locale, slug),
+]);
+
+if (!offer) return Astro.redirect(buildLocalizedPath(locale, '/reviews'), 302);
+
+const reviewJsonLd = [
+  {
+    '@type': 'Product',
+    name: offer.title,
+    brand: { '@type': 'Brand', name: offer.brand },
+    review: {
+      '@type': 'Review',
+      reviewRating: { '@type': 'Rating', ratingValue: offer.rating, bestRating: 10, worstRating: 1 },
+      author: { '@type': 'Organization', name: company.name },
+      reviewBody: offer.verdict,
+    },
+  },
+];
+---
+<BaseLayout
+  title={`${offer.title} ${isZh ? '深度评测' : 'Review'} | ${company.name}`}
+  description={offer.verdict}
+  locale={locale}
+  restPath={`/reviews/${offer.slug}`}
+  company={company}
+  jsonLdNodes={reviewJsonLd}
+>
+  <article class="mx-auto max-w-4xl px-4 py-12 sm:px-6">
+    <a href={buildLocalizedPath(locale, '/reviews')} class="inline-flex items-center gap-1.5 text-sm text-base-content/65 hover:text-primary">
+      <ArrowLeft class="size-4" />
+      <span>{isZh ? '返回评测库' : 'Back to Reviews'}</span>
+    </a>
+
+    <div class="mt-6 rounded-2xl border border-base-300 bg-base-200/35 p-6 sm:p-8">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          {offer.badge_label ? <span class="badge badge-primary font-semibold">{offer.badge_label}</span> : null}
+          <span class="text-sm font-medium text-base-content/65">{offer.brand}</span>
+        </div>
+        <div class="inline-flex items-center gap-1.5 rounded-xl bg-amber-500/15 px-3 py-1 text-base font-extrabold text-amber-700">
+          <Star class="size-4 fill-amber-500 text-amber-500" />
+          <span>{offer.rating.toFixed(1)} / 10</span>
+        </div>
+      </div>
+
+      <h1 class="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">{offer.title}</h1>
+      <p class="mt-3 text-base leading-relaxed text-base-content/80">{offer.verdict}</p>
+
+      <div class="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-base-300 pt-5">
+        <div>
+          <div class="text-xs text-base-content/60">{offer.merchant_name}</div>
+          <div class="text-2xl font-extrabold">{offer.price_text}</div>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+          {offer.coupon_code ? (
+            <span class="rounded-lg border border-dashed border-primary/50 bg-primary/5 px-3 py-1.5 font-mono text-xs font-bold text-primary">
+              {isZh ? '优惠码' : 'Code'}: {offer.coupon_code}
+            </span>
+          ) : null}
+          <a
+            href={`/go/${offer.slug}`}
+            target="_blank"
+            rel="sponsored nofollow noopener noreferrer"
+            class="btn btn-primary rounded-xl px-6 gap-2"
+          >
+            <span>{offer.cta_text || (isZh ? '前往商家查看底价' : 'Check Current Price')}</span>
+            <ExternalLink class="size-4" />
+          </a>
+        </div>
+      </div>
+    </div>
+
+    {offer.short_answer && (
+      <div class="mt-8">
+        <GeoAnswer label={isZh ? '一句话购买结论' : 'Bottom Line'} answer={offer.short_answer} />
+      </div>
+    )}
+
+    <div class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div class="rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-5">
+        <h2 class="font-bold text-emerald-700">{isZh ? '核心优势 (Pros)' : 'What We Liked (Pros)'}</h2>
+        <ul class="mt-3 space-y-2 text-sm">
+          {offer.pros.map((p) => (
+            <li class="flex items-start gap-2"><CheckCircle2 class="size-4 shrink-0 text-emerald-600 mt-0.5" /><span>{p}</span></li>
+          ))}
+        </ul>
+      </div>
+      <div class="rounded-2xl border border-rose-500/25 bg-rose-500/5 p-5">
+        <h2 class="font-bold text-rose-700">{isZh ? '不足之处 (Cons)' : 'What Could Be Better (Cons)'}</h2>
+        <ul class="mt-3 space-y-2 text-sm">
+          {offer.cons.map((c) => (
+            <li class="flex items-start gap-2"><XCircle class="size-4 shrink-0 text-rose-600 mt-0.5" /><span>{c}</span></li>
+          ))}
+        </ul>
+      </div>
+    </div>
+
+    {offer.specs.length > 0 && (
+      <div class="mt-8 overflow-hidden rounded-2xl border border-base-300">
+        <table class="table table-zebra w-full text-sm">
+          <tbody>
+            {offer.specs.map((s) => (
+              <tr>
+                <th class="w-1/3 font-semibold text-base-content/75">{s.label}</th>
+                <td>{s.value}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+
+    <div class="prose prose-lg mt-10 max-w-none" set:html={offer.content} />
+  </article>
+</BaseLayout>

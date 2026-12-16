@@ -1,0 +1,28 @@
+{
+  "siteKey": "custom_demo",
+  "siteType": "custom",
+  "installedTemplateDir": "astro-custom-starter",
+  "displayName": "Custom Studio Site",
+  "siteOrigin": "http://127.0.0.1:4321",
+  "dataSource": "mock",
+  "theme": "corporate",
+  "defaultLocale": "en-US",
+  "locales": ["en-US", "zh-CN"],
+  "routingMode": "prefix_always",
+  "enabledModules": ["company_info", "content_block", "nav_menu", "nav_menu_item", "article", "page", "inquiry"],
+  "cache": { "revalidateSeconds": 172800, "revalidateSecretEnv": "REVALIDATE_SECRET" },
+  "hooks": { "revalidateUrl": "/api/revalidate" },
+  "aiCrawlers": { "allowSearch": true, "disallowTraining": true },
+  "brand": {
+    "primaryColor": "#2563eb",
+    "accentColor": "#0ea5e9",
+    "surfaceMode": "light",
+    "tagline": "A clean, unopinionated Astro v7 + CMS foundation built for custom web experiences."
+  },
+  "conversionDock": { "enabled": false, "whatsapp": "", "email": "" },
+  "navigation": [
+    { "key": "home", "href": "/", "labels": { "en-US": "Home", "zh-CN": "首页" } },
+    { "key": "about", "href": "/about", "labels": { "en-US": "About", "zh-CN": "关于" } }
+  ],
+  "customHeadScript": ""
+}

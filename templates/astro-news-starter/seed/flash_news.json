@@ -1,0 +1,47 @@
+{
+  "collectionSlug": "flash_news",
+  "items": [
+    {
+      "languageGroupKey": "flash-1",
+      "locales": {
+        "en-US": {
+          "title": "Global edge CDN providers announce sub-20ms AI routing expansion",
+          "summary": "New regional PoPs across Frankfurt, Singapore, and Tokyo cut cross-border API round trips for enterprise SaaS deployments.",
+          "channel": "AI & Compute",
+          "is_breaking": true,
+          "published_time": "14:20",
+          "status": "published"
+        },
+        "zh-CN": {
+          "title": "多家全球边缘网络服务商宣布扩建 20ms 级 AI 推理路由节点",
+          "summary": "法兰克福、新加坡与东京新增区域接入点，显著降低跨国 SaaS 服务的 API 往返时延。",
+          "channel": "AI 与算力",
+          "is_breaking": true,
+          "published_time": "14:20",
+          "status": "published"
+        }
+      }
+    },
+    {
+      "languageGroupKey": "flash-2",
+      "locales": {
+        "en-US": {
+          "title": "Q1 battery-grade lithium carbonate shipments rise 18% YoY",
+          "summary": "Grid-scale storage demand outpaced passenger EV growth for the second consecutive quarter.",
+          "channel": "Clean Energy",
+          "is_breaking": false,
+          "published_time": "11:05",
+          "status": "published"
+        },
+        "zh-CN": {
+          "title": "一季度储能级电池材料出货量同比增长 18%",
+          "summary": "大储与工商业储能需求连续第二个季度增速跑赢乘用车动力电池板块。",
+          "channel": "新能源",
+          "is_breaking": false,
+          "published_time": "11:05",
+          "status": "published"
+        }
+      }
+    }
+  ]
+}

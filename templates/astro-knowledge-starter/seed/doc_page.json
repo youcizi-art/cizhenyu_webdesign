@@ -1,0 +1,63 @@
+{
+  "collectionSlug": "doc_page",
+  "items": [
+    {
+      "languageGroupKey": "doc-quickstart",
+      "locales": {
+        "en-US": {
+          "slug": "quickstart-guide",
+          "title": "Quickstart: Deploying Your First Knowledge Space",
+          "space_slug": "Getting Started",
+          "parent_slug": "",
+          "summary": "Configure spaces, organize hierarchical pages, and enable edge caching in 5 minutes.",
+          "short_answer": "Create a top-level space in doc_page, link child pages via parent_slug, and deploy to Cloudflare Workers for instant global search and 48-hour edge caching.",
+          "content": "<h2>1. Organize Your Knowledge Tree</h2><p>Each document specifies a <code>space_slug</code> and optional <code>parent_slug</code> so the left sidebar automatically renders nested navigation.</p><h2>2. Connect Accepted Q&A</h2><p>Promote recurring customer questions into permanent documentation pages while keeping QAPage schema active.</p>",
+          "version_label": "v2.0",
+          "sort_order": 1,
+          "status": "published"
+        },
+        "zh-CN": {
+          "slug": "quickstart-guide",
+          "title": "快速上手：5 分钟搭建你的首个知识空间",
+          "space_slug": "入门指南",
+          "parent_slug": "",
+          "summary": "配置知识空间、建立父子文档层级树并启用全球边缘缓存。",
+          "short_answer": "在 doc_page 中声明 space_slug 与可选的 parent_slug 即可自动生成左侧树状目录，发布后自动享受 48 小时边缘加速。",
+          "content": "<h2>1. 组织你的树状文档目录</h2><p>每篇文档通过 <code>space_slug</code> 与 <code>parent_slug</code> 建立清晰层级，左侧导航会自动聚合折叠。</p><h2>2. 沉淀社区高频问答</h2><p>将社区中被采纳的高频解答沉淀为正式文档，持续降低重复咨询成本。</p>",
+          "version_label": "v2.0",
+          "sort_order": 1,
+          "status": "published"
+        }
+      }
+    },
+    {
+      "languageGroupKey": "doc-auth-cache",
+      "locales": {
+        "en-US": {
+          "slug": "member-auth-and-cache-bypass",
+          "title": "Member Authentication & Dynamic Cache Bypass",
+          "space_slug": "Architecture",
+          "parent_slug": "quickstart-guide",
+          "summary": "How public knowledge pages stay fast on CDN while authenticated Q&A actions bypass cache safely.",
+          "short_answer": "Middleware detects member session cookies and dynamic /auth or /account routes, automatically applying private no-store headers to prevent cross-user cache leaks.",
+          "content": "<h2>Static Speed, Dynamic Safety</h2><p>Anonymous visitors reading documentation receive cached edge HTML, while signed-in contributors posting answers automatically bypass public cache.</p>",
+          "version_label": "v2.0",
+          "sort_order": 2,
+          "status": "published"
+        },
+        "zh-CN": {
+          "slug": "member-auth-and-cache-bypass",
+          "title": "会员鉴权与动静分层缓存保护",
+          "space_slug": "架构进阶",
+          "parent_slug": "quickstart-guide",
+          "summary": "解析公开知识文档如何保持边缘高命中，同时保障登录态与提问互动零串号。",
+          "short_answer": "中间件自动识别会员会话 Cookie 与 /auth、/account 动态路径，强制下发 private no-store 响应头防止多用户缓存串号。",
+          "content": "<h2>公开读加速，鉴权写直通</h2><p>普通访客浏览文档与已解决问答直接命中 CDN 缓存；登录后发起提问或回答自动走无缓存动态链路。</p>",
+          "version_label": "v2.0",
+          "sort_order": 2,
+          "status": "published"
+        }
+      }
+    }
+  ]
+}

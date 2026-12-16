@@ -1,0 +1,22 @@
+{
+  "collectionSlug": "entity",
+  "items": [
+    {
+      "languageGroupKey": "term-geo",
+      "locales": {
+        "en-US": {
+          "slug": "generative-engine-optimization",
+          "entity_name": "Generative Engine Optimization (GEO)",
+          "summary": "Structuring factual documentation, QAPage schema, and /llms.txt indices so AI search engines cite authoritative answers accurately.",
+          "status": "published"
+        },
+        "zh-CN": {
+          "slug": "generative-engine-optimization",
+          "entity_name": "生成式引擎优化 (GEO)",
+          "summary": "通过结构化知识文档、QAPage Schema 与 /llms.txt 索引，提升权威内容在 AI 搜索引擎中的直接引用率。",
+          "status": "published"
+        }
+      }
+    }
+  ]
+}

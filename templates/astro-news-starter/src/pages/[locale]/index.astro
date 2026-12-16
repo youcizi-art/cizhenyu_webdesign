@@ -1,0 +1,96 @@
+---
+import { ArrowRight, Radio } from '@lucide/astro';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import GeoAnswer from '@/core/geo/GeoAnswer.astro';
+import { NewsChannelExplorer } from '@/components/NewsChannelExplorer';
+import { BriefingSubscribe } from '@/components/BriefingSubscribe';
+import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
+import { loadArticles, loadChannels, loadCompanyProfile, loadFlashNews } from '@/data/loaders/site-loader';
+
+const rawLocale = Astro.params.locale || getDefaultLocale();
+if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/'), 302);
+const locale = rawLocale;
+const isZh = locale.toLowerCase().startsWith('zh');
+
+const [company, channels, articles, flashes] = await Promise.all([
+  loadCompanyProfile(locale),
+  loadChannels(locale),
+  loadArticles(locale),
+  loadFlashNews(locale),
+]);
+const lead = articles.find((a) => a.featured) || articles[0];
+---
+<BaseLayout
+  title={`${company.name} — ${company.slogan}`}
+  description={company.summary}
+  locale={locale}
+  restPath="/"
+  company={company}
+  shortCache
+>
+  <section class="border-b border-base-300 bg-base-200/35 py-10">
+    <div class="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-4 sm:px-6 lg:grid-cols-12">
+      <div class="lg:col-span-8">
+        <span class="badge badge-error badge-sm font-semibold text-white">{isZh ? '头条焦点' : 'Top Story'}</span>
+        <h1 class="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl leading-tight">
+          {lead ? (
+            <a href={buildLocalizedPath(locale, `/articles/${lead.slug}`)} class="hover:text-primary">{lead.title}</a>
+          ) : company.name}
+        </h1>
+        {lead && (
+          <>
+            <p class="mt-3 text-base leading-relaxed text-base-content/75">{lead.summary}</p>
+            <div class="mt-4 flex items-center gap-3 text-xs text-base-content/60">
+              <span class="font-semibold text-primary">{lead.channel}</span>
+              <span>·</span>
+              <span>{lead.author}</span>
+              <span>·</span>
+              <time>{lead.published_at}</time>
+            </div>
+            <div class="mt-5">
+              <a href={buildLocalizedPath(locale, `/articles/${lead.slug}`)} class="btn btn-neutral btn-sm gap-1.5">
+                <span>{isZh ? '阅读深度报道' : 'Read Full Report'}</span>
+                <ArrowRight class="size-3.5" />
+              </a>
+            </div>
+          </>
+        )}
+      </div>
+
+      <aside class="rounded-2xl border border-base-300 bg-base-100 p-5 lg:col-span-4">
+        <div class="flex items-center justify-between border-b border-base-200 pb-3">
+          <div class="flex items-center gap-1.5 text-sm font-bold">
+            <Radio class="size-4 text-rose-600" />
+            <span>{isZh ? '7×24 实时快讯' : '24/7 Newsflash'}</span>
+          </div>
+          <a href={buildLocalizedPath(locale, '/flash')} class="text-xs font-medium text-primary hover:underline">
+            {isZh ? '全部' : 'All'}
+          </a>
+        </div>
+        <div class="mt-4 space-y-4">
+          {flashes.slice(0, 4).map((fl) => (
+            <div class="border-l-2 border-base-300 pl-3">
+              <div class="flex items-center gap-2 text-[11px] text-base-content/55">
+                <span class="font-mono font-semibold">{fl.published_time}</span>
+                {fl.is_breaking ? <span class="badge badge-error badge-xs text-white">LIVE</span> : null}
+              </div>
+              <p class="mt-1 text-sm font-semibold leading-snug">{fl.title}</p>
+            </div>
+          ))}
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="mx-auto max-w-6xl px-4 pt-8 sm:px-6">
+    <GeoAnswer label={isZh ? '编辑部核心定位' : 'Newsroom Scope'} answer={company.short_answer || company.summary} />
+  </section>
+
+  <section class="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+    <NewsChannelExplorer client:load articles={articles} channels={channels} locale={locale} />
+  </section>
+
+  <section class="mx-auto max-w-6xl px-4 pb-8 sm:px-6">
+    <BriefingSubscribe client:load locale={locale} />
+  </section>
+</BaseLayout>

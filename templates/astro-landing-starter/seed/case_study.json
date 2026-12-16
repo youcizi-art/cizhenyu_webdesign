@@ -1,0 +1,47 @@
+{
+  "collectionSlug": "case_study",
+  "items": [
+    {
+      "languageGroupKey": "testimonial-1",
+      "locales": {
+        "en-US": {
+          "slug": "northstar-cloud",
+          "title": "Cut landing page load time by 78% and doubled demo requests",
+          "client_name": "Elena Vance · Growth Lead, Northstar Cloud",
+          "summary": "Moving our paid campaign destination to a single-page edge funnel eliminated redirect drop-offs and gave our marketing team clean UTM attribution from day one.",
+          "metric": "+112% Qualified Demos",
+          "status": "published"
+        },
+        "zh-CN": {
+          "slug": "northstar-cloud",
+          "title": "落地页加载耗时降低 78%，有效预约线索翻倍",
+          "client_name": "林婉清 · 增长负责人，星辰云",
+          "summary": "将信息流投放目标页切换为边缘直出单页后，跳出率显著下降，市场团队首次实现了 100% 干净的 UTM 渠道归因。",
+          "metric": "+112% 有效预约",
+          "status": "published"
+        }
+      }
+    },
+    {
+      "languageGroupKey": "testimonial-2",
+      "locales": {
+        "en-US": {
+          "slug": "kinetix-ai",
+          "title": "From concept brief to live waitlist in a single afternoon",
+          "client_name": "Marcus Chen · Co-founder, Kinetix AI",
+          "summary": "Instead of wrestling with bloated corporate templates, we launched a razor-sharp waitlist page that collected 2,400 verified signups during launch week.",
+          "metric": "2,400+ Launch Signups",
+          "status": "published"
+        },
+        "zh-CN": {
+          "slug": "kinetix-ai",
+          "title": "一个下午即完成新品首发候补页上线",
+          "client_name": "陈明远 · 联合创始人，Kinetix AI",
+          "summary": "不再被冗长的多级企业模板拖累，首周即收集了 2,400+ 精准内测申请并无缝同步到后台线索池。",
+          "metric": "2,400+ 首周报名",
+          "status": "published"
+        }
+      }
+    }
+  ]
+}

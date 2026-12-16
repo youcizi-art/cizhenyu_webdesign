@@ -1,0 +1,26 @@
+{
+  "collectionSlug": "company_info",
+  "items": [
+    {
+      "languageGroupKey": "custom-brand",
+      "locales": {
+        "en-US": {
+          "company_name": "Custom Studio Site",
+          "slogan": "Clean edge-native Astro foundation ready for any custom architecture.",
+          "summary": "An unopinionated starter with CMS integration, SEO/GEO primitives, and edge caching—free of rigid industry boilerplate.",
+          "short_answer": "Custom Studio Site is a clean Astro v7 foundation pre-wired for CMS data, multi-locale routing, edge caching, and custom interactive React islands.",
+          "email": "hello@customsite.app",
+          "status": "published"
+        },
+        "zh-CN": {
+          "company_name": "自定义自由架构站",
+          "slogan": "零业务预设包袱的纯净 Astro v7 + CMS 自由建站底座。",
+          "summary": "内置 CMS 双模数据客户端、多语种路由、SEO/GEO 基建与边缘缓存，方便按任意创新形态从零定制。",
+          "short_answer": "自定义自由架构站提供极简纯净的 Astro v7 + React 19 + Cloudflare 边缘底座，适用于各类复合型与定制化网站。",
+          "email": "hello@customsite.app",
+          "status": "published"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+---
+import { buildLocalizedPath } from '@/core/i18n/locale';
+import type { CompanyProfile } from '@/data/loaders/site-loader';
+
+interface Props {
+  locale: string;
+  company: CompanyProfile;
+}
+
+const { locale, company } = Astro.props;
+const year = new Date().getFullYear();
+const isZh = locale.toLowerCase().startsWith('zh');
+---
+<footer class="mt-20 border-t border-base-300 bg-base-200/35 py-10">
+  <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-sm text-base-content/65 sm:flex-row sm:px-6">
+    <div>
+      <span class="font-bold text-base-content">{company.name}</span>
+      <span class="mx-2">·</span>
+      <span>© {year}</span>
+    </div>
+    <div class="flex flex-wrap items-center gap-5">
+      <a href={buildLocalizedPath(locale, '/roundups')} class="hover:text-primary">{isZh ? '对比榜单' : 'Top Picks'}</a>
+      <a href={buildLocalizedPath(locale, '/reviews')} class="hover:text-primary">{isZh ? '评测库' : 'Reviews'}</a>
+      <a href={buildLocalizedPath(locale, '/articles')} class="hover:text-primary">{isZh ? '选购指南' : 'Guides'}</a>
+      <a href={buildLocalizedPath(locale, '/about')} class="hover:text-primary">{isZh ? '评测透明声明' : 'Affiliate Disclosure'}</a>
+    </div>
+  </div>
+</footer>

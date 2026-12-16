@@ -69,13 +69,14 @@ import {
   inspectSiteCmsContract,
   listSites,
   refreshSiteInjectedAssets,
+  reinstallSiteTemplate,
   saveUploadedSiteAsset,
   startSitePreview,
   stopAllPreviews,
   stopSitePreview,
   triggerSiteNpmInstall,
 } from './server/site-manager.mjs';
-import { TEMPLATE_RECIPES } from './server/template-recipes.mjs';
+import { getAllVisualRecipes, resolveTemplateForSiteType } from './server/template-registry.mjs';
 
 ensureHome();
 writeFileSync(pidPath(), String(process.pid), 'utf8');
@@ -218,13 +219,20 @@ async function resolveInjectableToolIds() {
 
 function getCatalogPayload() {
   return {
-    siteTypes: SITE_TYPES,
+    siteTypes: SITE_TYPES.map((st) => {
+      const tpl = resolveTemplateForSiteType(st.id);
+      return {
+        ...st,
+        templateDir: tpl.templateDirName,
+        hasDedicatedTemplate: tpl.hasDedicatedTemplate,
+      };
+    }),
     moduleGroups: MODULE_GROUPS,
     modules: SITE_MODULES,
     industries: B2B_INDUSTRY_PRESETS,
     palettes: COLOR_PALETTE_PRESETS,
     locales: SUPPORTED_LOCALE_OPTIONS,
-    templates: TEMPLATE_RECIPES.map(({ agentDesignPrompt: _omit, ...pub }) => pub),
+    templates: getAllVisualRecipes().map(({ agentDesignPrompt: _omit, ...pub }) => pub),
   };
 }
 
@@ -348,9 +356,29 @@ async function handleRequest(req, res) {
       return;
     }
 
+    // 未构建前切换站点类型：按新类型无损重装对应独立模板目录
+    if (subAction === 'switch-template' && method === 'POST') {
+      const body = await readJsonBody(req);
+      const nextSiteType = String(body?.siteType || '').trim();
+      if (!nextSiteType) {
+        sendJson(res, 400, { ok: false, error: '缺少目标站点类型 siteType' });
+        return;
+      }
+      const result = reinstallSiteTemplate(siteKey, nextSiteType, sitesDir);
+      sendJson(res, 200, { ok: true, ...result });
+      return;
+    }
+
     // 保存蓝图并同步生成 SKILL.md + 首轮提示词（供弹窗确认后填入对话框）
     if ((subAction === 'blueprint' || subAction === 'blueprint/generate') && method === 'POST') {
       const body = await readJsonBody(req);
+      const currentDetail = getSiteDetail(siteKey, sitesDir);
+      if (body?.siteType && !currentDetail.hasBuiltOnce) {
+        const targetTpl = resolveTemplateForSiteType(body.siteType);
+        if (currentDetail.installedTemplateDir !== targetTpl.templateDirName) {
+          reinstallSiteTemplate(siteKey, body.siteType, sitesDir);
+        }
+      }
       const site = refreshSiteInjectedAssets(siteKey, sitesDir);
       const objSummary = body?.linkedObjectProjectId
         ? readObjectProjectResearchSummary(body.linkedObjectProjectId, objectDir, sitesDir)

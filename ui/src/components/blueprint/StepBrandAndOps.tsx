@@ -41,10 +41,17 @@ export function StepBrandAndOps({
     });
   };
 
+  const isB2b = blueprint.siteType === 'b2b';
+  const isAffiliate = blueprint.siteType === 'affiliate';
+  const isContentSite = ['blog', 'news', 'affiliate'].includes(blueprint.siteType);
+  const isLanding = blueprint.siteType === 'landing';
+
   return (
     <div className="space-y-8">
       <div>
-        <p className="mb-4 text-sm font-medium text-zinc-800">品牌与联系方式</p>
+        <p className="mb-4 text-sm font-medium text-zinc-800">
+          {isB2b ? '品牌与联系方式' : isAffiliate ? '评测站点与合规披露' : '站点身份与触点'}
+        </p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="space-y-2 text-sm">
             <span className="font-medium text-zinc-700">品牌 / 站点名称</span>
@@ -68,43 +75,75 @@ export function StepBrandAndOps({
             <input
               value={blueprint.contactEmail}
               onChange={(e) => onChangeBlueprint({ contactEmail: e.target.value })}
-              placeholder="sales@yourdomain.com"
+              placeholder="hello@yourdomain.com"
               className={fieldClass}
             />
           </label>
-          <label className="space-y-2 text-sm">
-            <span className="font-medium text-zinc-700">WhatsApp</span>
-            <input
-              value={blueprint.whatsapp}
-              onChange={(e) => onChangeBlueprint({ whatsapp: e.target.value })}
-              placeholder="+86 138..."
-              className={fieldClass}
-            />
-          </label>
+          {isB2b ? (
+            <label className="space-y-2 text-sm">
+              <span className="font-medium text-zinc-700">WhatsApp</span>
+              <input
+                value={blueprint.whatsapp}
+                onChange={(e) => onChangeBlueprint({ whatsapp: e.target.value })}
+                placeholder="+86 138..."
+                className={fieldClass}
+              />
+            </label>
+          ) : null}
         </div>
 
-        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:gap-6">
-          <label className="inline-flex cursor-pointer items-center gap-2.5 text-sm text-zinc-700">
-            <input
-              type="checkbox"
-              checked={blueprint.enableConversionDock}
-              onChange={(e) => onChangeBlueprint({ enableConversionDock: e.target.checked })}
-              className="h-4 w-4 rounded border-zinc-300 text-zinc-900"
-            />
-            启用右下角联系浮窗
-          </label>
-          <label className="inline-flex cursor-pointer items-center gap-2.5 text-sm text-zinc-700">
-            <input
-              type="checkbox"
-              checked={blueprint.enableCrmWidget}
-              onChange={(e) => onChangeBlueprint({ enableCrmWidget: e.target.checked })}
-              className="h-4 w-4 rounded border-zinc-300 text-zinc-900"
-            />
-            CRM 客服挂件
-            <span className={`text-xs ${crmLoggedIn ? 'text-zinc-500' : 'text-zinc-400'}`}>
-              ({crmLoggedIn ? '已连接' : '未登录'})
-            </span>
-          </label>
+        {isAffiliate && (
+          <div className="mt-4">
+            <label className="space-y-2 text-sm block">
+              <span className="font-medium text-zinc-700">FTC / 联盟佣金免责声明条</span>
+              <textarea
+                rows={2}
+                value={blueprint.affiliateDisclosure || ''}
+                onChange={(e) => onChangeBlueprint({ affiliateDisclosure: e.target.value })}
+                placeholder="Disclosure: We independently review every product and may earn an affiliate commission..."
+                className={`${fieldClass} resize-none text-xs leading-relaxed`}
+              />
+            </label>
+          </div>
+        )}
+
+        <div className="mt-4 flex flex-wrap gap-x-6 gap-y-3">
+          {isB2b && (
+            <label className="inline-flex cursor-pointer items-center gap-2.5 text-sm text-zinc-700">
+              <input
+                type="checkbox"
+                checked={blueprint.enableConversionDock}
+                onChange={(e) => onChangeBlueprint({ enableConversionDock: e.target.checked })}
+                className="h-4 w-4 rounded border-zinc-300 text-zinc-900"
+              />
+              启用右下角联系浮窗
+            </label>
+          )}
+          {isContentSite && (
+            <label className="inline-flex cursor-pointer items-center gap-2.5 text-sm text-zinc-700">
+              <input
+                type="checkbox"
+                checked={Boolean(blueprint.enableNewsletter)}
+                onChange={(e) => onChangeBlueprint({ enableNewsletter: e.target.checked })}
+                className="h-4 w-4 rounded border-zinc-300 text-zinc-900"
+              />
+              启用 Newsletter 邮件订阅框
+            </label>
+          )}
+          {(isB2b || isLanding) && (
+            <label className="inline-flex cursor-pointer items-center gap-2.5 text-sm text-zinc-700">
+              <input
+                type="checkbox"
+                checked={blueprint.enableCrmWidget}
+                onChange={(e) => onChangeBlueprint({ enableCrmWidget: e.target.checked })}
+                className="h-4 w-4 rounded border-zinc-300 text-zinc-900"
+              />
+              CRM 客服挂件
+              <span className={`text-xs ${crmLoggedIn ? 'text-zinc-500' : 'text-zinc-400'}`}>
+                ({crmLoggedIn ? '已连接' : '未登录'})
+              </span>
+            </label>
+          )}
         </div>
       </div>
 

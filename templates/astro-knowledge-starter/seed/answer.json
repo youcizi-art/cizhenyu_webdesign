@@ -1,0 +1,26 @@
+{
+  "collectionSlug": "answer",
+  "items": [
+    {
+      "languageGroupKey": "ans-1",
+      "locales": {
+        "en-US": {
+          "question_slug": "how-to-trigger-instant-doc-revalidation",
+          "author_name": "Core Maintainer",
+          "content": "<p>Call <code>POST /api/revalidate</code> with your <code>REVALIDATE_SECRET</code> header and <code>{ \"collections\": [\"doc_page\"] }</code>. The Worker purges all localized <code>/docs</code> entries immediately.</p>",
+          "is_accepted": true,
+          "upvotes": 24,
+          "status": "published"
+        },
+        "zh-CN": {
+          "question_slug": "how-to-trigger-instant-doc-revalidation",
+          "author_name": "官方维护团队",
+          "content": "<p>携带 <code>REVALIDATE_SECRET</code> 调用 <code>POST /api/revalidate</code> 并传入 <code>{ \"collections\": [\"doc_page\"] }</code>，边缘节点会立即清除全语种 <code>/docs</code> 缓存。</p>",
+          "is_accepted": true,
+          "upvotes": 24,
+          "status": "published"
+        }
+      }
+    }
+  ]
+}

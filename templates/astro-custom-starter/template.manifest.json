@@ -1,0 +1,31 @@
+{
+  "id": "astro-custom-starter",
+  "siteType": "custom",
+  "name": "自定义自由架构纯净底座",
+  "description": "剥离一切固定行业预设与业务冗余的纯净 Astro v7 + React 19 + Tailwind v4 + CMS 底座，适合复合型、创新型站点由 Agent 自由设计扩展。",
+  "defaultConfig": {
+    "locales": ["en-US", "zh-CN"],
+    "defaultLocale": "en-US",
+    "routingMode": "prefix_always",
+    "primaryColor": "#2563eb",
+    "accentColor": "#0ea5e9",
+    "surfaceMode": "light",
+    "daisyTheme": "corporate",
+    "recommendedTemplate": "modern-b2b-solution",
+    "enableConversionDock": false,
+    "enableNewsletter": false,
+    "defaultModules": ["company_info", "content_block", "nav_menu", "nav_menu_item", "article", "page", "inquiry"]
+  },
+  "agentBuildGuide": {
+    "homepageArchitecture": "基于纯净底座 `src/pages/[locale]/index.astro` 按用户真实业务需求自由设计页面结构与交互岛屿，严禁照搬无关行业占位文案。",
+    "seedDataGuide": "根据实际规划的集合契约自由扩充 `seed/*.json` 与 `src/data/loaders/site-loader.ts`，确保所有集合严格遵守 `cizhenyu_payload` 三层字段规范。",
+    "keyChecklist": [
+      "保持 `src/core/cms/client.ts` 与 `src/pages/api/revalidate.ts` 完整可用",
+      "保持导航栏零 404 与 `/sitemap.xml`、`/llms.txt` 正常输出"
+    ]
+  },
+  "auditRules": {
+    "minHomepageSections": 3,
+    "minGeoAnswerPages": 1
+  }
+}

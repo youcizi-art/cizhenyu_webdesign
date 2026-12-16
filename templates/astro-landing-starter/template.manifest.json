@@ -1,0 +1,75 @@
+{
+  "id": "astro-landing-starter",
+  "siteType": "landing",
+  "name": "单页应用 / 转化落地页独立模板",
+  "description": "面向产品首发、活动报名与广告投放的单页高转化架构，默认根路径直出免 302，内置锚点导航、月付/年付计价切换与 UTM 留资捕获。",
+  "defaultConfig": {
+    "locales": ["en-US", "zh-CN"],
+    "defaultLocale": "en-US",
+    "routingMode": "prefix_except_default",
+    "primaryColor": "#2563eb",
+    "accentColor": "#0ea5e9",
+    "surfaceMode": "light",
+    "daisyTheme": "corporate",
+    "recommendedTemplate": "saas-launch-landing",
+    "enableConversionDock": false,
+    "enableNewsletter": false,
+    "defaultModules": ["company_info", "content_block", "case_study", "faq", "inquiry"]
+  },
+  "visualRecipes": [
+    {
+      "id": "saas-launch-landing",
+      "name": "SaaS 产品首发单页",
+      "subtitle": "居中高转化 Hero · Bento 特性矩阵 · 月/年计价切换",
+      "badge": "单页落地页专属",
+      "siteTypes": ["landing"],
+      "industries": [],
+      "previewTheme": {
+        "bg": "#fafafa",
+        "surface": "#ffffff",
+        "primary": "#2563eb",
+        "accent": "#0ea5e9",
+        "heroStyle": "bento-modern"
+      },
+      "layoutHighlights": [
+        "胶囊吸顶锚点导航（#features / #pricing / #testimonials / #faq），点击平滑滚动",
+        "内嵌 React 月付/年付动态定价切换器与自动捕获 UTM 参数的极速留资表单"
+      ],
+      "agentDesignPrompt": "【视觉参考模板：SaaS 产品首发单页 (saas-launch-landing)】\n- 整体调性：参考 Linear / Stripe 现代极简高转化落地页美学，中性浅灰画布配单一高饱和强调色 CTA。\n- 单页节奏：强价值主张居中 Hero（主 CTA + 信任背书）→ 核心能力 Bento 网格 → 3 步使用流程 → 客户量化证言 → 月/年计价方案切换 → 常见问答 FAQ → 深色高转化留资收口区。"
+    },
+    {
+      "id": "event-waitlist-landing",
+      "name": "活动首发与候补名单单页",
+      "subtitle": "深色首屏聚焦 · 倒计时/稀缺感 · 极简一键报名",
+      "badge": "单页落地页专属",
+      "siteTypes": ["landing"],
+      "industries": [],
+      "previewTheme": {
+        "bg": "#0f172a",
+        "surface": "#1e293b",
+        "primary": "#0ea5e9",
+        "accent": "#f59e0b",
+        "heroStyle": "dark-split"
+      },
+      "layoutHighlights": [
+        "深石板色高冲击首屏聚焦单一核心行动点，首屏即可完成留资/加入候补名单",
+        "极简视觉叙事流，减少跳出路径，专为付费广告与社媒投放优化转化率"
+      ],
+      "agentDesignPrompt": "【视觉参考模板：活动首发与候补名单单页 (event-waitlist-landing)】\n- 整体调性：深色首屏营造新品发布与稀缺感，正文区明暗交替保持高可读性，所有按钮指向同一转化锚点 #get-started。\n- 单页节奏：深色聚焦 Hero（含内联邮箱留资或主 CTA）→ 核心亮点指标 → 场景演示与证言 → FAQ → 终极报名表单。"
+    }
+  ],
+  "agentBuildGuide": {
+    "homepageArchitecture": "彻底重构 `src/components/LandingPageView.astro`（由 `/` 根路径与 `/[locale]/` 共用），保持单页高转化叙事节奏：高对比首屏 Hero → 核心能力 Bento 网格 (`#features`) → 客户量化成果与证言 (`#testimonials`) → 动态定价方案 (`#pricing`，复用 `PricingToggle.tsx`) → 常见问答 (`#faq`) → 极速留资转化表单 (`#get-started`，复用 `LeadCaptureForm.tsx`)。",
+    "seedDataGuide": "将贴合产品首发/活动主题的多语种高质量内容写入 `seed/company_info.json`、`seed/content_block.json`、`seed/case_study.json` 与 `seed/faq.json`，严禁添加多余多层级内页。",
+    "keyChecklist": [
+      "保留根路径 `/` 免重定向直出能力，确保广告投放 UTM 参数不丢失",
+      "保留 `LeadCaptureForm.tsx` 的 UTM 来源自动捕获与 `/api/inquiry` 提交链路",
+      "保持极简锚点吸顶导航与单一核心转化目标，避免无关跳转分散转化率"
+    ]
+  },
+  "auditRules": {
+    "homepageFile": "src/components/LandingPageView.astro",
+    "minHomepageSections": 5,
+    "minGeoAnswerPages": 1
+  }
+}

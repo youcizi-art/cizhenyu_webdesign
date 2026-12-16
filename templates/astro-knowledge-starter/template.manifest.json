@@ -1,0 +1,85 @@
+{
+  "id": "astro-knowledge-starter",
+  "siteType": "qa",
+  "name": "知识库与问答社区独立模板",
+  "description": "融合三栏树状文档知识库 (Docs/Wiki)、问答最佳答案采纳 (Q&A) 与术语词典的独立架构，天然适配 TechArticle/QAPage/FAQPage 结构化数据与动静分层会员缓存。",
+  "defaultConfig": {
+    "locales": ["en-US", "zh-CN"],
+    "defaultLocale": "en-US",
+    "routingMode": "prefix_always",
+    "primaryColor": "#0369a1",
+    "accentColor": "#10b981",
+    "surfaceMode": "light",
+    "daisyTheme": "nord",
+    "recommendedTemplate": "modern-docs-kb",
+    "enableConversionDock": false,
+    "enableNewsletter": false,
+    "defaultModules": [
+      "company_info",
+      "nav_menu",
+      "nav_menu_item",
+      "doc_page",
+      "question",
+      "answer",
+      "faq",
+      "entity",
+      "content_category",
+      "member_auth"
+    ]
+  },
+  "visualRecipes": [
+    {
+      "id": "modern-docs-kb",
+      "name": "三栏开发者文档与帮助中心",
+      "subtitle": "树状目录侧栏 · 全局瞬时检索 · 最佳答案采纳",
+      "badge": "知识库问答专属",
+      "siteTypes": ["qa"],
+      "industries": [],
+      "previewTheme": {
+        "bg": "#f8fafc",
+        "surface": "#ffffff",
+        "primary": "#0369a1",
+        "accent": "#10b981",
+        "heroStyle": "clean-center"
+      },
+      "layoutHighlights": [
+        "参考 Mintlify / GitBook 洁净三栏文档架构，顶部突出全局知识检索栏",
+        "将结构化文档树（/docs）与社区问答采纳（/questions）无缝融合，强 GEO 引用"
+      ],
+      "agentDesignPrompt": "【视觉参考模板：三栏开发者文档与帮助中心 (modern-docs-kb)】\n- 整体调性：洁净理性、低饱和冰蓝画布配翡翠绿已解决/最佳答案徽章，聚焦信息检索效率。\n- 首页节奏：搜索优先的中心 Hero（含热搜词与 <GeoAnswer />）→ 核心知识空间入口卡片 → 高频已解决问答列表 → 常用术语速查。"
+    },
+    {
+      "id": "community-qa-hub",
+      "name": "专业问答社区与排障知识枢纽",
+      "subtitle": "已解决绿标 · 最佳答案置顶 · QAPage 结构化输出",
+      "badge": "知识库问答专属",
+      "siteTypes": ["qa"],
+      "industries": [],
+      "previewTheme": {
+        "bg": "#ffffff",
+        "surface": "#f1f5f9",
+        "primary": "#2563eb",
+        "accent": "#059669",
+        "heroStyle": "bento-modern"
+      },
+      "layoutHighlights": [
+        "以问题检索、已采纳最佳答案置顶与话题归类为核心，降低重复工单成本",
+        "内置会员登录路由自动旁路 48h 公共边缘缓存（no-store）"
+      ],
+      "agentDesignPrompt": "【视觉参考模板：专业问答社区与排障知识枢纽 (community-qa-hub)】\n- 整体调性：高效清晰的社区问答风格，突出“已解决 / 最佳答案”视觉层级，确保搜索引擎和 AI 精准抓取权威解答。"
+    }
+  ],
+  "agentBuildGuide": {
+    "homepageArchitecture": "围绕检索与知识沉淀重构 `src/pages/[locale]/index.astro`：搜索优先的知识中心 Hero（复用 `KnowledgeSearchBar.tsx` + `<GeoAnswer />`）→ 树状知识空间文档卡片 → 热门已解决问答列表 → 术语词典快速入口。",
+    "seedDataGuide": "在 `seed/doc_page.json` 填充带 `space_slug`/`parent_slug` 的树状文档，在 `seed/question.json` 与 `seed/answer.json` 填充含 `solved`/`is_accepted` 标记的真实问答对，并在 `seed/entity.json` 补齐核心术语定义。",
+    "keyChecklist": [
+      "保留 `/docs`、`/docs/[slug]` 三栏目录树结构与 `/questions`、`/questions/[slug]` 最佳答案采纳展示",
+      "会员登录/提问等动态页面必须传 `noStore` 遵守动静分层缓存保护",
+      "问题详情页输出标准 `QAPage` JSON-LD，文档页输出 `TechArticle` JSON-LD"
+    ]
+  },
+  "auditRules": {
+    "minHomepageSections": 3,
+    "minGeoAnswerPages": 2
+  }
+}

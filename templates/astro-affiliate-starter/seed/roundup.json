@@ -1,0 +1,28 @@
+{
+  "collectionSlug": "roundup",
+  "items": [
+    {
+      "languageGroupKey": "roundup-desks-2026",
+      "locales": {
+        "en-US": {
+          "slug": "best-standing-desks-2026",
+          "title": "Best Standing Desks of 2026: Lab-Tested & Ranked",
+          "category_slug": "ergonomics",
+          "summary": "We tested stability, motor acoustics, weight capacity, and warranty terms across top ergonomic desks to crown our 2026 winners.",
+          "offer_slugs": ["aerodesk-pro-x1", "flexrise-lite-s2"],
+          "methodology": "<p>Each desk was loaded with 80 lbs of monitor and workstation gear, cycled 500 times, and measured for decibel noise and lateral deflection.</p>",
+          "status": "published"
+        },
+        "zh-CN": {
+          "slug": "best-standing-desks-2026",
+          "title": "2026 年度升降桌横评榜单：实测稳固度与性价比排行",
+          "category_slug": "ergonomics",
+          "summary": "围绕高升程晃动幅度、电机噪音、承重能力与质保政策进行全维度实测对比，选出最值得入手的年度型号。",
+          "offer_slugs": ["aerodesk-pro-x1", "flexrise-lite-s2"],
+          "methodology": "<p>所有参与横评的产品均加载 40kg 办公设备进行 500 次连续升降循环测试，并记录分贝噪音与桌面水平偏移量。</p>",
+          "status": "published"
+        }
+      }
+    }
+  ]
+}

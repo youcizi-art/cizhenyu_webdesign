@@ -1,0 +1,49 @@
+{
+  "siteKey": "kb_demo",
+  "siteType": "qa",
+  "installedTemplateDir": "astro-knowledge-starter",
+  "displayName": "ClearDocs Knowledge Hub",
+  "siteOrigin": "http://127.0.0.1:4321",
+  "dataSource": "mock",
+  "theme": "nord",
+  "defaultLocale": "en-US",
+  "locales": ["en-US", "zh-CN"],
+  "routingMode": "prefix_always",
+  "enabledModules": [
+    "company_info",
+    "nav_menu",
+    "nav_menu_item",
+    "doc_page",
+    "question",
+    "answer",
+    "faq",
+    "entity",
+    "content_category",
+    "member_auth"
+  ],
+  "cache": {
+    "revalidateSeconds": 172800,
+    "revalidateSecretEnv": "REVALIDATE_SECRET"
+  },
+  "hooks": {
+    "revalidateUrl": "/api/revalidate"
+  },
+  "aiCrawlers": {
+    "allowSearch": true,
+    "disallowTraining": true
+  },
+  "brand": {
+    "primaryColor": "#0369a1",
+    "accentColor": "#10b981",
+    "surfaceMode": "light",
+    "tagline": "Structured product documentation, verified Q&A, and domain glossary."
+  },
+  "conversionDock": { "enabled": false, "whatsapp": "", "email": "" },
+  "navigation": [
+    { "key": "home", "href": "/", "labels": { "en-US": "Overview", "zh-CN": "首页" } },
+    { "key": "docs", "href": "/docs", "labels": { "en-US": "Docs", "zh-CN": "知识文档" } },
+    { "key": "questions", "href": "/questions", "labels": { "en-US": "Q&A", "zh-CN": "问答广场" } },
+    { "key": "glossary", "href": "/glossary", "labels": { "en-US": "Glossary", "zh-CN": "术语词典" } }
+  ],
+  "customHeadScript": ""
+}

@@ -1,0 +1,25 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
+import { loadCompanyProfile } from '@/data/loaders/site-loader';
+
+const rawLocale = Astro.params.locale || getDefaultLocale();
+if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/about'), 302);
+const locale = rawLocale;
+const isZh = locale.toLowerCase().startsWith('zh');
+const company = await loadCompanyProfile(locale);
+---
+<BaseLayout
+  title={`${isZh ? '评测标准与联盟披露' : 'Methodology & Disclosure'} | ${company.name}`}
+  description={company.summary}
+  locale={locale}
+  restPath="/about"
+  company={company}
+>
+  <section class="mx-auto max-w-3xl px-4 py-14 sm:px-6">
+    <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">
+      {isZh ? '评测方法论与联盟透明度声明' : 'Testing Methodology & Affiliate Disclosure'}
+    </h1>
+    <div class="prose prose-lg mt-8 max-w-none" set:html={company.about_content || `<p>${company.summary}</p>`} />
+  </section>
+</BaseLayout>

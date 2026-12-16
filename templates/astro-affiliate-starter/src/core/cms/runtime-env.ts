@@ -1,0 +1,136 @@
+/**
+ * 运行时环境变量读取：优先 Cloudflare Workers/Pages runtime env，其次 import.meta.env，
+ * 再次 site.config.json。Deploy 注入的 PUBLIC_* / SITE_KEY 为生产真源。
+ */
+import siteConfig from '@/data/site.config.json';
+
+type EnvMap = Record<string, unknown>;
+
+export type SiteConfigShape = {
+  siteKey: string;
+  displayName: string;
+  siteOrigin?: string;
+  dataSource?: string;
+  theme?: string;
+  defaultLocale?: string;
+  locales?: string[];
+  cache?: { revalidateSeconds?: number; revalidateSecretEnv?: string };
+  hooks?: { revalidateUrl?: string };
+  brand?: {
+    primaryColor?: string;
+    accentColor?: string;
+    surfaceMode?: string;
+    tagline?: string;
+  };
+  aiCrawlers?: {
+    allowSearch?: boolean;
+    disallowTraining?: boolean;
+  };
+  navigation?: Array<{
+    key: string;
+    href: string;
+    labels: Record<string, string>;
+  }>;
+  customHeadScript?: string;
+};
+
+let cachedCfEnv: EnvMap | null | undefined;
+
+async function loadCloudflareEnv(): Promise<EnvMap | null> {
+  if (cachedCfEnv !== undefined) return cachedCfEnv;
+  try {
+    const mod = await import('cloudflare:workers');
+    const env = (mod as { env?: EnvMap }).env;
+    cachedCfEnv = env && typeof env === 'object' ? env : null;
+  } catch {
+    cachedCfEnv = null;
+  }
+  return cachedCfEnv;
+}
+
+function fromImportMeta(name: string): string {
+  const bag = import.meta.env as Record<string, unknown>;
+  const val = bag?.[name];
+  return val == null ? '' : String(val).trim();
+}
+
+export async function warmRuntimeEnv(): Promise<void> {
+  await loadCloudflareEnv();
+}
+
+export function envSync(name: string): string {
+  if (cachedCfEnv && typeof cachedCfEnv[name] === 'string') {
+    return String(cachedCfEnv[name]).trim();
+  }
+  return fromImportMeta(name);
+}
+
+export async function envAsync(name: string): Promise<string> {
+  const cf = await loadCloudflareEnv();
+  if (cf && typeof cf[name] === 'string') {
+    const val = String(cf[name]).trim();
+    if (val) return val;
+  }
+  return fromImportMeta(name);
+}
+
+export async function getCloudflareEnv(): Promise<EnvMap | null> {
+  return loadCloudflareEnv();
+}
+
+/** 原始 JSON（不含 env 覆盖） */
+export function getSiteConfig(): SiteConfigShape {
+  return siteConfig as SiteConfigShape;
+}
+
+/**
+ * Deploy / Pages env 覆盖后的站点配置。
+ * - SITE_KEY → siteKey
+ * - PUBLIC_SITE_DISPLAY_NAME → displayName
+ * - PUBLIC_BRAND_TAGLINE / PRIMARY_COLOR → brand
+ * - PUBLIC_THEME → theme（DaisyUI data-theme 名，非主题包）
+ * - PUBLIC_SITE_URL → siteOrigin
+ */
+export function getResolvedSiteConfig(): SiteConfigShape {
+  const base = getSiteConfig();
+  const brand = { ...(base.brand || {}) };
+  const tagline = envSync('PUBLIC_BRAND_TAGLINE');
+  const primary = envSync('PUBLIC_BRAND_PRIMARY_COLOR');
+  if (tagline) brand.tagline = tagline;
+  if (primary) brand.primaryColor = primary;
+
+  return {
+    ...base,
+    siteKey: envSync('SITE_KEY') || base.siteKey || 'demo',
+    displayName: envSync('PUBLIC_SITE_DISPLAY_NAME') || base.displayName || base.siteKey || 'Site',
+    siteOrigin: envSync('PUBLIC_SITE_URL') || base.siteOrigin || '',
+    theme: envSync('PUBLIC_THEME') || base.theme || 'corporate',
+    brand,
+    aiCrawlers: {
+      allowSearch: base.aiCrawlers?.allowSearch !== false,
+      disallowTraining: base.aiCrawlers?.disallowTraining !== false,
+    },
+  };
+}
+
+export function getSiteKey(): string {
+  return getResolvedSiteConfig().siteKey;
+}
+
+export function getSiteOrigin(fallbackOrigin = ''): string {
+  const raw = getResolvedSiteConfig().siteOrigin || fallbackOrigin;
+  return raw.replace(/\/$/, '').trim();
+}
+
+export function getDisplayName(fallback = ''): string {
+  return getResolvedSiteConfig().displayName || fallback || getSiteKey();
+}
+
+/**
+ * 判断当前数据源模式：环境变量 PUBLIC_DATA_SOURCE 优先，否则读 site.config.json。
+ */
+export function getDataSourceMode(): 'mock' | 'cms' {
+  const override = envSync('PUBLIC_DATA_SOURCE').toLowerCase();
+  if (override === 'cms' || override === 'mock') return override;
+  return getSiteConfig().dataSource === 'cms' ? 'cms' : 'mock';
+}

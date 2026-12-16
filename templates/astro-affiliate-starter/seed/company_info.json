@@ -1,0 +1,28 @@
+{
+  "collectionSlug": "company_info",
+  "items": [
+    {
+      "languageGroupKey": "affiliate-brand",
+      "locales": {
+        "en-US": {
+          "company_name": "BenchMark Pick",
+          "slogan": "Independent lab testing, side-by-side matrices, and verified deals.",
+          "summary": "BenchMark Pick publishes hands-on product benchmarks, pros-and-cons scorecards, and transparent affiliate comparisons so buyers choose with confidence.",
+          "short_answer": "BenchMark Pick independently evaluates top productivity hardware and SaaS tools using repeatable scoring criteria, side-by-side comparison matrices, and verified affiliate links.",
+          "email": "reviews@benchmarkpick.com",
+          "about_content": "<p>Every product featured on BenchMark Pick is evaluated against a standardized scoring rubric covering performance, long-term value, and support reliability.</p><p>We fund our testing through affiliate commissions when readers purchase via our /go/ links—brands never pay for placement or ratings.</p>",
+          "status": "published"
+        },
+        "zh-CN": {
+          "company_name": "BenchMark 严选评测",
+          "slogan": "独立实测评分、多维参数横评与透明优惠导购。",
+          "summary": "BenchMark 严选评测通过标准化实测维度、红绿优缺点总结与横向参数对比表，帮助消费者快速做出理性购买决策。",
+          "short_answer": "BenchMark 严选评测提供独立客观的产品对比评测、综合打分矩阵与专属优惠码，所有外链均经 /go/ 透明标识并遵循 FTC 披露规范。",
+          "email": "reviews@benchmarkpick.com",
+          "about_content": "<p>每一款入选产品均按统一测试标准从性能、性价比与长期可靠性三个维度独立打分。</p><p>本站通过读者点击推荐链接后的联盟佣金维持独立测试运作，不接受任何品牌付费改分。</p>",
+          "status": "published"
+        }
+      }
+    }
+  ]
+}

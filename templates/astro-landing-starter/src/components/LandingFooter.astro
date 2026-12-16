@@ -1,0 +1,29 @@
+---
+import type { CompanyProfile } from '@/data/loaders/site-loader';
+
+interface Props {
+  locale: string;
+  company: CompanyProfile;
+}
+
+const { locale, company } = Astro.props;
+const isZh = locale.toLowerCase().startsWith('zh');
+const year = new Date().getFullYear();
+---
+<footer class="border-t border-base-300 bg-base-100 py-10">
+  <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-sm text-base-content/65 sm:flex-row sm:px-6">
+    <div>
+      <span class="font-semibold text-base-content">{company.name}</span>
+      <span class="mx-2">·</span>
+      <span>© {year} {isZh ? '保留所有权利' : 'All rights reserved.'}</span>
+    </div>
+    <div class="flex items-center gap-5">
+      <a href="#features" class="hover:text-primary">{isZh ? '核心能力' : 'Features'}</a>
+      <a href="#pricing" class="hover:text-primary">{isZh ? '价格方案' : 'Pricing'}</a>
+      <a href="#faq" class="hover:text-primary">FAQ</a>
+      {company.email ? (
+        <a href={`mailto:${company.email}`} class="hover:text-primary">{company.email}</a>
+      ) : null}
+    </div>
+  </div>
+</footer>

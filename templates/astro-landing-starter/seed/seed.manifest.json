@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "locales": ["en-US", "zh-CN"],
+  "seedOrder": ["company_info.json", "content_block.json", "case_study.json", "faq.json"]
+}

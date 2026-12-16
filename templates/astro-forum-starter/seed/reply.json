@@ -1,0 +1,24 @@
+{
+  "collectionSlug": "reply",
+  "items": [
+    {
+      "languageGroupKey": "rep-1",
+      "locales": {
+        "en-US": {
+          "target_slug": "welcome-to-craftcircle-guidelines",
+          "author_name": "Owen R.",
+          "content": "<p>Excited to be here! Currently working on an open-source hardware controller.</p>",
+          "created_date": "2026-04-11",
+          "status": "published"
+        },
+        "zh-CN": {
+          "target_slug": "welcome-to-craftcircle-guidelines",
+          "author_name": "陈星河",
+          "content": "<p>报到！最近在做一个开源桌面硬件控制器，期待和大家多交流。</p>",
+          "created_date": "2026-04-11",
+          "status": "published"
+        }
+      }
+    }
+  ]
+}

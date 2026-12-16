@@ -1,0 +1,79 @@
+{
+  "collectionSlug": "content_block",
+  "items": [
+    {
+      "languageGroupKey": "hero-main",
+      "locales": {
+        "en-US": {
+          "block_key": "hero",
+          "title": "Launch pages engineered to convert on the very first scroll",
+          "subtitle": "Skip bloated multi-page sites. Deliver sub-50ms edge pages with anchor navigation, dynamic billing toggles, and automatic UTM lead capture.",
+          "cta_label": "Request Early Access",
+          "cta_url": "#get-started",
+          "extra_json": {
+            "badge": "Public Launch · Edge Native",
+            "secondaryCta": "View Pricing",
+            "secondaryUrl": "#pricing",
+            "metrics": [
+              { "value": "< 50ms", "label": "Global TTFB" },
+              { "value": "3.4x", "label": "Avg. Conversion Lift" },
+              { "value": "100%", "label": "UTM Attribution Rate" }
+            ]
+          },
+          "status": "published"
+        },
+        "zh-CN": {
+          "block_key": "hero",
+          "title": "首屏即转化：为产品首发与广告投放打造的高速单页落地页",
+          "subtitle": "告别臃肿的多级企业导航。用边缘直出速度、沉浸式锚点叙事流与自动 UTM 归因表单，把每一次点击高效转化为高意向线索。",
+          "cta_label": "立即预约体验",
+          "cta_url": "#get-started",
+          "extra_json": {
+            "badge": "全新首发 · 边缘极速直出",
+            "secondaryCta": "查看方案价格",
+            "secondaryUrl": "#pricing",
+            "metrics": [
+              { "value": "< 50ms", "label": "全球首字节响应" },
+              { "value": "3.4x", "label": "平均线索转化提升" },
+              { "value": "100%", "label": "UTM 投放参数留存" }
+            ]
+          },
+          "status": "published"
+        }
+      }
+    },
+    {
+      "languageGroupKey": "features-grid",
+      "locales": {
+        "en-US": {
+          "block_key": "features",
+          "title": "Everything a high-converting launch funnel needs",
+          "subtitle": "Focused interactive islands paired with zero-JS static sections keep your Lighthouse score near 100.",
+          "extra_json": {
+            "items": [
+              { "title": "Zero-Redirect Root Routing", "desc": "Default locale serves directly at / so ad clicks never lose UTM parameters or wait on 302 hops." },
+              { "title": "Interactive Pricing Island", "desc": "Instant monthly/annual billing switch with transparent savings highlights and direct lead prefill." },
+              { "title": "Automatic UTM Lead Capture", "desc": "Captures utm_source, utm_campaign, and gclid automatically and writes structured leads straight into CMS." },
+              { "title": "Edge HTML Caching", "desc": "Served globally via Cloudflare Workers with instant webhook revalidation whenever copy updates." }
+            ]
+          },
+          "status": "published"
+        },
+        "zh-CN": {
+          "block_key": "features",
+          "title": "高转化单页所需的一切，开箱即用",
+          "subtitle": "静态零 JS 章节与按需加载的 React 交互岛屿结合，兼顾极致首屏速度与顺滑转化体验。",
+          "extra_json": {
+            "items": [
+              { "title": "根路径零重定向直出", "desc": "默认语种直接响应 / 根路径，广告投放点击零跳转损耗，UTM 追踪参数完整保留。" },
+              { "title": "动态计价交互岛屿", "desc": "月付/年付一键切换实时计算折扣，支持直接跳转留资区并带上所选方案意图。" },
+              { "title": "UTM 投放归因自动采集", "desc": "自动捕获 URL 中的 utm_source、utm_campaign、gclid 并随线索表单同步写入后台。" },
+              { "title": "全球边缘 HTML 缓存", "desc": "依托 Cloudflare Workers 边缘加速，文案修改后通过 Webhook 秒级刷新缓存。" }
+            ]
+          },
+          "status": "published"
+        }
+      }
+    }
+  ]
+}

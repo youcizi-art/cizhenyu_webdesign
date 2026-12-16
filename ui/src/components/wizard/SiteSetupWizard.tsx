@@ -359,23 +359,53 @@ export function SiteSetupWizard({
                 {step === 2 && (
                   <div className="space-y-8">
                     <div>
-                      <p className="mb-3 text-sm font-medium text-zinc-800">站点类型</p>
-                      <div className="grid gap-2 sm:grid-cols-2">
+                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm font-medium text-zinc-800">站点类型与独立模板</p>
+                        {mode === 'configure' && site?.hasBuiltOnce ? (
+                          <span className="text-xs text-amber-700">
+                            该站点已独立构建演进，类型已锁定（如需换类型请新建站点）
+                          </span>
+                        ) : (
+                          <span className="text-xs text-zinc-500">
+                            每种站点类型对应独立完整的 Astro 工程模板，安装后完全独立演进
+                          </span>
+                        )}
+                      </div>
+                      <div className="grid gap-2.5 sm:grid-cols-2">
                         {siteTypes.map((st) => {
                           const active = st.id === draft.siteType;
+                          const typeLocked = Boolean(mode === 'configure' && site?.hasBuiltOnce);
                           return (
                             <button
                               key={st.id}
                               type="button"
+                              disabled={typeLocked && !active}
                               onClick={() => handleSelectType(st)}
-                              className={`cursor-pointer rounded-2xl border px-4 py-4 text-left transition ${
+                              className={`rounded-2xl border px-4 py-4 text-left transition ${
                                 active
-                                  ? 'border-zinc-900 bg-zinc-900 text-white'
-                                  : 'border-zinc-200 bg-[#fafaf8] text-zinc-800 hover:border-zinc-300 hover:bg-white'
+                                  ? 'cursor-pointer border-zinc-900 bg-zinc-900 text-white'
+                                  : typeLocked
+                                    ? 'cursor-not-allowed border-zinc-200 bg-zinc-100/70 text-zinc-400 opacity-60'
+                                    : 'cursor-pointer border-zinc-200 bg-[#fafaf8] text-zinc-800 hover:border-zinc-300 hover:bg-white'
                               }`}
                             >
-                              <span className="flex items-start justify-between gap-3">
-                                <span className="text-[15px] font-medium leading-snug">{st.name}</span>
+                              <span className="flex items-start justify-between gap-2">
+                                <span className="min-w-0">
+                                  <span className="block text-[15px] font-medium leading-snug">{st.name}</span>
+                                  <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                                    <span
+                                      className={`inline-block rounded-md px-1.5 py-0.5 text-[10px] font-medium ${
+                                        active
+                                          ? 'bg-white/15 text-zinc-200'
+                                          : st.hasDedicatedTemplate
+                                            ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
+                                            : 'bg-zinc-200/70 text-zinc-600'
+                                      }`}
+                                    >
+                                      {st.hasDedicatedTemplate ? `独立模板 · ${st.templateDir}` : st.badge}
+                                    </span>
+                                  </span>
+                                </span>
                                 <span
                                   className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
                                     active ? 'bg-white text-zinc-900' : 'border border-zinc-300 bg-white'

@@ -1,0 +1,19 @@
+{
+  "collectionSlug": "content_category",
+  "items": [
+    {
+      "languageGroupKey": "board-show",
+      "locales": {
+        "en-US": { "slug": "showcase", "name": "Showcase", "sort_order": 1, "status": "published" },
+        "zh-CN": { "slug": "showcase", "name": "作品分享", "sort_order": 1, "status": "published" }
+      }
+    },
+    {
+      "languageGroupKey": "board-discuss",
+      "locales": {
+        "en-US": { "slug": "discussion", "name": "General Discussion", "sort_order": 2, "status": "published" },
+        "zh-CN": { "slug": "discussion", "name": "综合讨论", "sort_order": 2, "status": "published" }
+      }
+    }
+  ]
+}

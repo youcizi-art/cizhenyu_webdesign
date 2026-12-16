@@ -3,6 +3,7 @@
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readTemplateManifest } from './template-registry.mjs';
 
 function walkFiles(dir, exts, out = []) {
   if (!existsSync(dir)) return out;
@@ -102,7 +103,9 @@ export function auditSiteUiQuality(siteDir, siteKey) {
       : '建议在 src/styles/global.css 中通过 @plugin "daisyui/theme" 声明统一品牌主辅色',
   );
 
-  // 5) 导航栏零 404 路由完整性检查
+  // 5) 导航栏零 404 路由完整性检查（兼容多语种 [locale] 与单页/单语种根路由及 #anchor）
+  const tplManifest = readTemplateManifest(siteDir);
+  const auditRules = tplManifest?.auditRules || {};
   const missingRoutes = [];
   const siteCfgPath = join(siteDir, 'src', 'data', 'site.config.json');
   if (existsSync(siteCfgPath)) {
@@ -110,11 +113,17 @@ export function auditSiteUiQuality(siteDir, siteKey) {
       const cfg = JSON.parse(readFileSync(siteCfgPath, 'utf8'));
       const navs = Array.isArray(cfg?.navigation) ? cfg.navigation : [];
       for (const item of navs) {
-        const href = String(item?.href || '').trim().replace(/^\/+|\/+$/g, '');
+        const rawHref = String(item?.href || '').trim();
+        if (!rawHref || rawHref.startsWith('#') || /^https?:\/\//i.test(rawHref)) continue;
+        const href = rawHref.split('#')[0].split('?')[0].replace(/^\/+|\/+$/g, '');
         if (!href) continue;
-        const asFile = join(siteDir, 'src', 'pages', '[locale]', `${href}.astro`);
-        const asIndex = join(siteDir, 'src', 'pages', '[locale]', href, 'index.astro');
-        if (!existsSync(asFile) && !existsSync(asIndex)) {
+        const candidates = [
+          join(siteDir, 'src', 'pages', '[locale]', `${href}.astro`),
+          join(siteDir, 'src', 'pages', '[locale]', href, 'index.astro'),
+          join(siteDir, 'src', 'pages', `${href}.astro`),
+          join(siteDir, 'src', 'pages', href, 'index.astro'),
+        ];
+        if (!candidates.some((p) => existsSync(p))) {
           missingRoutes.push(`/${href}`);
         }
       }
@@ -128,22 +137,44 @@ export function auditSiteUiQuality(siteDir, siteKey) {
     '导航栏目零 404 路由完整性校验',
     missingRoutes.length === 0
       ? 'site.config.json 中全部导航栏目均已具备对应页面路由，无 404 死链'
-      : `以下导航栏目缺失对应页面文件导致 404：${missingRoutes.join('、')}，请立即在 src/pages/[locale]/ 下补齐`,
+      : `以下导航栏目缺失对应页面文件导致 404：${missingRoutes.join('、')}，请立即在 src/pages/ 下补齐`,
   );
 
-  // 6) 首页视觉重构与章节密度检查
-  const homePath = join(siteDir, 'src', 'pages', '[locale]', 'index.astro');
+  // 6) 首页视觉重构与章节密度检查（按模板 manifest 差异化门槛，支持自定义首页主视图文件）
+  const customHomeRel = typeof auditRules.homepageFile === 'string' ? auditRules.homepageFile.trim() : '';
+  const localeHomePath = join(siteDir, 'src', 'pages', '[locale]', 'index.astro');
+  const rootHomePath = join(siteDir, 'src', 'pages', 'index.astro');
+  const customHomePath = customHomeRel ? join(siteDir, customHomeRel) : '';
+  const homePath =
+    customHomePath && existsSync(customHomePath)
+      ? customHomePath
+      : existsSync(localeHomePath)
+        ? localeHomePath
+        : rootHomePath;
   const homeRaw = existsSync(homePath) ? readFileSync(homePath, 'utf8') : '';
   const sectionCount = (homeRaw.match(/<section\b/gi) || []).length;
+  const minSections = typeof auditRules.minHomepageSections === 'number' ? auditRules.minHomepageSections : 5;
   const hasStarterPlaceholder = /Industrial OEM & Precision Engineering|工业级精密工程与 OEM 制造/.test(homeRaw);
   push(
     'homepage-rich-sections',
-    sectionCount >= 5 && !hasStarterPlaceholder,
-    '首页商业级视觉重构与章节密度（≥ 5 个章节且无模板占位语）',
-    sectionCount >= 5 && !hasStarterPlaceholder
-      ? `首页已重构并包含 ${sectionCount} 个节奏交替章节`
-      : `当前首页仅 ${sectionCount} 个章节${hasStarterPlaceholder ? '且仍残留 starter 默认占位文案' : ''}，请按 ui-ux-design-system 彻底重构首页`,
+    sectionCount >= minSections && !hasStarterPlaceholder,
+    `首页商业级视觉重构与章节密度（≥ ${minSections} 个章节且无模板占位语）`,
+    sectionCount >= minSections && !hasStarterPlaceholder
+      ? `首页已包含 ${sectionCount} 个节奏交替章节`
+      : `当前首页仅 ${sectionCount} 个章节${hasStarterPlaceholder ? '且仍残留 starter 默认占位文案' : ''}，请按 ui-ux-design-system 完善首页结构`,
   );
+
+  if (auditRules.requireSponsoredRel) {
+    const hasSponsored = astroFiles.some((f) => /rel=["'][^"']*sponsored/i.test(readFileSync(f, 'utf8')));
+    push(
+      'affiliate-sponsored-rel',
+      hasSponsored,
+      '联盟外链合规属性 (rel="sponsored nofollow")',
+      hasSponsored
+        ? '已检测到规范的 rel="sponsored" 外链属性'
+        : '联盟营销站外链 CTA 必须包含 rel="sponsored nofollow noopener"',
+    );
+  }
 
   const passed = checks.filter((c) => c.ok).length;
   return {

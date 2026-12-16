@@ -1,0 +1,26 @@
+{
+  "collectionSlug": "content_category",
+  "items": [
+    {
+      "languageGroupKey": "ch-ai",
+      "locales": {
+        "en-US": { "slug": "ai-infra", "name": "AI & Compute", "sort_order": 1, "status": "published" },
+        "zh-CN": { "slug": "ai-infra", "name": "AI 与算力", "sort_order": 1, "status": "published" }
+      }
+    },
+    {
+      "languageGroupKey": "ch-energy",
+      "locales": {
+        "en-US": { "slug": "energy", "name": "Clean Energy", "sort_order": 2, "status": "published" },
+        "zh-CN": { "slug": "energy", "name": "新能源", "sort_order": 2, "status": "published" }
+      }
+    },
+    {
+      "languageGroupKey": "ch-supply",
+      "locales": {
+        "en-US": { "slug": "supply-chain", "name": "Global Supply Chain", "sort_order": 3, "status": "published" },
+        "zh-CN": { "slug": "supply-chain", "name": "全球供应链", "sort_order": 3, "status": "published" }
+      }
+    }
+  ]
+}

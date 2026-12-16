@@ -1,0 +1,55 @@
+{
+  "siteKey": "news_demo",
+  "siteType": "news",
+  "installedTemplateDir": "astro-news-starter",
+  "displayName": "PulseWire Briefing",
+  "siteOrigin": "http://127.0.0.1:4321",
+  "dataSource": "mock",
+  "theme": "corporate",
+  "defaultLocale": "en-US",
+  "locales": ["en-US", "zh-CN"],
+  "routingMode": "prefix_always",
+  "enabledModules": [
+    "company_info",
+    "content_block",
+    "nav_menu",
+    "nav_menu_item",
+    "article",
+    "flash_news",
+    "content_category",
+    "page",
+    "subscriber"
+  ],
+  "cache": {
+    "revalidateSeconds": 172800,
+    "revalidateSecretEnv": "REVALIDATE_SECRET"
+  },
+  "hooks": {
+    "revalidateUrl": "/api/revalidate"
+  },
+  "aiCrawlers": {
+    "allowSearch": true,
+    "disallowTraining": true
+  },
+  "brand": {
+    "primaryColor": "#0f172a",
+    "accentColor": "#dc2626",
+    "surfaceMode": "light",
+    "tagline": "Breaking industry signals, 24/7 newsflash, and executive briefings."
+  },
+  "newsletter": {
+    "enabled": true
+  },
+  "conversionDock": {
+    "enabled": false,
+    "whatsapp": "",
+    "email": ""
+  },
+  "navigation": [
+    { "key": "home", "href": "/", "labels": { "en-US": "Headlines", "zh-CN": "头条" } },
+    { "key": "flash", "href": "/flash", "labels": { "en-US": "Newsflash", "zh-CN": "7×24 快讯" } },
+    { "key": "articles", "href": "/articles", "labels": { "en-US": "In-Depth", "zh-CN": "深度报道" } },
+    { "key": "about", "href": "/about", "labels": { "en-US": "Masthead", "zh-CN": "关于编辑部" } }
+  ],
+  "customHeadScript": ""
+}

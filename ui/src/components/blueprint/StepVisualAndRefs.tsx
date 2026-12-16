@@ -253,6 +253,7 @@ export function StepVisualAndRefs({
       <TemplateGalleryCard
         templates={templates}
         selectedTemplateId={blueprint.templateId}
+        currentSiteType={blueprint.siteType}
         currentIndustryId={blueprint.industryId}
         onSelectTemplate={(id) => onChangeBlueprint({ templateId: id })}
       />

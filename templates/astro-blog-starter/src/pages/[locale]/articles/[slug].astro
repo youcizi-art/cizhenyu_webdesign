@@ -1,0 +1,89 @@
+---
+import { ArrowLeft, Calendar, Clock, Tag } from '@lucide/astro';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import GeoAnswer from '@/core/geo/GeoAnswer.astro';
+import { NewsletterBox } from '@/components/NewsletterBox';
+import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
+import { loadArticleBySlug, loadCompanyProfile } from '@/data/loaders/site-loader';
+
+const rawLocale = Astro.params.locale || getDefaultLocale();
+if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/articles'), 302);
+const locale = rawLocale;
+const slug = Astro.params.slug || '';
+const isZh = locale.toLowerCase().startsWith('zh');
+
+const [company, article] = await Promise.all([
+  loadCompanyProfile(locale),
+  loadArticleBySlug(locale, slug),
+]);
+
+if (!article) {
+  return Astro.redirect(buildLocalizedPath(locale, '/articles'), 302);
+}
+
+const blogPostingJsonLd = [
+  {
+    '@type': 'BlogPosting',
+    headline: article.title,
+    description: article.summary,
+    datePublished: article.published_at,
+    author: { '@type': 'Person', name: article.author },
+  },
+];
+---
+<BaseLayout
+  title={`${article.seo_title || article.title} | ${company.name}`}
+  description={article.seo_description || article.summary}
+  locale={locale}
+  restPath={`/articles/${article.slug}`}
+  company={company}
+  ogType="article"
+  ogImage={article.cover}
+  jsonLdNodes={blogPostingJsonLd}
+>
+  <article class="mx-auto max-w-3xl px-4 py-14 sm:px-6">
+    <a href={buildLocalizedPath(locale, '/articles')} class="inline-flex items-center gap-1.5 text-sm text-base-content/65 hover:text-primary">
+      <ArrowLeft class="size-4" />
+      <span>{isZh ? '返回文章列表' : 'Back to Essays'}</span>
+    </a>
+
+    <header class="mt-6 border-b border-base-300/70 pb-8">
+      <div class="flex flex-wrap items-center gap-3 text-xs text-base-content/60">
+        <span class="badge badge-outline badge-sm">{article.category}</span>
+        <span class="inline-flex items-center gap-1"><Calendar class="size-3.5" />{article.published_at}</span>
+        <span class="inline-flex items-center gap-1"><Clock class="size-3.5" />{article.reading_time} min</span>
+        <span>· {article.author}</span>
+      </div>
+      <h1 class="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl leading-tight">{article.title}</h1>
+      <p class="mt-4 text-lg leading-relaxed text-base-content/75">{article.summary}</p>
+      {article.tags.length > 0 && (
+        <div class="mt-5 flex flex-wrap gap-2">
+          {article.tags.map((t) => (
+            <a
+              href={buildLocalizedPath(locale, `/tags/${encodeURIComponent(t)}`)}
+              class="inline-flex items-center gap-1 rounded-full bg-base-200 px-2.5 py-0.5 text-xs hover:text-primary"
+            >
+              <Tag class="size-3" />
+              <span>{t}</span>
+            </a>
+          ))}
+        </div>
+      )}
+    </header>
+
+    {article.short_answer && (
+      <div class="mt-8">
+        <GeoAnswer
+          label={isZh ? '核心结论摘要' : 'Key Takeaway'}
+          answer={article.short_answer}
+        />
+      </div>
+    )}
+
+    <div class="prose prose-lg mt-10 max-w-none" set:html={article.content} />
+
+    <div class="mt-14">
+      <NewsletterBox client:load locale={locale} source={`article:${article.slug}`} />
+    </div>
+  </article>
+</BaseLayout>

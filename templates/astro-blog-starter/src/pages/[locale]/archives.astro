@@ -1,0 +1,52 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
+import { loadArticles, loadCompanyProfile } from '@/data/loaders/site-loader';
+
+const rawLocale = Astro.params.locale || getDefaultLocale();
+if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/archives'), 302);
+const locale = rawLocale;
+const isZh = locale.toLowerCase().startsWith('zh');
+
+const [company, articles] = await Promise.all([
+  loadCompanyProfile(locale),
+  loadArticles(locale),
+]);
+
+const byYear = new Map<string, typeof articles>();
+for (const a of articles) {
+  const yr = (a.published_at || '2026').slice(0, 4);
+  const list = byYear.get(yr) || [];
+  list.push(a);
+  byYear.set(yr, list);
+}
+const years = [...byYear.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+---
+<BaseLayout
+  title={`${isZh ? '文章归档' : 'Archives'} | ${company.name}`}
+  description={company.summary}
+  locale={locale}
+  restPath="/archives"
+  company={company}
+>
+  <section class="mx-auto max-w-4xl px-4 py-14 sm:px-6">
+    <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">{isZh ? '时间线归档' : 'Archives'}</h1>
+    <div class="mt-10 space-y-10">
+      {years.map(([yr, list]) => (
+        <div>
+          <h2 class="border-b border-base-300 pb-2 text-xl font-bold">{yr}</h2>
+          <ul class="mt-4 space-y-3">
+            {list.map((art) => (
+              <li class="flex flex-col justify-between gap-1 sm:flex-row sm:items-baseline">
+                <a href={buildLocalizedPath(locale, `/articles/${art.slug}`)} class="font-medium hover:text-primary">
+                  {art.title}
+                </a>
+                <time class="font-mono text-xs text-base-content/55">{art.published_at}</time>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  </section>
+</BaseLayout>

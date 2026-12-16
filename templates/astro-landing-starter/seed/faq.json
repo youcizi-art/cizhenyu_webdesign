@@ -1,0 +1,39 @@
+{
+  "collectionSlug": "faq",
+  "items": [
+    {
+      "languageGroupKey": "faq-1",
+      "locales": {
+        "en-US": {
+          "question": "Does the landing page preserve UTM tracking parameters from ad campaigns?",
+          "answer": "Yes. Because the default locale renders directly at the root URL without a 302 redirect, all utm_source, utm_medium, utm_campaign, and gclid parameters remain intact and are automatically attached to every lead submission.",
+          "sort_order": 1,
+          "status": "published"
+        },
+        "zh-CN": {
+          "question": "广告投放带来的 UTM 追踪参数会被完整保留吗？",
+          "answer": "是的。默认语种直接在根路径 / 渲染而无需 302 跳转，所有 utm_source、utm_medium、utm_campaign 与 gclid 参数都会完整保留，并在访客提交表单时自动归因入库。",
+          "sort_order": 1,
+          "status": "published"
+        }
+      }
+    },
+    {
+      "languageGroupKey": "faq-2",
+      "locales": {
+        "en-US": {
+          "question": "Can we edit copy, pricing tiers, and FAQs after launch without redeploying?",
+          "answer": "Yes. Once connected to CMS mode, updating any section or FAQ triggers an instant edge cache revalidation so changes go live globally within seconds.",
+          "sort_order": 2,
+          "status": "published"
+        },
+        "zh-CN": {
+          "question": "上线后修改文案、价格方案或常见问答需要重新部署吗？",
+          "answer": "不需要。接入后台 CMS 后，更新任意区块文案或 FAQ 会自动触发边缘缓存刷新，全球节点秒级生效。",
+          "sort_order": 2,
+          "status": "published"
+        }
+      }
+    }
+  ]
+}

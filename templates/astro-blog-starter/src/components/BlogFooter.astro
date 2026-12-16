@@ -1,0 +1,24 @@
+---
+import { buildLocalizedPath } from '@/core/i18n/locale';
+import type { CompanyProfile } from '@/data/loaders/site-loader';
+
+interface Props {
+  locale: string;
+  company: CompanyProfile;
+}
+
+const { locale, company } = Astro.props;
+const year = new Date().getFullYear();
+const isZh = locale.toLowerCase().startsWith('zh');
+---
+<footer class="mt-20 border-t border-base-300/70 py-10">
+  <div class="mx-auto flex max-w-4xl flex-col items-center justify-between gap-4 px-4 text-sm text-base-content/60 sm:flex-row sm:px-6">
+    <p>© {year} {company.name}</p>
+    <div class="flex items-center gap-5">
+      <a href={buildLocalizedPath(locale, '/articles')} class="hover:text-base-content">{isZh ? '全部文章' : 'Essays'}</a>
+      <a href={buildLocalizedPath(locale, '/archives')} class="hover:text-base-content">{isZh ? '归档' : 'Archives'}</a>
+      <a href="/rss.xml" class="hover:text-base-content">RSS</a>
+      <a href="/llms.txt" class="hover:text-base-content">llms.txt</a>
+    </div>
+  </div>
+</footer>

@@ -1,0 +1,44 @@
+export const COLLECTION_PATH_PREFIXES: Record<string, string[]> = {
+  company_info: ['/'],
+  content_category: ['/', '/forum'],
+  thread: ['/', '/forum'],
+  reply: ['/forum'],
+};
+export const CHROME_EXTRA_PREFIXES = ['/', '/forum'] as const;
+export function toTemplateCollectionSlug(slug: string): string | null {
+  const raw = String(slug || '').trim().toLowerCase();
+  for (const key of Object.keys(COLLECTION_PATH_PREFIXES)) if (raw === key || raw.endsWith(`_${key}`)) return key;
+  return null;
+}
+export function normalizePathname(path: string): string {
+  const clean = (String(path || '/').startsWith('/') ? path : `/${path}`).split('#')[0].split('?')[0] || '/';
+  return clean.length > 1 && clean.endsWith('/') ? clean.replace(/\/+$/, '') : clean;
+}
+export function expandPurgePaths(paths: string[], locales: string[], _def: string): string[] {
+  const out = new Set<string>(['/']);
+  for (const raw of paths) {
+    const p = normalizePathname(raw);
+    out.add(p);
+    for (const loc of locales) out.add(p === '/' ? `/${loc}` : `/${loc}${p}`);
+  }
+  return [...out];
+}
+export function pathsForCollections(collections: string[], locales: string[], def: string) {
+  const prefixes = new Set<string>(['/']);
+  for (const s of collections) {
+    const k = toTemplateCollectionSlug(s);
+    if (k) for (const p of COLLECTION_PATH_PREFIXES[k] || []) prefixes.add(p);
+  }
+  return expandPurgePaths([...prefixes], locales, def);
+}
+export function pathsForChromePurge(locales: string[], def: string) {
+  return expandPurgePaths([...CHROME_EXTRA_PREFIXES], locales, def);
+}
+export function normalizePurgePathInput(input: string): string | null {
+  const raw = String(input || '').trim();
+  if (!raw) return null;
+  try {
+    if (/^https?:\/\//i.test(raw)) return normalizePathname(new URL(raw).pathname || '/');
+  } catch { return null; }
+  return normalizePathname(raw);
+}

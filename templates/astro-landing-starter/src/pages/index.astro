@@ -1,0 +1,49 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import LandingPageView from '@/components/LandingPageView.astro';
+import { getDefaultLocale } from '@/core/i18n/locale';
+import {
+  loadCompanyProfile,
+  loadContentBlocks,
+  loadFaqs,
+  loadTestimonials,
+} from '@/data/loaders/site-loader';
+
+const locale = getDefaultLocale();
+const [company, blocks, testimonials, faqs] = await Promise.all([
+  loadCompanyProfile(locale),
+  loadContentBlocks(locale),
+  loadTestimonials(locale),
+  loadFaqs(locale),
+]);
+
+const faqJsonLd =
+  faqs.length > 0
+    ? [
+        {
+          '@type': 'FAQPage',
+          mainEntity: faqs.map((f) => ({
+            '@type': 'Question',
+            name: f.question,
+            acceptedAnswer: { '@type': 'Answer', text: f.answer },
+          })),
+        },
+      ]
+    : [];
+---
+<BaseLayout
+  title={`${company.name} — ${company.slogan}`}
+  description={company.summary}
+  locale={locale}
+  restPath="/"
+  company={company}
+  jsonLdNodes={faqJsonLd}
+>
+  <LandingPageView
+    locale={locale}
+    company={company}
+    blocks={blocks}
+    testimonials={testimonials}
+    faqs={faqs}
+  />
+</BaseLayout>

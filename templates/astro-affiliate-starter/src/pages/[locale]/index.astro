@@ -1,0 +1,192 @@
+---
+import { ArrowRight, CheckCircle2, ExternalLink, ShieldCheck, Star, XCircle } from '@lucide/astro';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import GeoAnswer from '@/core/geo/GeoAnswer.astro';
+import { ComparisonMatrix } from '@/components/ComparisonMatrix';
+import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
+import {
+  loadArticles,
+  loadCompanyProfile,
+  loadFaqs,
+  loadOffers,
+  loadRoundups,
+} from '@/data/loaders/site-loader';
+
+const rawLocale = Astro.params.locale || getDefaultLocale();
+if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/'), 302);
+const locale = rawLocale;
+const isZh = locale.toLowerCase().startsWith('zh');
+
+const [company, offers, roundups, articles, faqs] = await Promise.all([
+  loadCompanyProfile(locale),
+  loadOffers(locale),
+  loadRoundups(locale),
+  loadArticles(locale),
+  loadFaqs(locale),
+]);
+---
+<BaseLayout
+  title={`${company.name} — ${company.slogan}`}
+  description={company.summary}
+  locale={locale}
+  restPath="/"
+  company={company}
+>
+  <section class="border-b border-base-300 bg-base-200/35 py-16 sm:py-20">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6">
+      <div class="max-w-3xl">
+        <div class="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+          <ShieldCheck class="size-3.5" />
+          <span>{isZh ? '独立实验室实测 · 透明对比评分' : 'Independent Testing · Transparent Verdicts'}</span>
+        </div>
+        <h1 class="mt-4 text-4xl font-extrabold tracking-tight sm:text-5xl leading-tight">
+          {company.slogan || company.name}
+        </h1>
+        <p class="mt-4 text-lg leading-relaxed text-base-content/75">{company.summary}</p>
+      </div>
+      <div class="mt-8">
+        <GeoAnswer
+          label={isZh ? '核心推荐结论' : 'Quick Buying Verdict'}
+          answer={company.short_answer || company.summary}
+        />
+      </div>
+    </div>
+  </section>
+
+  <section class="py-16">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6">
+      <div class="mb-6 flex items-end justify-between gap-4">
+        <div>
+          <h2 class="text-2xl font-extrabold tracking-tight sm:text-3xl">
+            {isZh ? '横向参数与评分对比矩阵' : 'Side-by-Side Comparison Matrix'}
+          </h2>
+          <p class="mt-1 text-sm text-base-content/65">
+            {isZh ? '支持按评分排序与实时筛选，优惠码一键复制。' : 'Filter products, compare specs, and copy verified promo codes.'}
+          </p>
+        </div>
+        <a href={buildLocalizedPath(locale, '/roundups')} class="hidden text-sm font-semibold text-primary hover:underline sm:inline-flex items-center gap-1">
+          <span>{isZh ? '查看全部榜单' : 'All Top Picks'}</span>
+          <ArrowRight class="size-4" />
+        </a>
+      </div>
+      <ComparisonMatrix client:load offers={offers} locale={locale} />
+    </div>
+  </section>
+
+  <section class="border-y border-base-300/70 bg-base-200/25 py-16">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6">
+      <h2 class="text-2xl font-extrabold tracking-tight sm:text-3xl">
+        {isZh ? '编辑精选深度实测' : 'Top Rated Hands-On Reviews'}
+      </h2>
+      <div class="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
+        {offers.map((item) => (
+          <article class="flex flex-col justify-between rounded-2xl border border-base-300 bg-base-100 p-6 shadow-xs">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                {item.badge_label ? (
+                  <span class="badge badge-primary badge-sm font-semibold">{item.badge_label}</span>
+                ) : <span />}
+                <span class="inline-flex items-center gap-1 font-bold text-amber-600">
+                  <Star class="size-4 fill-amber-500 text-amber-500" />
+                  {item.rating.toFixed(1)} / 10
+                </span>
+              </div>
+              <h3 class="mt-3 text-xl font-bold">
+                <a href={buildLocalizedPath(locale, `/reviews/${item.slug}`)} class="hover:text-primary">
+                  {item.title}
+                </a>
+              </h3>
+              <p class="mt-2 text-sm leading-relaxed text-base-content/75">{item.verdict}</p>
+
+              <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
+                <div class="rounded-xl bg-emerald-500/5 p-3">
+                  <div class="font-semibold text-emerald-700 mb-1.5">{isZh ? '实测亮点' : 'Pros'}</div>
+                  <ul class="space-y-1">
+                    {item.pros.slice(0, 2).map((p) => (
+                      <li class="flex items-start gap-1.5"><CheckCircle2 class="size-3.5 shrink-0 text-emerald-600 mt-0.5" /><span>{p}</span></li>
+                    ))}
+                  </ul>
+                </div>
+                <div class="rounded-xl bg-rose-500/5 p-3">
+                  <div class="font-semibold text-rose-700 mb-1.5">{isZh ? '需注意不足' : 'Cons'}</div>
+                  <ul class="space-y-1">
+                    {item.cons.slice(0, 2).map((c) => (
+                      <li class="flex items-start gap-1.5"><XCircle class="size-3.5 shrink-0 text-rose-600 mt-0.5" /><span>{c}</span></li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-6 flex items-center justify-between gap-3 border-t border-base-200 pt-4">
+              <div>
+                <div class="text-xs text-base-content/55">{item.merchant_name}</div>
+                <div class="text-lg font-extrabold">{item.price_text}</div>
+              </div>
+              <div class="flex items-center gap-2">
+                <a href={buildLocalizedPath(locale, `/reviews/${item.slug}`)} class="btn btn-ghost btn-sm">
+                  {isZh ? '完整评测' : 'Full Review'}
+                </a>
+                <a
+                  href={`/go/${item.slug}`}
+                  target="_blank"
+                  rel="sponsored nofollow noopener noreferrer"
+                  class="btn btn-primary btn-sm gap-1"
+                >
+                  <span>{item.cta_text || (isZh ? '查看底价' : 'Check Deal')}</span>
+                  <ExternalLink class="size-3.5" />
+                </a>
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  {(roundups.length > 0 || articles.length > 0) && (
+    <section class="py-16">
+      <div class="mx-auto max-w-6xl px-4 sm:px-6 grid grid-cols-1 gap-8 md:grid-cols-2">
+        <div>
+          <h2 class="text-xl font-bold">{isZh ? '专题横评榜单' : 'Featured Roundups'}</h2>
+          <div class="mt-4 space-y-4">
+            {roundups.map((r) => (
+              <a href={buildLocalizedPath(locale, `/roundups/${r.slug}`)} class="block rounded-2xl border border-base-300 bg-base-100 p-5 transition hover:border-primary">
+                <h3 class="font-bold">{r.title}</h3>
+                <p class="mt-1.5 text-sm text-base-content/70">{r.summary}</p>
+              </a>
+            ))}
+          </div>
+        </div>
+        <div>
+          <h2 class="text-xl font-bold">{isZh ? '买手选购指南' : 'Buying Guides'}</h2>
+          <div class="mt-4 space-y-4">
+            {articles.map((a) => (
+              <a href={buildLocalizedPath(locale, `/articles/${a.slug}`)} class="block rounded-2xl border border-base-300 bg-base-100 p-5 transition hover:border-primary">
+                <h3 class="font-bold">{a.title}</h3>
+                <p class="mt-1.5 text-sm text-base-content/70">{a.summary}</p>
+              </a>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  )}
+
+  {faqs.length > 0 && (
+    <section class="border-t border-base-300/60 bg-base-200/30 py-14">
+      <div class="mx-auto max-w-4xl px-4 sm:px-6">
+        <h2 class="text-2xl font-bold">{isZh ? '常见问题与披露说明' : 'Frequently Asked Questions'}</h2>
+        <div class="mt-6 space-y-3">
+          {faqs.map((f, i) => (
+            <div class="collapse collapse-arrow rounded-xl border border-base-300 bg-base-100">
+              <input type="radio" name="aff-faq" checked={i === 0} />
+              <div class="collapse-title font-semibold">{f.question}</div>
+              <div class="collapse-content text-sm text-base-content/75"><p>{f.answer}</p></div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  )}
+</BaseLayout>

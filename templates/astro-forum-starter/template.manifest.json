@@ -1,0 +1,81 @@
+{
+  "id": "astro-forum-starter",
+  "siteType": "forum",
+  "name": "轻论坛 / 兴趣讨论社区独立模板",
+  "description": "独立于知识库的讨论社区架构，基于 CMS 会员体系与细粒度权限，提供版块分类筛选、置顶主题流、盖楼回复与会员登录中心。",
+  "defaultConfig": {
+    "locales": ["en-US", "zh-CN"],
+    "defaultLocale": "en-US",
+    "routingMode": "prefix_always",
+    "primaryColor": "#4f46e5",
+    "accentColor": "#0ea5e9",
+    "surfaceMode": "light",
+    "daisyTheme": "corporate",
+    "recommendedTemplate": "clean-discussion-forum",
+    "enableConversionDock": false,
+    "enableNewsletter": false,
+    "defaultModules": [
+      "company_info",
+      "nav_menu",
+      "nav_menu_item",
+      "content_category",
+      "thread",
+      "reply",
+      "member_auth",
+      "page"
+    ]
+  },
+  "visualRecipes": [
+    {
+      "id": "clean-discussion-forum",
+      "name": "现代极简轻论坛（Discourse / V2EX 风）",
+      "subtitle": "左侧版块导航 · 置顶与热议主题流 · 盖楼回复",
+      "badge": "轻论坛社区专属",
+      "siteTypes": ["forum"],
+      "industries": [],
+      "previewTheme": {
+        "bg": "#f8fafc",
+        "surface": "#ffffff",
+        "primary": "#4f46e5",
+        "accent": "#0ea5e9",
+        "heroStyle": "bento-modern"
+      },
+      "layoutHighlights": [
+        "清爽现代讨论流设计：左侧版块快速切换、中间置顶与最新主题列表、右侧社区统计与发帖 CTA",
+        "主题详情页原生输出 DiscussionForumPosting JSON-LD，登录与发帖自动绕过公共边缘缓存"
+      ],
+      "agentDesignPrompt": "【视觉参考模板：现代极简轻论坛 (clean-discussion-forum)】\n- 整体调性：参考 Linear Community / Discourse 轻盈社区美学，浅灰底衬托纯白讨论卡片，靛蓝主色突出置顶与发帖按钮。\n- 首页节奏：紧凑社区定位条 → 版块筛选与搜索岛屿 (ForumBoardExplorer) → 置顶公告与最新热议主题流。"
+    },
+    {
+      "id": "creator-club-hub",
+      "name": "兴趣俱乐部与会员交流圈",
+      "subtitle": "温暖社区氛围 · 话题卡片流 · 会员等级与互动",
+      "badge": "轻论坛社区专属",
+      "siteTypes": ["forum"],
+      "industries": [],
+      "previewTheme": {
+        "bg": "#fafaf9",
+        "surface": "#ffffff",
+        "primary": "#0f766e",
+        "accent": "#f59e0b",
+        "heroStyle": "clean-center"
+      },
+      "layoutHighlights": [
+        "适合行业圈子、开源爱好者与产品用户社群，强化发帖引导与社区公约背书"
+      ],
+      "agentDesignPrompt": "【视觉参考模板：兴趣俱乐部与会员交流圈 (creator-club-hub)】\n- 整体调性：温暖克制的兴趣交流空间，采用暖白画布配青绿主色与柔和圆角讨论卡片。"
+    }
+  ],
+  "agentBuildGuide": {
+    "homepageArchitecture": "围绕社区活跃讨论流重构 `src/pages/[locale]/index.astro`：紧凑社区定位与发帖引导 Hero（含 `<GeoAnswer />`）→ 左侧版块筛选 + 中间置顶/最新主题列表（复用 `ForumBoardExplorer.tsx`）。",
+    "seedDataGuide": "在 `seed/content_category.json` 定义 3~5 个社区版块，在 `seed/thread.json` 与 `seed/reply.json` 填充真实感强的讨论主题与盖楼回复。",
+    "keyChecklist": [
+      "保留 `/forum`、`/forum/[slug]` 盖楼回复流与 `DiscussionForumPosting` JSON-LD",
+      "登录页 `/auth/login` 与发帖/个人中心必须传 `noStore` 遵守会员缓存旁路"
+    ]
+  },
+  "auditRules": {
+    "minHomepageSections": 2,
+    "minGeoAnswerPages": 1
+  }
+}
