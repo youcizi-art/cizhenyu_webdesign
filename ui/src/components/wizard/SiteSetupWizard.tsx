@@ -117,6 +117,7 @@ export function SiteSetupWizard({
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const busy = creating || generating || ensuringSite;
   const templatePulled = Boolean(site);
+  const isUpdateBuild = Boolean(site?.hasBuiltOnce || blueprint?.hasBuiltOnce);
 
   useEffect(() => {
     setStep(Math.max(0, Math.min(5, initialStep)) as StepIndex);
@@ -660,7 +661,7 @@ export function SiteSetupWizard({
                     ) : (
                       <MessageSquare className="h-3.5 w-3.5" />
                     )}
-                    生成蓝图并进入 Agent
+                    {isUpdateBuild ? '更新蓝图并进入 Agent' : '生成蓝图并进入 Agent'}
                   </button>
                 )}
 
@@ -676,7 +677,7 @@ export function SiteSetupWizard({
                     ) : (
                       <Sparkles className="h-3.5 w-3.5" />
                     )}
-                    直接生成蓝图
+                    {isUpdateBuild ? '直接更新蓝图' : '直接生成蓝图'}
                   </button>
                 )}
 
@@ -707,7 +708,7 @@ export function SiteSetupWizard({
                     ) : (
                       <Sparkles className="h-4 w-4" />
                     )}
-                    生成蓝图并进入构建
+                    {isUpdateBuild ? '更新构建' : '生成蓝图并进入构建'}
                   </button>
                 )}
               </div>

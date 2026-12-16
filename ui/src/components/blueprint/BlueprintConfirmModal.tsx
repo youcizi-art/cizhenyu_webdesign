@@ -14,9 +14,8 @@ export interface BlueprintConfirmModalProps {
 }
 
 /**
- * 蓝图双产物透明确认弹窗：
- * 清晰展示同步生成的「首轮建站提示词（可微调）」、「专属 Skill」与「执行 Agent 引擎」，
- * 用户确认后自动切入工作台、新建一条聊天记录并立即自动启动站点构建。
+ * Blueprint dual-artifact confirm modal.
+ * Shows generated prompt + SKILL; on confirm starts a new chat and headless build.
  */
 export function BlueprintConfirmModal({
   open,
@@ -37,6 +36,7 @@ export function BlueprintConfirmModal({
 
   if (!result) return null;
 
+  const isUpdate = result.buildMode === 'update' || Boolean(result.blueprint?.hasBuiltOnce);
   const builtinAgents = agents.filter((a) => a.id === 'dsh_agent' || a.id === 'opencode_agent');
   const agentOptions =
     builtinAgents.length > 0
@@ -59,7 +59,11 @@ export function BlueprintConfirmModal({
       title={
         <div className="flex items-center gap-2 text-zinc-900">
           <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-          <span className="font-semibold">蓝图已保存 · 确认后自动创建对话并开始构建</span>
+          <span className="font-semibold">
+            {isUpdate
+              ? '蓝图已更新 · 确认后按增量更新构建'
+              : '蓝图已保存 · 确认后自动创建对话并开始构建'}
+          </span>
         </div>
       }
     >
@@ -72,6 +76,11 @@ export function BlueprintConfirmModal({
           <code className="rounded bg-white px-1.5 py-0.5 text-[11px] font-medium text-emerald-800 ring-1 ring-emerald-200/70">
             collections.contract.ts ({result.contractCount} 集合)
           </code>
+          {isUpdate && (
+            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-900 ring-1 ring-amber-200/80">
+              更新构建
+            </span>
+          )}
         </div>
 
         <Tabs
@@ -82,13 +91,15 @@ export function BlueprintConfirmModal({
               label: (
                 <span className="inline-flex items-center gap-1.5 text-xs font-medium">
                   <Sparkles className="h-3.5 w-3.5 text-zinc-900" />
-                  首轮建站提示词（确认后自动发送执行）
+                  {isUpdate ? '更新构建提示词（确认后自动发送）' : '首轮建站提示词（确认后自动发送执行）'}
                 </span>
               ),
               children: (
                 <div className="space-y-2">
                   <p className="text-[11px] text-zinc-500">
-                    你可以直接在此微调首轮提示词；点击下方「确认并立即开始构建」后，将自动创建新对话并立即调用所选无头 Agent 开始站点构建。
+                    {isUpdate
+                      ? '可微调增量更新提示词；确认后将创建新对话，Agent 仅按蓝图变更修改对应位置。'
+                      : '你可以直接在此微调首轮提示词；点击下方确认后，将自动创建新对话并立即调用所选无头 Agent 开始站点构建。'}
                   </p>
                   <textarea
                     rows={11}
@@ -142,7 +153,7 @@ export function BlueprintConfirmModal({
               onClick={() => onConfirmAndStartBuild(draftPrompt.trim() || result.initialPrompt)}
               className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 px-5 py-2 text-xs font-semibold text-white shadow-lg shadow-zinc-900/20 transition hover:bg-zinc-800"
             >
-              <span>确认并立即开始构建</span>
+              <span>{isUpdate ? '确认并更新构建' : '确认并立即开始构建'}</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>

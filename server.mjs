@@ -418,6 +418,7 @@ async function handleRequest(req, res) {
         activePreviewPath: String(body.activePreviewPath || ''),
         pickedElement: body.pickedElement || null,
         attachments: Array.isArray(body.attachments) ? body.attachments : [],
+        replyLocale: String(body.replyLocale || '').trim(),
       });
 
       const toolIds = await resolveInjectableToolIds();

@@ -348,6 +348,10 @@ export function useSiteAgentStream(
           method: 'POST',
           body: JSON.stringify({
             ...params,
+            replyLocale:
+              typeof navigator !== 'undefined'
+                ? navigator.language || (navigator.languages && navigator.languages[0]) || ''
+                : '',
             sessionId: params.forceNewSession
               ? undefined
               : (params.sessionId ?? activeSessionRef.current ?? undefined),

@@ -259,6 +259,8 @@ export interface BlueprintGenerateResponse {
   skillPath: string;
   skillMarkdown: string;
   initialPrompt: string;
+  /** initial = first build; update = incremental after hasBuiltOnce */
+  buildMode?: 'initial' | 'update';
   site: SiteProject;
 }
 

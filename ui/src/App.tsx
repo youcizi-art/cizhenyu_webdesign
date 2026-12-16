@@ -8,6 +8,7 @@ import { SitesTopBar, type WorkspaceViewMode } from './components/topbar/SitesTo
 import { SiteSetupWizard } from './components/wizard/SiteSetupWizard';
 import { DeletingSiteOverlay } from './components/workspace/DeletingSiteOverlay';
 import { EmptySitesState } from './components/workspace/EmptySitesState';
+import { WorkspaceLoadingOverlay } from './components/workspace/WorkspaceLoadingOverlay';
 import { WorkspaceNotice } from './components/workspace/WorkspaceNotice';
 import { useSiteAgentStream } from './hooks/useSiteAgentStream';
 import { useSiteSetupFlow } from './hooks/useSiteSetupFlow';
@@ -83,6 +84,9 @@ export function App() {
     <ConfigProvider locale={zhCN} theme={{ token: { colorPrimary: '#18181b', borderRadius: 12 } }}>
       <div className="relative flex h-screen flex-col overflow-hidden bg-[#f3f1ec] text-zinc-900">
         {deletingSiteKey && <DeletingSiteOverlay siteKey={deletingSiteKey} />}
+        {ws.loading && !ws.bootstrap && (
+          <WorkspaceLoadingOverlay label="正在加载站点工作区…" />
+        )}
 
         <SitesTopBar
           sites={ws.bootstrap?.sites || []}
@@ -167,6 +171,7 @@ export function App() {
             previewBusy={ws.busyAction === 'preview'}
             restoringCheckpoint={ws.busyAction === 'restore'}
             deletingSessionId={stream.deletingSessionId}
+            loadingWorkspace={stream.loadingWorkspace}
             fileChangeTick={fileChangeTick}
             onSelectSession={studio.handleSelectHistorySession}
             onStartNewChat={() => stream.startNewChat()}

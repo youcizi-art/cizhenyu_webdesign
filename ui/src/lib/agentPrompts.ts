@@ -1,7 +1,7 @@
 /**
- * Agent 侧规范提示词（对齐 templates/astro-site-starter/AGENTS.md 与 cms-crm-deploy-workflow）。
- * 字段/模型以 collections.contract.ts 为真源；禁止发明平行业务模型。
+ * Agent-side CMS/CRM deploy prompt (English). Aligns with AGENTS.md + cms-crm-deploy-workflow.
+ * collections.contract.ts is the source of truth — no parallel business models.
  */
 export function CMS_CRM_DEPLOY_AGENT_PROMPT(siteKey: string): string {
-  return `请严格按照 cms-crm-deploy-workflow 规范（并遵守站点模板 AGENTS.md）：先校验 collections.contract.ts，调用 cmsmcp 为站点 ${siteKey} 幂等创建导航分组、所需模型与全部集合（按站点类型配置公开/提交/会员策略；reuseGlobalModel: true 时禁止新建平行业务模型），然后调用 deploy_inject_seed（confirm: true）将 seed/ 多语种数据与媒体灌入 CMS，并将 dataSource 切换为 "cms"。`;
+  return `Follow cms-crm-deploy-workflow (and the site template AGENTS.md). Validate collections.contract.ts, then use cmsmcp to idempotently create the nav group, required models, and all collections for site ${siteKey} (public/submit/member policies per site type; when reuseGlobalModel: true do not create parallel business models). Then call deploy_inject_seed (confirm: true) to inject seed/ multilingual data and media into CMS and switch dataSource to "cms". Reply to the user in their UI language; keep code and paths in English.`;
 }

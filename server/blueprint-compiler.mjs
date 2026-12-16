@@ -151,6 +151,8 @@ export function saveSiteBlueprint(siteDir, siteKey, patch) {
     siteKey,
     siteType: lockedSiteType,
     installedTemplateDir: lockedTemplateDir,
+    // Once true, never clear via a stale client patch (update-build mode depends on this)
+    hasBuiltOnce: Boolean(current.hasBuiltOnce || patch.hasBuiltOnce),
     analytics: { ...current.analytics, ...(patch.analytics || {}) },
     referenceSites: Array.isArray(patch.referenceSites) ? patch.referenceSites : current.referenceSites,
     selectedModules: normalizeSelectedModules(
@@ -322,74 +324,85 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
     });
   }
 
-  // 4. 动态生成站点专属 SKILL.md
+  // 4. Generate site-specific SKILL.md (English; user-entered topic/materials kept as-is)
   const industry = getIndustryPreset(bp.industryId);
+  const isUpdateBuild = Boolean(bp.hasBuiltOnce);
   const industryLabel =
     bp.siteType === 'b2b'
       ? bp.industryId === 'custom' && bp.customIndustryName?.trim()
-        ? `自定义行业：${bp.customIndustryName.trim()}`
-        : `${industry.name}（${industry.tagline}）`
-      : `按站点类型「${siteTypeSpec.name}」定位`;
+        ? `Custom industry: ${bp.customIndustryName.trim()}`
+        : `${industry.id} — ${industry.name} (${industry.tagline})`
+      : `Site type focus: ${siteTypeSpec.id}`;
   const template = findVisualRecipeById(bp.templateId);
   const hasMemberFeature = selectedSet.has('member_auth');
 
   const moduleLines = activeModules
-    .map(
-      (m) =>
-        `- **${m.name}**（${m.isFeatureOnly ? '会员交互特性' : `集合 \`${ns}_${m.logical}\` · 模型 \`${m.reuseGlobalModel ? m.modelSlug : `${ns}_${m.modelSlug}`}\``}）：${m.shortDesc}；前端：\`${m.routeHint}\``,
-    )
+    .map((m) => {
+      const model = m.isFeatureOnly
+        ? 'feature-only (no CMS collection)'
+        : `collection \`${ns}_${m.logical}\` · model \`${m.reuseGlobalModel ? m.modelSlug : `${ns}_${m.modelSlug}`}\``;
+      return `- **${m.logical || m.id}** (${model}): ${m.shortDesc}; route \`${m.routeHint}\``;
+    })
     .join('\n');
 
   const refSites = (bp.referenceSites || []).filter((r) => r && String(r.url || '').trim());
+  const defaultAspects = ['visual palette & typography', 'hero & section rhythm'];
   const refLines =
     refSites.length > 0
       ? refSites
           .map(
             (r, i) =>
-              `${i + 1}. \`${String(r.url).trim()}\`（参考重点：${(r.aspects || ['视觉配色与排版', '首屏与栏目结构']).join('、')}）`,
+              `${i + 1}. \`${String(r.url).trim()}\` (focus: ${(r.aspects || defaultAspects).join(', ')})`,
           )
           .join('\n')
-      : '未指定外部参考网址，请直接按下方视觉参考模板与 `ui-ux-design-system` 高阶规范执行。';
+      : 'No external reference URLs. Follow the visual recipe below and `ui-ux-design-system`.';
 
   const realMaterialsBlock = bp.realBusinessMaterials?.trim()
-    ? `\n## 5. 用户提供的真实企业/站点原始资料（优先使用，严禁篡改事实）\n${bp.realBusinessMaterials.trim().slice(0, 6000)}\n`
+    ? `\n## 5. User-provided business materials (prefer these facts; do not invent)\n${bp.realBusinessMaterials.trim().slice(0, 6000)}\n`
     : '';
 
   const objectResearchBlock = objectContextSummary?.trim()
-    ? `\n## 6. 关联运营项目调研资产（Object → Site 真实定位、差异化、买家画像与词库，必须深度融入首页与内页文案）\n${objectContextSummary.trim().slice(0, 7500)}\n`
+    ? `\n## 6. Linked Object research assets (positioning, differentiation, buyer persona — weave into copy)\n${objectContextSummary.trim().slice(0, 7500)}\n`
     : '';
+
+  const skillModeLine = isUpdateBuild
+    ? 'Incremental update blueprint for an already-built site. Apply blueprint deltas; preserve unrelated user edits.'
+    : 'First-build blueprint for this site. Read before implementing the initial commercial site.';
 
   const skillMd = `---
 name: site-build-blueprint
-description: 站点「${bp.displayName || siteKey}」的专属建站蓝图（类型：${siteTypeSpec.name}）、功能模块契约、参考网站与视觉设计约束。构建或改版前必读。
+description: Site-specific blueprint for "${bp.displayName || siteKey}" (type: ${siteTypeSpec.id}). Modules, references, and visual constraints. Required before build or update.
 ---
 
-# ${bp.displayName || siteKey} — 站点专属建站蓝图
+# ${bp.displayName || siteKey} — Site Build Blueprint
 
-## 1. 站点定位与基础配置
-- **站点标识 / CMS 命名空间**：\`${siteKey}\`（集合前缀 \`${ns}_*\`）
-- **站点类型**：**${siteTypeSpec.name}**（\`${bp.siteType}\`）— ${siteTypeSpec.description}
-- **核心建站主题**：${bp.topic || '（以首轮指令为准）'}
-- **行业/领域定位**：${industryLabel}
-- **品牌色板**：主色 \`${bp.primaryColor}\` · 辅色 \`${bp.accentColor}\` · 表面模式 \`${bp.surfaceMode}\` · DaisyUI 基础主题 \`${bp.daisyTheme}\`
-- **品牌 Logo**：${bp.logoPath ? `已上传至 \`${bp.logoPath}\`` : '未上传，请采用专业无衬线排版 + `@lucide/astro` 矢量徽标'}
-- **目标语种**：\`${bp.locales.join(', ')}\`（默认：\`${bp.defaultLocale}\`）
-- **联系邮箱 / WhatsApp**：${bp.contactEmail || '（未填）'} / ${bp.whatsapp || '（未填）'}
-- **CRM 在线客服挂件**：${bp.enableCrmWidget ? `已启用（${crmOrigin || '站内 CRM 咨询浮窗'}，已在 site.config.json 写入 crmWidget 配置并在 BaseLayout.astro 渲染，请保持可用且视觉协调）` : '未启用'}
-- **会员鉴权与动静缓存**：${hasMemberFeature ? '已启用会员功能：登录/发帖/个人中心路由必须传 `noStore={true}` 并遵守 `middleware.ts` 会员 Cookie 旁路策略' : '公开静态展示为主，默认享受 48h 边缘 HTML 缓存'}
+> ${skillModeLine}
+> Agent replies to the user should follow the user's system/UI language. Keep code, paths, identifiers, and this skill in English.
 
-## 2. 已勾选的功能栏目与数据契约（共 ${activeModules.length} 项）
-数据契约已确定性写入 \`src/data/contracts/collections.contract.ts\`，严禁违反 CMS 三层字段铁律：
+## 1. Positioning & base config
+- **Site key / CMS namespace**: \`${siteKey}\` (collection prefix \`${ns}_*\`)
+- **Site type**: **${siteTypeSpec.id}** (\`${bp.siteType}\`) — ${siteTypeSpec.description}
+- **Topic**: ${bp.topic || '(see the active build prompt)'}
+- **Industry**: ${industryLabel}
+- **Palette**: primary \`${bp.primaryColor}\` · accent \`${bp.accentColor}\` · surface \`${bp.surfaceMode}\` · DaisyUI \`${bp.daisyTheme}\`
+- **Logo**: ${bp.logoPath ? `uploaded at \`${bp.logoPath}\`` : 'not uploaded — use professional sans typography + `@lucide/astro` marks'}
+- **Locales**: \`${bp.locales.join(', ')}\` (default \`${bp.defaultLocale}\`)
+- **Contact email / WhatsApp**: ${bp.contactEmail || '(empty)'} / ${bp.whatsapp || '(empty)'}
+- **CRM widget**: ${bp.enableCrmWidget ? `enabled (${crmOrigin || 'in-site CRM float'}; keep usable and visually consistent)` : 'disabled'}
+- **Membership / cache**: ${hasMemberFeature ? 'member features on — login/profile/post routes must use `noStore={true}` and respect `middleware.ts` member cookie bypass' : 'public static pages — default 48h edge HTML cache'}
+
+## 2. Selected modules & data contract (${activeModules.length})
+Contract is written to \`src/data/contracts/collections.contract.ts\`. Do not invent CMS fields outside the contract:
 ${moduleLines}
 
-## 3. 参考网站（构建前优先抓取结构与视觉信号）
+## 3. Reference sites
 ${refLines}
-${refSites.length > 0 ? '\n> 执行要求：动手写代码前，先调用 `webdesign_inspect_reference_site`（或已安装的 `firecrawl`/`crawl4ai`/`scrapling`）分析上述参考站的导航、章节节奏与配色质感，严禁照抄对方商标与版权图片。' : ''}
+${refSites.length > 0 ? '\n> Before coding, call `webdesign_inspect_reference_site` (or installed `firecrawl` / `crawl4ai` / `scrapling`) to study nav, section rhythm, and palette. Never copy trademarks or copyrighted assets.' : ''}
 
-## 4. 视觉参考模板与商业审美要求
-${template ? template.agentDesignPrompt : '采用现代克制的商业级设计体系。'}
-- 必须严格遵守 \`.agents/skills/ui-ux-design-system/SKILL.md\` 与 \`.agents/skills/modern-layout-archetypes/SKILL.md\`（反 Emoji 图标、反紫粉霓虹俗套渐变、零裂图、呼吸留白与视觉节奏交替）。
-- 构建完成后必须运行 \`npx astro check\`、\`webdesign_audit_seo_geo\` 与 \`webdesign_audit_ui_quality\` 三重校验！
+## 4. Visual recipe & quality bar
+${template ? template.agentDesignPrompt : 'Use a modern, restrained commercial design system.'}
+- Follow \`.agents/skills/ui-ux-design-system/SKILL.md\` and \`.agents/skills/modern-layout-archetypes/SKILL.md\` (no emoji-as-icons, no purple/neon clichés, zero broken images, intentional whitespace).
+- Before finishing, run \`npx astro check\`, \`webdesign_audit_seo_geo\`, and \`webdesign_audit_ui_quality\`.
 ${realMaterialsBlock}${objectResearchBlock}`;
 
   for (const rel of SKILL_SYNC_DIRS) {
@@ -398,16 +411,16 @@ ${realMaterialsBlock}${objectResearchBlock}`;
     writeFileSync(join(destDir, 'SKILL.md'), skillMd, 'utf8');
   }
 
-  // 5. 同步生成透明可读的首轮建站提示词（直接内联蓝图、视觉配方、参考站与真实业务资料，防止 Agent 偷懒拿模板交差）
-  const initialPrompt = buildInitialBuildPrompt(
-    siteKey,
-    bp,
-    siteTypeSpec,
-    activeModules,
-    refSites,
-    tplManifest,
-    { template, objectContextSummary },
-  );
+  // 5. Build prompt (initial vs incremental update) — English for agent execution
+  const initialPrompt = isUpdateBuild
+    ? buildUpdateBuildPrompt(siteKey, bp, siteTypeSpec, activeModules, refSites, tplManifest, {
+        template,
+        objectContextSummary,
+      })
+    : buildInitialBuildPrompt(siteKey, bp, siteTypeSpec, activeModules, refSites, tplManifest, {
+        template,
+        objectContextSummary,
+      });
 
   return {
     blueprint: bp,
@@ -415,6 +428,63 @@ ${realMaterialsBlock}${objectResearchBlock}`;
     skillPath: '.agents/skills/site-build-blueprint/SKILL.md',
     skillMarkdown: skillMd,
     initialPrompt,
+    buildMode: isUpdateBuild ? 'update' : 'initial',
+  };
+}
+
+function sharedPromptBlocks(bp, siteTypeSpec, activeModules, refSites, tplManifest, extra) {
+  const { template = null, objectContextSummary = '' } = extra;
+  const navSummary = activeModules
+    .filter((m) => m.navItem)
+    .map((m) => `${m.logical || m.name} (\`${m.navItem.href}\`)`)
+    .join(', ');
+
+  const customGuide = tplManifest?.agentBuildGuide;
+  const homepageDirective =
+    customGuide?.homepageArchitecture ||
+    '**Fully rewrite** `src/pages/[locale]/index.astro`. Remove all demo brand copy. Deliver at least 6 alternating sections: high-contrast Hero → trust metrics → capability bento → featured products/solutions → case studies → FAQ → conversion CTA banner.';
+  const seedDirective =
+    customGuide?.seedDataGuide ||
+    `Rewrite multilingual seed data (\`${bp.locales.join(', ')}\`) into \`seed/*.json\` for this site topic; purge every demo brand, product, and article.`;
+  const extraRules =
+    Array.isArray(customGuide?.keyChecklist) && customGuide.keyChecklist.length > 0
+      ? `\n[Site-type checklist — ${tplManifest?.name || siteTypeSpec.id}]\n${customGuide.keyChecklist.map((line) => `- ${line}`).join('\n')}\n`
+      : '';
+
+  const visualPromptBlock = template?.agentDesignPrompt
+    ? `\n[Selected visual recipe — apply in code]\n${template.agentDesignPrompt}\n`
+    : '';
+
+  const realMaterialsSnippet = bp.realBusinessMaterials?.trim()
+    ? `\n[User-provided business materials — prefer for homepage + seed]\n${bp.realBusinessMaterials.trim().slice(0, 2000)}\n`
+    : '';
+
+  const objectResearchSnippet = objectContextSummary?.trim()
+    ? `\n[Linked Object research summary — weave into positioning & copy]\n${objectContextSummary.trim().slice(0, 2000)}\n`
+    : '';
+
+  const defaultAspects = ['visual palette & typography', 'hero & section rhythm'];
+  const refStep =
+    refSites.length > 0
+      ? `\n2. **Inspect reference sites**: call \`webdesign_inspect_reference_site\` (or installed \`firecrawl\`) on each URL below; extract palette, nav hierarchy, hero layout, and section rhythm; apply without copying trademarks or copyrighted assets:\n${refSites
+          .map((r) => `   - ${r.url} (focus: ${(r.aspects || defaultAspects).join(', ')})`)
+          .join('\n')}`
+      : '';
+
+  const replyLocaleHint =
+    '\nReply to the user in their preferred UI language (see replyLocale if provided). Keep code, paths, and identifiers in English.\n';
+
+  return {
+    navSummary,
+    homepageDirective,
+    seedDirective,
+    extraRules,
+    visualPromptBlock,
+    realMaterialsSnippet,
+    objectResearchSnippet,
+    refStep,
+    replyLocaleHint,
+    moduleList: navSummary || activeModules.map((m) => m.logical || m.name).join(', '),
   };
 }
 
@@ -427,71 +497,72 @@ function buildInitialBuildPrompt(
   tplManifest = null,
   extra = {},
 ) {
-  const { template = null, objectContextSummary = '' } = extra;
-  const refStep =
-    refSites.length > 0
-      ? `\n2. **【必须执行】抓取并拆解用户指定的参考网站**：立即调用 \`webdesign_inspect_reference_site\`（或已安装的 \`firecrawl\`）抓取以下参考站首页，提取其视觉配色气质、导航层级、Hero 版式与章节节奏，并落实到你的页面设计中（严禁照抄商标与版权图）：\n${refSites
-          .map((r) => `   - ${r.url}（参考重点：${(r.aspects || ['视觉配色与排版', '首屏与栏目结构']).join('、')}）`)
-          .join('\n')}`
-      : '';
+  const b = sharedPromptBlocks(bp, siteTypeSpec, activeModules, refSites, tplManifest, extra);
+  const n = refSites.length > 0;
 
-  const navSummary = activeModules
-    .filter((m) => m.navItem)
-    .map((m) => `${m.name} (\`${m.navItem.href}\`)`)
-    .join('、');
+  return `Build the first commercial site for "${bp.displayName || siteKey}" (type: ${siteTypeSpec.id}, dir \`${siteKey}\`).
+${b.replyLocaleHint}
+[CRITICAL] This repo is still an unmodified demo starter — not a finished site.
+- Do NOT treat existing demo pages/data as done.
+- Substantively edit source files and all \`seed/*.json\`: replace demo brands (PrecisionTech / FlowPulse / Signal & Craft / BenchMark Pick / PulseWire / ClearDocs / CraftCircle / Custom Studio Site, etc.) with the blueprint below.
+- If code/data are unchanged, \`webdesign_audit_ui_quality\` will fail the "demo data cleared" gate.
 
-  const customGuide = tplManifest?.agentBuildGuide;
-  const homepageDirective =
-    customGuide?.homepageArchitecture ||
-    '**彻底重构首页源码（`src/pages/[locale]/index.astro`）**，严禁保留任何模板演示品牌词与占位文案！至少打造 6 个视觉节奏交替的高定章节：高对比 Hero 首屏 → 信任指标数据条 → 核心能力 Bento 网格 → 精选产品/方案展示 → 客户案例与量化成果 → 常见问答 FAQ → 深色高转化收口 CTA Banner。';
-  const seedDirective =
-    customGuide?.seedDataGuide ||
-    `将 100% 贴合目标站点主题的多语种（${bp.locales.join(', ')}）真实业务数据重写至 \`seed/*.json\`，彻底清除所有演示品牌、演示商品与演示文章；`;
-  const extraRules =
-    Array.isArray(customGuide?.keyChecklist) && customGuide.keyChecklist.length > 0
-      ? `\n【本站点类型专属构建要点（${tplManifest.name || siteTypeSpec.name}）】\n${customGuide.keyChecklist.map((line) => `- ${line}`).join('\n')}\n`
-      : '';
+[Blueprint]
+- Brand / site name: ${bp.displayName || siteKey}${bp.slogan ? ` (slogan: ${bp.slogan})` : ''}
+- Topic: ${bp.topic || 'Build a professional commercial site from the blueprint'}
+- Palette: primary \`${bp.primaryColor}\` · accent \`${bp.accentColor}\` · surface \`${bp.surfaceMode}\` · DaisyUI \`${bp.daisyTheme}\`
+- Locales: ${bp.locales.join(', ')} (default: ${bp.defaultLocale})
+- Nav modules (zero 404): ${b.moduleList}
+${b.visualPromptBlock}${b.extraRules}${b.realMaterialsSnippet}${b.objectResearchSnippet}
+[Execution order]
+1. Skim \`.agents/skills/site-build-blueprint/SKILL.md\` and \`.agents/skills/ui-ux-design-system/SKILL.md\` (≤5 explore steps).${b.refStep}
+${n ? '3' : '2'}. **Rewrite visual system + homepage (write files)**:
+   - Update \`src/styles/global.css\` with DaisyUI theme colors (\`${bp.primaryColor}\` / \`${bp.accentColor}\`) and typography;
+   - Customize Header/Footer for brand + full locale switcher;
+   - ${b.homepageDirective}
+${n ? '4' : '3'}. **Rewrite multilingual data + interior pages**:
+   - ${b.seedDirective}
+   - Ensure every \`site.config.json\` navigation link has a matching page (zero 404).
+${n ? '5' : '4'}. **Gates + report**: run \`npx astro check\`, \`webdesign_audit_ui_quality\` (demo-data + 404 gates), \`webdesign_audit_seo_geo\`. Then list **files you changed**, **reference-site takeaways**, and preview paths.`;
+}
 
-  const visualPromptBlock = template?.agentDesignPrompt
-    ? `\n【选定的视觉参考模板设计指令（必须落地）】\n${template.agentDesignPrompt}\n`
-    : '';
+function buildUpdateBuildPrompt(
+  siteKey,
+  bp,
+  siteTypeSpec,
+  activeModules,
+  refSites,
+  tplManifest = null,
+  extra = {},
+) {
+  const b = sharedPromptBlocks(bp, siteTypeSpec, activeModules, refSites, tplManifest, extra);
+  const n = refSites.length > 0;
 
-  const realMaterialsSnippet = bp.realBusinessMaterials?.trim()
-    ? `\n【用户提供的真实业务资料（必须优先写入首页与 seed 数据）】\n${bp.realBusinessMaterials.trim().slice(0, 2000)}\n`
-    : '';
+  return `INCREMENTAL UPDATE for site "${bp.displayName || siteKey}" (type: ${siteTypeSpec.id}, dir \`${siteKey}\`). The site has already been built once — do NOT rebuild from scratch.
+${b.replyLocaleHint}
+[Update mode rules]
+- Diff the updated blueprint against the current codebase; change only what the blueprint / materials imply.
+- Preserve unrelated user edits, custom pages, and working integrations.
+- Prefer surgical patches over rewriting whole files unless the blueprint clearly requires a redesign of that area.
+- Re-run quality gates only after applying the deltas.
 
-  const objectResearchSnippet = objectContextSummary?.trim()
-    ? `\n【关联运营项目调研摘要（必须融入页面定位与文案）】\n${objectContextSummary.trim().slice(0, 2000)}\n`
-    : '';
-
-  return `请为站点「${bp.displayName || siteKey}」（类型：${siteTypeSpec.name}，目录 \`${siteKey}\`）完成首版商业旗舰级网站深度定制构建。
-
-【⚠️ 铁律警告：当前工程只是未改造的通用演示模板（Demo Starter），绝非已完成状态！】
-- 严禁把模板现有的演示页面和演示数据当作“已完成”直接汇报！
-- 你必须实质性修改源码文件与全部 \`seed/*.json\`：彻底替换模板演示品牌（如 PrecisionTech / FlowPulse / Signal & Craft / BenchMark Pick / PulseWire / ClearDocs / CraftCircle / Custom Studio Site 等），注入下方品牌配色、站点主题、参考站风格与多语种真实内容。
-- 若未实际修改代码与数据，\`webdesign_audit_ui_quality\` 的“模板演示数据清零”检查将强制报错拦截。
-
-【核心建站蓝图】
-- **品牌/站点名**：${bp.displayName || siteKey}${bp.slogan ? `（Slogan：${bp.slogan}）` : ''}
-- **核心建站主题**：${bp.topic || '请结合蓝图配置构建专业商业级网站'}
-- **品牌配色与主题**：主色 \`${bp.primaryColor}\` · 辅色 \`${bp.accentColor}\` · 表面模式 \`${bp.surfaceMode}\` · DaisyUI \`${bp.daisyTheme}\`
-- **目标语种**：${bp.locales.join(', ')}（默认：${bp.defaultLocale}）
-- **必须落地且零 404 的栏目**：${navSummary || activeModules.map((m) => m.name).join('、')}
-${visualPromptBlock}${extraRules}${realMaterialsSnippet}${objectResearchSnippet}
-【强制执行顺序】
-1. 快速阅读 \`.agents/skills/site-build-blueprint/SKILL.md\` 与 \`.agents/skills/ui-ux-design-system/SKILL.md\` 获取完整字段契约与审美规范（探索读取不超过 5 步）。${refStep}
-${refSites.length > 0 ? '3' : '2'}. **实质重构视觉系统与首页（必须写入代码文件）**：
-   - 修改 \`src/styles/global.css\`，注入 \`@plugin "daisyui/theme"\` 品牌主辅色（\`${bp.primaryColor}\` / \`${bp.accentColor}\`）与现代排版层级；
-   - 定制升级顶栏 Header 与页脚 Footer，体现目标品牌气质与完整多语种切换；
-   - ${homepageDirective}
-${refSites.length > 0 ? '4' : '3'}. **全面重写多语种业务数据与核心内页**：
-   - ${seedDirective}
-   - 核验 \`site.config.json\` 中 \`navigation\` 的每一个链接均有对应页面且风格统一、零 404。
-${refSites.length > 0 ? '5' : '4'}. **交付前三重门禁校验与变更汇报**：运行 \`npx astro check\`、\`webdesign_audit_ui_quality\`（必须通过“模板演示数据清零”与零 404 校验）与 \`webdesign_audit_seo_geo\`，全部通过后，在回复中明确列出**你实际修改的文件清单**、**参考站设计借鉴点**与预览路径。`;
+[Updated blueprint]
+- Brand / site name: ${bp.displayName || siteKey}${bp.slogan ? ` (slogan: ${bp.slogan})` : ''}
+- Topic: ${bp.topic || '(unchanged unless materials say otherwise)'}
+- Palette: primary \`${bp.primaryColor}\` · accent \`${bp.accentColor}\` · surface \`${bp.surfaceMode}\` · DaisyUI \`${bp.daisyTheme}\`
+- Locales: ${bp.locales.join(', ')} (default: ${bp.defaultLocale})
+- Modules / nav: ${b.moduleList}
+${b.visualPromptBlock}${b.extraRules}${b.realMaterialsSnippet}${b.objectResearchSnippet}
+[Execution order]
+1. Read \`.agents/skills/site-build-blueprint/SKILL.md\` and identify deltas vs current \`site.config.json\`, styles, pages, and \`seed/*.json\`.${b.refStep}
+${n ? '3' : '2'}. Apply targeted updates (theme tokens, Header/Footer, homepage sections, new/removed routes, seed content) matching the blueprint.
+${n ? '4' : '3'}. Sync \`collections.contract.ts\` / navigation if modules changed; keep zero 404.
+${n ? '5' : '4'}. Run \`npx astro check\`, \`webdesign_audit_ui_quality\`, \`webdesign_audit_seo_geo\`. Report **only files you changed** and what blueprint deltas drove each change.`;
 }
 
 /**
- * 包装用户实际发送的对话指令（追加无头防阻塞规则、元素精准定位上下文与附件说明）。
+ * Wrap a user chat turn with headless rules, pick-context, attachments (English).
+ * User message text is preserved as-is.
  */
 export function wrapUserTurnPrompt({
   siteKey,
@@ -499,28 +570,30 @@ export function wrapUserTurnPrompt({
   activePreviewPath = '',
   pickedElement = null,
   attachments = [],
+  replyLocale = '',
 }) {
   const parts = [String(userMessage || '').trim()];
+  const locale = String(replyLocale || '').trim();
 
   if (pickedElement && (pickedElement.sourceFile || pickedElement.tag)) {
     const loc = pickedElement.sourceFile
       ? `${pickedElement.sourceFile}${pickedElement.sourceLoc ? `:${pickedElement.sourceLoc}` : ''}`
-      : `页面 ${pickedElement.pathname || activePreviewPath}`;
+      : `page ${pickedElement.pathname || activePreviewPath}`;
     parts.push(
-      `\n【用户点选定位的目标元素】\n- 位置：\`${loc}\`\n- 标签：\`<${pickedElement.tag || 'element'}>\`\n- 当前文字摘要：「${pickedElement.text || ''}」\n请优先精准修改该元素对应的源码位置。`,
+      `\n[Picked element]\n- Location: \`${loc}\`\n- Tag: \`<${pickedElement.tag || 'element'}>\`\n- Text: "${pickedElement.text || ''}"\nPrefer editing the matching source for this element.`,
     );
   } else if (activePreviewPath) {
-    parts.push(`\n（用户当前预览路由：\`${activePreviewPath}\`）`);
+    parts.push(`\n(Current preview route: \`${activePreviewPath}\`)`);
   }
 
   if (attachments.length > 0) {
     parts.push(
-      `\n【随指令上传的参考文件】\n${attachments.map((a) => `- \`${a.relPath}\`（${a.name}）`).join('\n')}`,
+      `\n[Attachments]\n${attachments.map((a) => `- \`${a.relPath}\` (${a.name})`).join('\n')}`,
     );
   }
 
   parts.push(
-    `\n【无头工作台执行规范】\n- 请勿调用等待人工确认的挂起提问工具，按专业网站设计师与架构师最佳实践直接落地代码；\n- 严禁使用 Emoji 充当 UI 图标，严禁引用不存在的本地图片路径；\n- 修改完成后请确保 \`npx astro check\` 无类型错误。`,
+    `\n[Headless studio rules]\n- Do not call tools that wait for human confirmation; implement as a senior web designer/architect.\n- No emoji-as-UI-icons; no references to missing local image paths.\n- After edits, ensure \`npx astro check\` is clean.\n- Reply to the user in ${locale || "the user's UI language"}; keep code/paths in English.`,
   );
 
   return parts.join('\n');

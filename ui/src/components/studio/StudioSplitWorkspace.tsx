@@ -9,6 +9,7 @@ import type {
 } from '../../types/studio';
 import type { LiveBuildState } from '../../hooks/useSiteAgentStream';
 import { FloatingPromptBar } from '../composer/FloatingPromptBar';
+import { WorkspaceLoadingOverlay } from '../workspace/WorkspaceLoadingOverlay';
 import { AgentProcessTimeline } from './AgentProcessTimeline';
 import { LivePreviewPane } from './LivePreviewPane';
 import { SessionSidebar } from './SessionSidebar';
@@ -27,6 +28,8 @@ export interface StudioSplitWorkspaceProps {
   previewBusy: boolean;
   restoringCheckpoint: boolean;
   deletingSessionId: string | null;
+  /** workspace / session async load */
+  loadingWorkspace?: boolean;
   fileChangeTick: number;
   onSelectSession: (id: string) => void;
   onStartNewChat: () => void;
@@ -48,10 +51,10 @@ export interface StudioSplitWorkspaceProps {
 }
 
 const QUICK_ITERATION_PROMPTS = [
-  '按 ui-ux-design-system 规范升级首页首屏视觉质感与留白节奏',
-  '运行 webdesign_audit_ui_quality 与 SEO/GEO 体检并修复全部扣分项',
-  '优化移动端响应式导航与卡片栅格排版',
-  '补充更真实的行业内容与 FAQ 问答',
+  'Upgrade the homepage hero visual quality and whitespace rhythm per ui-ux-design-system',
+  'Run webdesign_audit_ui_quality and SEO/GEO checks; fix all failing items',
+  'Improve mobile responsive navigation and card grid layout',
+  'Replace thin copy with more realistic industry content and FAQ',
 ];
 
 /**
@@ -74,6 +77,7 @@ export function StudioSplitWorkspace({
   previewBusy,
   restoringCheckpoint,
   deletingSessionId,
+  loadingWorkspace = false,
   fileChangeTick,
   onSelectSession,
   onStartNewChat,
@@ -137,7 +141,10 @@ export function StudioSplitWorkspace({
   );
 
   return (
-    <div className="flex min-h-0 flex-1 overflow-hidden bg-[#f3f1ec]">
+    <div className="relative flex min-h-0 flex-1 overflow-hidden bg-[#f3f1ec]">
+      {loadingWorkspace && (
+        <WorkspaceLoadingOverlay embedded label="正在加载对话与工作区…" />
+      )}
       <SessionSidebar
         sessions={sessions}
         activeSessionId={activeSessionId}
@@ -150,7 +157,7 @@ export function StudioSplitWorkspace({
         onDeleteSession={onDeleteSession}
       />
 
-      <div className="min-w-0 flex-1 overflow-hidden bg-transparent">
+      <div className="relative min-w-0 flex-1 overflow-hidden bg-transparent">
         {previewOpen ? (
           <PanelGroup direction="horizontal" className="h-full">
             <Panel defaultSize={42} minSize={28} maxSize={65} className="h-full">

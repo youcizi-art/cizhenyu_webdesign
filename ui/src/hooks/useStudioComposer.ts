@@ -94,9 +94,12 @@ export function useStudioComposer({
       setViewMode('studio');
       setPreviewOpen(true);
       stream.startNewChat();
+      const updateMode = Boolean(ws.currentSite?.hasBuiltOnce || stream.blueprint?.hasBuiltOnce);
       ws.setNotice({
         kind: 'info',
-        text: `已使用 ${ws.selectedAgentId === 'opencode_agent' ? 'OpenCode (CLI)' : 'DSH Agent (RPC)'} 自动创建新对话并启动站点构建。`,
+        text: updateMode
+          ? `已使用 ${ws.selectedAgentId === 'opencode_agent' ? 'OpenCode (CLI)' : 'DSH Agent (RPC)'} 创建新对话并启动增量更新构建。`
+          : `已使用 ${ws.selectedAgentId === 'opencode_agent' ? 'OpenCode (CLI)' : 'DSH Agent (RPC)'} 自动创建新对话并启动站点构建。`,
       });
       void handleSendChatPrompt(finalPrompt, { forceNewSession: true });
     },
