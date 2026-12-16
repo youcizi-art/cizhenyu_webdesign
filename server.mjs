@@ -43,14 +43,7 @@ import {
   syncSiteToObjectProject,
 } from './server/object-bridge.mjs';
 import { codeStamp, defaultPort, ensureHome, pidPath, portPath, ROOT } from './server/paths.mjs';
-import {
-  listSitePuckBlocks,
-  listSitePuckPages,
-  readDesignTokens,
-  readSitePageAst,
-  writeDesignTokens,
-  writeSitePageAst,
-} from './server/puck-store.mjs';
+import { applySiteInlineEdit, saveInlineUploadedImage } from './server/inline-editor.mjs';
 import { reapOrphanPreviewsOnBoot } from './server/preview-manager.mjs';
 import {
   B2B_INDUSTRY_PRESETS,
@@ -452,42 +445,19 @@ async function handleRequest(req, res) {
       return;
     }
 
-    if (subAction === 'puck-pages' && method === 'GET') {
+    if (subAction === 'inline-edit' && method === 'POST') {
+      const body = await readJsonBody(req);
       const detail = getSiteDetail(siteKey, sitesDir);
-      const pageKey = parsedUrl.searchParams.get('pageKey') || '';
-      const locale = parsedUrl.searchParams.get('locale') || detail.defaultLocale || 'en-US';
-      if (pageKey) {
-        sendJson(res, 200, { ok: true, page: readSitePageAst(detail.path, pageKey, locale) });
-        return;
-      }
-      sendJson(res, 200, {
-        ok: true,
-        pages: listSitePuckPages(detail.path),
-        blocks: listSitePuckBlocks(detail.path),
-        designTokens: readDesignTokens(detail.path),
-      });
+      const result = applySiteInlineEdit(detail.path, detail.siteKey, body || {});
+      sendJson(res, 200, result);
       return;
     }
 
-    if (subAction === 'puck-pages' && method === 'PUT') {
+    if (subAction === 'inline-upload-image' && method === 'POST') {
       const body = await readJsonBody(req);
       const detail = getSiteDetail(siteKey, sitesDir);
-      const saved = writeSitePageAst(
-        detail.path,
-        body.pageKey || 'home',
-        body.locale || detail.defaultLocale || 'en-US',
-        body.data,
-        body.route || '',
-      );
-      sendJson(res, 200, saved);
-      return;
-    }
-
-    if (subAction === 'design-tokens' && method === 'PUT') {
-      const body = await readJsonBody(req);
-      const detail = getSiteDetail(siteKey, sitesDir);
-      const tokens = writeDesignTokens(detail.path, body || {});
-      sendJson(res, 200, { ok: true, designTokens: tokens });
+      const uploaded = saveInlineUploadedImage(detail.path, body || {});
+      sendJson(res, 200, uploaded);
       return;
     }
 

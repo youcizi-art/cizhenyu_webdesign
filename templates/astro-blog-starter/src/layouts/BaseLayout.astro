@@ -1,5 +1,6 @@
 ---
 import SeoHead from '@/core/seo/SeoHead.astro';
+import InlineEditorOverlay from '@/core/dev/InlineEditorOverlay.astro';
 import BlogHeader from '@/components/BlogHeader.astro';
 import BlogFooter from '@/components/BlogFooter.astro';
 import { applyCacheHeaders } from '@/core/cache/http';
@@ -46,8 +47,6 @@ if (noStore) {
 } else {
   applyCacheHeaders(Astro.response.headers);
 }
-
-const isDev = import.meta.env.DEV;
 ---
 <!DOCTYPE html>
 <html lang={locale} data-theme={daisyTheme} style={brandColor ? `--color-primary: ${brandColor}` : undefined}>
@@ -77,61 +76,6 @@ const isDev = import.meta.env.DEV;
     </main>
     <BlogFooter locale={locale} company={company} />
 
-    {isDev ? (
-      <script is:inline>
-        (function () {
-          function reportLocation() {
-            try {
-              if (window.parent && window.parent !== window) {
-                window.parent.postMessage({
-                  type: 'cizhenyu-preview-location',
-                  payload: { path: window.location.pathname, pathname: window.location.pathname, hash: window.location.hash },
-                }, '*');
-              }
-            } catch {}
-          }
-          reportLocation();
-          if (window.__wdPickerReady) return;
-          window.__wdPickerReady = true;
-          let active = false, box = null;
-          function ensureBox() {
-            if (box) return box;
-            box = document.createElement('div');
-            box.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483647;border:2px solid #2563eb;background:rgba(37,99,235,0.12);border-radius:6px;display:none;';
-            document.body.appendChild(box);
-            return box;
-          }
-          window.addEventListener('message', function (ev) {
-            if (!ev.data) return;
-            if (ev.data.type === 'cizhenyu-request-location') return reportLocation();
-            if (ev.data.type !== 'cizhenyu-picker-toggle') return;
-            active = Boolean(ev.data.enabled);
-            document.documentElement.style.cursor = active ? 'crosshair' : '';
-            if (!active && box) box.style.display = 'none';
-          });
-          document.addEventListener('mousemove', function (ev) {
-            if (!active || !(ev.target instanceof Element) || ev.target === box) return;
-            const r = ev.target.getBoundingClientRect();
-            const b = ensureBox();
-            b.style.display = 'block'; b.style.top = r.top + 'px'; b.style.left = r.left + 'px'; b.style.width = r.width + 'px'; b.style.height = r.height + 'px';
-          }, true);
-          document.addEventListener('click', function (ev) {
-            if (!active || !(ev.target instanceof Element)) return;
-            ev.preventDefault(); ev.stopPropagation();
-            let cur = ev.target, file = '', loc = '';
-            while (cur && cur !== document.body) {
-              const f = cur.getAttribute && (cur.getAttribute('data-astro-source-file') || cur.getAttribute('data-wd-source'));
-              if (f) { file = f; loc = cur.getAttribute('data-astro-source-loc') || ''; break; }
-              cur = cur.parentElement;
-            }
-            window.parent.postMessage({
-              type: 'cizhenyu-element-picked',
-              payload: { tag: ev.target.tagName.toLowerCase(), text: (ev.target.textContent || '').trim().slice(0, 80), sourceFile: file, sourceLoc: loc, pathname: window.location.pathname },
-            }, '*');
-            active = false; document.documentElement.style.cursor = ''; if (box) box.style.display = 'none';
-          }, true);
-        })();
-      </script>
-    ) : null}
+    <InlineEditorOverlay locale={locale} />
   </body>
 </html>

@@ -34,7 +34,7 @@ export const SITE_TYPES = [
     name: '单页应用 / 转化落地页',
     badge: '独立模板已就绪',
     templateDir: 'astro-landing-starter',
-    description: '单页锚点高转化叙事架构（根路径直出免重定向、Puck 画布、价格周期切换、UTM 留资捕获），适合产品首发与活动投放。',
+    description: '单页锚点高转化叙事架构（根路径直出免重定向、价格周期切换、UTM 留资捕获），适合产品首发与活动投放。',
     supportsIndustryPresets: false,
     supportsMembership: false,
     recommendedTemplate: 'saas-launch-landing',

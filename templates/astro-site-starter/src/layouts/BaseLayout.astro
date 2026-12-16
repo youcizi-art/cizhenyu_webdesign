@@ -1,5 +1,6 @@
 ---
 import SeoHead from '@/core/seo/SeoHead.astro';
+import InlineEditorOverlay from '@/core/dev/InlineEditorOverlay.astro';
 import SiteHeader from '@/components/SiteHeader.astro';
 import SiteFooter from '@/components/SiteFooter.astro';
 import { applyCacheHeaders } from '@/core/cache/http';
@@ -68,8 +69,6 @@ if (noStore) {
 } else {
   applyCacheHeaders(Astro.response.headers);
 }
-
-const isDev = import.meta.env.DEV;
 ---
 <!DOCTYPE html>
 <html lang={locale} data-theme={daisyTheme} style={brandColor ? `--color-primary: ${brandColor}` : undefined}>
@@ -163,123 +162,6 @@ const isDev = import.meta.env.DEV;
       </aside>
     ) : null}
 
-    {/* 仅开发预览期注入的 WebDesign 路由同步与 Visual Element Picker（点选元素精准修改），生产构建零开销 */}
-    {isDev ? (
-      <script is:inline>
-        (function () {
-          function buildCleanPath() {
-            try {
-              const u = new URL(window.location.href);
-              u.searchParams.delete('_wd');
-              const qs = u.searchParams.toString();
-              return (u.pathname || '/') + (qs ? '?' + qs : '') + (u.hash || '');
-            } catch {
-              return window.location.pathname || '/';
-            }
-          }
-          function reportLocation() {
-            try {
-              if (window.parent && window.parent !== window) {
-                window.parent.postMessage({
-                  type: 'cizhenyu-preview-location',
-                  payload: {
-                    path: buildCleanPath(),
-                    pathname: window.location.pathname || '/',
-                    hash: window.location.hash || '',
-                  },
-                }, '*');
-              }
-            } catch {}
-          }
-          reportLocation();
-          if (window.__wdPickerReady) return;
-          window.__wdPickerReady = true;
-
-          window.addEventListener('popstate', reportLocation);
-          window.addEventListener('hashchange', reportLocation);
-          document.addEventListener('astro:page-load', reportLocation);
-          const origPush = history.pushState;
-          const origReplace = history.replaceState;
-          history.pushState = function () {
-            const r = origPush.apply(this, arguments);
-            reportLocation();
-            return r;
-          };
-          history.replaceState = function () {
-            const r = origReplace.apply(this, arguments);
-            reportLocation();
-            return r;
-          };
-
-          let active = false;
-          let box = null;
-          function ensureBox() {
-            if (box) return box;
-            box = document.createElement('div');
-            box.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483647;border:2px solid #2563eb;background:rgba(37,99,235,0.12);border-radius:6px;transition:all 60ms ease;display:none;';
-            document.body.appendChild(box);
-            return box;
-          }
-          function findSourceAttr(el) {
-            let cur = el;
-            while (cur && cur !== document.body) {
-              const f = cur.getAttribute && (cur.getAttribute('data-astro-source-file') || cur.getAttribute('data-wd-source'));
-              const loc = cur.getAttribute && cur.getAttribute('data-astro-source-loc');
-              if (f) return { file: f, loc: loc || '' };
-              cur = cur.parentElement;
-            }
-            return { file: '', loc: '' };
-          }
-          window.addEventListener('message', function (ev) {
-            if (!ev.data) return;
-            if (ev.data.type === 'cizhenyu-request-location') {
-              reportLocation();
-              return;
-            }
-            if (ev.data.type !== 'cizhenyu-picker-toggle') return;
-            active = Boolean(ev.data.enabled);
-            document.documentElement.style.cursor = active ? 'crosshair' : '';
-            if (!active && box) box.style.display = 'none';
-          });
-          document.addEventListener('mousemove', function (ev) {
-            if (!active) return;
-            const target = ev.target;
-            if (!target || target === box || !(target instanceof Element)) return;
-            const rect = target.getBoundingClientRect();
-            const b = ensureBox();
-            b.style.display = 'block';
-            b.style.top = rect.top + 'px';
-            b.style.left = rect.left + 'px';
-            b.style.width = rect.width + 'px';
-            b.style.height = rect.height + 'px';
-          }, true);
-          document.addEventListener('click', function (ev) {
-            if (!active) return;
-            const target = ev.target;
-            if (!target || !(target instanceof Element)) return;
-            ev.preventDefault();
-            ev.stopPropagation();
-            const src = findSourceAttr(target);
-            const tag = target.tagName.toLowerCase();
-            const text = (target.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80);
-            const cls = typeof target.className === 'string' ? target.className.trim().slice(0, 100) : '';
-            window.parent.postMessage({
-              type: 'cizhenyu-element-picked',
-              payload: {
-                tag,
-                text,
-                className: cls,
-                sourceFile: src.file,
-                sourceLoc: src.loc,
-                pathname: window.location.pathname,
-              },
-            }, '*');
-            active = false;
-            document.documentElement.style.cursor = '';
-            if (box) box.style.display = 'none';
-          }, true);
-        })();
-      </script>
-    ) : null}
+    <InlineEditorOverlay locale={locale} />
   </body>
 </html>

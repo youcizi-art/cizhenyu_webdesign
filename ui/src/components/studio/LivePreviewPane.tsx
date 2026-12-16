@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Check,
   Crosshair,
   ExternalLink,
   Eye,
   Home,
-  LayoutTemplate,
   Loader2,
   Monitor,
+  Pencil,
   Play,
   RefreshCw,
   Smartphone,
@@ -17,7 +18,7 @@ import {
 import type { PickedElementInfo, SiteProject } from '../../types/studio';
 
 type ViewportSize = 'desktop' | 'tablet' | 'mobile';
-type PaneMode = 'editor' | 'preview';
+type PaneMode = 'preview' | 'editor';
 
 export interface LivePreviewPaneProps {
   site: SiteProject;
@@ -55,9 +56,10 @@ function buildPreviewIframeSrc(baseUrl: string, path: string, nonce: number): st
 }
 
 /**
- * 右侧可开关实时预览分栏窗：
- * - 分离「地址栏实时路径 routePath」与「iframe 导航路径 committedPath」，实现内部点击链接实时同步地址栏且刷新保持在当前页；
- * - 支持桌面/平板/手机切换、Visual Element Picker 十字准星点选元素精准修改、以及关闭/重开。
+ * 右侧实时预览与「所见即所得原地直改」分栏窗：
+ * - 实时预览与可视化编辑共享同一当前页面与语种（支持全 8 类模板所有页面）；
+ * - 可视化编辑模式支持原地直接改字、换图、改链接与区块上下排序/删除，0 Token 写回 Seed 或源码；
+ * - 保留桌面/平板/手机切换与十字准星点选元素交由 AI 修改。
  */
 export function LivePreviewPane({
   site,
@@ -75,15 +77,25 @@ export function LivePreviewPane({
 }: LivePreviewPaneProps) {
   const defaultHomePath = `/${site.defaultLocale || 'en-US'}/`;
   const [paneMode, setPaneMode] = useState<PaneMode>('preview');
-  const [editorLocale, setEditorLocale] = useState<string>(site.defaultLocale || 'en-US');
   const [viewport, setViewport] = useState<ViewportSize>('desktop');
   const [routePath, setRoutePath] = useState<string>(defaultHomePath);
   const [committedPath, setCommittedPath] = useState<string>(defaultHomePath);
   const [reloadNonce, setReloadNonce] = useState<number>(0);
   const [pickerActive, setPickerActive] = useState<boolean>(false);
+  const [inlineSaving, setInlineSaving] = useState<boolean>(false);
+  const [inlineToast, setInlineToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const routePathRef = useRef<string>(defaultHomePath);
   routePathRef.current = routePath;
+  const paneModeRef = useRef<PaneMode>(paneMode);
+  paneModeRef.current = paneMode;
+
+  const showInlineToast = useCallback((kind: 'ok' | 'err', text: string) => {
+    setInlineToast({ kind, text });
+    window.setTimeout(() => {
+      setInlineToast((prev) => (prev?.text === text ? null : prev));
+    }, 3500);
+  }, []);
 
   const navigateToPath = useCallback(
     (targetPath: string) => {
@@ -96,15 +108,35 @@ export function LivePreviewPane({
     [onActivePathChange],
   );
 
+  const postToIframe = useCallback((msg: Record<string, unknown>) => {
+    try {
+      iframeRef.current?.contentWindow?.postMessage(msg, '*');
+    } catch {
+      // ignore
+    }
+  }, []);
+
   useEffect(() => {
     const defLoc = site.defaultLocale || 'en-US';
     const def = `/${defLoc}/`;
-    setEditorLocale(defLoc);
+    setPaneMode('preview');
     setRoutePath(def);
     setCommittedPath(def);
     setPickerActive(false);
+    setInlineToast(null);
     onActivePathChange?.(def);
   }, [site.siteKey, site.defaultLocale, onActivePathChange]);
+
+  // 切换「可视化编辑 / 实时预览」模式时同步通知 iframe
+  useEffect(() => {
+    if (paneMode === 'editor') {
+      setPickerActive(false);
+      postToIframe({ type: 'cizhenyu-picker-toggle', enabled: false });
+      postToIframe({ type: 'cizhenyu-inline-edit-toggle', enabled: true });
+    } else {
+      postToIframe({ type: 'cizhenyu-inline-edit-toggle', enabled: false });
+    }
+  }, [paneMode, postToIframe]);
 
   // 文件变更热刷新时，始终刷新当前所在页面而非退回首页
   useEffect(() => {
@@ -114,13 +146,48 @@ export function LivePreviewPane({
     }
   }, [fileChangeTick, site.preview?.running]);
 
-  // 监听来自 Astro 开发态 iframe 的路由同步与点选元素消息
+  const commitInlineEditRequest = useCallback(
+    async (payload: Record<string, unknown>) => {
+      setInlineSaving(true);
+      try {
+        const res = await fetch(`/api/sites/${encodeURIComponent(site.siteKey)}/inline-edit`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          changed?: boolean;
+          targetFile?: string;
+          msg?: string;
+          error?: string;
+        } | null;
+        if (!res.ok || !data || data.ok === false) {
+          showInlineToast('err', data?.error || data?.msg || `保存失败 (${res.status})`);
+          return;
+        }
+        if (data.changed) {
+          showInlineToast('ok', `已实时写回 ${data.targetFile || '站点文件'}`);
+          setCommittedPath(normalizePath(routePathRef.current));
+          setReloadNonce((n) => n + 1);
+        } else if (data.msg) {
+          showInlineToast('ok', data.msg);
+        }
+      } catch (err) {
+        showInlineToast('err', err instanceof Error ? err.message : '保存请求失败');
+      } finally {
+        setInlineSaving(false);
+      }
+    },
+    [site.siteKey, showInlineToast],
+  );
+
+  // 监听来自 Astro 开发态 iframe 的路由同步、点选元素与原地直改消息
   useEffect(() => {
     const onMessage = (ev: MessageEvent) => {
       if (!ev.data || typeof ev.data !== 'object') return;
       if (ev.data.type === 'cizhenyu-preview-location') {
         const nextPath = normalizePath(String(ev.data.payload?.path || ev.data.payload?.pathname || '/'));
-        // 仅同步展示地址与当前上下文，不改 committedPath 以避免触发 iframe 二次重载
         setRoutePath(nextPath);
         onActivePathChange?.(nextPath);
         return;
@@ -132,86 +199,96 @@ export function LivePreviewPane({
         }
         return;
       }
-      if (ev.data.type === 'webdesign:ai-optimize-page') {
-        const pk = String(ev.data.pageKey || 'home');
-        const loc = String(ev.data.locale || editorLocale);
-        onAiPromptDraft?.(
-          `请使用 webdesign_read_page_ast 与 webdesign_write_page_ast 优化当前站点页面 "${pk}"（语种 ${loc}）的 Puck 区块文案、排版节奏与转化结构，保持商业级高级质感。`,
-        );
+      if (ev.data.type === 'cizhenyu-inline-edit-commit' && ev.data.payload) {
+        void commitInlineEditRequest(ev.data.payload as Record<string, unknown>);
         return;
       }
-      if (ev.data.type === 'webdesign:ai-fix-block') {
-        const bname = String(ev.data.blockName || 'UnknownBlock');
-        const errMsg = String(ev.data.error || '');
+      if (ev.data.type === 'cizhenyu-inline-upload-image' && ev.data.payload) {
+        const p = ev.data.payload as Record<string, unknown>;
+        setInlineSaving(true);
+        void fetch(`/api/sites/${encodeURIComponent(site.siteKey)}/inline-upload-image`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ fileName: p.fileName, dataBase64: p.dataBase64 }),
+        })
+          .then((r) => r.json())
+          .then((up: { ok?: boolean; publicUrl?: string; error?: string }) => {
+            if (!up?.ok || !up.publicUrl) {
+              showInlineToast('err', up?.error || '图片上传失败');
+              setInlineSaving(false);
+              return;
+            }
+            return commitInlineEditRequest({
+              mode: 'image',
+              oldSrc: p.oldSrc,
+              newSrc: up.publicUrl,
+              sourceFile: p.sourceFile,
+              sourceLoc: p.sourceLoc,
+              locale: p.locale,
+            });
+          })
+          .catch((err) => {
+            showInlineToast('err', err instanceof Error ? err.message : '图片上传异常');
+            setInlineSaving(false);
+          });
+        return;
+      }
+      if (ev.data.type === 'cizhenyu-inline-ai-rewrite' && ev.data.payload) {
+        const p = ev.data.payload as PickedElementInfo;
+        onElementPicked?.(p);
         onAiPromptDraft?.(
-          `Puck 画布中的区块「${bname}」渲染异常（错误：${errMsg}），请检查对应区块源码或 seed/pages JSON 数据并自动修复。`,
+          p.tag === 'section'
+            ? `请重新优化当前页面（${p.pathname || routePathRef.current}）中这个区块的视觉层次、排版与文案内容。`
+            : `请润色优化这段文字（当前：「${p.text || ''}」），使其更专业且契合站点整体调性。`,
         );
       }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [onActivePathChange, onElementPicked, onAiPromptDraft, editorLocale]);
+  }, [
+    site.siteKey,
+    onActivePathChange,
+    onElementPicked,
+    onAiPromptDraft,
+    commitInlineEditRequest,
+    showInlineToast,
+  ]);
 
   const handleIframeLoad = () => {
-    try {
-      iframeRef.current?.contentWindow?.postMessage({ type: 'cizhenyu-request-location' }, '*');
-    } catch {
-      // ignore
+    postToIframe({ type: 'cizhenyu-request-location' });
+    if (paneModeRef.current === 'editor') {
+      postToIframe({ type: 'cizhenyu-inline-edit-toggle', enabled: true });
     }
   };
 
   const togglePicker = () => {
     const next = !pickerActive;
+    if (next && paneMode === 'editor') setPaneMode('preview');
     setPickerActive(next);
-    try {
-      iframeRef.current?.contentWindow?.postMessage(
-        { type: 'cizhenyu-picker-toggle', enabled: next },
-        '*',
-      );
-    } catch {
-      // ignore
-    }
+    postToIframe({ type: 'cizhenyu-picker-toggle', enabled: next });
   };
 
   const baseUrl = site.preview?.url ? site.preview.url.replace(/\/$/, '') : '';
   const currentNormalizedPath = normalizePath(routePath);
-  const editorPath = `/__webdesign/editor?pageKey=home&locale=${encodeURIComponent(editorLocale)}`;
-  const iframeSrc =
-    paneMode === 'editor'
-      ? buildPreviewIframeSrc(baseUrl, editorPath, reloadNonce)
-      : buildPreviewIframeSrc(baseUrl, committedPath, reloadNonce);
+  const iframeSrc = buildPreviewIframeSrc(baseUrl, committedPath, reloadNonce);
 
   const widthClass =
-    paneMode === 'editor'
-      ? 'w-full'
-      : viewport === 'mobile'
-        ? 'w-[390px] max-w-full'
-        : viewport === 'tablet'
-          ? 'w-[768px] max-w-full'
-          : 'w-full';
+    viewport === 'mobile'
+      ? 'w-[390px] max-w-full'
+      : viewport === 'tablet'
+        ? 'w-[768px] max-w-full'
+        : 'w-full';
 
   return (
     <div className="flex h-full flex-col bg-zinc-100/70">
       <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-zinc-200/80 bg-white px-3">
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          {/* 可视化编辑 (Puck) / 实时预览 模式切换 */}
+          {/* 实时预览 / 所见即所得可视化编辑 切换 */}
           <div className="flex shrink-0 items-center gap-0.5 rounded-lg bg-zinc-100 p-0.5 text-[11px] font-medium">
             <button
               type="button"
-              onClick={() => setPaneMode('editor')}
-              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 transition ${
-                paneMode === 'editor'
-                  ? 'bg-white text-blue-700 shadow-xs'
-                  : 'text-zinc-600 hover:text-zinc-900'
-              }`}
-            >
-              <LayoutTemplate className="h-3.5 w-3.5" />
-              <span>可视化编辑</span>
-            </button>
-            <button
-              type="button"
               onClick={() => setPaneMode('preview')}
-              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 transition ${
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 transition ${
                 paneMode === 'preview'
                   ? 'bg-white text-zinc-900 shadow-xs'
                   : 'text-zinc-600 hover:text-zinc-900'
@@ -220,91 +297,101 @@ export function LivePreviewPane({
               <Eye className="h-3.5 w-3.5" />
               <span>实时预览</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setPaneMode('editor')}
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 transition ${
+                paneMode === 'editor'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'text-zinc-600 hover:text-zinc-900'
+              }`}
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              <span>可视化编辑</span>
+            </button>
           </div>
 
-          {paneMode === 'editor' ? (
-            <div className="flex items-center gap-1.5 text-xs">
-              <span className="hidden text-zinc-400 lg:inline">语种</span>
-              <select
-                value={editorLocale}
-                onChange={(e) => {
-                  setEditorLocale(e.target.value);
-                  setReloadNonce((n) => n + 1);
-                }}
-                className="h-7 rounded-md border border-zinc-200 bg-zinc-50 px-2 text-xs font-medium text-zinc-800 outline-none focus:border-blue-500"
-              >
-                {(site.locales?.length ? site.locales : ['en-US', 'zh-CN']).map((loc) => (
-                  <option key={loc} value={loc}>
-                    {loc}
-                  </option>
-                ))}
-              </select>
-            </div>
-          ) : (
-            <>
-              <div className="flex items-center gap-1 rounded-md bg-zinc-100 p-0.5">
-                <button
-                  type="button"
-                  title="桌面视口"
-                  onClick={() => setViewport('desktop')}
-                  className={`rounded p-1 transition ${
-                    viewport === 'desktop' ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-500 hover:text-zinc-900'
-                  }`}
-                >
-                  <Monitor className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  title="平板视口"
-                  onClick={() => setViewport('tablet')}
-                  className={`rounded p-1 transition ${
-                    viewport === 'tablet' ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-500 hover:text-zinc-900'
-                  }`}
-                >
-                  <Tablet className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  title="移动端视口"
-                  onClick={() => setViewport('mobile')}
-                  className={`rounded p-1 transition ${
-                    viewport === 'mobile' ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-500 hover:text-zinc-900'
-                  }`}
-                >
-                  <Smartphone className="h-3.5 w-3.5" />
-                </button>
-              </div>
+          <div className="flex items-center gap-1 rounded-md bg-zinc-100 p-0.5">
+            <button
+              type="button"
+              title="桌面视口"
+              onClick={() => setViewport('desktop')}
+              className={`rounded p-1 transition ${
+                viewport === 'desktop' ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-500 hover:text-zinc-900'
+              }`}
+            >
+              <Monitor className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              title="平板视口"
+              onClick={() => setViewport('tablet')}
+              className={`rounded p-1 transition ${
+                viewport === 'tablet' ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-500 hover:text-zinc-900'
+              }`}
+            >
+              <Tablet className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              title="移动端视口"
+              onClick={() => setViewport('mobile')}
+              className={`rounded p-1 transition ${
+                viewport === 'mobile' ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-500 hover:text-zinc-900'
+              }`}
+            >
+              <Smartphone className="h-3.5 w-3.5" />
+            </button>
+          </div>
 
-              <button
-                type="button"
-                title="回到站点首页"
-                onClick={() => navigateToPath(defaultHomePath)}
-                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900"
-              >
-                <Home className="h-3.5 w-3.5" />
-              </button>
+          <button
+            type="button"
+            title="回到站点首页"
+            onClick={() => navigateToPath(defaultHomePath)}
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900"
+          >
+            <Home className="h-3.5 w-3.5" />
+          </button>
 
-              <div className="flex min-w-0 flex-1 items-center rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs">
-                <span className="shrink-0 text-zinc-400">{baseUrl || 'http://127.0.0.1:4321'}</span>
-                <input
-                  value={routePath}
-                  onChange={(e) => {
-                    setRoutePath(e.target.value);
-                    onActivePathChange?.(e.target.value);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      navigateToPath(routePath);
-                    }
-                  }}
-                  className="min-w-0 flex-1 bg-transparent text-zinc-800 outline-none"
-                />
-              </div>
-            </>
-          )}
+          <div className="flex min-w-0 flex-1 items-center rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs">
+            <span className="shrink-0 text-zinc-400">{baseUrl || 'http://127.0.0.1:4321'}</span>
+            <input
+              value={routePath}
+              onChange={(e) => {
+                setRoutePath(e.target.value);
+                onActivePathChange?.(e.target.value);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  navigateToPath(routePath);
+                }
+              }}
+              className="min-w-0 flex-1 bg-transparent text-zinc-800 outline-none"
+            />
+          </div>
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
+          {inlineSaving && (
+            <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-1 text-[11px] font-medium text-blue-700">
+              <Loader2 className="h-3 w-3 animate-spin" />
+              保存中…
+            </span>
+          )}
+          {!inlineSaving && inlineToast && (
+            <span
+              className={`inline-flex max-w-[200px] items-center gap-1 truncate rounded-md px-2 py-1 text-[11px] font-medium ${
+                inlineToast.kind === 'ok'
+                  ? 'bg-emerald-50 text-emerald-700'
+                  : 'bg-red-50 text-red-700'
+              }`}
+              title={inlineToast.text}
+            >
+              {inlineToast.kind === 'ok' ? <Check className="h-3 w-3 shrink-0" /> : null}
+              <span className="truncate">{inlineToast.text}</span>
+            </span>
+          )}
+
           {site.preview?.running ? (
             <>
               <button
@@ -318,7 +405,7 @@ export function LivePreviewPane({
                 }`}
               >
                 <Crosshair className="h-3.5 w-3.5" />
-                <span className="hidden xl:inline">{pickerActive ? '点选中…' : '点选元素'}</span>
+                <span className="hidden xl:inline">{pickerActive ? '点选中…' : '点选给 AI'}</span>
               </button>
 
               <button
@@ -378,7 +465,7 @@ export function LivePreviewPane({
             {pickerActive && (
               <div className="pointer-events-none absolute left-3 top-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-blue-600/95 px-3 py-1 text-[11px] font-medium text-white shadow-md">
                 <Crosshair className="h-3 w-3" />
-                <span>点击页面任意标题、按钮或区块即可精准定位</span>
+                <span>点击页面任意标题、按钮或区块即可精准定位给 AI</span>
               </div>
             )}
             {isBuilding && (
@@ -403,7 +490,7 @@ export function LivePreviewPane({
                 <Loader2 className="mb-3 h-8 w-8 animate-spin text-blue-600" />
                 <h3 className="text-sm font-semibold text-zinc-900">正在后台安装 Astro v7 依赖</h3>
                 <p className="mt-1.5 text-xs leading-relaxed text-zinc-500">
-                  依赖安装完成后即可在此实时预览；你现在就可以在左侧让 Agent 开始构建页面。
+                  依赖安装完成后即可在此实时预览与可视化编辑；你现在就可以在左侧让 Agent 开始构建页面。
                 </p>
               </>
             ) : site.installStatus === 'error' ? (
@@ -423,7 +510,7 @@ export function LivePreviewPane({
                 <Monitor className="mb-3 h-8 w-8 text-zinc-400" />
                 <h3 className="text-sm font-semibold text-zinc-900">实时预览尚未启动</h3>
                 <p className="mt-1.5 text-xs leading-relaxed text-zinc-500">
-                  启动本地 Astro Dev Server 后，Agent 每次修改代码与样式都将自动热更新呈现。
+                  启动本地 Astro Dev Server 后，支持实时预览与所见即所得原地可视化编辑。
                 </p>
                 <button
                   type="button"

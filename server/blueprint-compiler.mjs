@@ -443,7 +443,7 @@ function buildInitialBuildPrompt(
   const customGuide = tplManifest?.agentBuildGuide;
   const homepageDirective =
     customGuide?.homepageArchitecture ||
-    '**彻底重构首页源码（若 B2B 首页由 `seed/pages/home.json` 驱动，须同步重写 `seed/pages/home.json` 或首页组件）**，严禁保留任何模板演示品牌词与占位文案！至少打造 6 个视觉节奏交替的高定章节：高对比 Hero 首屏 → 信任指标数据条 → 核心能力 Bento 网格 → 精选产品/方案展示 → 客户案例与量化成果 → 常见问答 FAQ → 深色高转化收口 CTA Banner。';
+    '**彻底重构首页源码（`src/pages/[locale]/index.astro`）**，严禁保留任何模板演示品牌词与占位文案！至少打造 6 个视觉节奏交替的高定章节：高对比 Hero 首屏 → 信任指标数据条 → 核心能力 Bento 网格 → 精选产品/方案展示 → 客户案例与量化成果 → 常见问答 FAQ → 深色高转化收口 CTA Banner。';
   const seedDirective =
     customGuide?.seedDataGuide ||
     `将 100% 贴合目标站点主题的多语种（${bp.locales.join(', ')}）真实业务数据重写至 \`seed/*.json\`，彻底清除所有演示品牌、演示商品与演示文章；`;

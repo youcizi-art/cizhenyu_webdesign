@@ -1,0 +1,547 @@
+---
+/**
+ * 开发态所见即所得原地直改 Overlay + 路由同步 + AI 元素定位（仅 import.meta.env.DEV 挂载，生产构建 0 字节开销）。
+ * 支持全部 8 套站点模板的任意页面与语种：
+ * - 点击文字原地直接编辑并写回 seed/*.json 或源码；
+ * - 点击链接/按钮原地修改文案与跳转 href；
+ * - 点击图片原地上传本地图片或替换 URL；
+ * - 悬浮任意 <section> 区块支持上移、下移、删除或一键交由 AI 重做。
+ */
+interface Props {
+  locale: string;
+}
+
+const { locale } = Astro.props;
+const isDev = import.meta.env.DEV;
+---
+{isDev ? (
+  <script is:inline define:vars={{ initialLocale: locale }}>
+    (function () {
+      function buildCleanPath() {
+        try {
+          const u = new URL(window.location.href);
+          u.searchParams.delete('_wd');
+          const qs = u.searchParams.toString();
+          return (u.pathname || '/') + (qs ? '?' + qs : '') + (u.hash || '');
+        } catch {
+          return window.location.pathname || '/';
+        }
+      }
+      function reportLocation() {
+        try {
+          if (window.parent && window.parent !== window) {
+            window.parent.postMessage(
+              {
+                type: 'cizhenyu-preview-location',
+                payload: {
+                  path: buildCleanPath(),
+                  pathname: window.location.pathname || '/',
+                  hash: window.location.hash || '',
+                  locale: initialLocale || document.documentElement.lang || 'en-US',
+                },
+              },
+              '*',
+            );
+          }
+        } catch {}
+      }
+      reportLocation();
+
+      if (window.__wdInlineEditorReady) return;
+      window.__wdInlineEditorReady = true;
+
+      window.addEventListener('popstate', reportLocation);
+      window.addEventListener('hashchange', reportLocation);
+      document.addEventListener('astro:page-load', reportLocation);
+      const origPush = history.pushState;
+      const origReplace = history.replaceState;
+      history.pushState = function () {
+        const r = origPush.apply(this, arguments);
+        reportLocation();
+        return r;
+      };
+      history.replaceState = function () {
+        const r = origReplace.apply(this, arguments);
+        reportLocation();
+        return r;
+      };
+
+      let pickerMode = false;
+      let inlineMode = false;
+      let activeEditingEl = null;
+      let activeEditingOldText = '';
+      let activeSectionEl = null;
+
+      function isOverlayUi(node) {
+        return Boolean(node && node instanceof Element && node.closest && node.closest('[data-wd-overlay="1"]'));
+      }
+
+      function findSourceAttr(el) {
+        let cur = el;
+        while (cur && cur !== document.body) {
+          const f = cur.getAttribute && (cur.getAttribute('data-astro-source-file') || cur.getAttribute('data-wd-source'));
+          const loc = cur.getAttribute && cur.getAttribute('data-astro-source-loc');
+          if (f) return { file: f, loc: loc || '' };
+          cur = cur.parentElement;
+        }
+        return { file: '', loc: '' };
+      }
+
+      function getCurrentLocale() {
+        return document.documentElement.lang || initialLocale || 'en-US';
+      }
+
+      function createUiEl(tag, css) {
+        const el = document.createElement(tag);
+        el.setAttribute('data-wd-overlay', '1');
+        if (css) el.style.cssText = css;
+        document.body.appendChild(el);
+        return el;
+      }
+
+      const hoverBox = createUiEl(
+        'div',
+        'position:fixed;pointer-events:none;z-index:2147483640;border:2px solid #2563eb;background:rgba(37,99,235,0.08);border-radius:6px;transition:all 50ms ease;display:none;',
+      );
+
+      const banner = createUiEl(
+        'div',
+        'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:2147483645;background:rgba(15,23,42,0.92);color:#fff;font:500 12px/1.4 system-ui,-apple-system,sans-serif;padding:6px 14px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,0.22);display:none;align-items:center;gap:8px;backdrop-filter:blur(8px);pointer-events:none;',
+      );
+      banner.textContent = '可视化编辑已开启 · 点文字直接改字 · 点图片换图 · 点链接改地址 · 区块右上角可上下排序';
+
+      const sectionBar = createUiEl(
+        'div',
+        'position:fixed;z-index:2147483644;background:#0f172a;color:#fff;font:500 11px/1 system-ui,-apple-system,sans-serif;padding:4px 6px;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,0.25);display:none;align-items:center;gap:4px;',
+      );
+
+      const popover = createUiEl(
+        'div',
+        'position:fixed;z-index:2147483646;background:#ffffff;color:#0f172a;border:1px solid #cbd5e1;border-radius:12px;padding:12px;box-shadow:0 16px 40px rgba(15,23,42,0.18);display:none;min-width:260px;max-width:340px;font:400 12px/1.4 system-ui,-apple-system,sans-serif;',
+      );
+
+      function makeBtn(label, bg, color, onClick) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = label;
+        b.style.cssText =
+          'cursor:pointer;border:none;border-radius:6px;padding:5px 8px;font:600 11px/1 system-ui,sans-serif;background:' +
+          bg +
+          ';color:' +
+          color +
+          ';';
+        b.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          onClick();
+        });
+        return b;
+      }
+
+      function hidePopover() {
+        popover.style.display = 'none';
+        popover.innerHTML = '';
+        if (activeEditingEl) {
+          activeEditingEl.removeAttribute('contenteditable');
+          activeEditingEl.style.outline = '';
+          activeEditingEl = null;
+        }
+      }
+
+      function positionNear(boxEl, rect) {
+        const top = Math.max(48, Math.min(window.innerHeight - 190, rect.bottom + 8));
+        const left = Math.max(12, Math.min(window.innerWidth - 350, rect.left));
+        boxEl.style.top = top + 'px';
+        boxEl.style.left = left + 'px';
+        boxEl.style.display = 'block';
+      }
+
+      function commitInlineEdit(payload) {
+        window.parent.postMessage(
+          {
+            type: 'cizhenyu-inline-edit-commit',
+            payload: Object.assign({ locale: getCurrentLocale(), pathname: window.location.pathname }, payload),
+          },
+          '*',
+        );
+      }
+
+      function showSectionBar(sec) {
+        if (!sec || !inlineMode) {
+          sectionBar.style.display = 'none';
+          return;
+        }
+        activeSectionEl = sec;
+        const rect = sec.getBoundingClientRect();
+        if (rect.width < 80 || rect.height < 30) {
+          sectionBar.style.display = 'none';
+          return;
+        }
+        const allSecs = Array.from(document.querySelectorAll('main > section, section'));
+        const secIndex = allSecs.indexOf(sec);
+        const src = findSourceAttr(sec);
+
+        sectionBar.innerHTML = '';
+        const tag = document.createElement('span');
+        tag.textContent = '区块 #' + (secIndex + 1);
+        tag.style.cssText = 'color:#94a3b8;padding:0 4px;font-size:10px;';
+        sectionBar.appendChild(tag);
+
+        sectionBar.appendChild(
+          makeBtn('↑ 上移', '#1e293b', '#f8fafc', function () {
+            commitInlineEdit({
+              mode: 'section-move',
+              direction: 'up',
+              sourceFile: src.file,
+              sourceLoc: src.loc,
+              sectionIndex: secIndex,
+            });
+          }),
+        );
+        sectionBar.appendChild(
+          makeBtn('↓ 下移', '#1e293b', '#f8fafc', function () {
+            commitInlineEdit({
+              mode: 'section-move',
+              direction: 'down',
+              sourceFile: src.file,
+              sourceLoc: src.loc,
+              sectionIndex: secIndex,
+            });
+          }),
+        );
+        sectionBar.appendChild(
+          makeBtn('AI 重做', '#2563eb', '#ffffff', function () {
+            window.parent.postMessage(
+              {
+                type: 'cizhenyu-inline-ai-rewrite',
+                payload: {
+                  tag: 'section',
+                  text: (sec.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 90),
+                  sourceFile: src.file,
+                  sourceLoc: src.loc,
+                  pathname: window.location.pathname,
+                },
+              },
+              '*',
+            );
+          }),
+        );
+        sectionBar.appendChild(
+          makeBtn('删除', '#7f1d1d', '#fecaca', function () {
+            commitInlineEdit({
+              mode: 'section-delete',
+              sourceFile: src.file,
+              sourceLoc: src.loc,
+              sectionIndex: secIndex,
+            });
+          }),
+        );
+
+        sectionBar.style.top = Math.max(46, rect.top + 8) + 'px';
+        sectionBar.style.left = Math.max(12, Math.min(window.innerWidth - 260, rect.right - 250)) + 'px';
+        sectionBar.style.display = 'flex';
+      }
+
+      function openTextEditor(el) {
+        hidePopover();
+        const src = findSourceAttr(el);
+        const oldText = (el.textContent || '').replace(/\s+/g, ' ').trim();
+        if (!oldText) return;
+        activeEditingEl = el;
+        activeEditingOldText = oldText;
+        el.setAttribute('contenteditable', 'true');
+        el.style.outline = '2px solid #2563eb';
+        el.focus();
+
+        const rect = el.getBoundingClientRect();
+        popover.innerHTML = '';
+        const title = document.createElement('div');
+        title.textContent = '原地编辑文案（可直接打字修改）';
+        title.style.cssText = 'font-weight:700;margin-bottom:8px;color:#0f172a;';
+        popover.appendChild(title);
+
+        const actions = document.createElement('div');
+        actions.style.cssText = 'display:flex;gap:6px;justify-content:flex-end;';
+        actions.appendChild(
+          makeBtn('取消', '#f1f5f9', '#475569', function () {
+            if (activeEditingEl) activeEditingEl.textContent = activeEditingOldText;
+            hidePopover();
+          }),
+        );
+        actions.appendChild(
+          makeBtn('AI 润色', '#eff6ff', '#1d4ed8', function () {
+            window.parent.postMessage(
+              {
+                type: 'cizhenyu-inline-ai-rewrite',
+                payload: {
+                  tag: el.tagName.toLowerCase(),
+                  text: oldText.slice(0, 80),
+                  sourceFile: src.file,
+                  sourceLoc: src.loc,
+                  pathname: window.location.pathname,
+                },
+              },
+              '*',
+            );
+            hidePopover();
+          }),
+        );
+        actions.appendChild(
+          makeBtn('保存修改', '#2563eb', '#ffffff', function () {
+            const nextText = (el.textContent || '').replace(/\s+/g, ' ').trim();
+            commitInlineEdit({
+              mode: 'text',
+              oldText: activeEditingOldText,
+              newText: nextText,
+              sourceFile: src.file,
+              sourceLoc: src.loc,
+            });
+            hidePopover();
+          }),
+        );
+        popover.appendChild(actions);
+        positionNear(popover, rect);
+      }
+
+      function openLinkEditor(anchorEl) {
+        hidePopover();
+        const src = findSourceAttr(anchorEl);
+        const oldText = (anchorEl.textContent || '').replace(/\s+/g, ' ').trim();
+        const oldHref = anchorEl.getAttribute('href') || '';
+        const rect = anchorEl.getBoundingClientRect();
+
+        popover.innerHTML = '';
+        const title = document.createElement('div');
+        title.textContent = '编辑链接与按钮';
+        title.style.cssText = 'font-weight:700;margin-bottom:8px;';
+        popover.appendChild(title);
+
+        const textInput = document.createElement('input');
+        textInput.value = oldText;
+        textInput.placeholder = '按钮 / 链接文案';
+        textInput.style.cssText = 'width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:6px;padding:6px 8px;margin-bottom:6px;font-size:12px;';
+        popover.appendChild(textInput);
+
+        const hrefInput = document.createElement('input');
+        hrefInput.value = oldHref;
+        hrefInput.placeholder = '跳转链接 href（如 /zh-CN/contact 或 #pricing）';
+        hrefInput.style.cssText = 'width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:6px;padding:6px 8px;margin-bottom:10px;font-size:12px;';
+        popover.appendChild(hrefInput);
+
+        const actions = document.createElement('div');
+        actions.style.cssText = 'display:flex;gap:6px;justify-content:flex-end;';
+        actions.appendChild(makeBtn('取消', '#f1f5f9', '#475569', hidePopover));
+        actions.appendChild(
+          makeBtn('保存链接', '#2563eb', '#ffffff', function () {
+            commitInlineEdit({
+              mode: 'link',
+              oldText,
+              newText: textInput.value.trim(),
+              oldHref,
+              newHref: hrefInput.value.trim(),
+              sourceFile: src.file,
+              sourceLoc: src.loc,
+            });
+            hidePopover();
+          }),
+        );
+        popover.appendChild(actions);
+        positionNear(popover, rect);
+      }
+
+      function openImageEditor(imgEl) {
+        hidePopover();
+        const src = findSourceAttr(imgEl);
+        const oldSrc = imgEl.getAttribute('src') || '';
+        const rect = imgEl.getBoundingClientRect();
+
+        popover.innerHTML = '';
+        const title = document.createElement('div');
+        title.textContent = '替换图片（支持本地上传或 URL）';
+        title.style.cssText = 'font-weight:700;margin-bottom:8px;';
+        popover.appendChild(title);
+
+        const urlInput = document.createElement('input');
+        urlInput.value = oldSrc;
+        urlInput.placeholder = '输入图片地址或点击下方上传本地图片';
+        urlInput.style.cssText = 'width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:6px;padding:6px 8px;margin-bottom:8px;font-size:12px;';
+        popover.appendChild(urlInput);
+
+        const fileInput = document.createElement('input');
+        fileInput.type = 'file';
+        fileInput.accept = 'image/png,image/jpeg,image/webp,image/svg+xml,image/gif';
+        fileInput.style.cssText = 'display:none;';
+        fileInput.addEventListener('change', function () {
+          const f = fileInput.files && fileInput.files[0];
+          if (!f) return;
+          const reader = new FileReader();
+          reader.onload = function () {
+            window.parent.postMessage(
+              {
+                type: 'cizhenyu-inline-upload-image',
+                payload: {
+                  fileName: f.name,
+                  dataBase64: String(reader.result || ''),
+                  oldSrc,
+                  sourceFile: src.file,
+                  sourceLoc: src.loc,
+                  locale: getCurrentLocale(),
+                },
+              },
+              '*',
+            );
+            hidePopover();
+          };
+          reader.readAsDataURL(f);
+        });
+        popover.appendChild(fileInput);
+
+        const actions = document.createElement('div');
+        actions.style.cssText = 'display:flex;gap:6px;justify-content:flex-end;';
+        actions.appendChild(makeBtn('上传本地图', '#f1f5f9', '#0f172a', function () { fileInput.click(); }));
+        actions.appendChild(makeBtn('取消', '#f1f5f9', '#475569', hidePopover));
+        actions.appendChild(
+          makeBtn('应用 URL', '#2563eb', '#ffffff', function () {
+            commitInlineEdit({
+              mode: 'image',
+              oldSrc,
+              newSrc: urlInput.value.trim(),
+              sourceFile: src.file,
+              sourceLoc: src.loc,
+            });
+            hidePopover();
+          }),
+        );
+        popover.appendChild(actions);
+        positionNear(popover, rect);
+      }
+
+      window.addEventListener('message', function (ev) {
+        if (!ev.data || typeof ev.data !== 'object') return;
+        if (ev.data.type === 'cizhenyu-request-location') {
+          reportLocation();
+          return;
+        }
+        if (ev.data.type === 'cizhenyu-picker-toggle') {
+          pickerMode = Boolean(ev.data.enabled);
+          if (pickerMode) {
+            inlineMode = false;
+            banner.style.display = 'none';
+            sectionBar.style.display = 'none';
+            hidePopover();
+          }
+          document.documentElement.style.cursor = pickerMode ? 'crosshair' : '';
+          if (!pickerMode) hoverBox.style.display = 'none';
+          return;
+        }
+        if (ev.data.type === 'cizhenyu-inline-edit-toggle') {
+          inlineMode = Boolean(ev.data.enabled);
+          if (inlineMode) {
+            pickerMode = false;
+            document.documentElement.style.cursor = '';
+            banner.style.display = 'flex';
+          } else {
+            banner.style.display = 'none';
+            sectionBar.style.display = 'none';
+            hoverBox.style.display = 'none';
+            hidePopover();
+          }
+        }
+      });
+
+      document.addEventListener(
+        'mousemove',
+        function (ev) {
+          if (!pickerMode && !inlineMode) return;
+          const target = ev.target;
+          if (!target || !(target instanceof Element) || isOverlayUi(target)) return;
+          const rect = target.getBoundingClientRect();
+          hoverBox.style.display = 'block';
+          hoverBox.style.top = rect.top + 'px';
+          hoverBox.style.left = rect.left + 'px';
+          hoverBox.style.width = rect.width + 'px';
+          hoverBox.style.height = rect.height + 'px';
+
+          if (inlineMode && !activeEditingEl) {
+            const sec = target.closest('section');
+            if (sec) showSectionBar(sec);
+          }
+        },
+        true,
+      );
+
+      document.addEventListener(
+        'click',
+        function (ev) {
+          if (!pickerMode && !inlineMode) return;
+          const target = ev.target;
+          if (!target || !(target instanceof Element) || isOverlayUi(target)) return;
+
+          if (pickerMode) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const src = findSourceAttr(target);
+            window.parent.postMessage(
+              {
+                type: 'cizhenyu-element-picked',
+                payload: {
+                  tag: target.tagName.toLowerCase(),
+                  text: (target.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80),
+                  className: typeof target.className === 'string' ? target.className.trim().slice(0, 100) : '',
+                  sourceFile: src.file,
+                  sourceLoc: src.loc,
+                  pathname: window.location.pathname,
+                },
+              },
+              '*',
+            );
+            pickerMode = false;
+            document.documentElement.style.cursor = '';
+            hoverBox.style.display = 'none';
+            return;
+          }
+
+          if (inlineMode) {
+            if (activeEditingEl && (target === activeEditingEl || activeEditingEl.contains(target))) {
+              return;
+            }
+            ev.preventDefault();
+            ev.stopPropagation();
+
+            if (target.tagName === 'IMG') {
+              openImageEditor(target);
+              return;
+            }
+            const anchor = target.closest('a');
+            if (anchor) {
+              openLinkEditor(anchor);
+              return;
+            }
+            const editable = target.closest('h1,h2,h3,h4,h5,h6,p,li,span,button,td,th,blockquote') || target;
+            openTextEditor(editable);
+          }
+        },
+        true,
+      );
+
+      document.addEventListener('keydown', function (ev) {
+        if (!activeEditingEl) return;
+        if (ev.key === 'Escape') {
+          activeEditingEl.textContent = activeEditingOldText;
+          hidePopover();
+        } else if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') {
+          const src = findSourceAttr(activeEditingEl);
+          const nextText = (activeEditingEl.textContent || '').replace(/\s+/g, ' ').trim();
+          commitInlineEdit({
+            mode: 'text',
+            oldText: activeEditingOldText,
+            newText: nextText,
+            sourceFile: src.file,
+            sourceLoc: src.loc,
+          });
+          hidePopover();
+        }
+      });
+    })();
+  </script>
+) : null}
