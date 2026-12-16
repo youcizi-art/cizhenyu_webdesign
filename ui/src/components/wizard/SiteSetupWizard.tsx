@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { Modal } from 'antd';
 import {
   ArrowLeft,
   ArrowRight,
   Check,
+  FolderPlus,
   Loader2,
   MessageSquare,
   Sparkles,
@@ -31,7 +33,12 @@ export { draftFromSiteBlueprint, emptySetupDraft } from '../../lib/setupDraft';
 const STEPS = [
   { id: 'identity', index: '01', title: '站点身份', subtitle: '标识与显示名称' },
   { id: 'topic', index: '02', title: '网站描述', subtitle: '一句话定位' },
-  { id: 'type', index: '03', title: '站点类型', subtitle: '结构与行业；可在此进入 Agent' },
+  {
+    id: 'type',
+    index: '03',
+    title: '站点类型',
+    subtitle: '选择结构与行业；可选拉取模板，或先继续完善蓝图',
+  },
   { id: 'visual', index: '04', title: '视觉与参考', subtitle: '配色、Logo、模板' },
   { id: 'modules', index: '05', title: '栏目与模块', subtitle: '功能集合微调' },
   { id: 'brand-ops', index: '06', title: '资料与运营', subtitle: '联系方式、语种与埋点' },
@@ -60,19 +67,21 @@ export interface SiteSetupWizardProps {
   onToggleModule: (moduleId: string) => void;
   onChangeBlueprint: (patch: Partial<SiteBlueprint>) => void;
   onUploadLogo: (file: File) => Promise<void>;
-  /** 创建站点（若尚未创建），成功返回 true */
+  onClearLogo: () => Promise<void>;
+  /** 二次确认后：创建站点并拉取对应类型模板 */
   onEnsureSiteCreated: () => Promise<boolean>;
-  /** 步骤 3：跳过后续，生成蓝图并进入 Agent */
-  onSkipToAgent: () => Promise<void>;
-  /** 最后一步：生成蓝图 */
+  /** 未拉取模板时，准备本地临时蓝图以便继续 4–6 步 */
+  onEnsureProvisionalBlueprint: () => boolean | null;
+  /** 模板已拉取后：生成蓝图并打开进入 Agent 确认窗 */
   onGenerateBlueprint: () => Promise<void>;
   onClose: () => void;
   initialStep?: number;
 }
 
 /**
- * 统一建站向导（6 步）：身份 → 描述 → 类型 → 视觉 → 模块 → 资料。
- * 步骤 3 可选「进入 Agent」跳过 4–6，或继续完善蓝图。
+ * 统一建站向导（6 步）。
+ * 第 3 步：主按钮继续蓝图（不强制创建）；次按钮二次确认后拉取模板。
+ * 进入 Agent：仅在模板已拉取后（第 3 步拉取后，或完成步骤后生成蓝图）。
  */
 export function SiteSetupWizard({
   mode,
@@ -95,8 +104,9 @@ export function SiteSetupWizard({
   onToggleModule,
   onChangeBlueprint,
   onUploadLogo,
+  onClearLogo,
   onEnsureSiteCreated,
-  onSkipToAgent,
+  onEnsureProvisionalBlueprint,
   onGenerateBlueprint,
   onClose,
   initialStep = 0,
@@ -106,6 +116,7 @@ export function SiteSetupWizard({
   );
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const busy = creating || generating || ensuringSite;
+  const templatePulled = Boolean(site);
 
   useEffect(() => {
     setStep(Math.max(0, Math.min(5, initialStep)) as StepIndex);
@@ -116,7 +127,6 @@ export function SiteSetupWizard({
   const canPassIdentity = mode === 'configure' ? true : Boolean(cleanedKey && keyLooksValid);
   const canPassTopic = Boolean(draft.topic.trim());
   const canPassType = Boolean(draft.siteType);
-  const siteReady = Boolean(site && blueprint);
 
   const showIndustry = Boolean(
     (currentSiteType || catalog.siteTypes.find((t) => t.id === draft.siteType))
@@ -133,7 +143,7 @@ export function SiteSetupWizard({
     if (i <= step) return true;
     if (i === 1) return canPassIdentity;
     if (i === 2) return canPassIdentity && canPassTopic;
-    if (i >= 3) return canPassIdentity && canPassTopic && canPassType && (mode === 'configure' || siteReady || step >= 2);
+    if (i >= 3) return canPassIdentity && canPassTopic && canPassType;
     return false;
   };
 
@@ -145,26 +155,81 @@ export function SiteSetupWizard({
     }, 0);
   };
 
-  const advanceFromType = async () => {
+  /** 主按钮：继续完善蓝图，不强制创建站点 */
+  const advanceFromTypeWithoutCreate = () => {
     if (!canPassIdentity || !canPassTopic || !canPassType || busy) return;
-    const ok = await onEnsureSiteCreated();
-    if (!ok) return;
+    if (!templatePulled) {
+      onEnsureProvisionalBlueprint();
+    }
     goStep(3);
   };
 
-  const handleSkipToAgent = async () => {
-    if (!canPassIdentity || !canPassTopic || !canPassType || busy) return;
-    await onSkipToAgent();
+  const confirmPullTemplate = () => {
+    if (!canPassIdentity || !canPassTopic || !canPassType || busy || templatePulled) return;
+    const typeName = currentSiteType?.name || draft.siteType;
+    const tplDir = currentSiteType?.templateDir || draft.siteType;
+    Modal.confirm({
+      title: '确认创建站点并拉取模板？',
+      content: (
+        <div className="space-y-2 text-sm text-zinc-600">
+          <p>
+            将为「{cleanedKey || draft.siteKey}」拉取「{typeName}」独立模板（{tplDir}
+            ），并写入本地 sites 工程。
+          </p>
+          <p className="font-medium text-amber-800">
+            确认后站点类型不可再更换。若需其它类型，请新建站点。
+          </p>
+        </div>
+      ),
+      okText: '确认拉取模板',
+      cancelText: '再想想',
+      centered: true,
+      onOk: async () => {
+        const ok = await onEnsureSiteCreated();
+        if (!ok) throw new Error('创建站点失败');
+      },
+    });
+  };
+
+  const confirmGenerateAndEnterAgent = () => {
+    if (!canPassTopic || busy) return;
+
+    if (!templatePulled) {
+      const typeName = currentSiteType?.name || draft.siteType;
+      Modal.confirm({
+        title: '生成蓝图前需先拉取模板',
+        content: (
+          <div className="space-y-2 text-sm text-zinc-600">
+            <p>
+              进入 Agent 构建前必须先创建站点并拉取「{typeName}」模板。确认后将拉取模板、生成蓝图，再进入构建确认。
+            </p>
+            <p className="font-medium text-amber-800">拉取后站点类型将锁定，无法再更换。</p>
+          </div>
+        ),
+        okText: '拉取模板并生成蓝图',
+        cancelText: '取消',
+        centered: true,
+        onOk: async () => {
+          await onGenerateBlueprint();
+        },
+      });
+      return;
+    }
+
+    void onGenerateBlueprint();
   };
 
   const handlePrimaryNext = () => {
     if (step === 0 && !canPassIdentity) return;
     if (step === 1 && !canPassTopic) return;
     if (step === 2) {
-      void advanceFromType();
+      advanceFromTypeWithoutCreate();
       return;
     }
-    if (step < 5) goStep(step + 1);
+    if (step < 5) {
+      if (!blueprint && !templatePulled) onEnsureProvisionalBlueprint();
+      goStep(step + 1);
+    }
   };
 
   const meta = STEPS[step];
@@ -174,6 +239,7 @@ export function SiteSetupWizard({
   const industries = catalog.industries;
 
   const handleSelectType = (spec: SiteTypeSpec) => {
+    if (templatePulled) return;
     onChangeDraft({
       siteType: spec.id,
       industryId: spec.supportsIndustryPresets ? draft.industryId : '',
@@ -233,7 +299,10 @@ export function SiteSetupWizard({
                   type="button"
                   disabled={busy || (!jumpable && i > step)}
                   onClick={() => {
-                    if (i < step || jumpable) goStep(i);
+                    if (i < step || jumpable) {
+                      if (i >= 3 && !blueprint && !templatePulled) onEnsureProvisionalBlueprint();
+                      goStep(i);
+                    }
                   }}
                   className={`flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left transition ${
                     active
@@ -361,20 +430,21 @@ export function SiteSetupWizard({
                     <div>
                       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                         <p className="text-sm font-medium text-zinc-800">站点类型与独立模板</p>
-                        {mode === 'configure' || Boolean(site) ? (
+                        {templatePulled ? (
                           <span className="text-xs font-medium text-amber-700">
-                            已拉取「{site?.installedTemplateDir || currentSiteType?.templateDir}」独立模板，站点类型已锁定（其余配置均可继续修改）
+                            已拉取「{site?.installedTemplateDir || currentSiteType?.templateDir}
+                            」独立模板，站点类型已锁定
                           </span>
                         ) : (
                           <span className="text-xs text-zinc-500">
-                            每种站点类型对应独立完整的 Astro 工程模板，确认拉取后站点类型锁定、项目独立演进
+                            可先继续完善蓝图；拉取模板需二次确认，确认后类型锁定
                           </span>
                         )}
                       </div>
                       <div className="grid gap-2.5 sm:grid-cols-2">
                         {siteTypes.map((st) => {
                           const active = st.id === draft.siteType;
-                          const typeLocked = Boolean(mode === 'configure' || site);
+                          const typeLocked = templatePulled;
                           return (
                             <button
                               key={st.id}
@@ -474,7 +544,9 @@ export function SiteSetupWizard({
                     )}
 
                     <div className="rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3.5 text-sm leading-relaxed text-zinc-600">
-                      完成类型选择后，可继续完善视觉与栏目，也可直接创建并进入 Agent 对话构建。
+                      {templatePulled
+                        ? '模板已拉取。可继续完善视觉与栏目，或直接生成蓝图进入 Agent。'
+                        : '主按钮可继续完善后续蓝图（尚未创建站点）。次按钮可二次确认后拉取模板；未拉取前无法进入 Agent。'}
                     </div>
                   </div>
                 )}
@@ -482,19 +554,27 @@ export function SiteSetupWizard({
                 {step >= 3 && !blueprint && (
                   <div className="flex items-center justify-center gap-2 py-16 text-sm text-zinc-500">
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    正在准备站点工程…
+                    正在准备蓝图…
                   </div>
                 )}
 
                 {step === 3 && blueprint && (
-                  <StepVisualAndRefs
-                    blueprint={blueprint}
-                    palettes={catalog.palettes}
-                    templates={catalog.templates}
-                    uploadingLogo={uploadingLogo}
-                    onChangeBlueprint={onChangeBlueprint}
-                    onUploadLogo={onUploadLogo}
-                  />
+                  <>
+                    {!templatePulled && (
+                      <p className="mb-4 rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-sm text-amber-900">
+                        当前为本地蓝图预览，尚未拉取站点模板。Logo 上传与进入 Agent 需先在第 3 步确认拉取模板，或在最后一步生成时一并拉取。
+                      </p>
+                    )}
+                    <StepVisualAndRefs
+                      blueprint={blueprint}
+                      palettes={catalog.palettes}
+                      templates={catalog.templates}
+                      uploadingLogo={uploadingLogo}
+                      onChangeBlueprint={onChangeBlueprint}
+                      onUploadLogo={onUploadLogo}
+                      onClearLogo={onClearLogo}
+                    />
+                  </>
                 )}
 
                 {step === 4 && blueprint && (
@@ -552,23 +632,39 @@ export function SiteSetupWizard({
               </button>
 
               <div className="flex flex-wrap items-center gap-2">
-                {step === 2 && (
+                {step === 2 && !templatePulled && (
                   <button
                     type="button"
                     disabled={!canPassIdentity || !canPassTopic || !canPassType || busy}
-                    onClick={() => void handleSkipToAgent()}
+                    onClick={confirmPullTemplate}
                     className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-zinc-300/80 bg-white/80 px-4 py-2.5 text-sm font-medium text-zinc-700 transition hover:border-zinc-400 hover:text-zinc-900 disabled:cursor-not-allowed disabled:opacity-40"
                   >
-                    {busy ? (
+                    {ensuringSite || creating ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <FolderPlus className="h-3.5 w-3.5" />
+                    )}
+                    创建站点并拉取模板
+                  </button>
+                )}
+
+                {step === 2 && templatePulled && (
+                  <button
+                    type="button"
+                    disabled={!canPassTopic || busy}
+                    onClick={() => void onGenerateBlueprint()}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-zinc-300/80 bg-white/80 px-4 py-2.5 text-sm font-medium text-zinc-700 transition hover:border-zinc-400 hover:text-zinc-900 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {generating ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
                       <MessageSquare className="h-3.5 w-3.5" />
                     )}
-                    进入 Agent 聊天
+                    生成蓝图并进入 Agent
                   </button>
                 )}
 
-                {step > 2 && step < 5 && (
+                {step > 2 && step < 5 && templatePulled && (
                   <button
                     type="button"
                     disabled={!blueprint || !canPassTopic || busy}
@@ -596,26 +692,17 @@ export function SiteSetupWizard({
                     onClick={handlePrimaryNext}
                     className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-zinc-900 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-zinc-900/20 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-35"
                   >
-                    {ensuringSite || creating ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        创建中…
-                      </>
-                    ) : (
-                      <>
-                        {step === 2 ? '继续完善蓝图' : '继续'}
-                        <ArrowRight className="h-4 w-4" />
-                      </>
-                    )}
+                    {step === 2 ? '继续完善蓝图' : '继续'}
+                    <ArrowRight className="h-4 w-4" />
                   </button>
                 ) : (
                   <button
                     type="button"
                     disabled={!blueprint || !canPassTopic || busy}
-                    onClick={() => void onGenerateBlueprint()}
+                    onClick={confirmGenerateAndEnterAgent}
                     className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-zinc-900 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-zinc-900/20 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-35"
                   >
-                    {generating ? (
+                    {generating || ensuringSite || creating ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
                       <Sparkles className="h-4 w-4" />
@@ -631,4 +718,3 @@ export function SiteSetupWizard({
     </div>
   );
 }
-

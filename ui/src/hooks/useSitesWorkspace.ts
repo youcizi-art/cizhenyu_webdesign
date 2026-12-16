@@ -112,7 +112,7 @@ export function useSitesWorkspace() {
         setSelectedSiteKey(res.site.siteKey);
         setNotice({
           kind: 'success',
-          text: `站点「${res.site.displayName}」已创建，可继续完善蓝图或进入 Agent。`,
+          text: `站点「${res.site.displayName}」已创建并拉取模板，站点类型已锁定；可继续完善蓝图或生成蓝图进入 Agent。`,
         });
         return res.site;
       } catch (err) {
@@ -195,6 +195,13 @@ export function useSitesWorkspace() {
     },
     [],
   );
+
+  const removeSiteLogo = useCallback(async (siteKey: string) => {
+    return apiJson<{ ok: boolean; removed: string[] }>(
+      `/api/sites/${encodeURIComponent(siteKey)}/logo`,
+      { method: 'DELETE' },
+    );
+  }, []);
 
   const startPreview = useCallback(
     async (siteKey: string, openBrowser = false) => {
@@ -373,6 +380,7 @@ export function useSitesWorkspace() {
     generateBlueprint,
     restoreCheckpoint,
     uploadSiteFile,
+    removeSiteLogo,
     startPreview,
     stopPreview,
     retryInstall,

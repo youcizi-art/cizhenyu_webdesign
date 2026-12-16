@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ImagePlus, Plus, Trash2 } from 'lucide-react';
+import { ImagePlus, Plus, Trash2, X } from 'lucide-react';
 import type {
   ColorPalettePreset,
   SiteBlueprint,
@@ -16,6 +16,7 @@ export interface StepVisualAndRefsProps {
   uploadingLogo: boolean;
   onChangeBlueprint: (patch: Partial<SiteBlueprint>) => void;
   onUploadLogo: (file: File) => Promise<void>;
+  onClearLogo?: () => Promise<void>;
 }
 
 /**
@@ -28,6 +29,7 @@ export function StepVisualAndRefs({
   uploadingLogo,
   onChangeBlueprint,
   onUploadLogo,
+  onClearLogo,
 }: StepVisualAndRefsProps) {
   const [refUrlDraft, setRefUrlDraft] = useState('');
   const logoInputRef = useRef<HTMLInputElement | null>(null);
@@ -141,23 +143,49 @@ export function StepVisualAndRefs({
                 e.target.value = '';
               }}
             />
-            <button
-              type="button"
-              disabled={uploadingLogo}
-              onClick={() => logoInputRef.current?.click()}
-              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-zinc-300 bg-[#fafaf8] px-4 py-4 text-sm font-medium text-zinc-600 transition hover:border-zinc-400 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <ImagePlus className="h-4 w-4" />
-              <span>
-                {uploadingLogo
-                  ? '正在保存 Logo…'
-                  : blueprint.logoPath
-                    ? `已上传：${blueprint.logoPath.split('/').pop()}`
-                    : '上传 PNG / SVG / WebP'}
-              </span>
-            </button>
+            {blueprint.logoPath ? (
+              <div className="flex items-stretch gap-2">
+                <button
+                  type="button"
+                  disabled={uploadingLogo}
+                  onClick={() => logoInputRef.current?.click()}
+                  className="flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-4 text-sm font-medium text-zinc-700 transition hover:border-zinc-300 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <ImagePlus className="h-4 w-4 shrink-0" />
+                  <span className="truncate">
+                    {uploadingLogo
+                      ? '正在处理 Logo…'
+                      : `已上传：${blueprint.logoPath.split(/[\\/]/).pop()}`}
+                  </span>
+                </button>
+                {onClearLogo && (
+                  <button
+                    type="button"
+                    title="清除已上传的 Logo 文件"
+                    disabled={uploadingLogo}
+                    onClick={() => void onClearLogo()}
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-2xl border border-zinc-300/80 bg-white/80 px-3.5 text-sm font-medium text-zinc-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <X className="h-4 w-4" />
+                    <span>清除</span>
+                  </button>
+                )}
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={uploadingLogo}
+                onClick={() => logoInputRef.current?.click()}
+                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-zinc-300 bg-[#fafaf8] px-4 py-4 text-sm font-medium text-zinc-600 transition hover:border-zinc-400 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <ImagePlus className="h-4 w-4" />
+                <span>{uploadingLogo ? '正在保存 Logo…' : '上传 PNG / SVG / WebP'}</span>
+              </button>
+            )}
             <p className="mt-2 text-xs text-zinc-500">
-              未上传时，Agent 会生成矢量品牌徽标。
+              {blueprint.logoPath
+                ? '可更换或清除；清除会删除项目内 logo 文件，避免残留垃圾。'
+                : '未上传时，Agent 会生成矢量品牌徽标。'}
             </p>
           </div>
         </div>

@@ -63,6 +63,7 @@ import {
   listSites,
   refreshSiteInjectedAssets,
   reinstallSiteTemplate,
+  removeSiteLogo,
   saveUploadedSiteAsset,
   startSitePreview,
   stopAllPreviews,
@@ -376,6 +377,12 @@ async function handleRequest(req, res) {
         saveSiteBlueprint(site.path, site.siteKey, { logoPath: uploaded.relPath });
       }
       sendJson(res, 200, uploaded);
+      return;
+    }
+
+    if (subAction === 'logo' && method === 'DELETE') {
+      const removed = removeSiteLogo(siteKey, sitesDir);
+      sendJson(res, 200, removed);
       return;
     }
 

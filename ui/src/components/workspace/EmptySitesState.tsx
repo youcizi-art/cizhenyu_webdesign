@@ -14,7 +14,7 @@ export function EmptySitesState({ sitesRoot, onCreate }: EmptySitesStateProps) {
         </div>
         <h1 className="text-xl font-semibold tracking-tight text-zinc-900">开始构建你的下一代站点</h1>
         <p className="mt-2 text-[15px] leading-relaxed text-zinc-600">
-          统一向导完成定位与蓝图配置，也可在类型步骤直接进入 Agent。站点目录：{' '}
+          统一向导完成定位与蓝图配置；拉取站点模板后即可进入 Agent。站点目录：{' '}
           <code className="rounded-md bg-[#fafaf8] px-1.5 py-0.5 text-zinc-700 ring-1 ring-zinc-200">
             {sitesRoot || '{workRoot}/sites'}
           </code>

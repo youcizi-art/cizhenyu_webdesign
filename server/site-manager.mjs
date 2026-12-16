@@ -14,7 +14,12 @@ import {
 } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { generateSiteAgentsMd, validateCmsContract } from './platform-spec.mjs';
-import { defaultBlueprintForSite, materializeBlueprintIntoSite, readSiteBlueprint } from './blueprint-compiler.mjs';
+import {
+  defaultBlueprintForSite,
+  materializeBlueprintIntoSite,
+  readSiteBlueprint,
+  saveSiteBlueprint,
+} from './blueprint-compiler.mjs';
 import { ensureSiteGitRepo } from './checkpoint-manager.mjs';
 import { ROOT, resolveSitesRoot, sanitizeSiteKey } from './paths.mjs';
 import {
@@ -742,6 +747,45 @@ export async function buildSiteForProduction(siteKeyRaw, sitesDirOverride = '') 
   };
 }
 
+/** 删除 seed/media 与 public 下所有 logo.* 文件，返回已删除相对路径 */
+function clearSiteLogoFiles(siteDir) {
+  const removed = [];
+  for (const relDir of ['public', join('seed', 'media')]) {
+    const dir = join(siteDir, relDir);
+    if (!existsSync(dir)) continue;
+    for (const ent of readdirSync(dir, { withFileTypes: true })) {
+      if (!ent.isFile() || !/^logo\.[a-z0-9]+$/i.test(ent.name)) continue;
+      const abs = join(dir, ent.name);
+      rmSync(abs, { force: true });
+      removed.push(join(relDir, ent.name).replace(/\\/g, '/'));
+    }
+  }
+  return removed;
+}
+
+/**
+ * 清除站点 Logo：删除落盘文件，并清空蓝图 logoPath。
+ */
+export function removeSiteLogo(siteKeyRaw, sitesDirOverride = '') {
+  const detail = getSiteDetail(siteKeyRaw, sitesDirOverride);
+  const removed = clearSiteLogoFiles(detail.path);
+  const blueprint = saveSiteBlueprint(detail.path, detail.siteKey, { logoPath: '' });
+
+  // 同步清掉 site.config.json 中的品牌 logo 引用
+  const siteCfgFile = join(detail.path, 'src', 'data', 'site.config.json');
+  if (existsSync(siteCfgFile)) {
+    const cfg = readJsonSafe(siteCfgFile, {});
+    if (cfg?.brand && typeof cfg.brand === 'object') {
+      writeJsonPretty(siteCfgFile, {
+        ...cfg,
+        brand: { ...cfg.brand, logo: '' },
+      });
+    }
+  }
+
+  return { ok: true, removed, blueprint };
+}
+
 /**
  * 保存站点 Logo 或参考附件（Base64 上传落盘）。
  */
@@ -768,6 +812,8 @@ export function saveUploadedSiteAsset(siteKeyRaw, { kind = 'attachment', fileNam
     const pubDir = join(detail.path, 'public');
     mkdirSync(seedMediaDir, { recursive: true });
     mkdirSync(pubDir, { recursive: true });
+    // 更换扩展名时清掉旧 logo.*，避免残留垃圾文件
+    clearSiteLogoFiles(detail.path);
     const targetName = `logo${ext}`;
     writeFileSync(join(seedMediaDir, targetName), buf);
     writeFileSync(join(pubDir, targetName), buf);

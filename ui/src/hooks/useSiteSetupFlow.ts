@@ -1,5 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { WorkspaceViewMode } from '../components/topbar/SitesTopBar';
+import {
+  buildProvisionalBlueprint,
+  mergeProvisionalIntoSiteBlueprint,
+} from '../lib/provisionalBlueprint';
 import {
   draftFromSiteBlueprint,
   emptySetupDraft,
@@ -25,8 +29,9 @@ export interface UseSiteSetupFlowOptions {
 }
 
 /**
- * 建站向导会话：创建 / 配置模式、draft、蓝图选择与「确保站点已创建 → 生成蓝图」。
- * App 只做组合；向导副作用与业务动作集中在此。
+ * 建站向导会话：
+ * - 步骤 3 可继续编辑蓝图（本地临时蓝图），或二次确认后拉取模板；
+ * - 进入 Agent 仅在模板已拉取之后（第 3 步拉取后，或完成步骤后生成蓝图）。
  */
 export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOptions) {
   const [setupMode, setSetupMode] = useState<SetupWizardMode | null>(null);
@@ -37,39 +42,54 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
   const [confirmModalResult, setConfirmModalResult] = useState<BlueprintGenerateResponse | null>(
     null,
   );
+  const [provisionalBlueprint, setProvisionalBlueprint] = useState<SiteBlueprint | null>(null);
+  const mergedProvisionalForKeyRef = useRef<string | null>(null);
 
   const catalog = ws.bootstrap?.catalog;
-  const blueprint = stream.blueprint;
+  const streamBlueprint = stream.blueprint;
 
-  // 切换站点：已构建 → 工作台；未构建 → 配置向导（从视觉步起）；无站点则清空
+  const draftKey = setupDraft.siteKey.trim().toLowerCase();
+  const wizardSite =
+    setupMode === 'configure'
+      ? ws.currentSite
+      : ws.currentSite && draftKey && ws.currentSite.siteKey === draftKey
+        ? ws.currentSite
+        : null;
+  const templatePulled = Boolean(wizardSite);
+
+  // 切换站点：已构建 → 工作台；未构建 → 配置向导；无站点则清空
   useEffect(() => {
     if (!ws.currentSite) {
       setConfirmModalResult(null);
-      if (setupMode !== 'create') setSetupMode(null);
+      if (setupMode !== 'create') {
+        setSetupMode(null);
+        setProvisionalBlueprint(null);
+        mergedProvisionalForKeyRef.current = null;
+      }
       return;
     }
     setConfirmModalResult(null);
 
     if (setupMode === 'create') {
-      // 刚在向导内创建成功：保持 create 会话，等待蓝图加载后继续步骤 4+
+      // 刚在向导内拉取模板：保持 create 会话
       return;
     }
 
     if (ws.currentSite.hasBuiltOnce || stream.live.running) {
       setSetupMode(null);
+      setProvisionalBlueprint(null);
       setViewMode('studio');
     } else {
       setSetupDraft(draftFromSiteBlueprint(ws.currentSite, stream.blueprint));
+      setProvisionalBlueprint(null);
       setSetupInitialStep(3);
       setSetupMode('configure');
       setViewMode('blueprint');
     }
-    // 仅随站点切换驱动；setupMode / stream 取当前闭包值
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: siteKey gate
   }, [ws.currentSite?.siteKey]);
 
-  // 创建成功后 draft 与蓝图对齐（尤其 displayName）
-  // 仅当 draft 已指向当前站点时同步；空 draft 的「添加」新建不得用旧站信息预填
+  // 创建成功后 draft 与蓝图对齐（仅 draft 已指向当前站时）
   useEffect(() => {
     if (setupMode !== 'create' || !ws.currentSite || !stream.blueprint) return;
     setSetupDraft((prev) => {
@@ -87,11 +107,27 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
     });
   }, [setupMode, ws.currentSite?.siteKey, stream.blueprint?.updatedAt]);
 
+  // 拉取模板后：把临时蓝图可编辑字段叠到服务端蓝图（只合并一次）
+  useEffect(() => {
+    if (!wizardSite || !stream.blueprint || !provisionalBlueprint) return;
+    if (mergedProvisionalForKeyRef.current === wizardSite.siteKey) return;
+    mergedProvisionalForKeyRef.current = wizardSite.siteKey;
+    const merged = mergeProvisionalIntoSiteBlueprint(stream.blueprint, provisionalBlueprint);
+    stream.setBlueprint(merged);
+    setProvisionalBlueprint(null);
+  }, [wizardSite?.siteKey, stream.blueprint?.updatedAt, provisionalBlueprint, stream.setBlueprint]);
+
+  const activeBlueprint = wizardSite ? streamBlueprint : provisionalBlueprint;
+
   const updateBlueprintLocal = useCallback(
     (patch: Partial<SiteBlueprint>) => {
-      stream.setBlueprint((prev) => (prev ? { ...prev, ...patch } : prev));
+      if (wizardSite) {
+        stream.setBlueprint((prev) => (prev ? { ...prev, ...patch } : prev));
+        return;
+      }
+      setProvisionalBlueprint((prev) => (prev ? { ...prev, ...patch } : prev));
     },
-    [stream.setBlueprint],
+    [wizardSite, stream.setBlueprint],
   );
 
   const updateDraft = useCallback((patch: Partial<SiteSetupDraft>) => {
@@ -99,46 +135,58 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
   }, []);
 
   const currentSiteType = useMemo(() => {
-    const typeId = blueprint?.siteType || setupDraft.siteType;
+    const typeId = activeBlueprint?.siteType || setupDraft.siteType;
     return catalog?.siteTypes.find((t) => t.id === typeId) || catalog?.siteTypes[0];
-  }, [catalog, blueprint?.siteType, setupDraft.siteType]);
+  }, [catalog, activeBlueprint?.siteType, setupDraft.siteType]);
 
   const currentIndustry = useMemo(() => {
-    const id = blueprint?.industryId || setupDraft.industryId;
+    const id = activeBlueprint?.industryId || setupDraft.industryId;
     return catalog?.industries.find((i) => i.id === id) || null;
-  }, [catalog, blueprint?.industryId, setupDraft.industryId]);
+  }, [catalog, activeBlueprint?.industryId, setupDraft.industryId]);
 
   const availableModules = useMemo(() => {
     if (!catalog) return [];
-    const siteType = blueprint?.siteType || setupDraft.siteType;
+    const siteType = activeBlueprint?.siteType || setupDraft.siteType;
     return catalog.modules.filter(
       (m) =>
         m.siteTypes.includes('all') ||
         m.siteTypes.includes(siteType) ||
         siteType === 'custom',
     );
-  }, [catalog, blueprint?.siteType, setupDraft.siteType]);
+  }, [catalog, activeBlueprint?.siteType, setupDraft.siteType]);
 
   const syncDraftIntoBlueprint = useCallback(() => {
-    if (!blueprint) return;
+    if (!activeBlueprint) return;
     updateBlueprintLocal({
       topic: setupDraft.topic.trim(),
-      displayName: setupDraft.displayName.trim() || blueprint.displayName,
-      siteType: setupDraft.siteType,
+      displayName: setupDraft.displayName.trim() || activeBlueprint.displayName,
       industryId: setupDraft.industryId,
       customIndustryName: setupDraft.customIndustryName,
     });
-  }, [blueprint, setupDraft, updateBlueprintLocal]);
+  }, [activeBlueprint, setupDraft, updateBlueprintLocal]);
+
+  const ensureProvisionalBlueprint = useCallback(() => {
+    if (!catalog) return null;
+    setProvisionalBlueprint((prev) => {
+      if (prev) {
+        return {
+          ...prev,
+          siteKey: setupDraft.siteKey.trim().toLowerCase() || prev.siteKey,
+          topic: setupDraft.topic.trim(),
+          displayName: setupDraft.displayName.trim() || prev.displayName,
+          siteType: setupDraft.siteType || prev.siteType,
+          industryId: setupDraft.industryId,
+          customIndustryName: setupDraft.customIndustryName,
+        };
+      }
+      return buildProvisionalBlueprint(setupDraft, catalog);
+    });
+    return true;
+  }, [catalog, setupDraft]);
 
   const handleSelectSiteType = useCallback(
     (spec: SiteTypeSpec) => {
-      const targetKey = setupDraft.siteKey.trim().toLowerCase();
-      const siteAlreadyCreated =
-        setupMode === 'configure' ||
-        Boolean(ws.currentSite && targetKey && ws.currentSite.siteKey === targetKey);
-      if (siteAlreadyCreated) {
-        return;
-      }
+      if (templatePulled) return;
       const industry =
         spec.id === 'b2b'
           ? catalog?.industries.find((i) => i.id === setupDraft.industryId)
@@ -149,24 +197,19 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
         industryId: spec.supportsIndustryPresets ? setupDraft.industryId : '',
         customIndustryName: spec.supportsIndustryPresets ? setupDraft.customIndustryName : '',
       });
-      if (blueprint) {
-        updateBlueprintLocal({
-          siteType: spec.id,
-          selectedModules: nextModules,
-          templateId: industry?.recommendedTemplate || spec.recommendedTemplate,
-          industryId: spec.supportsIndustryPresets ? setupDraft.industryId : '',
-          customIndustryName: spec.supportsIndustryPresets ? setupDraft.customIndustryName : '',
-        });
-      }
+      updateBlueprintLocal({
+        siteType: spec.id,
+        selectedModules: nextModules,
+        templateId: industry?.recommendedTemplate || spec.recommendedTemplate,
+        industryId: spec.supportsIndustryPresets ? setupDraft.industryId : '',
+        customIndustryName: spec.supportsIndustryPresets ? setupDraft.customIndustryName : '',
+      });
     },
     [
-      setupMode,
-      ws.currentSite,
-      setupDraft.siteKey,
+      templatePulled,
       catalog,
       setupDraft.industryId,
       setupDraft.customIndustryName,
-      blueprint,
       updateDraft,
       updateBlueprintLocal,
     ],
@@ -175,27 +218,25 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
   const handleSelectIndustry = useCallback(
     (ind: B2bIndustryPreset) => {
       updateDraft({ industryId: ind.id });
-      if (blueprint) {
-        updateBlueprintLocal({
-          industryId: ind.id,
-          primaryColor: ind.primaryColor,
-          accentColor: ind.accentColor,
-          surfaceMode: ind.surfaceMode,
-          daisyTheme: ind.defaultTheme,
-          selectedModules: ind.defaultModules,
-          templateId: ind.recommendedTemplate,
-        });
-      }
+      updateBlueprintLocal({
+        industryId: ind.id,
+        primaryColor: ind.primaryColor,
+        accentColor: ind.accentColor,
+        surfaceMode: ind.surfaceMode,
+        daisyTheme: ind.defaultTheme,
+        selectedModules: ind.defaultModules,
+        templateId: ind.recommendedTemplate,
+      });
     },
-    [blueprint, updateDraft, updateBlueprintLocal],
+    [updateDraft, updateBlueprintLocal],
   );
 
   const handleToggleModule = useCallback(
     (moduleId: string) => {
-      if (!blueprint) return;
+      if (!activeBlueprint) return;
       const target = availableModules.find((m) => m.id === moduleId);
       if (!target || target.locked) return;
-      const cur = new Set(blueprint.selectedModules);
+      const cur = new Set(activeBlueprint.selectedModules);
       if (cur.has(moduleId)) {
         cur.delete(moduleId);
         for (const m of availableModules) {
@@ -208,15 +249,21 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
       }
       updateBlueprintLocal({ selectedModules: [...cur] });
     },
-    [blueprint, availableModules, updateBlueprintLocal],
+    [activeBlueprint, availableModules, updateBlueprintLocal],
   );
 
   const handleUploadLogo = useCallback(
     async (file: File) => {
-      if (!ws.currentSite) return;
+      if (!wizardSite) {
+        ws.setNotice({
+          kind: 'info',
+          text: '请先「创建站点并拉取模板」后再上传 Logo。',
+        });
+        return;
+      }
       setUploadingLogo(true);
       try {
-        const res = await ws.uploadSiteFile(ws.currentSite.siteKey, 'logo', file);
+        const res = await ws.uploadSiteFile(wizardSite.siteKey, 'logo', file);
         updateBlueprintLocal({ logoPath: res.relPath });
         ws.setNotice({ kind: 'success', text: `品牌 Logo 已保存至 ${res.relPath}` });
       } catch (err) {
@@ -225,11 +272,30 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
         setUploadingLogo(false);
       }
     },
-    [ws, updateBlueprintLocal],
+    [ws, wizardSite, updateBlueprintLocal],
   );
+
+  const handleClearLogo = useCallback(async () => {
+    if (!wizardSite) {
+      updateBlueprintLocal({ logoPath: '' });
+      return;
+    }
+    setUploadingLogo(true);
+    try {
+      await ws.removeSiteLogo(wizardSite.siteKey);
+      updateBlueprintLocal({ logoPath: '' });
+      ws.setNotice({ kind: 'success', text: '已清除品牌 Logo 文件。' });
+    } catch (err) {
+      ws.setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setUploadingLogo(false);
+    }
+  }, [ws, wizardSite, updateBlueprintLocal]);
 
   const openCreateWizard = useCallback(() => {
     setSetupDraft(emptySetupDraft(catalog?.siteTypes[0]?.id || 'b2b'));
+    setProvisionalBlueprint(null);
+    mergedProvisionalForKeyRef.current = null;
     setSetupInitialStep(0);
     setSetupMode('create');
     setViewMode('blueprint');
@@ -238,6 +304,7 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
   const openConfigureWizard = useCallback(() => {
     if (!ws.currentSite) return;
     setSetupDraft(draftFromSiteBlueprint(ws.currentSite, stream.blueprint));
+    setProvisionalBlueprint(null);
     setSetupInitialStep(3);
     setSetupMode('configure');
     setViewMode('blueprint');
@@ -248,6 +315,7 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
     setViewMode('studio');
   }, [setViewMode]);
 
+  /** 拉取站点类型模板（创建工程）；已存在则仅同步 draft */
   const ensureSiteCreated = useCallback(async () => {
     const targetSiteKey = setupDraft.siteKey.trim().toLowerCase();
     const isExistingCurrent =
@@ -255,7 +323,6 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
       (setupMode === 'configure' && Boolean(ws.currentSite));
 
     if (isExistingCurrent && ws.currentSite) {
-      // 已拉取模板的站点锁定站点类型，仅同步其余蓝图配置
       syncDraftIntoBlueprint();
       return true;
     }
@@ -276,37 +343,50 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
     }
   }, [ws, setupDraft, setupMode, syncDraftIntoBlueprint]);
 
+  const resolveBlueprintForGenerate = useCallback(
+    async (siteKey: string): Promise<SiteBlueprint | null> => {
+      let bp = stream.blueprint;
+      if (!bp || bp.siteKey.replace(/_/g, '-') !== siteKey) {
+        try {
+          const wsData = await apiJson<{ blueprint: SiteBlueprint }>(
+            `/api/sites/${encodeURIComponent(siteKey)}/workspace`,
+          );
+          bp = wsData.blueprint;
+          stream.setBlueprint(bp);
+        } catch {
+          bp = stream.blueprint;
+        }
+      }
+      if (!bp) return null;
+
+      const fromProvisional = provisionalBlueprint
+        ? mergeProvisionalIntoSiteBlueprint(bp, provisionalBlueprint)
+        : bp;
+
+      return {
+        ...fromProvisional,
+        topic: setupDraft.topic.trim() || fromProvisional.topic,
+        displayName: setupDraft.displayName.trim() || fromProvisional.displayName,
+        industryId: setupDraft.industryId || fromProvisional.industryId,
+        customIndustryName: setupDraft.customIndustryName || fromProvisional.customIndustryName,
+        // 站点类型以已拉取模板为准
+        siteType: fromProvisional.siteType || setupDraft.siteType,
+      };
+    },
+    [stream, provisionalBlueprint, setupDraft],
+  );
+
+  /** 模板已拉取后：保存并生成蓝图，打开确认弹窗以进入 Agent */
   const handleSaveAndGenerateBlueprint = useCallback(async () => {
     const ok = await ensureSiteCreated();
     const siteKey = setupDraft.siteKey.trim().toLowerCase() || ws.selectedSiteKey;
     if (!ok || !siteKey) return;
 
-    let bp = stream.blueprint;
-    if (!bp || bp.siteKey.replace(/_/g, '-') !== siteKey) {
-      try {
-        const wsData = await apiJson<{ blueprint: SiteBlueprint }>(
-          `/api/sites/${encodeURIComponent(siteKey)}/workspace`,
-        );
-        bp = wsData.blueprint;
-        stream.setBlueprint(bp);
-      } catch {
-        bp = stream.blueprint;
-      }
-    }
-    if (!bp) {
+    const merged = await resolveBlueprintForGenerate(siteKey);
+    if (!merged) {
       ws.setNotice({ kind: 'error', text: '站点蓝图尚未就绪，请稍后重试。' });
       return;
     }
-
-    const merged: SiteBlueprint = {
-      ...bp,
-      topic: setupDraft.topic.trim() || bp.topic,
-      displayName: setupDraft.displayName.trim() || bp.displayName,
-      siteType: setupDraft.siteType || bp.siteType,
-      industryId: setupDraft.industryId,
-      customIndustryName: setupDraft.customIndustryName,
-    };
-
     if (!merged.topic.trim()) {
       ws.setNotice({ kind: 'error', text: '请先填写网站描述。' });
       return;
@@ -315,27 +395,17 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
     try {
       const res = await ws.generateBlueprint(siteKey, merged);
       stream.setBlueprint(res.blueprint);
+      setProvisionalBlueprint(null);
       setConfirmModalResult(res);
     } catch (err) {
       ws.setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
     }
-  }, [ensureSiteCreated, ws, stream, setupDraft]);
-
-  const handleSkipToAgent = useCallback(async () => {
-    await handleSaveAndGenerateBlueprint();
-  }, [handleSaveAndGenerateBlueprint]);
+  }, [ensureSiteCreated, resolveBlueprintForGenerate, ws, stream, setupDraft]);
 
   const clearSetupMode = useCallback(() => setSetupMode(null), []);
 
-  const draftKey = setupDraft.siteKey.trim().toLowerCase();
   const showWizard = Boolean(setupMode && catalog);
-  const wizardSite =
-    setupMode === 'configure'
-      ? ws.currentSite
-      : ws.currentSite && ws.currentSite.siteKey === draftKey
-        ? ws.currentSite
-        : null;
-  const wizardBlueprint = wizardSite ? blueprint : null;
+  const wizardBlueprint = activeBlueprint;
 
   return {
     setupMode,
@@ -345,27 +415,29 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
     uploadingLogo,
     confirmModalResult,
     catalog,
-    blueprint,
+    blueprint: activeBlueprint,
     currentSiteType,
     currentIndustry,
     availableModules,
     showWizard,
     wizardSite,
     wizardBlueprint,
+    templatePulled,
     setSetupMode,
     setConfirmModalResult,
     clearSetupMode,
     updateDraft,
     updateBlueprintLocal,
+    ensureProvisionalBlueprint,
     handleSelectSiteType,
     handleSelectIndustry,
     handleToggleModule,
     handleUploadLogo,
+    handleClearLogo,
     openCreateWizard,
     openConfigureWizard,
     closeSetupWizard,
     ensureSiteCreated,
     handleSaveAndGenerateBlueprint,
-    handleSkipToAgent,
   };
 }

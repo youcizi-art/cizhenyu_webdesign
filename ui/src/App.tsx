@@ -134,8 +134,9 @@ export function App() {
             onToggleModule={setup.handleToggleModule}
             onChangeBlueprint={setup.updateBlueprintLocal}
             onUploadLogo={setup.handleUploadLogo}
+            onClearLogo={setup.handleClearLogo}
             onEnsureSiteCreated={setup.ensureSiteCreated}
-            onSkipToAgent={setup.handleSkipToAgent}
+            onEnsureProvisionalBlueprint={setup.ensureProvisionalBlueprint}
             onGenerateBlueprint={setup.handleSaveAndGenerateBlueprint}
             onClose={setup.closeSetupWizard}
             initialStep={setup.setupInitialStep}
