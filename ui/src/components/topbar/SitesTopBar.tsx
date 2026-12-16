@@ -220,8 +220,10 @@ export function SitesTopBar({
           {currentSite && viewMode === 'studio' && (
             <button
               type="button"
+              title={previewOpen ? '关闭预览' : '打开预览'}
+              aria-label={previewOpen ? '关闭预览' : '打开预览'}
               onClick={onTogglePreviewPane}
-              className={`inline-flex ${ctrlH} cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition ${
+              className={`inline-flex ${ctrlH} w-8 cursor-pointer items-center justify-center rounded-full border transition ${
                 previewOpen
                   ? 'border-zinc-900 bg-zinc-900 text-white shadow-lg shadow-zinc-900/15'
                   : 'border-zinc-300/80 bg-white/80 text-zinc-700 hover:bg-white'
@@ -232,13 +234,13 @@ export function SitesTopBar({
               ) : (
                 <PanelRightOpen className="h-3.5 w-3.5" />
               )}
-              <span className="hidden sm:inline">{previewOpen ? '关闭预览' : '打开预览'}</span>
             </button>
           )}
 
           <button
             type="button"
             title="刷新状态"
+            aria-label="刷新状态"
             onClick={onRefresh}
             className={`inline-flex ${ctrlH} w-8 cursor-pointer items-center justify-center rounded-full border border-zinc-300/80 bg-white/80 text-zinc-600 transition hover:bg-white hover:text-zinc-900`}
           >
@@ -249,12 +251,13 @@ export function SitesTopBar({
             <>
               <button
                 type="button"
+                title="交付与上线"
+                aria-label="交付与上线"
                 disabled={Boolean(busyAction)}
                 onClick={onOpenPublishDrawer}
-                className={`inline-flex ${ctrlH} cursor-pointer items-center gap-1.5 rounded-full bg-zinc-900 px-3.5 text-xs font-semibold text-white shadow-lg shadow-zinc-900/20 transition hover:bg-zinc-800 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50`}
+                className={`inline-flex ${ctrlH} w-8 cursor-pointer items-center justify-center rounded-full bg-zinc-900 text-white shadow-lg shadow-zinc-900/20 transition hover:bg-zinc-800 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50`}
               >
                 <Rocket className="h-3.5 w-3.5" />
-                <span>交付与上线</span>
               </button>
 
               <Dropdown trigger={['click']} menu={{ items: moreMenuItems }} placement="bottomRight">

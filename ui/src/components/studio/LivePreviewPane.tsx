@@ -283,31 +283,33 @@ export function LivePreviewPane({
     <div className="flex h-full flex-col bg-[#f3f1ec]/80">
       <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-zinc-900/5 bg-white/70 px-3 backdrop-blur-md">
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          {/* 实时预览 / 所见即所得可视化编辑 切换 */}
-          <div className="flex shrink-0 items-center gap-0.5 rounded-full bg-[#fafaf8] p-0.5 text-[11px] font-medium ring-1 ring-zinc-200">
+          {/* 实时预览 / 所见即所得可视化编辑 切换（图标 + 悬停提示） */}
+          <div className="flex shrink-0 items-center gap-0.5 rounded-full bg-[#fafaf8] p-0.5 ring-1 ring-zinc-200">
             <button
               type="button"
+              title="实时预览"
+              aria-label="实时预览"
               onClick={() => setPaneMode('preview')}
-              className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 transition ${
+              className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition ${
                 paneMode === 'preview'
                   ? 'bg-white text-zinc-900 shadow-xs'
                   : 'text-zinc-600 hover:text-zinc-900'
               }`}
             >
               <Eye className="h-3.5 w-3.5" />
-              <span>实时预览</span>
             </button>
             <button
               type="button"
+              title="可视化编辑"
+              aria-label="可视化编辑"
               onClick={() => setPaneMode('editor')}
-              className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 transition ${
+              className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition ${
                 paneMode === 'editor'
                   ? 'bg-zinc-900 text-white shadow-xs'
                   : 'text-zinc-600 hover:text-zinc-900'
               }`}
             >
               <Pencil className="h-3.5 w-3.5" />
-              <span>可视化编辑</span>
             </button>
           </div>
 
@@ -396,21 +398,22 @@ export function LivePreviewPane({
             <>
               <button
                 type="button"
-                title="点选页面任意元素，精准定位源码交给 Agent 修改"
+                title={pickerActive ? '点选中…点击关闭点选' : '点选给 AI'}
+                aria-label={pickerActive ? '点选中…点击关闭点选' : '点选给 AI'}
                 onClick={togglePicker}
-                className={`inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition ${
+                className={`inline-flex h-7 w-7 items-center justify-center rounded-full border transition ${
                   pickerActive
                     ? 'border-zinc-900 bg-zinc-900 text-white shadow-lg shadow-zinc-900/15'
                     : 'border-zinc-300/80 bg-white/80 text-zinc-700 hover:border-zinc-400 hover:bg-white'
                 }`}
               >
                 <Crosshair className="h-3.5 w-3.5" />
-                <span className="hidden xl:inline">{pickerActive ? '点选中…' : '点选给 AI'}</span>
               </button>
 
               <button
                 type="button"
                 title="刷新当前页面"
+                aria-label="刷新当前页面"
                 onClick={() => navigateToPath(routePathRef.current)}
                 className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-zinc-300/80 bg-white/80 text-zinc-600 transition hover:bg-white hover:text-zinc-900"
               >
@@ -418,7 +421,8 @@ export function LivePreviewPane({
               </button>
               <button
                 type="button"
-                title="在系统浏览器中打开当前页面"
+                title="在系统浏览器中打开"
+                aria-label="在系统浏览器中打开"
                 onClick={() => onOpenExternal(`${baseUrl}${currentNormalizedPath}`)}
                 className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-zinc-300/80 bg-white/80 text-zinc-600 transition hover:bg-white hover:text-zinc-900"
               >
@@ -426,29 +430,32 @@ export function LivePreviewPane({
               </button>
               <button
                 type="button"
+                title="停止预览"
+                aria-label="停止预览"
                 disabled={previewBusy}
                 onClick={onStopPreview}
-                className="inline-flex h-7 items-center gap-1 rounded-full border border-zinc-300/80 bg-white/80 px-2.5 text-xs font-medium text-zinc-700 transition hover:bg-white"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-zinc-300/80 bg-white/80 text-zinc-700 transition hover:bg-white disabled:opacity-45"
               >
                 <Square className="h-3 w-3 text-red-500" />
-                <span>停止</span>
               </button>
             </>
           ) : (
             <button
               type="button"
+              title={previewBusy ? '正在启动预览…' : '启动实时预览'}
+              aria-label={previewBusy ? '正在启动预览…' : '启动实时预览'}
               disabled={previewBusy || site.installStatus !== 'ready'}
               onClick={onStartPreview}
-              className="inline-flex h-7 items-center gap-1 rounded-full bg-zinc-900 px-3 text-xs font-semibold text-white shadow-lg shadow-zinc-900/15 transition hover:bg-zinc-800 disabled:opacity-45"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-zinc-900 text-white shadow-lg shadow-zinc-900/15 transition hover:bg-zinc-800 disabled:opacity-45"
             >
-              {previewBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3 w-3" />}
-              <span>{previewBusy ? '启动中…' : '启动实时预览'}</span>
+              {previewBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
             </button>
           )}
 
           <button
             type="button"
-            title="关闭预览分栏窗（可在顶栏随时重新打开）"
+            title="关闭预览分栏"
+            aria-label="关闭预览分栏"
             onClick={onClosePane}
             className="inline-flex h-7 w-7 items-center justify-center rounded-full text-zinc-400 transition hover:bg-white/80 hover:text-zinc-800"
           >
