@@ -102,7 +102,12 @@ export function App() {
           onSelectAgent={studio.handleSelectAgentEngine}
           onOpenPublishDrawer={() => setPublishOpen(true)}
           onOpenFolder={(k) => void ws.openFolder(k)}
-          onOpenNativeAgent={(k) => void ws.openNativeAgentUi(k)}
+          onOpenNativeAgent={(k) =>
+            void ws.openNativeAgentUi(k, { sessionId: stream.activeSessionId }).then(() => {
+              // 从原生窗口返回后刷新，同步原生侧新增/续写的对话
+              void stream.refreshWorkspace(stream.activeSessionId || undefined);
+            })
+          }
           onRetryInstall={(k) => void ws.retryInstall(k)}
           onDeleteSite={(k) => ws.deleteSite(k)}
           onRefresh={() => void ws.loadBootstrap(false)}
@@ -144,6 +149,7 @@ export function App() {
         ) : !ws.currentSite ? (
           <EmptySitesState
             sitesRoot={ws.bootstrap?.sitesRoot}
+            hasExistingSites={(ws.bootstrap?.sites || []).length > 0}
             onCreate={setup.openCreateWizard}
           />
         ) : (

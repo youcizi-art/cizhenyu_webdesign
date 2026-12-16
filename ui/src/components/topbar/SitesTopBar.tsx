@@ -160,15 +160,18 @@ export function SitesTopBar({
           <Select
             showSearch
             optionFilterProp="label"
-            placeholder="选择 sites 项目"
-            value={currentSite?.siteKey || undefined}
-            onChange={(v) => onSelectSite(v)}
+            placeholder="请选择"
+            value={currentSite?.siteKey || ''}
+            onChange={(v) => onSelectSite(typeof v === 'string' ? v : '')}
             className="wd-topbar-select min-w-[170px] max-w-[230px]"
             styles={selectStyles}
-            options={sites.map((s) => ({
-              value: s.siteKey,
-              label: s.displayName !== s.siteKey ? `${s.displayName} (${s.siteKey})` : s.siteKey,
-            }))}
+            options={[
+              { value: '', label: '请选择' },
+              ...sites.map((s) => ({
+                value: s.siteKey,
+                label: s.displayName !== s.siteKey ? `${s.displayName} (${s.siteKey})` : s.siteKey,
+              })),
+            ]}
           />
 
           <button

@@ -65,10 +65,11 @@ export function useSitesWorkspace() {
         return 'dsh_agent';
       });
 
+      // 不自动选中首个站点：无选择或所选已不存在时保持「请选择」
       setSelectedSiteKey((prev) => {
         const sites = data.sites || [];
         if (prev && sites.some((s) => s.siteKey === prev)) return prev;
-        return sites[0]?.siteKey || '';
+        return '';
       });
     } catch (err) {
       if (!silent) {
@@ -130,6 +131,7 @@ export function useSitesWorkspace() {
       setBusyAction(`delete:${siteKey}`);
       try {
         await apiJson(`/api/sites/${encodeURIComponent(siteKey)}`, { method: 'DELETE' });
+        setSelectedSiteKey((prev) => (prev === siteKey ? '' : prev));
         await loadBootstrap(true);
         setNotice({ kind: 'info', text: `已删除站点 ${siteKey}` });
       } catch (err) {
@@ -270,14 +272,20 @@ export function useSitesWorkspace() {
   }, []);
 
   const openNativeAgentUi = useCallback(
-    async (siteKey: string) => {
+    async (siteKey: string, options?: { sessionId?: string | null }) => {
       setBusyAction('open-agent');
       try {
         await apiJson(`/api/sites/${encodeURIComponent(siteKey)}/open-agent`, {
           method: 'POST',
-          body: JSON.stringify({ agentId: selectedAgentId }),
+          body: JSON.stringify({
+            agentId: selectedAgentId,
+            sessionId: options?.sessionId || undefined,
+          }),
         });
-        setNotice({ kind: 'success', text: `已在原生 ${selectedAgentId} 窗口中打开站点 ${siteKey}` });
+        setNotice({
+          kind: 'success',
+          text: `已在原生 ${selectedAgentId} 窗口中打开站点 ${siteKey}（与项目对话共用会话）`,
+        });
       } catch (err) {
         setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
       } finally {

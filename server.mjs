@@ -44,6 +44,10 @@ import {
 } from './server/object-bridge.mjs';
 import { codeStamp, defaultPort, ensureHome, pidPath, portPath, ROOT } from './server/paths.mjs';
 import { applySiteInlineEdit, saveInlineUploadedImage } from './server/inline-editor.mjs';
+import {
+  resolveLatestEngineSessionId,
+  syncNativeSessionsIntoStore,
+} from './server/native-session-sync.mjs';
 import { reapOrphanPreviewsOnBoot } from './server/preview-manager.mjs';
 import {
   B2B_INDUSTRY_PRESETS,
@@ -321,6 +325,12 @@ async function handleRequest(req, res) {
 
     if (subAction === 'workspace' && method === 'GET') {
       const site = getSiteDetail(siteKey, sitesDir);
+      // 将原生 DSH/OpenCode 同工作区对话同步进项目会话列表
+      try {
+        syncNativeSessionsIntoStore(site.path);
+      } catch {
+        // 原生存储不可读时不阻断工作台
+      }
       const blueprint = readSiteBlueprint(site.path, site.siteKey);
       const sessions = listSiteSessions(site.path);
       const activeTurn = getActiveTurnSnapshot(site.siteKey);
@@ -565,13 +575,24 @@ async function handleRequest(req, res) {
       const body = await readJsonBody(req);
       const detail = refreshSiteInjectedAssets(siteKey, sitesDir);
       const toolIds = await resolveInjectableToolIds();
+      const agentId = body.agentId || 'dsh_agent';
+      // 优先续开当前 Studio 对话绑定的引擎会话，使原生 UI 与 WebDesign 项目对话相通
+      let engineSessionId = String(body.engineSessionId || '').trim();
+      if (!engineSessionId && body.sessionId) {
+        const sess = getSiteSessionDetail(detail.path, String(body.sessionId));
+        engineSessionId = sess?.agentSessionByEngine?.[agentId] || '';
+      }
+      if (!engineSessionId) {
+        engineSessionId = resolveLatestEngineSessionId(detail.path, agentId);
+      }
       const dispatch = await dispatchToDeployAgent({
-        agentId: body.agentId || 'dsh_agent',
+        agentId,
         workspacePath: detail.path,
         toolIds,
         skillDirs: [join(ROOT, 'skills')],
+        ...(engineSessionId ? { sessionId: engineSessionId } : {}),
       });
-      sendJson(res, 200, { ok: true, dispatch });
+      sendJson(res, 200, { ok: true, dispatch, sessionId: engineSessionId || null });
       return;
     }
   }

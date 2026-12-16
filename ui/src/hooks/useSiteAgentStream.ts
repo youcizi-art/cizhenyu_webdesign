@@ -120,6 +120,27 @@ export function useSiteAgentStream(
     void refreshWorkspace();
   }, [refreshWorkspace]);
 
+  // 窗口重新可见时同步原生 DSH/OpenCode 对话到项目会话列表（节流）
+  useEffect(() => {
+    if (!siteKey) return undefined;
+    let lastAt = 0;
+    const syncIfStale = () => {
+      const now = Date.now();
+      if (now - lastAt < 2500) return;
+      lastAt = now;
+      void refreshWorkspace(activeSessionRef.current || undefined);
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') syncIfStale();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', syncIfStale);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', syncIfStale);
+    };
+  }, [siteKey, refreshWorkspace]);
+
   useEffect(() => {
     if (!siteKey) return undefined;
     const es = new EventSource(`/api/sites/${encodeURIComponent(siteKey)}/stream`);
