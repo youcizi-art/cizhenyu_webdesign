@@ -18,5 +18,5 @@ export const GET: APIRoute = async ({ url }) => {
     ...threads.map((t) => `- [${t.title}](${origin}${buildLocalizedPath(locale, `/forum/${t.slug}`)}): by ${t.author_name}`),
     '',
   ];
-  return new Response(lines.join('\n'), { status: 200, headers: { 'Content-Type': 'text/markdown; charset=utf-8', 'Cache-Control': 'public, max-age=1800' } });
+  return new Response(lines.join('\n'), { status: 200, headers: { 'Content-Type': 'text/markdown; charset=utf-8', 'Cache-Control': 'public, max-age=1800', 'CDN-Cache-Control': 'public, max-age=1800' } });
 };

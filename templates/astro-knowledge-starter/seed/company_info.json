@@ -1,26 +1,30 @@
-{
-  "collectionSlug": "company_info",
-  "items": [
-    {
-      "languageGroupKey": "kb-brand",
-      "locales": {
-        "en-US": {
-          "company_name": "ClearDocs Knowledge Hub",
-          "slogan": "Find verified answers, structured guides, and community solutions in seconds.",
-          "summary": "ClearDocs unifies tree-structured technical documentation, solved community Q&A threads, and standardized domain glossaries.",
-          "short_answer": "ClearDocs Knowledge Hub provides hierarchical product documentation (/docs), accepted community Q&A answers (/questions), and a domain glossary (/glossary) optimized for search and AI citation.",
-          "email": "docs@cleardocs.dev",
-          "status": "published"
-        },
-        "zh-CN": {
-          "company_name": "ClearDocs 知识库与问答中心",
-          "slogan": "结构化文档目录、已采纳最佳实践与专业术语词典一站直达。",
-          "summary": "ClearDocs 融合三栏树状文档知识库与社区问答采纳机制，沉淀可检索、可引用的权威知识资产。",
-          "short_answer": "ClearDocs 知识库中心同时提供多级树状技术文档 (/docs)、社区最佳答案采纳 (/questions) 与术语词典 (/glossary)，专为高命中检索与 GEO 权威引用设计。",
-          "email": "docs@cleardocs.dev",
-          "status": "published"
-        }
-      }
-    }
-  ]
+﻿{
+    "collectionSlug":  "company_info",
+    "items":  [
+                  {
+                      "languageGroupKey":  "kb-brand",
+                      "locales":  {
+                                      "en-US":  {
+                                                    "company_name":  "ClearDocs Knowledge Hub",
+                                                    "slogan":  "Find verified answers, structured guides, and community solutions in seconds.",
+                                                    "summary":  "ClearDocs unifies tree-structured technical documentation, solved community Q\u0026A threads, and standardized domain glossaries.",
+                                                    "short_answer":  "ClearDocs Knowledge Hub provides hierarchical product documentation (/docs), accepted community Q\u0026A answers (/questions), and a domain glossary (/glossary) optimized for search and AI citation.",
+                                                    "email":  "docs@cleardocs.dev",
+                                                    "status":  "published",
+                                                    "robots_directive":  "index,follow",
+                                                    "schema_type":  "Organization"
+                                                },
+                                      "zh-CN":  {
+                                                    "company_name":  "ClearDocs 知识库与问答中心",
+                                                    "slogan":  "结构化文档目录、已采纳最佳实践与专业术语词典一站直达。",
+                                                    "summary":  "ClearDocs 融合三栏树状文档知识库与社区问答采纳机制，沉淀可检索、可引用的权威知识资产。",
+                                                    "short_answer":  "ClearDocs 知识库中心同时提供多级树状技术文档 (/docs)、社区最佳答案采纳 (/questions) 与术语词典 (/glossary)，专为高命中检索与 GEO 权威引用设计。",
+                                                    "email":  "docs@cleardocs.dev",
+                                                    "status":  "published",
+                                                    "robots_directive":  "index,follow",
+                                                    "schema_type":  "Organization"
+                                                }
+                                  }
+                  }
+              ]
 }

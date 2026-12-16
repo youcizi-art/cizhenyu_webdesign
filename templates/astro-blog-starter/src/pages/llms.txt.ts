@@ -34,6 +34,6 @@ export const GET: APIRoute = async ({ url }) => {
 
   return new Response(lines.join('\n'), {
     status: 200,
-    headers: { 'Content-Type': 'text/markdown; charset=utf-8', 'Cache-Control': 'public, max-age=3600' },
+    headers: { 'Content-Type': 'text/markdown; charset=utf-8', 'Cache-Control': 'public, max-age=3600', 'CDN-Cache-Control': 'public, max-age=3600' },
   });
 };

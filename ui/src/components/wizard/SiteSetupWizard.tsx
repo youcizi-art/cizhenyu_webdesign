@@ -361,20 +361,20 @@ export function SiteSetupWizard({
                     <div>
                       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                         <p className="text-sm font-medium text-zinc-800">站点类型与独立模板</p>
-                        {mode === 'configure' && site?.hasBuiltOnce ? (
-                          <span className="text-xs text-amber-700">
-                            该站点已独立构建演进，类型已锁定（如需换类型请新建站点）
+                        {mode === 'configure' || Boolean(site) ? (
+                          <span className="text-xs font-medium text-amber-700">
+                            已拉取「{site?.installedTemplateDir || currentSiteType?.templateDir}」独立模板，站点类型已锁定（其余配置均可继续修改）
                           </span>
                         ) : (
                           <span className="text-xs text-zinc-500">
-                            每种站点类型对应独立完整的 Astro 工程模板，安装后完全独立演进
+                            每种站点类型对应独立完整的 Astro 工程模板，确认拉取后站点类型锁定、项目独立演进
                           </span>
                         )}
                       </div>
                       <div className="grid gap-2.5 sm:grid-cols-2">
                         {siteTypes.map((st) => {
                           const active = st.id === draft.siteType;
-                          const typeLocked = Boolean(mode === 'configure' && site?.hasBuiltOnce);
+                          const typeLocked = Boolean(mode === 'configure' || site);
                           return (
                             <button
                               key={st.id}

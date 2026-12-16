@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { getSiteOrigin } from '@/core/cms/runtime-env';
-import { buildLocalizedPath, getSupportedLocales } from '@/core/i18n/locale';
+import { getDefaultLocale, getSupportedLocales } from '@/core/i18n/locale';
+import { buildSitemapResponse, type SitemapSourceItem } from '@/core/seo/sitemap-builder';
 import { loadPages } from '@/data/loaders/site-loader';
 
 export const prerender = false;
@@ -8,15 +9,20 @@ export const prerender = false;
 export const GET: APIRoute = async ({ url }) => {
   const origin = getSiteOrigin(url.origin);
   const locales = getSupportedLocales();
-  const urls: string[] = [];
-  for (const loc of locales) {
-    urls.push(`${origin}${buildLocalizedPath(loc, '/')}`, `${origin}${buildLocalizedPath(loc, '/about')}`);
-    const pages = await loadPages(loc).catch(() => []);
-    for (const p of pages) if (p.slug) urls.push(`${origin}${buildLocalizedPath(loc, `/p/${p.slug}`)}`);
+  const defaultLocale = getDefaultLocale();
+  const raw: SitemapSourceItem[] = [];
+
+  for (const locale of locales) {
+    raw.push(
+      { restPath: '/', locale, groupKey: 'static:/', priority: '1.0', robots: 'index,follow' },
+      { restPath: '/about', locale, groupKey: 'static:/about', priority: '0.7', robots: 'index,follow' },
+    );
+    const pages = await loadPages(locale).catch(() => []);
+    for (const p of pages) {
+      if (!p.slug) continue;
+      raw.push({ restPath: `/p/${p.slug}`, locale, groupKey: `page:${p.slug}`, priority: '0.7', robots: 'index,follow' });
+    }
   }
-  const body = urls.map((u) => `<url><loc>${u}</loc><changefreq>weekly</changefreq></url>`).join('');
-  return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${body}</urlset>\n`, {
-    status: 200,
-    headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=300' },
-  });
+
+  return buildSitemapResponse(raw, origin, defaultLocale);
 };

@@ -19,5 +19,5 @@ export const GET: APIRoute = async ({ url }) => {
     ...pages.map((p) => `- [${p.title}](${origin}${buildLocalizedPath(locale, `/p/${p.slug}`)}): ${p.summary}`),
     '',
   ];
-  return new Response(lines.join('\n'), { status: 200, headers: { 'Content-Type': 'text/markdown; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
+  return new Response(lines.join('\n'), { status: 200, headers: { 'Content-Type': 'text/markdown; charset=utf-8', 'Cache-Control': 'public, max-age=3600', 'CDN-Cache-Control': 'public, max-age=3600' } });
 };

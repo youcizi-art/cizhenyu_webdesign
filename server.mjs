@@ -356,29 +356,9 @@ async function handleRequest(req, res) {
       return;
     }
 
-    // 未构建前切换站点类型：按新类型无损重装对应独立模板目录
-    if (subAction === 'switch-template' && method === 'POST') {
-      const body = await readJsonBody(req);
-      const nextSiteType = String(body?.siteType || '').trim();
-      if (!nextSiteType) {
-        sendJson(res, 400, { ok: false, error: '缺少目标站点类型 siteType' });
-        return;
-      }
-      const result = reinstallSiteTemplate(siteKey, nextSiteType, sitesDir);
-      sendJson(res, 200, { ok: true, ...result });
-      return;
-    }
-
-    // 保存蓝图并同步生成 SKILL.md + 首轮提示词（供弹窗确认后填入对话框）
+    // 保存蓝图并同步生成 SKILL.md + 首轮提示词（已拉取模板的站点锁定 siteType，其余配置均可修改）
     if ((subAction === 'blueprint' || subAction === 'blueprint/generate') && method === 'POST') {
       const body = await readJsonBody(req);
-      const currentDetail = getSiteDetail(siteKey, sitesDir);
-      if (body?.siteType && !currentDetail.hasBuiltOnce) {
-        const targetTpl = resolveTemplateForSiteType(body.siteType);
-        if (currentDetail.installedTemplateDir !== targetTpl.templateDirName) {
-          reinstallSiteTemplate(siteKey, body.siteType, sitesDir);
-        }
-      }
       const site = refreshSiteInjectedAssets(siteKey, sitesDir);
       const objSummary = body?.linkedObjectProjectId
         ? readObjectProjectResearchSummary(body.linkedObjectProjectId, objectDir, sitesDir)

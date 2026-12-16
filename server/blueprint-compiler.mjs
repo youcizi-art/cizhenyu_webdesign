@@ -135,18 +135,27 @@ export function readSiteBlueprint(siteDir, siteKey) {
 }
 
 export function saveSiteBlueprint(siteDir, siteKey, patch) {
+  const bpFile = join(siteDir, 'src', 'data', 'site.blueprint.json');
+  const alreadyInitialized = existsSync(bpFile);
   const current = readSiteBlueprint(siteDir, siteKey);
-  const nextSiteType = patch.siteType || current.siteType || 'b2b';
+  // 站点拉取独立模板后锁定 siteType 与 installedTemplateDir，其余配置允许随时修改
+  const lockedSiteType = alreadyInitialized
+    ? current.siteType || 'b2b'
+    : patch.siteType || current.siteType || 'b2b';
+  const lockedTemplateDir = alreadyInitialized
+    ? current.installedTemplateDir
+    : patch.installedTemplateDir || current.installedTemplateDir;
   const next = {
     ...current,
     ...patch,
     siteKey,
-    siteType: nextSiteType,
+    siteType: lockedSiteType,
+    installedTemplateDir: lockedTemplateDir,
     analytics: { ...current.analytics, ...(patch.analytics || {}) },
     referenceSites: Array.isArray(patch.referenceSites) ? patch.referenceSites : current.referenceSites,
     selectedModules: normalizeSelectedModules(
       patch.selectedModules || current.selectedModules,
-      nextSiteType,
+      lockedSiteType,
     ),
     locales:
       Array.isArray(patch.locales) && patch.locales.length > 0 ? patch.locales : current.locales,
@@ -155,7 +164,7 @@ export function saveSiteBlueprint(siteDir, siteKey, patch) {
   if (!next.locales.includes(next.defaultLocale)) {
     next.defaultLocale = next.locales[0] || 'en-US';
   }
-  writeJsonPretty(join(siteDir, 'src', 'data', 'site.blueprint.json'), next);
+  writeJsonPretty(bpFile, next);
   return next;
 }
 

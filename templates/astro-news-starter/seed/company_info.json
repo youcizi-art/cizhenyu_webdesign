@@ -1,28 +1,32 @@
-{
-  "collectionSlug": "company_info",
-  "items": [
-    {
-      "languageGroupKey": "news-brand",
-      "locales": {
-        "en-US": {
-          "company_name": "PulseWire Briefing",
-          "slogan": "Fast, verified intelligence for global technology and supply chain leaders.",
-          "summary": "PulseWire Briefing delivers 24/7 newsflashes, channel briefings, and deep analytical reporting across AI infrastructure, energy, and global trade.",
-          "short_answer": "PulseWire Briefing is an industry news portal covering AI infrastructure, clean energy, and global supply chains with 24/7 newsflashes, verified reporting, and daily executive briefings.",
-          "email": "desk@pulsewire.news",
-          "about_content": "<p>PulseWire Briefing is an independent digital newsroom committed to primary-source reporting and concise executive takeaways.</p>",
-          "status": "published"
-        },
-        "zh-CN": {
-          "company_name": "PulseWire 行业脉搏",
-          "slogan": "面向全球科技与供应链决策者的实时快讯与深度情报。",
-          "summary": "PulseWire 行业脉搏提供 7×24 突发快讯、垂直频道跟踪与一手深度报道，覆盖人工智能基础设施、新能源与全球制造业趋势。",
-          "short_answer": "PulseWire 行业脉搏是一家专注 AI 基础设施、新能源与全球供应链的垂直资讯门户，提供 7×24 快讯、深度报道与每日早报订阅。",
-          "email": "desk@pulsewire.news",
-          "about_content": "<p>PulseWire 行业脉搏坚持一手信源核验与克制专业的新闻表达，为行业从业者过滤噪音、提炼关键信号。</p>",
-          "status": "published"
-        }
-      }
-    }
-  ]
+﻿{
+    "collectionSlug":  "company_info",
+    "items":  [
+                  {
+                      "languageGroupKey":  "news-brand",
+                      "locales":  {
+                                      "en-US":  {
+                                                    "company_name":  "PulseWire Briefing",
+                                                    "slogan":  "Fast, verified intelligence for global technology and supply chain leaders.",
+                                                    "summary":  "PulseWire Briefing delivers 24/7 newsflashes, channel briefings, and deep analytical reporting across AI infrastructure, energy, and global trade.",
+                                                    "short_answer":  "PulseWire Briefing is an industry news portal covering AI infrastructure, clean energy, and global supply chains with 24/7 newsflashes, verified reporting, and daily executive briefings.",
+                                                    "email":  "desk@pulsewire.news",
+                                                    "about_content":  "\u003cp\u003ePulseWire Briefing is an independent digital newsroom committed to primary-source reporting and concise executive takeaways.\u003c/p\u003e",
+                                                    "status":  "published",
+                                                    "robots_directive":  "index,follow",
+                                                    "schema_type":  "Organization"
+                                                },
+                                      "zh-CN":  {
+                                                    "company_name":  "PulseWire 行业脉搏",
+                                                    "slogan":  "面向全球科技与供应链决策者的实时快讯与深度情报。",
+                                                    "summary":  "PulseWire 行业脉搏提供 7×24 突发快讯、垂直频道跟踪与一手深度报道，覆盖人工智能基础设施、新能源与全球制造业趋势。",
+                                                    "short_answer":  "PulseWire 行业脉搏是一家专注 AI 基础设施、新能源与全球供应链的垂直资讯门户，提供 7×24 快讯、深度报道与每日早报订阅。",
+                                                    "email":  "desk@pulsewire.news",
+                                                    "about_content":  "\u003cp\u003ePulseWire 行业脉搏坚持一手信源核验与克制专业的新闻表达，为行业从业者过滤噪音、提炼关键信号。\u003c/p\u003e",
+                                                    "status":  "published",
+                                                    "robots_directive":  "index,follow",
+                                                    "schema_type":  "Organization"
+                                                }
+                                  }
+                  }
+              ]
 }

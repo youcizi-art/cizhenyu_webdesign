@@ -1,28 +1,32 @@
-{
-  "collectionSlug": "company_info",
-  "items": [
-    {
-      "languageGroupKey": "blog-profile",
-      "locales": {
-        "en-US": {
-          "company_name": "Signal & Craft",
-          "slogan": "Long-form notes on web architecture, AI-native writing, and calm software.",
-          "summary": "An independent publication and digital garden exploring edge web engineering, content systems, and timeless interface craft.",
-          "short_answer": "Signal & Craft is an independent technical blog and digital garden publishing structured essays on edge architecture, typography, and sustainable software design.",
-          "email": "editor@signalandcraft.blog",
-          "about_content": "<p>Signal & Craft began as a personal notebook for documenting real engineering trade-offs. Every essay aims to stay useful three years from now rather than chasing weekly hype.</p><p>You can subscribe via RSS or join the monthly newsletter to receive new deep dives directly.</p>",
-          "status": "published"
-        },
-        "zh-CN": {
-          "company_name": "Signal & Craft 独立写作",
-          "slogan": "关于边缘 Web 架构、产品工艺与数字花园的深度长文笔记。",
-          "summary": "一份独立出版的技术专栏与数字花园，持续记录软件架构权衡、内容系统设计与克制的界面美学。",
-          "short_answer": "Signal & Craft 是一个专注边缘计算架构、数字花园知识管理与出版级交互设计的独立博客，提供结构化长文、标签归档与 RSS 订阅。",
-          "email": "editor@signalandcraft.blog",
-          "about_content": "<p>Signal & Craft 最初是一份记录真实工程取舍的个人笔记本。这里的每一篇文章都力求在三年后依然具备参考价值，而非追逐转瞬即逝的热点。</p><p>欢迎通过 RSS 阅读器或邮件周刊订阅最新更新。</p>",
-          "status": "published"
-        }
-      }
-    }
-  ]
+﻿{
+    "collectionSlug":  "company_info",
+    "items":  [
+                  {
+                      "languageGroupKey":  "blog-profile",
+                      "locales":  {
+                                      "en-US":  {
+                                                    "company_name":  "Signal \u0026 Craft",
+                                                    "slogan":  "Long-form notes on web architecture, AI-native writing, and calm software.",
+                                                    "summary":  "An independent publication and digital garden exploring edge web engineering, content systems, and timeless interface craft.",
+                                                    "short_answer":  "Signal \u0026 Craft is an independent technical blog and digital garden publishing structured essays on edge architecture, typography, and sustainable software design.",
+                                                    "email":  "editor@signalandcraft.blog",
+                                                    "about_content":  "\u003cp\u003eSignal \u0026 Craft began as a personal notebook for documenting real engineering trade-offs. Every essay aims to stay useful three years from now rather than chasing weekly hype.\u003c/p\u003e\u003cp\u003eYou can subscribe via RSS or join the monthly newsletter to receive new deep dives directly.\u003c/p\u003e",
+                                                    "status":  "published",
+                                                    "robots_directive":  "index,follow",
+                                                    "schema_type":  "Organization"
+                                                },
+                                      "zh-CN":  {
+                                                    "company_name":  "Signal \u0026 Craft 独立写作",
+                                                    "slogan":  "关于边缘 Web 架构、产品工艺与数字花园的深度长文笔记。",
+                                                    "summary":  "一份独立出版的技术专栏与数字花园，持续记录软件架构权衡、内容系统设计与克制的界面美学。",
+                                                    "short_answer":  "Signal \u0026 Craft 是一个专注边缘计算架构、数字花园知识管理与出版级交互设计的独立博客，提供结构化长文、标签归档与 RSS 订阅。",
+                                                    "email":  "editor@signalandcraft.blog",
+                                                    "about_content":  "\u003cp\u003eSignal \u0026 Craft 最初是一份记录真实工程取舍的个人笔记本。这里的每一篇文章都力求在三年后依然具备参考价值，而非追逐转瞬即逝的热点。\u003c/p\u003e\u003cp\u003e欢迎通过 RSS 阅读器或邮件周刊订阅最新更新。\u003c/p\u003e",
+                                                    "status":  "published",
+                                                    "robots_directive":  "index,follow",
+                                                    "schema_type":  "Organization"
+                                                }
+                                  }
+                  }
+              ]
 }

@@ -14,7 +14,7 @@ import {
 } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { generateSiteAgentsMd, validateCmsContract } from './platform-spec.mjs';
-import { defaultBlueprintForSite, readSiteBlueprint } from './blueprint-compiler.mjs';
+import { defaultBlueprintForSite, materializeBlueprintIntoSite, readSiteBlueprint } from './blueprint-compiler.mjs';
 import { ensureSiteGitRepo } from './checkpoint-manager.mjs';
 import { ROOT, resolveSitesRoot, sanitizeSiteKey } from './paths.mjs';
 import {
@@ -250,6 +250,27 @@ export function listSites(sitesDirOverride = '') {
 /**
  * 在 `{workRoot}/sites/<siteKey>` 创建新站点：移入 Astro v7 基础代码、注入 Skills/AGENTS.md，并启动后台依赖安装。
  */
+/**
+ * 将站点 seed/*.json 中的 collectionSlug 规范重写为 `${ns}_${logical}`，
+ * 确保任意站点类型调用 Deploy `deploy_inject_seed` 时都能精准命中该站点独立集合。
+ */
+function normalizeSeedCollectionSlugs(siteDir, ns) {
+  const seedDir = join(siteDir, 'seed');
+  if (!existsSync(seedDir)) return;
+  for (const ent of readdirSync(seedDir, { withFileTypes: true })) {
+    if (!ent.isFile() || !ent.name.endsWith('.json') || ent.name === 'seed.manifest.json') continue;
+    const filePath = join(seedDir, ent.name);
+    const parsed = readJsonSafe(filePath, null);
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.items)) continue;
+    const logical = ent.name.replace(/\.json$/i, '').replace(/-/g, '_');
+    const curSlug = String(parsed.collectionSlug || '').trim();
+    if (!curSlug || (!curSlug.startsWith(`${ns}_`) && !curSlug.startsWith('b2b_'))) {
+      parsed.collectionSlug = `${ns}_${logical}`;
+      writeJsonPretty(filePath, parsed);
+    }
+  }
+}
+
 export function createSiteProject(input, sitesDirOverride = '') {
   const siteKey = sanitizeSiteKey(input.siteKey);
   const topic = String(input.topic || '').trim();
@@ -289,7 +310,7 @@ export function createSiteProject(input, sitesDirOverride = '') {
     dataSource: 'mock',
   });
 
-  // 将「定位与主题」写入初始蓝图，供后续向导预填与生成蓝图使用
+  // 将「定位与主题」写入初始蓝图，并立即物化合规的 collections.contract.ts 与 seed collectionSlug
   const initialBlueprint = defaultBlueprintForSite(
     siteKey,
     { ...existingCfg, displayName },
@@ -302,6 +323,8 @@ export function createSiteProject(input, sitesDirOverride = '') {
     },
   );
   writeJsonPretty(join(siteDir, 'src', 'data', 'site.blueprint.json'), initialBlueprint);
+  normalizeSeedCollectionSlugs(siteDir, ns);
+  materializeBlueprintIntoSite(siteDir, siteKey, initialBlueprint);
 
   const wranglerPath = join(siteDir, 'wrangler.jsonc');
   const existingWrangler = readJsonSafe(wranglerPath, null);

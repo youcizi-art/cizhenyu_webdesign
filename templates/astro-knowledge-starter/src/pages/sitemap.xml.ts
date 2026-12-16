@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { getSiteOrigin } from '@/core/cms/runtime-env';
-import { buildLocalizedPath, getSupportedLocales } from '@/core/i18n/locale';
+import { getDefaultLocale, getSupportedLocales } from '@/core/i18n/locale';
+import { buildSitemapResponse, type SitemapSourceItem } from '@/core/seo/sitemap-builder';
 import { loadDocPages, loadQuestions } from '@/data/loaders/site-loader';
 
 export const prerender = false;
@@ -8,16 +9,22 @@ export const prerender = false;
 export const GET: APIRoute = async ({ url }) => {
   const origin = getSiteOrigin(url.origin);
   const locales = getSupportedLocales();
-  const urls: string[] = [];
-  for (const loc of locales) {
-    urls.push(`${origin}${buildLocalizedPath(loc, '/')}`, `${origin}${buildLocalizedPath(loc, '/docs')}`, `${origin}${buildLocalizedPath(loc, '/questions')}`, `${origin}${buildLocalizedPath(loc, '/glossary')}`);
-    const [docs, qs] = await Promise.all([loadDocPages(loc).catch(() => []), loadQuestions(loc).catch(() => [])]);
-    for (const d of docs) if (d.slug) urls.push(`${origin}${buildLocalizedPath(loc, `/docs/${d.slug}`)}`);
-    for (const q of qs) if (q.slug) urls.push(`${origin}${buildLocalizedPath(loc, `/questions/${q.slug}`)}`);
+  const defaultLocale = getDefaultLocale();
+  const raw: SitemapSourceItem[] = [];
+
+  for (const locale of locales) {
+    for (const sp of [
+      { path: '/', priority: '1.0' },
+      { path: '/docs', priority: '0.9' },
+      { path: '/questions', priority: '0.9' },
+      { path: '/glossary', priority: '0.8' },
+    ]) {
+      raw.push({ restPath: sp.path, locale, groupKey: `static:${sp.path}`, priority: sp.priority, robots: 'index,follow' });
+    }
+    const [docs, qs] = await Promise.all([loadDocPages(locale).catch(() => []), loadQuestions(locale).catch(() => [])]);
+    for (const d of docs) if (d.slug) raw.push({ restPath: `/docs/${d.slug}`, locale, groupKey: `doc:${d.slug}`, priority: '0.8', robots: 'index,follow' });
+    for (const q of qs) if (q.slug) raw.push({ restPath: `/questions/${q.slug}`, locale, groupKey: `qa:${q.slug}`, priority: '0.8', robots: 'index,follow' });
   }
-  const body = urls.map((u) => `<url><loc>${u}</loc><changefreq>weekly</changefreq></url>`).join('');
-  return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${body}</urlset>\n`, {
-    status: 200,
-    headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=300' },
-  });
+
+  return buildSitemapResponse(raw, origin, defaultLocale);
 };

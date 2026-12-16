@@ -1,26 +1,30 @@
-{
-  "collectionSlug": "company_info",
-  "items": [
-    {
-      "languageGroupKey": "landing-brand",
-      "locales": {
-        "en-US": {
-          "company_name": "FlowPulse",
-          "slogan": "Turn paid traffic into qualified signups in under 5 minutes.",
-          "summary": "FlowPulse is a conversion-focused launch platform that helps product teams publish fast single-page funnels, capture UTM-attributed leads, and iterate without engineering bottlenecks.",
-          "short_answer": "FlowPulse helps SaaS and product teams launch high-converting single-page funnels on edge infrastructure with built-in UTM attribution, instant pricing toggles, and zero redirect latency.",
-          "email": "hello@flowpulse.app",
-          "status": "published"
-        },
-        "zh-CN": {
-          "company_name": "FlowPulse 脉动",
-          "slogan": "5 分钟上线高转化产品首发落地页，让每一次广告点击都产生线索。",
-          "summary": "FlowPulse 是一款面向产品首发与活动投放的极速单页转化引擎，内置边缘零延迟直出、UTM 归因留资捕获与动态定价切换。",
-          "short_answer": "FlowPulse 帮助产品与增长团队在边缘网络极速发布高转化单页落地页，默认根路径直出零重定向损耗，内置 UTM 投放归因追踪与互动式定价切换。",
-          "email": "hello@flowpulse.app",
-          "status": "published"
-        }
-      }
-    }
-  ]
+﻿{
+    "collectionSlug":  "company_info",
+    "items":  [
+                  {
+                      "languageGroupKey":  "landing-brand",
+                      "locales":  {
+                                      "en-US":  {
+                                                    "company_name":  "FlowPulse",
+                                                    "slogan":  "Turn paid traffic into qualified signups in under 5 minutes.",
+                                                    "summary":  "FlowPulse is a conversion-focused launch platform that helps product teams publish fast single-page funnels, capture UTM-attributed leads, and iterate without engineering bottlenecks.",
+                                                    "short_answer":  "FlowPulse helps SaaS and product teams launch high-converting single-page funnels on edge infrastructure with built-in UTM attribution, instant pricing toggles, and zero redirect latency.",
+                                                    "email":  "hello@flowpulse.app",
+                                                    "status":  "published",
+                                                    "robots_directive":  "index,follow",
+                                                    "schema_type":  "Organization"
+                                                },
+                                      "zh-CN":  {
+                                                    "company_name":  "FlowPulse 脉动",
+                                                    "slogan":  "5 分钟上线高转化产品首发落地页，让每一次广告点击都产生线索。",
+                                                    "summary":  "FlowPulse 是一款面向产品首发与活动投放的极速单页转化引擎，内置边缘零延迟直出、UTM 归因留资捕获与动态定价切换。",
+                                                    "short_answer":  "FlowPulse 帮助产品与增长团队在边缘网络极速发布高转化单页落地页，默认根路径直出零重定向损耗，内置 UTM 投放归因追踪与互动式定价切换。",
+                                                    "email":  "hello@flowpulse.app",
+                                                    "status":  "published",
+                                                    "robots_directive":  "index,follow",
+                                                    "schema_type":  "Organization"
+                                                }
+                                  }
+                  }
+              ]
 }

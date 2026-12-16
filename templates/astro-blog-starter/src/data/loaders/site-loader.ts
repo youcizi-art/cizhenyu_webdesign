@@ -191,6 +191,11 @@ export async function submitNewsletterSubscriber(payload: {
   if (getDataSourceMode() === 'mock') {
     return { ok: true, mode: 'mock', msg: 'Subscribed in preview mode.' };
   }
-  const res = await cmsSubmitForm('business', 'subscriber', payload);
+  const res = await cmsSubmitForm('business', 'subscriber', {
+    name: payload.name?.trim() || 'Newsletter Subscriber',
+    email: payload.email.trim(),
+    message: 'Newsletter subscription',
+    source: payload.source || 'blog',
+  });
   return { ...res, mode: 'cms' };
 }
