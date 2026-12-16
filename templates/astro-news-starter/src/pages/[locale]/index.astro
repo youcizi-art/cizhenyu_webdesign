@@ -87,10 +87,10 @@ const lead = articles.find((a) => a.featured) || articles[0];
   </section>
 
   <section class="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-    <NewsChannelExplorer client:load articles={articles} channels={channels} locale={locale} />
+    <NewsChannelExplorer client:only="react" articles={articles} channels={channels} locale={locale} />
   </section>
 
   <section class="mx-auto max-w-6xl px-4 pb-8 sm:px-6">
-    <BriefingSubscribe client:load locale={locale} />
+    <BriefingSubscribe client:only="react" locale={locale} />
   </section>
 </BaseLayout>

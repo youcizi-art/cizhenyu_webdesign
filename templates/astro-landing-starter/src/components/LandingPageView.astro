@@ -145,7 +145,7 @@ const icons = [Zap, Layers, ShieldCheck, Sparkles];
         {isZh ? '按需选择月付或年付，随时可无损升级。' : 'Switch between monthly and annual billing anytime.'}
       </p>
     </div>
-    <PricingToggle client:load locale={locale} />
+    <PricingToggle client:only="react" locale={locale} />
   </div>
 </section>
 
@@ -181,7 +181,7 @@ const icons = [Zap, Layers, ShieldCheck, Sparkles];
         : 'Drop your details below. UTM campaign parameters are captured automatically.'}
     </p>
     <div class="mt-8 rounded-3xl border border-white/10 bg-white/5 p-6 sm:p-8">
-      <LeadCaptureForm client:load locale={locale} />
+      <LeadCaptureForm client:only="react" locale={locale} />
     </div>
   </div>
 </section>

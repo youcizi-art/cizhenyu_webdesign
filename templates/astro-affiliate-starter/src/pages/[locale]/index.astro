@@ -69,7 +69,7 @@ const [company, offers, roundups, articles, faqs] = await Promise.all([
           <ArrowRight class="size-4" />
         </a>
       </div>
-      <ComparisonMatrix client:load offers={offers} locale={locale} />
+      <ComparisonMatrix client:only="react" offers={offers} locale={locale} />
     </div>
   </section>
 

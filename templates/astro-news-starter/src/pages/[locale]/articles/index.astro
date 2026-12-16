@@ -24,7 +24,7 @@ const [company, channels, articles] = await Promise.all([
   <section class="mx-auto max-w-6xl px-4 py-12 sm:px-6">
     <h1 class="text-3xl font-extrabold tracking-tight">{isZh ? '全部深度报道' : 'All In-Depth Reports'}</h1>
     <div class="mt-8">
-      <NewsChannelExplorer client:load articles={articles} channels={channels} locale={locale} />
+      <NewsChannelExplorer client:only="react" articles={articles} channels={channels} locale={locale} />
     </div>
   </section>
 </BaseLayout>

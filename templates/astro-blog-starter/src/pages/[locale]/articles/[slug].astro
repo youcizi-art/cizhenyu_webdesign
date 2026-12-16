@@ -83,7 +83,7 @@ const blogPostingJsonLd = [
     <div class="prose prose-lg mt-10 max-w-none" set:html={article.content} />
 
     <div class="mt-14">
-      <NewsletterBox client:load locale={locale} source={`article:${article.slug}`} />
+      <NewsletterBox client:only="react" locale={locale} source={`article:${article.slug}`} />
     </div>
   </article>
 </BaseLayout>

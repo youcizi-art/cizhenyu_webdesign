@@ -55,7 +55,7 @@ const newsJsonLd = [
     )}
     <div class="prose prose-lg mt-8 max-w-none" set:html={article.content} />
     <div class="mt-12">
-      <BriefingSubscribe client:load locale={locale} />
+      <BriefingSubscribe client:only="react" locale={locale} />
     </div>
   </article>
 </BaseLayout>

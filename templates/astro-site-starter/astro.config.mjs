@@ -23,6 +23,7 @@ export default defineConfig({
   vite: {
     plugins: [tailwindcss()],
     resolve: {
+      dedupe: ['react', 'react-dom'],
       alias: {
         '@': path.join(root, 'src'),
         '@seed': path.join(root, 'seed'),

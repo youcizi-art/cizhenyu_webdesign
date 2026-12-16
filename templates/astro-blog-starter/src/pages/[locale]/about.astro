@@ -22,7 +22,7 @@ const company = await loadCompanyProfile(locale);
     <p class="mt-4 text-lg leading-relaxed text-base-content/75">{company.slogan}</p>
     <div class="prose prose-lg mt-8 max-w-none" set:html={company.about_content || `<p>${company.summary}</p>`} />
     <div class="mt-12">
-      <NewsletterBox client:load locale={locale} source="about-page" />
+      <NewsletterBox client:only="react" locale={locale} source="about-page" />
     </div>
   </section>
 </BaseLayout>

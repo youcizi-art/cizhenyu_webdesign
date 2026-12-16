@@ -21,7 +21,7 @@ const [company, offers] = await Promise.all([loadCompanyProfile(locale), loadOff
     <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">{isZh ? '全部实测评测库' : 'All Product Reviews'}</h1>
     <p class="mt-2 text-base text-base-content/70">{company.slogan}</p>
     <div class="mt-8">
-      <ComparisonMatrix client:load offers={offers} locale={locale} />
+      <ComparisonMatrix client:only="react" offers={offers} locale={locale} />
     </div>
   </section>
 </BaseLayout>

@@ -27,6 +27,6 @@ const [company, boards, threads] = await Promise.all([
   </section>
 
   <section class="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-    <ForumBoardExplorer client:load boards={boards} threads={threads} locale={locale} />
+    <ForumBoardExplorer client:only="react" boards={boards} threads={threads} locale={locale} />
   </section>
 </BaseLayout>

@@ -30,7 +30,7 @@ const matchedOffers =
     <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">{roundup.title}</h1>
     <p class="mt-3 max-w-3xl text-base leading-relaxed text-base-content/75">{roundup.summary}</p>
     <div class="mt-8">
-      <ComparisonMatrix client:load offers={matchedOffers} locale={locale} />
+      <ComparisonMatrix client:only="react" offers={matchedOffers} locale={locale} />
     </div>
     {roundup.methodology && (
       <div class="prose prose-base mt-12 max-w-3xl" set:html={roundup.methodology} />

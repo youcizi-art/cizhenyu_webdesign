@@ -33,7 +33,7 @@ const locales = getSupportedLocales();
       <a href="/rss.xml" aria-label="RSS Feed" class="btn btn-ghost btn-sm btn-circle" title="RSS">
         <Rss class="size-4" />
       </a>
-      <ThemeToggle client:load />
+      <ThemeToggle client:only="react" />
       {locales.length > 1 && (
         <div class="ml-1 flex items-center gap-1 text-xs">
           {locales.map((code) => (
