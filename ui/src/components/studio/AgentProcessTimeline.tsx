@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { AgentStreamEvent, ChatMessage } from '../../types/studio';
 import type { LiveBuildState } from '../../hooks/useSiteAgentStream';
+import { ChatMarkdown } from './ChatMarkdown';
 
 export interface AgentProcessTimelineProps {
   messages: ChatMessage[];
@@ -187,13 +188,13 @@ export function AgentProcessTimeline({
             )}
 
             <div
-              className={`rounded-2xl rounded-tl-sm border px-4 py-3 text-sm leading-relaxed ${
+              className={`rounded-2xl rounded-tl-sm border px-4 py-3 sm:px-5 sm:py-4 ${
                 msg.ok === false
                   ? 'border-red-200 bg-red-50/70 text-red-800'
                   : 'border-white/70 bg-white/80 text-zinc-800 shadow-[0_8px_24px_rgba(24,24,27,0.04)] backdrop-blur-sm'
               }`}
             >
-              <div className="whitespace-pre-wrap">{msg.content}</div>
+              <ChatMarkdown content={msg.content} tone={msg.ok === false ? 'error' : 'default'} />
             </div>
           </div>
         ),
