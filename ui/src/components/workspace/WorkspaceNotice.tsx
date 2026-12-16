@@ -13,7 +13,7 @@ export function WorkspaceNotice({ notice, onDismiss }: WorkspaceNoticeProps) {
           ? 'border-red-200 bg-red-50 text-red-700'
           : notice.kind === 'success'
             ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-            : 'border-blue-200 bg-blue-50 text-blue-800'
+            : 'border-zinc-200 bg-white/80 text-zinc-800'
       }`}
     >
       <span>{notice.text}</span>

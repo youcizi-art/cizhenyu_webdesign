@@ -7,22 +7,22 @@ export interface EmptySitesStateProps {
 
 export function EmptySitesState({ sitesRoot, onCreate }: EmptySitesStateProps) {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center p-6 text-center">
-      <div className="max-w-md rounded-3xl border border-zinc-200/80 bg-white p-10 shadow-sm">
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-zinc-900 text-white shadow-sm">
+    <main className="flex flex-1 flex-col items-center justify-center bg-[#f3f1ec] p-6 text-center">
+      <div className="max-w-md rounded-[28px] border border-white/70 bg-white/80 p-10 shadow-[0_30px_80px_rgba(24,24,27,0.08)] backdrop-blur-md">
+        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-zinc-900 text-white shadow-lg shadow-zinc-900/15">
           <Layers className="h-6 w-6" />
         </div>
-        <h1 className="text-xl font-bold tracking-tight text-zinc-900">开始构建你的下一代站点</h1>
-        <p className="mt-2 text-xs leading-relaxed text-zinc-500">
+        <h1 className="text-xl font-semibold tracking-tight text-zinc-900">开始构建你的下一代站点</h1>
+        <p className="mt-2 text-[15px] leading-relaxed text-zinc-600">
           统一向导完成定位与蓝图配置，也可在类型步骤直接进入 Agent。站点目录：{' '}
-          <code className="rounded bg-zinc-100 px-1 py-0.5 text-zinc-700">
+          <code className="rounded-md bg-[#fafaf8] px-1.5 py-0.5 text-zinc-700 ring-1 ring-zinc-200">
             {sitesRoot || '{workRoot}/sites'}
           </code>
         </p>
         <button
           type="button"
           onClick={onCreate}
-          className="mt-6 inline-flex cursor-pointer items-center gap-2 rounded-xl bg-zinc-900 px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-zinc-800 active:scale-[0.98]"
+          className="mt-6 inline-flex cursor-pointer items-center gap-2 rounded-full bg-zinc-900 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-zinc-900/20 transition hover:bg-zinc-800 active:scale-[0.98]"
         >
           <FolderPlus className="h-4 w-4" />
           <span>新建站点项目</span>

@@ -280,15 +280,15 @@ export function LivePreviewPane({
         : 'w-full';
 
   return (
-    <div className="flex h-full flex-col bg-zinc-100/70">
-      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-zinc-200/80 bg-white px-3">
+    <div className="flex h-full flex-col bg-[#f3f1ec]/80">
+      <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-zinc-900/5 bg-white/70 px-3 backdrop-blur-md">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           {/* 实时预览 / 所见即所得可视化编辑 切换 */}
-          <div className="flex shrink-0 items-center gap-0.5 rounded-lg bg-zinc-100 p-0.5 text-[11px] font-medium">
+          <div className="flex shrink-0 items-center gap-0.5 rounded-full bg-[#fafaf8] p-0.5 text-[11px] font-medium ring-1 ring-zinc-200">
             <button
               type="button"
               onClick={() => setPaneMode('preview')}
-              className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 transition ${
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 transition ${
                 paneMode === 'preview'
                   ? 'bg-white text-zinc-900 shadow-xs'
                   : 'text-zinc-600 hover:text-zinc-900'
@@ -300,9 +300,9 @@ export function LivePreviewPane({
             <button
               type="button"
               onClick={() => setPaneMode('editor')}
-              className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 transition ${
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 transition ${
                 paneMode === 'editor'
-                  ? 'bg-blue-600 text-white shadow-xs'
+                  ? 'bg-zinc-900 text-white shadow-xs'
                   : 'text-zinc-600 hover:text-zinc-900'
               }`}
             >
@@ -311,12 +311,12 @@ export function LivePreviewPane({
             </button>
           </div>
 
-          <div className="flex items-center gap-1 rounded-md bg-zinc-100 p-0.5">
+          <div className="flex items-center gap-1 rounded-full bg-[#fafaf8] p-0.5 ring-1 ring-zinc-200">
             <button
               type="button"
               title="桌面视口"
               onClick={() => setViewport('desktop')}
-              className={`rounded p-1 transition ${
+              className={`rounded-full p-1.5 transition ${
                 viewport === 'desktop' ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-500 hover:text-zinc-900'
               }`}
             >
@@ -326,7 +326,7 @@ export function LivePreviewPane({
               type="button"
               title="平板视口"
               onClick={() => setViewport('tablet')}
-              className={`rounded p-1 transition ${
+              className={`rounded-full p-1.5 transition ${
                 viewport === 'tablet' ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-500 hover:text-zinc-900'
               }`}
             >
@@ -336,7 +336,7 @@ export function LivePreviewPane({
               type="button"
               title="移动端视口"
               onClick={() => setViewport('mobile')}
-              className={`rounded p-1 transition ${
+              className={`rounded-full p-1.5 transition ${
                 viewport === 'mobile' ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-500 hover:text-zinc-900'
               }`}
             >
@@ -348,12 +348,12 @@ export function LivePreviewPane({
             type="button"
             title="回到站点首页"
             onClick={() => navigateToPath(defaultHomePath)}
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900"
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-zinc-300/80 bg-white/80 text-zinc-600 transition hover:bg-white hover:text-zinc-900"
           >
             <Home className="h-3.5 w-3.5" />
           </button>
 
-          <div className="flex min-w-0 flex-1 items-center rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs">
+          <div className="flex min-w-0 flex-1 items-center rounded-full border border-zinc-200 bg-[#fafaf8] px-3 py-1 text-xs">
             <span className="shrink-0 text-zinc-400">{baseUrl || 'http://127.0.0.1:4321'}</span>
             <input
               value={routePath}
@@ -373,7 +373,7 @@ export function LivePreviewPane({
 
         <div className="flex shrink-0 items-center gap-1.5">
           {inlineSaving && (
-            <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-1 text-[11px] font-medium text-blue-700">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#fafaf8] px-2.5 py-1 text-[11px] font-medium text-zinc-700 ring-1 ring-zinc-200">
               <Loader2 className="h-3 w-3 animate-spin" />
               保存中…
             </span>
@@ -398,10 +398,10 @@ export function LivePreviewPane({
                 type="button"
                 title="点选页面任意元素，精准定位源码交给 Agent 修改"
                 onClick={togglePicker}
-                className={`inline-flex h-7 items-center gap-1 rounded-md border px-2 text-xs font-medium transition ${
+                className={`inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition ${
                   pickerActive
-                    ? 'border-blue-600 bg-blue-600 text-white shadow-xs'
-                    : 'border-zinc-200 bg-white text-zinc-700 hover:border-blue-300 hover:text-blue-700'
+                    ? 'border-zinc-900 bg-zinc-900 text-white shadow-lg shadow-zinc-900/15'
+                    : 'border-zinc-300/80 bg-white/80 text-zinc-700 hover:border-zinc-400 hover:bg-white'
                 }`}
               >
                 <Crosshair className="h-3.5 w-3.5" />
@@ -412,7 +412,7 @@ export function LivePreviewPane({
                 type="button"
                 title="刷新当前页面"
                 onClick={() => navigateToPath(routePathRef.current)}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-zinc-300/80 bg-white/80 text-zinc-600 transition hover:bg-white hover:text-zinc-900"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
               </button>
@@ -420,7 +420,7 @@ export function LivePreviewPane({
                 type="button"
                 title="在系统浏览器中打开当前页面"
                 onClick={() => onOpenExternal(`${baseUrl}${currentNormalizedPath}`)}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-zinc-300/80 bg-white/80 text-zinc-600 transition hover:bg-white hover:text-zinc-900"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
               </button>
@@ -428,7 +428,7 @@ export function LivePreviewPane({
                 type="button"
                 disabled={previewBusy}
                 onClick={onStopPreview}
-                className="inline-flex h-7 items-center gap-1 rounded-md border border-zinc-200 bg-white px-2 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50"
+                className="inline-flex h-7 items-center gap-1 rounded-full border border-zinc-300/80 bg-white/80 px-2.5 text-xs font-medium text-zinc-700 transition hover:bg-white"
               >
                 <Square className="h-3 w-3 text-red-500" />
                 <span>停止</span>
@@ -439,7 +439,7 @@ export function LivePreviewPane({
               type="button"
               disabled={previewBusy || site.installStatus !== 'ready'}
               onClick={onStartPreview}
-              className="inline-flex h-7 items-center gap-1 rounded-md bg-zinc-900 px-2.5 text-xs font-medium text-white transition hover:bg-zinc-800 disabled:opacity-45"
+              className="inline-flex h-7 items-center gap-1 rounded-full bg-zinc-900 px-3 text-xs font-semibold text-white shadow-lg shadow-zinc-900/15 transition hover:bg-zinc-800 disabled:opacity-45"
             >
               {previewBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3 w-3" />}
               <span>{previewBusy ? '启动中…' : '启动实时预览'}</span>
@@ -450,7 +450,7 @@ export function LivePreviewPane({
             type="button"
             title="关闭预览分栏窗（可在顶栏随时重新打开）"
             onClick={onClosePane}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-800"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-full text-zinc-400 transition hover:bg-white/80 hover:text-zinc-800"
           >
             <X className="h-4 w-4" />
           </button>
@@ -460,17 +460,17 @@ export function LivePreviewPane({
       <div className="relative flex flex-1 items-center justify-center overflow-auto p-3">
         {site.preview?.running && iframeSrc ? (
           <div
-            className={`relative h-full overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-sm transition-all duration-200 ${widthClass}`}
+            className={`relative h-full overflow-hidden rounded-2xl border border-white/70 bg-white shadow-[0_30px_80px_rgba(24,24,27,0.08)] transition-all duration-200 ${widthClass}`}
           >
             {pickerActive && (
-              <div className="pointer-events-none absolute left-3 top-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-blue-600/95 px-3 py-1 text-[11px] font-medium text-white shadow-md">
+              <div className="pointer-events-none absolute left-3 top-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-zinc-900/95 px-3 py-1 text-[11px] font-medium text-white shadow-lg shadow-zinc-900/20">
                 <Crosshair className="h-3 w-3" />
                 <span>点击页面任意标题、按钮或区块即可精准定位给 AI</span>
               </div>
             )}
             {isBuilding && (
               <div className="pointer-events-none absolute right-3 top-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-zinc-900/85 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-md">
-                <Loader2 className="h-3 w-3 animate-spin text-blue-400" />
+                <Loader2 className="h-3 w-3 animate-spin text-white/70" />
                 <span>Agent 实时更新中…</span>
               </div>
             )}
@@ -484,23 +484,23 @@ export function LivePreviewPane({
             />
           </div>
         ) : (
-          <div className="flex max-w-md flex-col items-center rounded-2xl border border-zinc-200/80 bg-white p-8 text-center shadow-xs">
+          <div className="flex max-w-md flex-col items-center rounded-[28px] border border-white/70 bg-white/80 p-8 text-center shadow-[0_30px_80px_rgba(24,24,27,0.08)] backdrop-blur-md">
             {site.installStatus === 'installing' ? (
               <>
-                <Loader2 className="mb-3 h-8 w-8 animate-spin text-blue-600" />
-                <h3 className="text-sm font-semibold text-zinc-900">正在后台安装 Astro v7 依赖</h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-zinc-500">
+                <Loader2 className="mb-3 h-8 w-8 animate-spin text-zinc-700" />
+                <h3 className="text-sm font-semibold tracking-tight text-zinc-900">正在后台安装 Astro v7 依赖</h3>
+                <p className="mt-1.5 text-[15px] leading-relaxed text-zinc-600">
                   依赖安装完成后即可在此实时预览与可视化编辑；你现在就可以在左侧让 Agent 开始构建页面。
                 </p>
               </>
             ) : site.installStatus === 'error' ? (
               <>
                 <h3 className="text-sm font-semibold text-red-700">站点依赖安装异常</h3>
-                <p className="mt-1.5 text-xs text-zinc-500">{site.installError || '请点击下方重试安装'}</p>
+                <p className="mt-1.5 text-sm text-zinc-500">{site.installError || '请点击下方重试安装'}</p>
                 <button
                   type="button"
                   onClick={onRetryInstall}
-                  className="mt-4 rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800"
+                  className="mt-4 rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-zinc-900/20 hover:bg-zinc-800"
                 >
                   重新安装依赖
                 </button>
@@ -508,15 +508,15 @@ export function LivePreviewPane({
             ) : (
               <>
                 <Monitor className="mb-3 h-8 w-8 text-zinc-400" />
-                <h3 className="text-sm font-semibold text-zinc-900">实时预览尚未启动</h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-zinc-500">
+                <h3 className="text-sm font-semibold tracking-tight text-zinc-900">实时预览尚未启动</h3>
+                <p className="mt-1.5 text-[15px] leading-relaxed text-zinc-600">
                   启动本地 Astro Dev Server 后，支持实时预览与所见即所得原地可视化编辑。
                 </p>
                 <button
                   type="button"
                   disabled={previewBusy}
                   onClick={onStartPreview}
-                  className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-zinc-800 disabled:opacity-50"
+                  className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-zinc-900/20 transition hover:bg-zinc-800 disabled:opacity-50"
                 >
                   {previewBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3 w-3" />}
                   <span>{previewBusy ? '正在启动预览服务…' : '启动实时预览'}</span>

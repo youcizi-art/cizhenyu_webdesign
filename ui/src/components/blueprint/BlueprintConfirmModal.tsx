@@ -81,7 +81,7 @@ export function BlueprintConfirmModal({
               key: 'prompt',
               label: (
                 <span className="inline-flex items-center gap-1.5 text-xs font-medium">
-                  <Sparkles className="h-3.5 w-3.5 text-blue-600" />
+                  <Sparkles className="h-3.5 w-3.5 text-zinc-900" />
                   首轮建站提示词（确认后自动发送执行）
                 </span>
               ),
@@ -94,7 +94,7 @@ export function BlueprintConfirmModal({
                     rows={11}
                     value={draftPrompt}
                     onChange={(e) => setDraftPrompt(e.target.value)}
-                    className="w-full rounded-xl border border-zinc-200 bg-zinc-50/60 p-3 font-mono text-xs leading-relaxed text-zinc-800 outline-none focus:border-blue-500 focus:bg-white"
+                    className="w-full rounded-2xl border border-zinc-200 bg-[#fafaf8] p-3 font-mono text-sm leading-relaxed text-zinc-800 outline-none focus:border-zinc-400 focus:bg-white focus:ring-4 focus:ring-zinc-900/5"
                   />
                 </div>
               ),
@@ -118,7 +118,7 @@ export function BlueprintConfirmModal({
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-3">
           <div className="flex items-center gap-2 text-xs text-zinc-600">
-            <Bot className="h-4 w-4 text-blue-600" />
+            <Bot className="h-4 w-4 text-zinc-900" />
             <span className="font-medium text-zinc-700">执行 Agent：</span>
             <Select
               size="small"
@@ -133,14 +133,14 @@ export function BlueprintConfirmModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-zinc-200 bg-white px-3.5 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+              className="rounded-full border border-zinc-300/80 bg-white/80 px-4 py-2 text-xs font-medium text-zinc-700 hover:bg-white"
             >
               返回继续调整蓝图
             </button>
             <button
               type="button"
               onClick={() => onConfirmAndStartBuild(draftPrompt.trim() || result.initialPrompt)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-zinc-800"
+              className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 px-5 py-2 text-xs font-semibold text-white shadow-lg shadow-zinc-900/20 transition hover:bg-zinc-800"
             >
               <span>确认并立即开始构建</span>
               <ArrowRight className="h-3.5 w-3.5" />

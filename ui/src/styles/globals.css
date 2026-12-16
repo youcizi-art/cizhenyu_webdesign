@@ -2,11 +2,16 @@
 
 @layer base {
   :root {
-    --surface-canvas: #fafafa;
+    /* 与建站向导同一套表面语言 */
+    --surface-canvas: #f3f1ec;
+    --surface-inset: #fafaf8;
     --surface-card: #ffffff;
-    --ink-primary: #09090b;
+    --surface-glass: rgba(255, 255, 255, 0.8);
+    --ink-primary: #18181b;
     --ink-muted: #71717a;
-    --border-subtle: rgba(15, 23, 42, 0.08);
+    --border-subtle: rgba(24, 24, 27, 0.08);
+    --accent-ink: #18181b;
+    --shadow-glass: 0 30px 80px rgba(24, 24, 27, 0.08);
   }
 
   * {
@@ -24,6 +29,21 @@
     font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
     -webkit-font-smoothing: antialiased;
   }
+}
+
+/* 向导 / 工作台共用玻璃面板 */
+.wd-glass-panel {
+  border-radius: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  background: var(--surface-glass);
+  box-shadow: var(--shadow-glass);
+  backdrop-filter: blur(12px);
+}
+
+.wd-inset-field {
+  border-radius: 1rem;
+  border: 1px solid rgb(228 228 231);
+  background: var(--surface-inset);
 }
 
 /* 自定义细腻滚动条 */

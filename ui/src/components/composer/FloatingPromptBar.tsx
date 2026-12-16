@@ -24,7 +24,7 @@ export interface FloatingPromptBarProps {
 
 /**
  * 智能输入舱（基于 @ant-design/x Sender）：
- * 支持展示配置摘要胶囊、右侧预览点选元素坐标胶囊与附件徽标。
+ * 视觉对齐建站向导字段：#fafaf8 内嵌面、zinc focus ring、圆角胶囊徽标。
  */
 export function FloatingPromptBar({
   mode,
@@ -50,15 +50,15 @@ export function FloatingPromptBar({
   const shellClass =
     mode === 'floating'
       ? 'fixed inset-x-0 bottom-5 z-40 mx-auto w-[calc(100%-2rem)] max-w-3xl'
-      : 'shrink-0 border-t border-zinc-200/80 bg-white/95 p-3 backdrop-blur-md';
+      : 'shrink-0 border-t border-zinc-900/5 bg-transparent p-4';
 
   const cardClass =
     mode === 'floating'
-      ? `wd-floating-sender rounded-2xl border bg-white/90 p-2.5 shadow-xl shadow-zinc-900/8 backdrop-blur-xl transition-all ${
-          focused ? 'border-blue-500/70 ring-4 ring-blue-500/10' : 'border-zinc-200/90 ring-1 ring-black/5'
+      ? `wd-floating-sender rounded-2xl border bg-white/90 p-2.5 shadow-[0_30px_80px_rgba(24,24,27,0.08)] backdrop-blur-xl transition-all ${
+          focused ? 'border-zinc-400 ring-4 ring-zinc-900/5' : 'border-white/70'
         }`
-      : `wd-floating-sender rounded-xl border bg-zinc-50/70 p-1.5 transition-all ${
-          focused ? 'border-blue-500/70 bg-white ring-2 ring-blue-500/10' : 'border-zinc-200/90'
+      : `wd-floating-sender rounded-2xl border bg-[#fafaf8] p-2 transition-all ${
+          focused ? 'border-zinc-400 bg-white ring-4 ring-zinc-900/5' : 'border-zinc-200'
         }`;
 
   const pickedLabel = pickedElement
@@ -71,9 +71,9 @@ export function FloatingPromptBar({
     <div className={shellClass}>
       <div className={cardClass}>
         {(summaryBadges.length > 0 || attachments.length > 0 || pickedElement) && (
-          <div className="mb-1.5 flex flex-wrap items-center gap-1.5 px-2 pt-0.5">
+          <div className="mb-2 flex flex-wrap items-center gap-1.5 px-2 pt-0.5">
             {pickedElement && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-blue-600 px-2.5 py-0.5 text-[11px] font-medium text-white shadow-2xs">
+              <span className="inline-flex items-center gap-1 rounded-full bg-zinc-900 px-2.5 py-0.5 text-[11px] font-medium text-white shadow-lg shadow-zinc-900/15">
                 <Crosshair className="h-3 w-3" />
                 <span className="max-w-[240px] truncate">已定位：{pickedLabel}</span>
                 {onClearPickedElement && (
@@ -93,8 +93,8 @@ export function FloatingPromptBar({
                 key={i}
                 className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
                   b.highlight
-                    ? 'bg-blue-50 text-blue-700 ring-1 ring-blue-200/80'
-                    : 'bg-zinc-100 text-zinc-600'
+                    ? 'bg-zinc-900 text-white'
+                    : 'bg-white text-zinc-600 ring-1 ring-zinc-200'
                 }`}
               >
                 {b.highlight && <Sparkles className="h-2.5 w-2.5" />}
@@ -105,14 +105,14 @@ export function FloatingPromptBar({
             {attachments.map((att) => (
               <span
                 key={att.relPath}
-                className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700 ring-1 ring-indigo-200/70"
+                className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-700 ring-1 ring-zinc-200"
               >
                 <Paperclip className="h-2.5 w-2.5" />
                 <span className="max-w-[130px] truncate">{att.name}</span>
                 <button
                   type="button"
                   onClick={() => onRemoveAttachment(att.relPath)}
-                  className="ml-0.5 rounded-full hover:bg-indigo-200/60"
+                  className="ml-0.5 rounded-full hover:bg-zinc-100"
                 >
                   <X className="h-3 w-3" />
                 </button>
@@ -162,7 +162,7 @@ export function FloatingPromptBar({
               title="上传参考截图、产品手册或资料文档"
               disabled={uploadingAttachment || isBuilding}
               onClick={() => fileRef.current?.click()}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 disabled:opacity-40"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 disabled:opacity-40"
             >
               <Paperclip className="h-4 w-4" />
             </button>

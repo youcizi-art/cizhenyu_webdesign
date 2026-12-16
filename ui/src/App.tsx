@@ -80,8 +80,8 @@ export function App() {
     : null;
 
   return (
-    <ConfigProvider locale={zhCN} theme={{ token: { colorPrimary: '#2563eb', borderRadius: 10 } }}>
-      <div className="relative flex h-screen flex-col overflow-hidden bg-[#fafafa] text-zinc-900">
+    <ConfigProvider locale={zhCN} theme={{ token: { colorPrimary: '#18181b', borderRadius: 12 } }}>
+      <div className="relative flex h-screen flex-col overflow-hidden bg-[#f3f1ec] text-zinc-900">
         {deletingSiteKey && <DeletingSiteOverlay siteKey={deletingSiteKey} />}
 
         <SitesTopBar

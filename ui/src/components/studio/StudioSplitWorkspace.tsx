@@ -96,36 +96,48 @@ export function StudioSplitWorkspace({
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const chatPane = (
-    <div className={`flex h-full flex-col bg-white ${!previewOpen ? 'mx-auto w-full max-w-4xl' : ''}`}>
-      <AgentProcessTimeline
-        messages={messages}
-        live={live}
-        quickPrompts={QUICK_ITERATION_PROMPTS}
-        restoringCheckpoint={restoringCheckpoint}
-        onPickQuickPrompt={onPromptChange}
-        onRestoreCheckpoint={onRestoreCheckpoint}
-      />
-      <FloatingPromptBar
-        mode="docked"
-        value={promptValue}
-        placeholder="输入构建或修改指令（支持点击右侧「点选元素」精准指改），按 Enter 发送…"
-        isBuilding={live.running}
-        isStopping={live.stopping}
-        pickedElement={pickedElement}
-        attachments={attachments}
-        uploadingAttachment={uploadingAttachment}
-        onChange={onPromptChange}
-        onSubmit={onSubmitPrompt}
-        onCancel={onCancelBuild}
-        onClearPickedElement={onClearPickedElement}
-        onUploadAttachment={onUploadAttachment}
-        onRemoveAttachment={onRemoveAttachment}
-      />
+    <div
+      className={`flex h-full min-h-0 flex-col ${
+        !previewOpen ? 'mx-auto w-full max-w-4xl px-4 py-4 sm:px-6' : ''
+      }`}
+    >
+      <div
+        className={`flex min-h-0 flex-1 flex-col overflow-hidden ${
+          !previewOpen
+            ? 'rounded-[28px] border border-white/70 bg-white/80 shadow-[0_30px_80px_rgba(24,24,27,0.08)] backdrop-blur-md'
+            : 'bg-transparent'
+        }`}
+      >
+        <AgentProcessTimeline
+          messages={messages}
+          live={live}
+          quickPrompts={QUICK_ITERATION_PROMPTS}
+          restoringCheckpoint={restoringCheckpoint}
+          onPickQuickPrompt={onPromptChange}
+          onRestoreCheckpoint={onRestoreCheckpoint}
+        />
+        <FloatingPromptBar
+          mode="docked"
+          value={promptValue}
+          placeholder="输入构建或修改指令（支持点击右侧「点选元素」精准指改），按 Enter 发送…"
+          isBuilding={live.running}
+          isStopping={live.stopping}
+          pickedElement={pickedElement}
+          attachments={attachments}
+          uploadingAttachment={uploadingAttachment}
+          onChange={onPromptChange}
+          onSubmit={onSubmitPrompt}
+          onCancel={onCancelBuild}
+          onClearPickedElement={onClearPickedElement}
+          onUploadAttachment={onUploadAttachment}
+          onRemoveAttachment={onRemoveAttachment}
+        />
+      </div>
     </div>
   );
 
   return (
-    <div className="flex min-h-0 flex-1 overflow-hidden">
+    <div className="flex min-h-0 flex-1 overflow-hidden bg-[#f3f1ec]">
       <SessionSidebar
         sessions={sessions}
         activeSessionId={activeSessionId}
@@ -138,14 +150,14 @@ export function StudioSplitWorkspace({
         onDeleteSession={onDeleteSession}
       />
 
-      <div className="min-w-0 flex-1 overflow-hidden bg-white">
+      <div className="min-w-0 flex-1 overflow-hidden bg-transparent">
         {previewOpen ? (
           <PanelGroup direction="horizontal" className="h-full">
             <Panel defaultSize={42} minSize={28} maxSize={65} className="h-full">
               {chatPane}
             </Panel>
 
-            <PanelResizeHandle className="w-1 bg-zinc-200/80 transition hover:bg-blue-500/60" />
+            <PanelResizeHandle className="w-1 bg-zinc-900/5 transition hover:bg-zinc-900/25" />
 
             <Panel defaultSize={58} minSize={35} className="h-full">
               <LivePreviewPane
@@ -165,7 +177,7 @@ export function StudioSplitWorkspace({
             </Panel>
           </PanelGroup>
         ) : (
-          <div className="flex h-full justify-center bg-zinc-50/40">{chatPane}</div>
+          <div className="flex h-full justify-center bg-[#f3f1ec]">{chatPane}</div>
         )}
       </div>
     </div>

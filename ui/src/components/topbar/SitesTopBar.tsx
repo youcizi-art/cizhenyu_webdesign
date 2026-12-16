@@ -141,15 +141,18 @@ export function SitesTopBar({
 
   return (
     <>
-      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-zinc-200/80 bg-white/85 px-4 backdrop-blur-md">
+      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-zinc-900/5 bg-[#f3f1ec]/90 px-4 backdrop-blur-md">
         <div className="flex min-w-0 items-center gap-2">
           <div className="flex items-center gap-1.5 pr-1">
-            <div className={`flex ${ctrlH} w-8 items-center justify-center rounded-lg bg-zinc-900 text-white shadow-xs`}>
+            <div className={`flex ${ctrlH} w-8 items-center justify-center rounded-full bg-zinc-900 text-white shadow-lg shadow-zinc-900/15`}>
               <Layers className="h-4 w-4" />
             </div>
-            <span className="hidden text-sm font-semibold tracking-tight text-zinc-900 sm:inline">
-              WebDesign
-            </span>
+            <div className="hidden flex-col leading-none sm:flex">
+              <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
+                磁帧鱼
+              </span>
+              <span className="text-sm font-semibold tracking-tight text-zinc-900">WebDesign</span>
+            </div>
           </div>
 
           <span className="text-zinc-300">/</span>
@@ -171,7 +174,7 @@ export function SitesTopBar({
           <button
             type="button"
             onClick={onOpenCreateModal}
-            className={`inline-flex ${ctrlH} cursor-pointer items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 transition hover:border-zinc-300 hover:bg-zinc-50 active:scale-[0.98]`}
+            className={`inline-flex ${ctrlH} cursor-pointer items-center gap-1 rounded-full border border-zinc-300/80 bg-white/80 px-3 text-xs font-medium text-zinc-700 transition hover:border-zinc-400 hover:bg-white active:scale-[0.98]`}
           >
             <Plus className="h-3.5 w-3.5" />
             <span>添加</span>
@@ -183,7 +186,7 @@ export function SitesTopBar({
               title="物理删除当前站点项目"
               disabled={Boolean(busyAction)}
               onClick={() => setDeleteModalOpen(true)}
-              className={`inline-flex ${ctrlH} w-8 cursor-pointer items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-500 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-45`}
+              className={`inline-flex ${ctrlH} w-8 cursor-pointer items-center justify-center rounded-full border border-zinc-300/80 bg-white/80 text-zinc-500 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-45`}
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
@@ -198,7 +201,7 @@ export function SitesTopBar({
         </div>
 
         <div className="flex items-center gap-2">
-          <div className={`flex ${ctrlH} items-center gap-2 rounded-md border border-zinc-200 bg-white pl-2 pr-0.5`}>
+          <div className={`flex ${ctrlH} items-center gap-2 rounded-full border border-zinc-300/80 bg-white/80 pl-2.5 pr-1`}>
             <Bot className="h-5 w-5 shrink-0 text-zinc-700" strokeWidth={2} aria-hidden />
             <Select
               value={selectedAgentId}
@@ -215,10 +218,10 @@ export function SitesTopBar({
             <button
               type="button"
               onClick={onTogglePreviewPane}
-              className={`inline-flex ${ctrlH} cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition ${
+              className={`inline-flex ${ctrlH} cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition ${
                 previewOpen
-                  ? 'border-blue-200 bg-blue-50/70 text-blue-700 hover:bg-blue-50'
-                  : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
+                  ? 'border-zinc-900 bg-zinc-900 text-white shadow-lg shadow-zinc-900/15'
+                  : 'border-zinc-300/80 bg-white/80 text-zinc-700 hover:bg-white'
               }`}
             >
               {previewOpen ? (
@@ -234,7 +237,7 @@ export function SitesTopBar({
             type="button"
             title="刷新状态"
             onClick={onRefresh}
-            className={`inline-flex ${ctrlH} w-8 cursor-pointer items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900`}
+            className={`inline-flex ${ctrlH} w-8 cursor-pointer items-center justify-center rounded-full border border-zinc-300/80 bg-white/80 text-zinc-600 transition hover:bg-white hover:text-zinc-900`}
           >
             <RefreshCw className="h-3.5 w-3.5" />
           </button>
@@ -245,7 +248,7 @@ export function SitesTopBar({
                 type="button"
                 disabled={Boolean(busyAction)}
                 onClick={onOpenPublishDrawer}
-                className={`inline-flex ${ctrlH} cursor-pointer items-center gap-1.5 rounded-md bg-blue-600 px-3 text-xs font-medium text-white shadow-xs transition hover:bg-blue-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50`}
+                className={`inline-flex ${ctrlH} cursor-pointer items-center gap-1.5 rounded-full bg-zinc-900 px-3.5 text-xs font-semibold text-white shadow-lg shadow-zinc-900/20 transition hover:bg-zinc-800 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50`}
               >
                 <Rocket className="h-3.5 w-3.5" />
                 <span>交付与上线</span>
@@ -255,7 +258,7 @@ export function SitesTopBar({
                 <button
                   type="button"
                   aria-label="更多站点操作"
-                  className={`inline-flex ${ctrlH} w-8 cursor-pointer items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900`}
+                  className={`inline-flex ${ctrlH} w-8 cursor-pointer items-center justify-center rounded-full border border-zinc-300/80 bg-white/80 text-zinc-600 transition hover:bg-white hover:text-zinc-900`}
                 >
                   <MoreHorizontal className="h-4 w-4" />
                 </button>

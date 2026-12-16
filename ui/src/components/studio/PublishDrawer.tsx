@@ -68,14 +68,14 @@ export function PublishDrawer({
       width={480}
       title={
         <div className="flex items-center gap-2 text-zinc-900">
-          <CloudUpload className="h-4 w-4 text-blue-600" />
+          <CloudUpload className="h-4 w-4 text-zinc-900" />
           <span className="font-semibold">交付与上线 · {site.displayName}</span>
         </div>
       }
     >
       <div className="space-y-4">
         {/* 1. SEO/GEO & UI 审美双体检 */}
-        <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/50 p-4">
+        <div className="rounded-2xl border border-zinc-200 bg-[#fafaf8] p-4">
           <div className="mb-3 flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-900">
               <ShieldCheck className="h-4 w-4 text-emerald-600" />
@@ -90,7 +90,7 @@ export function PublishDrawer({
                   .then(setAudit)
                   .finally(() => setLoadingAudit(false));
               }}
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-600 hover:underline"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-700 hover:text-zinc-900 hover:underline"
             >
               <RefreshCw className={`h-3 w-3 ${loadingAudit ? 'animate-spin' : ''}`} />
               <span>刷新体检</span>
@@ -168,10 +168,10 @@ export function PublishDrawer({
         </div>
 
         {/* 2. CMS 建表与 Seed 数据灌入 */}
-        <div className="rounded-xl border border-zinc-200/80 bg-white p-4">
+        <div className="rounded-2xl border border-zinc-200 bg-white/80 p-4">
           <div className="mb-1.5 flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-900">
-              <Database className="h-4 w-4 text-blue-600" />
+              <Database className="h-4 w-4 text-zinc-900" />
               <span>CMS 集合建模与数据灌入</span>
             </div>
             <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${context?.cms?.loggedIn ? 'bg-emerald-50 text-emerald-700' : 'bg-zinc-100 text-zinc-500'}`}>
@@ -188,9 +188,9 @@ export function PublishDrawer({
                 onClose();
                 onTriggerCmsSetupByAgent();
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 transition hover:bg-zinc-50"
+              className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300/80 bg-white/80 px-3.5 py-1.5 text-xs font-medium text-zinc-800 transition hover:bg-white"
             >
-              <Sparkles className="h-3.5 w-3.5 text-blue-600" />
+              <Sparkles className="h-3.5 w-3.5 text-zinc-900" />
               <span>由 Agent 建表并切 CMS</span>
             </button>
 
@@ -198,7 +198,7 @@ export function PublishDrawer({
               type="button"
               disabled={!context?.cms?.loggedIn || busyAction === 'inject-seed'}
               onClick={() => void onInjectSeed(site.siteKey)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-zinc-800 disabled:opacity-45"
+              className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 px-3.5 py-1.5 text-xs font-semibold text-white shadow-lg shadow-zinc-900/15 transition hover:bg-zinc-800 disabled:opacity-45"
             >
               {busyAction === 'inject-seed' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               <span>一键灌入 seed/ 数据</span>
@@ -207,10 +207,10 @@ export function PublishDrawer({
         </div>
 
         {/* 3. Cloudflare 边缘部署 + Site -> Object 运营孵化 */}
-        <div className="rounded-xl border border-zinc-200/80 bg-white p-4">
+        <div className="rounded-2xl border border-zinc-200 bg-white/80 p-4">
           <div className="mb-1.5 flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-900">
-              <CloudUpload className="h-4 w-4 text-blue-600" />
+              <CloudUpload className="h-4 w-4 text-zinc-900" />
               <span>发布到 Cloudflare 并转入运营</span>
             </div>
             <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${context?.cf?.authorized ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
@@ -227,7 +227,7 @@ export function PublishDrawer({
                 value={domain}
                 onChange={(e) => setDomain(e.target.value)}
                 placeholder="例如：www.example.com"
-                className="w-full rounded-lg border border-zinc-200 bg-zinc-50/50 px-3 py-1.5 text-xs text-zinc-900 outline-none focus:border-blue-500 focus:bg-white"
+                className="w-full rounded-2xl border border-zinc-200 bg-[#fafaf8] px-3 py-2 text-sm text-zinc-900 outline-none focus:border-zinc-400 focus:bg-white focus:ring-4 focus:ring-zinc-900/5"
               />
             </div>
 
@@ -238,7 +238,7 @@ export function PublishDrawer({
               <input
                 value={projectName}
                 onChange={(e) => setProjectName(e.target.value)}
-                className="w-full rounded-lg border border-zinc-200 bg-zinc-50/50 px-3 py-1.5 text-xs text-zinc-900 outline-none focus:border-blue-500 focus:bg-white"
+                className="w-full rounded-2xl border border-zinc-200 bg-[#fafaf8] px-3 py-2 text-sm text-zinc-900 outline-none focus:border-zinc-400 focus:bg-white focus:ring-4 focus:ring-zinc-900/5"
               />
             </div>
 
@@ -247,7 +247,7 @@ export function PublishDrawer({
                 type="checkbox"
                 checked={syncObject}
                 onChange={(e) => setSyncObject(e.target.checked)}
-                className="h-3.5 w-3.5 rounded border-zinc-300 text-blue-600"
+                className="h-3.5 w-3.5 rounded border-zinc-300 text-zinc-900"
               />
               <span>部署成功后同步创建/更新 <code className="text-zinc-900">object/{site.siteKey}</code> 运营项目</span>
             </label>
@@ -257,7 +257,7 @@ export function PublishDrawer({
                 type="button"
                 disabled={!context?.cf?.authorized || busyAction === 'publish'}
                 onClick={() => void onPublishSite(site.siteKey, domain, projectName, syncObject)}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-45"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-zinc-900 px-4 py-2.5 text-xs font-semibold text-white shadow-lg shadow-zinc-900/20 transition hover:bg-zinc-800 disabled:opacity-45"
               >
                 {busyAction === 'publish' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 <span>{busyAction === 'publish' ? '正在构建部署…' : '一键构建并部署上线'}</span>
@@ -268,7 +268,7 @@ export function PublishDrawer({
                 title="不重新部署，仅同步创建或更新 object/ 运营项目"
                 disabled={busyAction === 'sync-object'}
                 onClick={() => void onSyncToObject(site.siteKey, domain ? `https://${domain}` : '')}
-                className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-45"
+                className="inline-flex items-center gap-1 rounded-full border border-zinc-300/80 bg-white/80 px-3.5 py-2.5 text-xs font-medium text-zinc-700 transition hover:bg-white disabled:opacity-45"
               >
                 <FolderSync className="h-3.5 w-3.5" />
                 <span>同步 Object</span>
