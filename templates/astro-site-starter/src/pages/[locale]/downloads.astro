@@ -1,0 +1,25 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
+import { loadCompanyProfile, loadResources } from '@/data/loaders/site-loader';
+
+const rawLocale = Astro.params.locale || getDefaultLocale();
+if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/downloads'), 302);
+const locale = rawLocale;
+const isZh = locale.toLowerCase().startsWith('zh');
+const [company, resources] = await Promise.all([loadCompanyProfile(locale), loadResources(locale)]);
+---
+<BaseLayout title={`${isZh ? '资料与手册下载' : 'Downloads & Resources'} | ${company.name}`} description={company.summary} locale={locale} restPath="/downloads" company={company}>
+  <section class="mx-auto max-w-5xl px-4 py-14 sm:px-6">
+    <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">{isZh ? '资料与选型手册下载' : 'Downloads & Technical Manuals'}</h1>
+    <div class="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2">
+      {resources.map((res) => (
+        <div class="rounded-2xl border border-base-300 bg-base-100 p-6 space-y-2">
+          <div class="badge badge-outline badge-sm">{res.file_type || 'PDF'}</div>
+          <h2 class="text-lg font-bold">{res.title}</h2>
+          <p class="text-sm text-base-content/75">{res.summary}</p>
+        </div>
+      ))}
+    </div>
+  </section>
+</BaseLayout>

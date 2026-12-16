@@ -398,8 +398,16 @@ ${realMaterialsBlock}${objectResearchBlock}`;
     writeFileSync(join(destDir, 'SKILL.md'), skillMd, 'utf8');
   }
 
-  // 5. 同步生成透明可读的首轮建站提示词（优先使用独立模板自带的 agentBuildGuide）
-  const initialPrompt = buildInitialBuildPrompt(siteKey, bp, siteTypeSpec, activeModules, refSites, tplManifest);
+  // 5. 同步生成透明可读的首轮建站提示词（直接内联蓝图、视觉配方、参考站与真实业务资料，防止 Agent 偷懒拿模板交差）
+  const initialPrompt = buildInitialBuildPrompt(
+    siteKey,
+    bp,
+    siteTypeSpec,
+    activeModules,
+    refSites,
+    tplManifest,
+    { template, objectContextSummary },
+  );
 
   return {
     blueprint: bp,
@@ -410,10 +418,21 @@ ${realMaterialsBlock}${objectResearchBlock}`;
   };
 }
 
-function buildInitialBuildPrompt(siteKey, bp, siteTypeSpec, activeModules, refSites, tplManifest = null) {
+function buildInitialBuildPrompt(
+  siteKey,
+  bp,
+  siteTypeSpec,
+  activeModules,
+  refSites,
+  tplManifest = null,
+  extra = {},
+) {
+  const { template = null, objectContextSummary = '' } = extra;
   const refStep =
     refSites.length > 0
-      ? `\n2. 快速分析参考站点（每个参考站最多抓取 1 次首页结构，提取其配色气质、Hero 版式与栏目编排，严禁在抓取上耗费过多步数）：${refSites.map((r) => r.url).join('、')}。`
+      ? `\n2. **【必须执行】抓取并拆解用户指定的参考网站**：立即调用 \`webdesign_inspect_reference_site\`（或已安装的 \`firecrawl\`）抓取以下参考站首页，提取其视觉配色气质、导航层级、Hero 版式与章节节奏，并落实到你的页面设计中（严禁照抄商标与版权图）：\n${refSites
+          .map((r) => `   - ${r.url}（参考重点：${(r.aspects || ['视觉配色与排版', '首屏与栏目结构']).join('、')}）`)
+          .join('\n')}`
       : '';
 
   const navSummary = activeModules
@@ -424,33 +443,51 @@ function buildInitialBuildPrompt(siteKey, bp, siteTypeSpec, activeModules, refSi
   const customGuide = tplManifest?.agentBuildGuide;
   const homepageDirective =
     customGuide?.homepageArchitecture ||
-    '**彻底重构 `src/pages/[locale]/index.astro`**（严禁保留 starter 默认简陋结构或默认占位文案！），至少打造 6 个视觉节奏交替的高定章节：高对比 Hero 首屏 → 信任指标数据条 → 核心能力/服务 Bento 网格 → 精选产品/方案展示 → 行业/客户案例与量化成果 → 常见问答 FAQ → 深色高转化收口 CTA Banner。';
+    '**彻底重构首页源码（若 B2B 首页由 `seed/pages/home.json` 驱动，须同步重写 `seed/pages/home.json` 或首页组件）**，严禁保留任何模板演示品牌词与占位文案！至少打造 6 个视觉节奏交替的高定章节：高对比 Hero 首屏 → 信任指标数据条 → 核心能力 Bento 网格 → 精选产品/方案展示 → 客户案例与量化成果 → 常见问答 FAQ → 深色高转化收口 CTA Banner。';
   const seedDirective =
     customGuide?.seedDataGuide ||
-    `将贴合核心主题与关联运营项目调研的多语种（${bp.locales.join(', ')}）高质量内容写入对应 \`seed/*.json\`（company_info、product、case_study、industry、resource、article、faq 等）；`;
+    `将 100% 贴合目标站点主题的多语种（${bp.locales.join(', ')}）真实业务数据重写至 \`seed/*.json\`，彻底清除所有演示品牌、演示商品与演示文章；`;
   const extraRules =
     Array.isArray(customGuide?.keyChecklist) && customGuide.keyChecklist.length > 0
       ? `\n【本站点类型专属构建要点（${tplManifest.name || siteTypeSpec.name}）】\n${customGuide.keyChecklist.map((line) => `- ${line}`).join('\n')}\n`
       : '';
 
-  return `请为站点「${bp.displayName || siteKey}」（类型：${siteTypeSpec.name}，目录 \`${siteKey}\`）完成首版商业旗舰级网站构建。
+  const visualPromptBlock = template?.agentDesignPrompt
+    ? `\n【选定的视觉参考模板设计指令（必须落地）】\n${template.agentDesignPrompt}\n`
+    : '';
 
-【核心站点主题】
-${bp.topic || '请结合蓝图配置构建专业商业级网站'}
+  const realMaterialsSnippet = bp.realBusinessMaterials?.trim()
+    ? `\n【用户提供的真实业务资料（必须优先写入首页与 seed 数据）】\n${bp.realBusinessMaterials.trim().slice(0, 2000)}\n`
+    : '';
 
-【必须完整落地且零 404 的栏目】
-${navSummary || activeModules.map((m) => m.name).join('、')}
-${extraRules}
-【强制执行顺序（高效执行，禁止无效通读）】
-1. 立即阅读 \`site-build-blueprint\`（含关联运营项目调研资产与真实定位）与 \`ui-ux-design-system\` 两个核心 Skill；禁止无意义地逐一通读无关配置文件（探索读取不超过 5 步）。${refStep}
-${refSites.length > 0 ? '3' : '2'}. **优先重构全局视觉与旗舰首页（最高优先级）**：
-   - 重写 \`src/styles/global.css\`，注入品牌色板（主色 \`${bp.primaryColor}\`、辅色 \`${bp.accentColor}\`）与现代排版系统；
-   - 升级顶栏导航与页脚组件，确保与「${siteTypeSpec.name}」的交互心智一致；
+  const objectResearchSnippet = objectContextSummary?.trim()
+    ? `\n【关联运营项目调研摘要（必须融入页面定位与文案）】\n${objectContextSummary.trim().slice(0, 2000)}\n`
+    : '';
+
+  return `请为站点「${bp.displayName || siteKey}」（类型：${siteTypeSpec.name}，目录 \`${siteKey}\`）完成首版商业旗舰级网站深度定制构建。
+
+【⚠️ 铁律警告：当前工程只是未改造的通用演示模板（Demo Starter），绝非已完成状态！】
+- 严禁把模板现有的演示页面和演示数据当作“已完成”直接汇报！
+- 你必须实质性修改源码文件与全部 \`seed/*.json\`：彻底替换模板演示品牌（如 PrecisionTech / FlowPulse / Signal & Craft / BenchMark Pick / PulseWire / ClearDocs / CraftCircle / Custom Studio Site 等），注入下方品牌配色、站点主题、参考站风格与多语种真实内容。
+- 若未实际修改代码与数据，\`webdesign_audit_ui_quality\` 的“模板演示数据清零”检查将强制报错拦截。
+
+【核心建站蓝图】
+- **品牌/站点名**：${bp.displayName || siteKey}${bp.slogan ? `（Slogan：${bp.slogan}）` : ''}
+- **核心建站主题**：${bp.topic || '请结合蓝图配置构建专业商业级网站'}
+- **品牌配色与主题**：主色 \`${bp.primaryColor}\` · 辅色 \`${bp.accentColor}\` · 表面模式 \`${bp.surfaceMode}\` · DaisyUI \`${bp.daisyTheme}\`
+- **目标语种**：${bp.locales.join(', ')}（默认：${bp.defaultLocale}）
+- **必须落地且零 404 的栏目**：${navSummary || activeModules.map((m) => m.name).join('、')}
+${visualPromptBlock}${extraRules}${realMaterialsSnippet}${objectResearchSnippet}
+【强制执行顺序】
+1. 快速阅读 \`.agents/skills/site-build-blueprint/SKILL.md\` 与 \`.agents/skills/ui-ux-design-system/SKILL.md\` 获取完整字段契约与审美规范（探索读取不超过 5 步）。${refStep}
+${refSites.length > 0 ? '3' : '2'}. **实质重构视觉系统与首页（必须写入代码文件）**：
+   - 修改 \`src/styles/global.css\`，注入 \`@plugin "daisyui/theme"\` 品牌主辅色（\`${bp.primaryColor}\` / \`${bp.accentColor}\`）与现代排版层级；
+   - 定制升级顶栏 Header 与页脚 Footer，体现目标品牌气质与完整多语种切换；
    - ${homepageDirective}
-${refSites.length > 0 ? '4' : '3'}. **填充真实业务数据并确保全栏目内页零 404**：
+${refSites.length > 0 ? '4' : '3'}. **全面重写多语种业务数据与核心内页**：
    - ${seedDirective}
-   - 核验 \`site.config.json\` 中 \`navigation\` 的每一个站内链接都有对应页面路由（零 404）且设计风格与首页统一。
-${refSites.length > 0 ? '5' : '4'}. **交付前三重门禁校验**：运行 \`npx astro check\`、\`webdesign_audit_ui_quality\` 与 \`webdesign_audit_seo_geo\`，全部达标后简明汇报已完成页面与预览路径。`;
+   - 核验 \`site.config.json\` 中 \`navigation\` 的每一个链接均有对应页面且风格统一、零 404。
+${refSites.length > 0 ? '5' : '4'}. **交付前三重门禁校验与变更汇报**：运行 \`npx astro check\`、\`webdesign_audit_ui_quality\`（必须通过“模板演示数据清零”与零 404 校验）与 \`webdesign_audit_seo_geo\`，全部通过后，在回复中明确列出**你实际修改的文件清单**、**参考站设计借鉴点**与预览路径。`;
 }
 
 /**

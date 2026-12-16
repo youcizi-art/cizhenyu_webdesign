@@ -1,0 +1,32 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
+import { loadCompanyProfile } from '@/data/loaders/site-loader';
+
+const rawLocale = Astro.params.locale || getDefaultLocale();
+if (!isSupportedLocale(rawLocale)) {
+  return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/articles'), 302);
+}
+const locale = rawLocale;
+const isZh = locale.toLowerCase().startsWith('zh');
+const company = await loadCompanyProfile(locale);
+---
+<BaseLayout
+  title={`${isZh ? '社区精选周刊' : 'Community Digest'} | ${company.name}`}
+  description={isZh ? '社区精华讨论汇总与编辑推荐。' : 'Curated highlights and editorial recaps from top discussions.'}
+  locale={locale}
+  restPath="/articles"
+  company={company}
+>
+  <section class="mx-auto max-w-5xl px-4 py-14 sm:px-6 space-y-6">
+    <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">
+      {isZh ? '社区精选周刊' : 'Community Digest'}
+    </h1>
+    <p class="max-w-3xl text-base leading-relaxed text-base-content/75">
+      {isZh ? '社区精华讨论汇总与编辑推荐。' : 'Curated highlights and editorial recaps from top discussions.'}
+    </p>
+    <div class="rounded-2xl border border-base-300 bg-base-100 p-8 text-sm text-base-content/75">
+      {company.summary}
+    </div>
+  </section>
+</BaseLayout>

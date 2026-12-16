@@ -1,0 +1,32 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
+import { loadCompanyProfile } from '@/data/loaders/site-loader';
+
+const rawLocale = Astro.params.locale || getDefaultLocale();
+if (!isSupportedLocale(rawLocale)) {
+  return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/downloads'), 302);
+}
+const locale = rawLocale;
+const isZh = locale.toLowerCase().startsWith('zh');
+const company = await loadCompanyProfile(locale);
+---
+<BaseLayout
+  title={`${isZh ? '资料与模板下载' : 'Templates & Downloads'} | ${company.name}`}
+  description={isZh ? '离线 PDF 手册与配套资料下载。' : 'Offline PDF manuals and starter kits.'}
+  locale={locale}
+  restPath="/downloads"
+  company={company}
+>
+  <section class="mx-auto max-w-5xl px-4 py-14 sm:px-6 space-y-6">
+    <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">
+      {isZh ? '资料与模板下载' : 'Templates & Downloads'}
+    </h1>
+    <p class="max-w-3xl text-base leading-relaxed text-base-content/75">
+      {isZh ? '离线 PDF 手册与配套资料下载。' : 'Offline PDF manuals and starter kits.'}
+    </p>
+    <div class="rounded-2xl border border-base-300 bg-base-100 p-8 text-sm text-base-content/75">
+      {company.summary}
+    </div>
+  </section>
+</BaseLayout>

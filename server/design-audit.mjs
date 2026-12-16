@@ -140,7 +140,7 @@ export function auditSiteUiQuality(siteDir, siteKey) {
       : `以下导航栏目缺失对应页面文件导致 404：${missingRoutes.join('、')}，请立即在 src/pages/ 下补齐`,
   );
 
-  // 6) 首页视觉重构与章节密度检查（按模板 manifest 差异化门槛，支持自定义首页主视图文件）
+  // 6) 首页视觉重构、章节密度与“模板演示品牌清零”强校验（防止 Agent 直接拿演示模板当完成品交差）
   const customHomeRel = typeof auditRules.homepageFile === 'string' ? auditRules.homepageFile.trim() : '';
   const localeHomePath = join(siteDir, 'src', 'pages', '[locale]', 'index.astro');
   const rootHomePath = join(siteDir, 'src', 'pages', 'index.astro');
@@ -154,14 +154,37 @@ export function auditSiteUiQuality(siteDir, siteKey) {
   const homeRaw = existsSync(homePath) ? readFileSync(homePath, 'utf8') : '';
   const sectionCount = (homeRaw.match(/<section\b/gi) || []).length;
   const minSections = typeof auditRules.minHomepageSections === 'number' ? auditRules.minHomepageSections : 5;
-  const hasStarterPlaceholder = /Industrial OEM & Precision Engineering|工业级精密工程与 OEM 制造/.test(homeRaw);
+
+  const starterDemoBrandRe =
+    /Industrial OEM & Precision Engineering|工业级精密工程与 OEM 制造|PrecisionTech Solutions|精工智测科技|FlowPulse 脉动|FlowPulse Launch|Signal & Craft|BenchMark Pick|BenchMark 严选评测|PulseWire Briefing|PulseWire 行业脉搏|ClearDocs Knowledge Hub|ClearDocs 知识库|CraftCircle Forum|CraftCircle 创客|Custom Studio Site|AeroDesk Pro X1|FlexRise Lite S2/;
+
+  const demoHits = [];
+  if (starterDemoBrandRe.test(homeRaw)) {
+    demoHits.push(homePath.slice(siteDir.length + 1).replace(/\\/g, '/'));
+  }
+  const seedJsonFiles = walkFiles(join(siteDir, 'seed'), ['.json']);
+  for (const sf of seedJsonFiles) {
+    if (sf.endsWith('seed.manifest.json')) continue;
+    try {
+      const sRaw = readFileSync(sf, 'utf8');
+      if (starterDemoBrandRe.test(sRaw)) {
+        demoHits.push(sf.slice(siteDir.length + 1).replace(/\\/g, '/'));
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  const hasStarterPlaceholder = demoHits.length > 0;
   push(
     'homepage-rich-sections',
     sectionCount >= minSections && !hasStarterPlaceholder,
-    `首页商业级视觉重构与章节密度（≥ ${minSections} 个章节且无模板占位语）`,
+    `首页商业级重构与模板演示数据清零（≥ ${minSections} 章节且零占位品牌）`,
     sectionCount >= minSections && !hasStarterPlaceholder
-      ? `首页已包含 ${sectionCount} 个节奏交替章节`
-      : `当前首页仅 ${sectionCount} 个章节${hasStarterPlaceholder ? '且仍残留 starter 默认占位文案' : ''}，请按 ui-ux-design-system 完善首页结构`,
+      ? `首页包含 ${sectionCount} 个章节，且已彻底清除模板演示品牌数据`
+      : hasStarterPlaceholder
+        ? `检测到仍残留未替换的模板演示品牌/占位数据（${demoHits.slice(0, 4).join('、')}），禁止直接以模板交差，必须按用户站点主题全面重写源码与 seed/*.json`
+        : `当前首页仅 ${sectionCount} 个章节，请按站点蓝图与 ui-ux-design-system 完善首页结构`,
   );
 
   if (auditRules.requireSponsoredRel) {

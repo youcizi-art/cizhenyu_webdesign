@@ -1,0 +1,24 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
+import { loadCompanyProfile, loadIndustries } from '@/data/loaders/site-loader';
+
+const rawLocale = Astro.params.locale || getDefaultLocale();
+if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/solutions'), 302);
+const locale = rawLocale;
+const isZh = locale.toLowerCase().startsWith('zh');
+const [company, industries] = await Promise.all([loadCompanyProfile(locale), loadIndustries(locale)]);
+---
+<BaseLayout title={`${isZh ? '行业解决方案' : 'Industry Solutions'} | ${company.name}`} description={company.summary} locale={locale} restPath="/solutions" company={company}>
+  <section class="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+    <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">{isZh ? '行业解决方案' : 'Industry Solutions'}</h1>
+    <div class="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
+      {industries.map((ind) => (
+        <a href={buildLocalizedPath(locale, `/solutions/${ind.slug}`)} class="rounded-2xl border border-base-300 bg-base-100 p-6 transition hover:border-primary">
+          <h2 class="text-xl font-bold">{ind.title}</h2>
+          <p class="mt-2 text-sm text-base-content/75">{ind.summary}</p>
+        </a>
+      ))}
+    </div>
+  </section>
+</BaseLayout>

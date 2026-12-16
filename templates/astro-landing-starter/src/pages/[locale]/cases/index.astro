@@ -1,0 +1,32 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
+import { loadCompanyProfile } from '@/data/loaders/site-loader';
+
+const rawLocale = Astro.params.locale || getDefaultLocale();
+if (!isSupportedLocale(rawLocale)) {
+  return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/cases'), 302);
+}
+const locale = rawLocale;
+const isZh = locale.toLowerCase().startsWith('zh');
+const company = await loadCompanyProfile(locale);
+---
+<BaseLayout
+  title={`${isZh ? '客户成果案例' : 'Customer Stories'} | ${company.name}`}
+  description={isZh ? '真实客户的增长转化落地成果。' : 'Verified growth outcomes from teams using our platform.'}
+  locale={locale}
+  restPath="/cases"
+  company={company}
+>
+  <section class="mx-auto max-w-5xl px-4 py-14 sm:px-6 space-y-6">
+    <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">
+      {isZh ? '客户成果案例' : 'Customer Stories'}
+    </h1>
+    <p class="max-w-3xl text-base leading-relaxed text-base-content/75">
+      {isZh ? '真实客户的增长转化落地成果。' : 'Verified growth outcomes from teams using our platform.'}
+    </p>
+    <div class="rounded-2xl border border-base-300 bg-base-100 p-8 text-sm text-base-content/75">
+      {company.summary}
+    </div>
+  </section>
+</BaseLayout>

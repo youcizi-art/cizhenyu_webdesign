@@ -74,7 +74,7 @@ export function LivePreviewPane({
   onAiPromptDraft,
 }: LivePreviewPaneProps) {
   const defaultHomePath = `/${site.defaultLocale || 'en-US'}/`;
-  const [paneMode, setPaneMode] = useState<PaneMode>('editor');
+  const [paneMode, setPaneMode] = useState<PaneMode>('preview');
   const [editorLocale, setEditorLocale] = useState<string>(site.defaultLocale || 'en-US');
   const [viewport, setViewport] = useState<ViewportSize>('desktop');
   const [routePath, setRoutePath] = useState<string>(defaultHomePath);

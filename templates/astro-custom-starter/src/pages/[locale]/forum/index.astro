@@ -1,0 +1,32 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
+import { loadCompanyProfile } from '@/data/loaders/site-loader';
+
+const rawLocale = Astro.params.locale || getDefaultLocale();
+if (!isSupportedLocale(rawLocale)) {
+  return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/forum'), 302);
+}
+const locale = rawLocale;
+const isZh = locale.toLowerCase().startsWith('zh');
+const company = await loadCompanyProfile(locale);
+---
+<BaseLayout
+  title={`${isZh ? '讨论社区' : 'Community'} | ${company.name}`}
+  description={isZh ? '社区主题帖与交流讨论。' : 'Open member discussions and threads.'}
+  locale={locale}
+  restPath="/forum"
+  company={company}
+>
+  <section class="mx-auto max-w-5xl px-4 py-14 sm:px-6 space-y-6">
+    <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">
+      {isZh ? '讨论社区' : 'Community'}
+    </h1>
+    <p class="max-w-3xl text-base leading-relaxed text-base-content/75">
+      {isZh ? '社区主题帖与交流讨论。' : 'Open member discussions and threads.'}
+    </p>
+    <div class="rounded-2xl border border-base-300 bg-base-100 p-8 text-sm text-base-content/75">
+      {company.summary}
+    </div>
+  </section>
+</BaseLayout>

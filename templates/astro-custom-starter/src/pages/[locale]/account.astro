@@ -1,0 +1,33 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
+import { loadCompanyProfile } from '@/data/loaders/site-loader';
+
+const rawLocale = Astro.params.locale || getDefaultLocale();
+if (!isSupportedLocale(rawLocale)) {
+  return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/account'), 302);
+}
+const locale = rawLocale;
+const isZh = locale.toLowerCase().startsWith('zh');
+const company = await loadCompanyProfile(locale);
+---
+<BaseLayout
+  title={`${isZh ? '会员中心' : 'Member Account'} | ${company.name}`}
+  description={company.summary}
+  locale={locale}
+  restPath="/account"
+  company={company}
+  noStore
+>
+  <section class="mx-auto max-w-3xl px-4 py-16 sm:px-6 space-y-6">
+    <h1 class="text-3xl font-extrabold tracking-tight">{isZh ? '会员个人中心' : 'Member Account'}</h1>
+    <div class="rounded-2xl border border-base-300 bg-base-100 p-6 space-y-4">
+      <p class="text-sm text-base-content/75">
+        {isZh ? '当前未检测到已登录会话，请先登录以管理您的发帖、收藏与订阅偏好。' : 'No active member session detected. Sign in to manage your posts and preferences.'}
+      </p>
+      <a href={buildLocalizedPath(locale, '/auth/login')} class="btn btn-primary btn-sm">
+        {isZh ? '前往登录' : 'Go to Sign In'}
+      </a>
+    </div>
+  </section>
+</BaseLayout>

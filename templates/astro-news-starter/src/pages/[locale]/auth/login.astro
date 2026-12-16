@@ -1,0 +1,35 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
+import { loadCompanyProfile } from '@/data/loaders/site-loader';
+
+const rawLocale = Astro.params.locale || getDefaultLocale();
+if (!isSupportedLocale(rawLocale)) {
+  return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/auth/login'), 302);
+}
+const locale = rawLocale;
+const isZh = locale.toLowerCase().startsWith('zh');
+const company = await loadCompanyProfile(locale);
+---
+<BaseLayout
+  title={`${isZh ? '会员登录' : 'Member Sign In'} | ${company.name}`}
+  description={company.summary}
+  locale={locale}
+  restPath="/auth/login"
+  company={company}
+  noStore
+>
+  <section class="mx-auto max-w-md px-4 py-20 sm:px-6">
+    <div class="rounded-2xl border border-base-300 bg-base-100 p-8 shadow-sm">
+      <h1 class="text-2xl font-extrabold">{isZh ? '会员登录' : 'Member Sign In'}</h1>
+      <p class="mt-2 text-sm text-base-content/65">
+        {isZh ? '登录会员账号以解锁专属内容与互动权限（已自动旁路边缘缓存）。' : 'Sign in to access member features (edge cache bypassed automatically).'}
+      </p>
+      <form class="mt-6 space-y-4">
+        <input type="email" required placeholder="you@domain.com" class="input input-bordered w-full" />
+        <input type="password" required placeholder="••••••••" class="input input-bordered w-full" />
+        <button type="submit" class="btn btn-primary w-full">{isZh ? '立即登录' : 'Sign In'}</button>
+      </form>
+    </div>
+  </section>
+</BaseLayout>

@@ -1,16 +1,46 @@
 ---
 import { ArrowLeft } from '@lucide/astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { getDefaultLocale, buildLocalizedPath } from '@/core/i18n/locale';
+import {
+  buildLocalizedPath,
+  getDefaultLocale,
+  isSupportedLocale,
+  normalizeLocaleCode,
+} from '@/core/i18n/locale';
 import { loadCompanyProfile } from '@/data/loaders/site-loader';
 
-const locale = getDefaultLocale();
+/**
+ * 404 页面语种保持：
+ * 1. 优先从当前访问路径首段（如 /zh-CN/missing-page）解析用户所处语种；
+ * 2. 若首段不含语种，则尝试从 Referer 路径解析来源页面语种；
+ * 3. 均未命中时才回退站点默认语种，彻底解决访问 404 后语种强制跳回英文的问题。
+ */
+function resolveLocaleFor404(pathname: string, referer: string | null): string {
+  const firstSeg = String(pathname || '').split('/').filter(Boolean)[0] || '';
+  if (firstSeg && isSupportedLocale(firstSeg)) {
+    return normalizeLocaleCode(firstSeg);
+  }
+  if (referer) {
+    try {
+      const refSeg = new URL(referer).pathname.split('/').filter(Boolean)[0] || '';
+      if (refSeg && isSupportedLocale(refSeg)) {
+        return normalizeLocaleCode(refSeg);
+      }
+    } catch {
+      // ignore invalid referer
+    }
+  }
+  return getDefaultLocale();
+}
+
+const locale = resolveLocaleFor404(Astro.url.pathname, Astro.request.headers.get('referer'));
+const isZh = locale.toLowerCase().startsWith('zh');
 const company = await loadCompanyProfile(locale);
 Astro.response.status = 404;
 ---
 <BaseLayout
   title={`404 | ${company.name}`}
-  description="The requested page could not be found."
+  description={isZh ? '您访问的页面不存在或已迁移。' : 'The requested page could not be found.'}
   locale={locale}
   restPath="/404"
   robots="noindex, nofollow"
@@ -19,12 +49,18 @@ Astro.response.status = 404;
 >
   <section class="max-w-3xl mx-auto px-4 sm:px-6 py-24 text-center space-y-5">
     <div class="badge badge-outline badge-primary">404 Not Found</div>
-    <h1 class="text-4xl font-bold tracking-tight">Page Not Found</h1>
-    <p class="text-base-content/75">The resource you requested may have moved or been updated.</p>
+    <h1 class="text-4xl font-bold tracking-tight">
+      {isZh ? '页面未找到' : 'Page Not Found'}
+    </h1>
+    <p class="text-base-content/75">
+      {isZh
+        ? '您访问的页面可能已移动、删除，或链接地址有误。'
+        : 'The resource you requested may have moved or been updated.'}
+    </p>
     <div>
       <a class="btn btn-primary gap-2" href={buildLocalizedPath(locale, '/')}>
         <ArrowLeft class="size-4" />
-        <span>Return to Homepage</span>
+        <span>{isZh ? '返回首页' : 'Return to Homepage'}</span>
       </a>
     </div>
   </section>

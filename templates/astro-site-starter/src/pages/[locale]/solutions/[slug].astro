@@ -1,0 +1,25 @@
+---
+import { ArrowLeft } from '@lucide/astro';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
+import { loadCompanyProfile, loadIndustryBySlug } from '@/data/loaders/site-loader';
+
+const rawLocale = Astro.params.locale || getDefaultLocale();
+if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/solutions'), 302);
+const locale = rawLocale;
+const slug = Astro.params.slug || '';
+const isZh = locale.toLowerCase().startsWith('zh');
+const [company, item] = await Promise.all([loadCompanyProfile(locale), loadIndustryBySlug(locale, slug)]);
+if (!item) return Astro.redirect(buildLocalizedPath(locale, '/solutions'), 302);
+---
+<BaseLayout title={`${item.title} | ${company.name}`} description={item.summary} locale={locale} restPath={`/solutions/${item.slug}`} company={company}>
+  <article class="mx-auto max-w-4xl px-4 py-14 sm:px-6 space-y-6">
+    <a href={buildLocalizedPath(locale, '/solutions')} class="inline-flex items-center gap-1.5 text-sm text-base-content/65 hover:text-primary">
+      <ArrowLeft class="size-4" />
+      <span>{isZh ? '返回行业方案' : 'Back to Solutions'}</span>
+    </a>
+    <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">{item.title}</h1>
+    <p class="text-base text-base-content/75">{item.summary}</p>
+    <div class="prose prose-base max-w-none" set:html={item.content || item.solution || item.pain_points || ''} />
+  </article>
+</BaseLayout>
