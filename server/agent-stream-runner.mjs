@@ -401,11 +401,17 @@ export async function startHeadlessBuildTurn({
       phaseText: runState.phaseText,
     });
 
+    // NOTE: DSH 内部未注册 cizhenyu-free-token 适配器，所有经由 Free Token 网关的模型必须映射为 deepseek-official
+    const effectiveModelProvider =
+      agentId === 'dsh_agent' && modelProvider === 'cizhenyu-free-token'
+        ? 'deepseek-official'
+        : modelProvider || undefined;
+
     const started = await startSiteAgentTurn({
       siteKey,
       workspacePath: siteDir,
       agentId,
-      modelProvider: modelProvider || undefined,
+      modelProvider: effectiveModelProvider,
       modelId: modelId || undefined,
       prompt: compiledPrompt,
       sessionId: priorEngineSessionId || undefined,
