@@ -186,6 +186,7 @@ export function App() {
             pickedElement={studio.pickedElement}
             attachments={studio.attachments}
             uploadingAttachment={studio.uploadingAttachment}
+            queuedMessages={studio.queuedMessages}
             previewBusy={ws.busyAction === 'preview'}
             restoringCheckpoint={ws.busyAction === 'restore'}
             deletingSessionId={stream.deletingSessionId}
@@ -195,16 +196,23 @@ export function App() {
             onSelectSession={studio.handleSelectHistorySession}
             onStartNewChat={() => stream.startNewChat()}
             onDeleteSession={studio.handleDeleteSession}
+            onRenameSession={studio.handleRenameSession}
             onPromptChange={studio.setPromptValue}
             onSubmitPrompt={(val) => void studio.handleSendChatPrompt(val)}
+            onSteerNow={(val) => void studio.handleSteerNow(val)}
+            onRemoveQueued={studio.handleRemoveQueued}
             onCancelBuild={() => void stream.stopBuild()}
             onRestoreCheckpoint={(hash) => void studio.handleRestoreCheckpoint(hash)}
+            onInspectCheckpointDiff={studio.handleInspectCheckpointDiff}
+            onCompactSession={studio.handleCompactSession}
+            onForkFromMessage={studio.handleForkFromMessage}
             onClearPickedElement={() => studio.setPickedElement(null)}
             onElementPicked={studio.handleElementPicked}
             onUploadAttachment={studio.handleUploadAttachment}
             onRemoveAttachment={(rel) =>
               studio.setAttachments((prev) => prev.filter((a) => a.relPath !== rel))
             }
+            onSearchWorkspaceFiles={studio.handleSearchWorkspaceFiles}
             onStartPreview={() => void ws.startPreview(ws.currentSite!.siteKey, false)}
             onStopPreview={() => void ws.stopPreview(ws.currentSite!.siteKey)}
             onClosePreviewPane={() => setPreviewOpen(false)}

@@ -1,18 +1,22 @@
-import { useState } from 'react';
-import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
+import { useMemo } from 'react';
+import {
+  AgentChatWorkspace,
+  DEFAULT_SLASH_COMMANDS,
+  type AgentCheckpointDiffResult,
+  type AgentContextBadge,
+  type AgentQueuedMessage,
+  type AgentSlashCommand,
+  type AgentUploadedAttachment,
+  type AgentWorkspaceFileItem,
+} from '@cizhenyu/workbench-embeds/agent-chat';
 import type {
   ChatMessage,
   ChatSessionSummary,
   PickedElementInfo,
   SiteProject,
-  UploadedAttachment,
 } from '../../types/studio';
 import type { LiveBuildState } from '../../hooks/useSiteAgentStream';
-import { FloatingPromptBar } from '../composer/FloatingPromptBar';
-import { WorkspaceLoadingOverlay } from '../workspace/WorkspaceLoadingOverlay';
-import { AgentProcessTimeline } from './AgentProcessTimeline';
 import { LivePreviewPane } from './LivePreviewPane';
-import { SessionSidebar } from './SessionSidebar';
 
 export interface StudioSplitWorkspaceProps {
   site: SiteProject;
@@ -23,8 +27,9 @@ export interface StudioSplitWorkspaceProps {
   previewOpen: boolean;
   promptValue: string;
   pickedElement: PickedElementInfo | null;
-  attachments: UploadedAttachment[];
+  attachments: AgentUploadedAttachment[];
   uploadingAttachment: boolean;
+  queuedMessages?: AgentQueuedMessage[];
   previewBusy: boolean;
   restoringCheckpoint: boolean;
   deletingSessionId: string | null;
@@ -36,14 +41,21 @@ export interface StudioSplitWorkspaceProps {
   onSelectSession: (id: string) => void;
   onStartNewChat: () => void;
   onDeleteSession: (id: string) => void;
+  onRenameSession?: (id: string, nextTitle: string) => Promise<void> | void;
   onPromptChange: (val: string) => void;
   onSubmitPrompt: (val: string) => void;
+  onSteerNow?: (val: string) => void;
+  onRemoveQueued?: (id: string) => void;
   onCancelBuild: () => void;
   onRestoreCheckpoint: (hash: string) => void;
+  onInspectCheckpointDiff?: (hash: string) => Promise<AgentCheckpointDiffResult | null>;
+  onCompactSession?: () => void;
+  onForkFromMessage?: (content: string) => void;
   onClearPickedElement: () => void;
   onElementPicked: (info: PickedElementInfo) => void;
   onUploadAttachment: (file: File) => Promise<void>;
   onRemoveAttachment: (relPath: string) => void;
+  onSearchWorkspaceFiles?: (query: string) => Promise<AgentWorkspaceFileItem[]>;
   onStartPreview: () => void;
   onStopPreview: () => void;
   onClosePreviewPane: () => void;
@@ -59,11 +71,21 @@ const QUICK_ITERATION_PROMPTS = [
   'Replace thin copy with more realistic industry content and FAQ',
 ];
 
+const WEBDESIGN_SLASH_COMMANDS: AgentSlashCommand[] = [
+  ...DEFAULT_SLASH_COMMANDS,
+  {
+    command: '/audit',
+    label: '全站质量与 SEO/GEO 体检',
+    description: '运行 astro check、UI 质量审计与 SEO/GEO 审计并自动修复不达标项',
+    promptTemplate:
+      '请运行 npx astro check、webdesign_audit_ui_quality 和 webdesign_audit_seo_geo，并自动修复所有报错和警告项。',
+  },
+];
+
 /**
- * 三栏式 Agent 构建与预览工作台：
- * 左：可折叠的多会话聊天记录栏（新建/切换/删除）；
- * 中：对话与实时思维链 + Checkpoint 回退 + 底部输入框；
- * 右：可关闭/可重新打开的实时预览分栏窗（支持点选元素精准修改）。
+ * WebDesign 三栏式构建与预览工作台：
+ * - 直接复用平台通用 CLI Agent 会话套件 <AgentChatWorkspace />；
+ * - 通过 rightPane 插槽挂载 WebDesign 专属实时预览与可视化直改画布，通过 contextBadges 注入点选元素定位。
  */
 export function StudioSplitWorkspace({
   site,
@@ -76,6 +98,7 @@ export function StudioSplitWorkspace({
   pickedElement,
   attachments,
   uploadingAttachment,
+  queuedMessages = [],
   previewBusy,
   restoringCheckpoint,
   deletingSessionId,
@@ -85,14 +108,21 @@ export function StudioSplitWorkspace({
   onSelectSession,
   onStartNewChat,
   onDeleteSession,
+  onRenameSession,
   onPromptChange,
   onSubmitPrompt,
+  onSteerNow,
+  onRemoveQueued,
   onCancelBuild,
   onRestoreCheckpoint,
+  onInspectCheckpointDiff,
+  onCompactSession,
+  onForkFromMessage,
   onClearPickedElement,
   onElementPicked,
   onUploadAttachment,
   onRemoveAttachment,
+  onSearchWorkspaceFiles,
   onStartPreview,
   onStopPreview,
   onClosePreviewPane,
@@ -100,95 +130,74 @@ export function StudioSplitWorkspace({
   onRetryInstall,
   onActivePathChange,
 }: StudioSplitWorkspaceProps) {
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-
-  const chatPane = (
-    <div
-      className={`relative flex h-full min-h-0 flex-col ${
-        !previewOpen ? 'mx-auto w-full max-w-4xl px-4 py-4 sm:px-6' : ''
-      }`}
-    >
-      {loadingSession && <WorkspaceLoadingOverlay embedded />}
-      <div
-        className={`flex min-h-0 flex-1 flex-col overflow-hidden ${
-          !previewOpen
-            ? 'rounded-[28px] border border-white/70 bg-white/80 shadow-[0_30px_80px_rgba(24,24,27,0.08)] backdrop-blur-md'
-            : 'bg-transparent'
-        }`}
-      >
-        <AgentProcessTimeline
-          messages={messages}
-          live={live}
-          quickPrompts={QUICK_ITERATION_PROMPTS}
-          restoringCheckpoint={restoringCheckpoint}
-          onPickQuickPrompt={onPromptChange}
-          onRestoreCheckpoint={onRestoreCheckpoint}
-        />
-        <FloatingPromptBar
-          mode="docked"
-          value={promptValue}
-          placeholder="输入构建或修改指令（支持点击右侧「点选元素」精准指改），按 Enter 发送…"
-          isBuilding={live.running}
-          isStopping={live.stopping}
-          pickedElement={pickedElement}
-          attachments={attachments}
-          uploadingAttachment={uploadingAttachment}
-          onChange={onPromptChange}
-          onSubmit={onSubmitPrompt}
-          onCancel={onCancelBuild}
-          onClearPickedElement={onClearPickedElement}
-          onUploadAttachment={onUploadAttachment}
-          onRemoveAttachment={onRemoveAttachment}
-        />
-      </div>
-    </div>
-  );
+  const contextBadges = useMemo<AgentContextBadge[]>(() => {
+    if (!pickedElement) return [];
+    const label = pickedElement.sourceFile
+      ? `${pickedElement.sourceFile.split(/[\\/]/).slice(-2).join('/')}${pickedElement.sourceLoc ? `:${pickedElement.sourceLoc}` : ''} <${pickedElement.tag}>`
+      : `<${pickedElement.tag}> ${pickedElement.text.slice(0, 24)}`;
+    return [
+      {
+        key: 'picked-element',
+        label: `已定位：${label}`,
+        highlight: true,
+        onRemove: onClearPickedElement,
+      },
+    ];
+  }, [pickedElement, onClearPickedElement]);
 
   return (
-    <div className="relative flex min-h-0 flex-1 overflow-hidden bg-[#f3f1ec]">
-      {loadingWorkspace && <WorkspaceLoadingOverlay embedded />}
-      <SessionSidebar
-        sessions={sessions}
-        activeSessionId={activeSessionId}
-        collapsed={sidebarCollapsed}
-        isBuilding={live.running}
-        deletingSessionId={deletingSessionId}
-        onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
-        onSelectSession={onSelectSession}
-        onStartNewChat={onStartNewChat}
-        onDeleteSession={onDeleteSession}
-      />
-
-      <div className="relative min-w-0 flex-1 overflow-hidden bg-transparent">
-        {previewOpen ? (
-          <PanelGroup direction="horizontal" className="h-full">
-            <Panel defaultSize={42} minSize={28} maxSize={65} className="h-full">
-              {chatPane}
-            </Panel>
-
-            <PanelResizeHandle className="w-1 bg-zinc-900/5 transition hover:bg-zinc-900/25" />
-
-            <Panel defaultSize={58} minSize={35} className="h-full">
-              <LivePreviewPane
-                site={site}
-                isBuilding={live.running}
-                previewBusy={previewBusy}
-                fileChangeTick={fileChangeTick}
-                onStartPreview={onStartPreview}
-                onStopPreview={onStopPreview}
-                onClosePane={onClosePreviewPane}
-                onOpenExternal={onOpenExternal}
-                onRetryInstall={onRetryInstall}
-                onActivePathChange={onActivePathChange}
-                onElementPicked={onElementPicked}
-                onAiPromptDraft={onPromptChange}
-              />
-            </Panel>
-          </PanelGroup>
-        ) : (
-          <div className="flex h-full justify-center bg-[#f3f1ec]">{chatPane}</div>
-        )}
-      </div>
-    </div>
+    <AgentChatWorkspace
+      sessions={sessions}
+      activeSessionId={activeSessionId}
+      messages={messages}
+      live={live}
+      promptValue={promptValue}
+      attachments={attachments}
+      uploadingAttachment={uploadingAttachment}
+      queuedMessages={queuedMessages}
+      contextBadges={contextBadges}
+      slashCommands={WEBDESIGN_SLASH_COMMANDS}
+      welcomeTitle="站点 AI 构建与改版对话"
+      welcomeDescription="在下方发送构建或修改指令（支持 Ctrl+V 直接粘贴截图、@引用源码文件、运行中排队或立即插话），右侧画布将实时热更新。"
+      quickPrompts={QUICK_ITERATION_PROMPTS}
+      placeholder="输入构建或修改指令（支持 Ctrl+V 粘贴截图、@引用文件、/audit 体检），按 Enter 发送…"
+      restoringCheckpoint={restoringCheckpoint}
+      deletingSessionId={deletingSessionId}
+      loadingWorkspace={loadingWorkspace}
+      loadingSession={loadingSession}
+      rightPaneOpen={previewOpen}
+      rightPane={
+        <LivePreviewPane
+          site={site}
+          isBuilding={live.running}
+          previewBusy={previewBusy}
+          fileChangeTick={fileChangeTick}
+          onStartPreview={onStartPreview}
+          onStopPreview={onStopPreview}
+          onClosePane={onClosePreviewPane}
+          onOpenExternal={onOpenExternal}
+          onRetryInstall={onRetryInstall}
+          onActivePathChange={onActivePathChange}
+          onElementPicked={onElementPicked}
+          onAiPromptDraft={onPromptChange}
+        />
+      }
+      onSelectSession={onSelectSession}
+      onStartNewChat={onStartNewChat}
+      onDeleteSession={onDeleteSession}
+      onRenameSession={onRenameSession}
+      onPromptChange={onPromptChange}
+      onSubmitPrompt={onSubmitPrompt}
+      onSteerNow={onSteerNow}
+      onRemoveQueued={onRemoveQueued}
+      onCancelTurn={onCancelBuild}
+      onRestoreCheckpoint={onRestoreCheckpoint}
+      onInspectCheckpointDiff={onInspectCheckpointDiff}
+      onCompactSession={onCompactSession}
+      onForkFromMessage={onForkFromMessage}
+      onUploadAttachment={onUploadAttachment}
+      onRemoveAttachment={onRemoveAttachment}
+      onSearchWorkspaceFiles={onSearchWorkspaceFiles}
+    />
   );
 }

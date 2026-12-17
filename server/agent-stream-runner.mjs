@@ -24,6 +24,27 @@ import { closeSiteFileWatcher, ensureSiteFileWatcher } from './site-file-watcher
 
 export { getSiteSessionDetail, listSiteSessions };
 
+/**
+ * 重命名单条历史会话标题。
+ */
+export function renameSiteSession(siteDir, sessionId, nextTitle) {
+  const cleanTitle = String(nextTitle || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (!cleanTitle) throw new Error('会话标题不能为空');
+  const store = readSessionsStore(siteDir);
+  const target = store.sessions.find((s) => s.id === sessionId);
+  if (!target) throw new Error('未找到目标会话');
+  target.title = cleanTitle;
+  target.updatedAt = new Date().toISOString();
+  writeSessionsStore(siteDir, store);
+  return { ok: true, sessionId, title: cleanTitle, sessions: listSiteSessions(siteDir) };
+}
+
+/** 检测模型是否将工具调用以纯文本伪造输出而未触发真实 Tool Calling */
+function looksLikePseudoToolCall(text) {
+  const s = String(text || '');
+  return /\[(?:edit|write|read|bash|skill|webdesign_[a-z0-9_]+)\s*\(/i.test(s);
+}
+
 /** @type {Map<string, Set<import('node:http').ServerResponse>>} */
 const sseClients = new Map();
 
@@ -377,7 +398,8 @@ export async function startHeadlessBuildTurn({
     }
 
     runState.sessionId = targetSess.id;
-    createSiteCheckpoint(siteDir, `before: ${displayPrompt.slice(0, 40)}`);
+    const preCheckpoint = createSiteCheckpoint(siteDir, `before: ${displayPrompt.slice(0, 40)}`);
+    runState.beforeHash = preCheckpoint?.hash || '';
 
     const priorEngineSessionId = targetSess.agentSessionByEngine?.[agentId] || '';
     if (priorEngineSessionId) runState.engineSessionId = priorEngineSessionId;
@@ -542,18 +564,37 @@ async function pollTurnLoop({
         const checkpoint = status.runOk
           ? createSiteCheckpoint(siteDir, displayPrompt.slice(0, 50))
           : null;
+        const toolCalls = Array.isArray(status.toolCalls) ? status.toolCalls : [];
+        const rawAnswer = (status.finalAnswer || '').trim();
+        const noFileMutated = Boolean(
+          runState.beforeHash && checkpoint?.hash && checkpoint.hash === runState.beforeHash,
+        );
+        const pseudoToolNoOp =
+          Boolean(status.runOk) &&
+          toolCalls.length === 0 &&
+          noFileMutated &&
+          looksLikePseudoToolCall(rawAnswer);
+
+        const effectiveOk = Boolean(status.runOk) && !pseudoToolNoOp;
+        const effectiveStatus = pseudoToolNoOp ? 'failed' : status.status;
+        const effectiveError = pseudoToolNoOp
+          ? '当前所选模型未触发原生工具调用（0 次文件写入），而是将函数调用以纯文本输出。请在顶栏「模型与接入」切换支持稳定原生 Tool Calling 的工程级模型后重试。'
+          : status.error || null;
+        const effectiveContent = pseudoToolNoOp
+          ? `${effectiveError}\n\n---\n模型原始文本输出：\n${rawAnswer}`
+          : rawAnswer ||
+            (effectiveOk ? '已完成本轮站点构建与代码更新。' : status.error || status.phaseText);
+
         const assistantMsg = {
           id: `a-${Date.now()}`,
           role: 'assistant',
           agentId,
-          status: status.status,
-          ok: Boolean(status.runOk),
-          content:
-            (status.finalAnswer || '').trim() ||
-            (status.runOk ? '已完成本轮站点构建与代码更新。' : status.error || status.phaseText),
-          error: status.error || null,
+          status: effectiveStatus,
+          ok: effectiveOk,
+          content: effectiveContent,
+          error: effectiveError,
           steps: runState.events.slice(-60),
-          toolCalls: status.toolCalls || [],
+          toolCalls,
           checkpointHash: checkpoint?.hash || null,
           createdAt: new Date().toISOString(),
         };
@@ -563,13 +604,13 @@ async function pollTurnLoop({
         broadcastSiteEvent(siteKey, 'turn_done', {
           turnId,
           sessionId: chatSessionId,
-          status: status.status,
-          ok: Boolean(status.runOk),
-          error: status.error || null,
+          status: effectiveStatus,
+          ok: effectiveOk,
+          error: effectiveError,
           message: assistantMsg,
         });
         if (onCompleted) {
-          void Promise.resolve(onCompleted(Boolean(status.runOk))).catch(() => {});
+          void Promise.resolve(onCompleted(effectiveOk)).catch(() => {});
         }
         return;
       }

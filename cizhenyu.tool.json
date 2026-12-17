@@ -38,6 +38,16 @@
       "approvals": true,
       "routines": true,
       "computer": false
+    },
+    "modelPolicy": {
+      "preset": "agentic-coding",
+      "strict": true,
+      "requiredCapabilities": ["tools", "streaming"],
+      "recommendedCapabilities": ["vision", "reasoning"],
+      "minContextTokens": 128000,
+      "minOutputTokens": 16384,
+      "allowedTiers": ["flagship", "standard"],
+      "hint": "WebDesign 需连续多步读写 Astro/TypeScript 源码与多语种 Seed JSON，仅开放原生工具调用稳定且单次输出 ≥16K 的工程级模型。"
     }
   },
   "env": [

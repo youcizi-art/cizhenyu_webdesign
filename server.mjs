@@ -6,7 +6,7 @@
  * - 审美/SEO/假数据四维体检 + sites↔object 运营闭环同步。
  */
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
 import {
@@ -17,6 +17,7 @@ import {
   isSiteDeleting,
   listSiteSessions,
   releaseSiteResourcesBeforeDelete,
+  renameSiteSession,
   startHeadlessBuildTurn,
   stopHeadlessBuildTurn,
   unmarkSiteDeleting,
@@ -35,7 +36,7 @@ import {
   listDeployAgents,
   listDeployTools,
 } from './server/bridge-client.mjs';
-import { restoreSiteCheckpoint } from './server/checkpoint-manager.mjs';
+import { getSiteCheckpointDiff, restoreSiteCheckpoint } from './server/checkpoint-manager.mjs';
 import { auditSiteUiQuality, scanLaunchReadiness } from './server/design-audit.mjs';
 import {
   listObjectProjectsSafe,
@@ -460,6 +461,54 @@ async function handleRequest(req, res) {
       const detail = getSiteDetail(siteKey, sitesDir);
       const restored = restoreSiteCheckpoint(detail.path, body.hash);
       sendJson(res, 200, restored);
+      return;
+    }
+
+    if (subAction === 'checkpoint/diff' && method === 'GET') {
+      const detail = getSiteDetail(siteKey, sitesDir);
+      const hash = String(parsedUrl.searchParams.get('hash') || '').trim();
+      const diff = getSiteCheckpointDiff(detail.path, hash);
+      sendJson(res, 200, diff);
+      return;
+    }
+
+    if (subAction.startsWith('sessions/') && method === 'PATCH') {
+      const sessionId = decodeURIComponent(subAction.slice('sessions/'.length));
+      const body = await readJsonBody(req);
+      const detail = getSiteDetail(siteKey, sitesDir);
+      const renamed = renameSiteSession(detail.path, sessionId, body?.title);
+      sendJson(res, 200, renamed);
+      return;
+    }
+
+    if (subAction === 'files' && method === 'GET') {
+      const detail = getSiteDetail(siteKey, sitesDir);
+      const q = String(parsedUrl.searchParams.get('q') || '').trim().toLowerCase();
+      const skip = new Set(['node_modules', '.git', '.astro', 'dist', '.wrangler', '.webdesign']);
+      const files = [];
+      const walk = (dir, prefix = '', depth = 0) => {
+        if (depth > 5 || files.length >= 200) return;
+        let entries = [];
+        try {
+          entries = readdirSync(dir, { withFileTypes: true });
+        } catch {
+          return;
+        }
+        for (const e of entries) {
+          if (skip.has(e.name)) continue;
+          const rel = prefix ? `${prefix}/${e.name}` : e.name;
+          if (e.isDirectory()) {
+            walk(join(dir, e.name), rel, depth + 1);
+          } else if (e.isFile()) {
+            if (!q || rel.toLowerCase().includes(q)) {
+              files.push({ path: rel });
+              if (files.length >= 200) return;
+            }
+          }
+        }
+      };
+      walk(detail.path);
+      sendJson(res, 200, { ok: true, files: files.slice(0, 40) });
       return;
     }
 

@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@ant-design/x": "^1.1.0",
+    "@cizhenyu/workbench-embeds": "file:../../../workstage/embeds",
     "antd": "^5.24.0",
     "clsx": "^2.1.1",
     "lucide-react": "^0.468.0",

@@ -105,3 +105,48 @@ export function restoreSiteCheckpoint(siteDir, commitHash) {
     newHead: saved?.hash || hash,
   };
 }
+
+/**
+ * 查看指定 Checkpoint 快照的变更文件清单与精简 Diff（供前端回退前预览）。
+ */
+export function getSiteCheckpointDiff(siteDir, commitHash) {
+  const hash = String(commitHash || '').trim();
+  if (!/^[0-9a-f]{6,40}$/i.test(hash)) {
+    throw new Error('无效的快照版本号');
+  }
+  if (!ensureSiteGitRepo(siteDir)) {
+    throw new Error('当前环境未检测到 git');
+  }
+  const meta = runGit(siteDir, ['show', '-s', '--format=%s%n%ci', hash]);
+  const [subject = '', date = ''] = (meta.stdout || '').split(/\r?\n/);
+
+  const nameStatus = runGit(siteDir, ['show', '--name-status', '--format=', hash]);
+  const files = (nameStatus.stdout || '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const parts = line.split(/\t+/);
+      return {
+        status: parts[0] || 'M',
+        path: parts.slice(1).join(' -> ') || line,
+      };
+    });
+
+  const patchRes = runGit(siteDir, ['show', '--format=', '--unified=2', hash]);
+  const rawPatch = patchRes.stdout || '';
+  const maxPatchLen = 14000;
+  const patch =
+    rawPatch.length > maxPatchLen
+      ? `${rawPatch.slice(0, maxPatchLen)}\n\n… (Diff 过长，已截断前 ${maxPatchLen} 字符)`
+      : rawPatch;
+
+  return {
+    ok: true,
+    hash,
+    subject,
+    date,
+    files,
+    patch,
+  };
+}

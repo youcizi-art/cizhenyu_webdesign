@@ -1,8 +1,14 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type {
+  AgentCheckpointDiffResult,
+  AgentQueuedMessage,
+  AgentUploadedAttachment,
+  AgentWorkspaceFileItem,
+} from '@cizhenyu/workbench-embeds/agent-chat';
 import type { WorkspaceViewMode } from '../components/topbar/SitesTopBar';
-import type { PickedElementInfo, UploadedAttachment } from '../types/studio';
+import type { PickedElementInfo } from '../types/studio';
 import type { useSiteAgentStream } from './useSiteAgentStream';
-import type { useSitesWorkspace } from './useSitesWorkspace';
+import { apiJson, type useSitesWorkspace } from './useSitesWorkspace';
 import { CMS_CRM_DEPLOY_AGENT_PROMPT } from '../lib/agentPrompts';
 
 type SitesWorkspace = ReturnType<typeof useSitesWorkspace>;
@@ -30,14 +36,17 @@ export function useStudioComposer({
 }: UseStudioComposerOptions) {
   const [promptValue, setPromptValue] = useState('');
   const [pickedElement, setPickedElement] = useState<PickedElementInfo | null>(null);
-  const [attachments, setAttachments] = useState<UploadedAttachment[]>([]);
+  const [attachments, setAttachments] = useState<AgentUploadedAttachment[]>([]);
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [activePreviewPath, setActivePreviewPath] = useState('');
+  const [queuedMessages, setQueuedMessages] = useState<AgentQueuedMessage[]>([]);
+  const prevRunningRef = useRef<boolean>(false);
 
   const resetComposerForSiteChange = useCallback(() => {
     setAttachments([]);
     setPickedElement(null);
     setPromptValue('');
+    setQueuedMessages([]);
   }, []);
 
   const handleUploadAttachment = useCallback(
@@ -46,7 +55,11 @@ export function useStudioComposer({
       setUploadingAttachment(true);
       try {
         const res = await ws.uploadSiteFile(ws.currentSite.siteKey, 'attachment', file);
-        setAttachments((prev) => [...prev, { name: res.name, relPath: res.relPath, size: res.size }]);
+        const previewUrl = file.type.startsWith('image/') ? URL.createObjectURL(file) : undefined;
+        setAttachments((prev) => [
+          ...prev,
+          { name: res.name, relPath: res.relPath, size: res.size, previewUrl },
+        ]);
       } catch (err) {
         ws.setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
       } finally {
@@ -59,15 +72,19 @@ export function useStudioComposer({
   const handleSendChatPrompt = useCallback(
     async (rawInput: string, options?: { forceNewSession?: boolean }) => {
       if (!ws.currentSite) return;
-      if (stream.live.running) {
-        ws.setNotice({
-          kind: 'info',
-          text: '当前已有构建任务正在运行，请等待完成或先点击停止。',
-        });
-        return;
-      }
       const trimmed = rawInput.trim();
       if (!trimmed) return;
+
+      // 运行中不再锁死：自动加入排队队列，当前回合完成后无缝接续执行
+      if (stream.live.running && !options?.forceNewSession) {
+        setQueuedMessages((prev) => [
+          ...prev,
+          { id: `q-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`, content: trimmed, createdAt: Date.now() },
+        ]);
+        setPromptValue('');
+        ws.setNotice({ kind: 'info', text: '指令已加入排队，当前回合结束后将自动继续执行。' });
+        return;
+      }
       try {
         await stream.startBuild({
           prompt: trimmed,
@@ -87,6 +104,39 @@ export function useStudioComposer({
     },
     [ws, stream, activePreviewPath, pickedElement, attachments],
   );
+
+  // 当前回合从运行态转为结束态时，自动取出队首排队指令继续执行
+  useEffect(() => {
+    const wasRunning = prevRunningRef.current;
+    prevRunningRef.current = stream.live.running;
+    if (wasRunning && !stream.live.running && queuedMessages.length > 0) {
+      const [head, ...rest] = queuedMessages;
+      setQueuedMessages(rest);
+      const timer = window.setTimeout(() => {
+        void handleSendChatPrompt(head.content);
+      }, 280);
+      return () => window.clearTimeout(timer);
+    }
+    return undefined;
+  }, [stream.live.running, queuedMessages, handleSendChatPrompt]);
+
+  /** 运行中立即插话纠偏：中止当前回合并立刻派发新指令 */
+  const handleSteerNow = useCallback(
+    async (nextInstruction: string) => {
+      const trimmed = nextInstruction.trim();
+      if (!trimmed || !ws.currentSite) return;
+      setPromptValue('');
+      await stream.stopBuild();
+      window.setTimeout(() => {
+        void handleSendChatPrompt(trimmed);
+      }, 320);
+    },
+    [ws.currentSite, stream, handleSendChatPrompt],
+  );
+
+  const handleRemoveQueued = useCallback((id: string) => {
+    setQueuedMessages((prev) => prev.filter((item) => item.id !== id));
+  }, []);
 
   const handleConfirmBlueprintAndBuild = useCallback(
     (finalPrompt: string) => {
@@ -168,6 +218,56 @@ export function useStudioComposer({
     [stream, ws],
   );
 
+  const handleRenameSession = useCallback(
+    async (sessionId: string, nextTitle: string) => {
+      if (!ws.currentSite) return;
+      await apiJson(
+        `/api/sites/${encodeURIComponent(ws.currentSite.siteKey)}/sessions/${encodeURIComponent(sessionId)}`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ title: nextTitle }),
+        },
+      );
+      await stream.refreshWorkspace(stream.activeSessionId || undefined, { silent: true });
+    },
+    [ws.currentSite, stream],
+  );
+
+  const handleInspectCheckpointDiff = useCallback(
+    async (hash: string): Promise<AgentCheckpointDiffResult | null> => {
+      if (!ws.currentSite) return null;
+      return apiJson<AgentCheckpointDiffResult>(
+        `/api/sites/${encodeURIComponent(ws.currentSite.siteKey)}/checkpoint/diff?hash=${encodeURIComponent(hash)}`,
+      );
+    },
+    [ws.currentSite],
+  );
+
+  const handleSearchWorkspaceFiles = useCallback(
+    async (query: string): Promise<AgentWorkspaceFileItem[]> => {
+      if (!ws.currentSite) return [];
+      const res = await apiJson<{ ok: boolean; files: AgentWorkspaceFileItem[] }>(
+        `/api/sites/${encodeURIComponent(ws.currentSite.siteKey)}/files?q=${encodeURIComponent(query)}`,
+      );
+      return res.files || [];
+    },
+    [ws.currentSite],
+  );
+
+  const handleCompactSession = useCallback(() => {
+    void handleSendChatPrompt(
+      '请先简明总结本会话到目前为止已完成的站点代码与数据改动、关键设计约束及待办项（压缩上下文），便于后续轻量继续迭代。',
+    );
+  }, [handleSendChatPrompt]);
+
+  const handleForkFromMessage = useCallback(
+    (content: string) => {
+      stream.startNewChat();
+      void handleSendChatPrompt(content, { forceNewSession: true });
+    },
+    [stream, handleSendChatPrompt],
+  );
+
   return {
     promptValue,
     setPromptValue,
@@ -178,11 +278,19 @@ export function useStudioComposer({
     uploadingAttachment,
     activePreviewPath,
     setActivePreviewPath,
+    queuedMessages,
     resetComposerForSiteChange,
     handleUploadAttachment,
     handleSendChatPrompt,
+    handleSteerNow,
+    handleRemoveQueued,
     handleConfirmBlueprintAndBuild,
     handleRestoreCheckpoint,
+    handleInspectCheckpointDiff,
+    handleSearchWorkspaceFiles,
+    handleRenameSession,
+    handleCompactSession,
+    handleForkFromMessage,
     handleSelectAgentEngine,
     handleSelectHistorySession,
     handleTriggerCmsSetupByAgent,

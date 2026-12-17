@@ -168,12 +168,48 @@ function messagesFromOpencodeDb(db, sessionId, agentId, updatedAtIso) {
       const isAssistant =
         type.includes('assistant') || type.includes('agent') || type === 'response' || type === 'ai';
       if (!isUser && !isAssistant) continue;
+      // 同步提取 OpenCode 工具调用分片，避免原生 UI 工具链丢失
+      const toolSteps = [];
+      const toolNames = [];
+      if (isAssistant && Array.isArray(data.parts)) {
+        data.parts.forEach((part, idx) => {
+          const pt = String(part?.type || '').toLowerCase();
+          if (pt.includes('tool')) {
+            const tName = String(part?.tool || part?.toolName || part?.name || 'tool').trim();
+            toolNames.push(tName);
+            const argsStr =
+              part?.args || part?.input
+                ? JSON.stringify(part.args || part.input, null, 2).slice(0, 600)
+                : '';
+            const outStr =
+              part?.result || part?.output
+                ? String(
+                    typeof (part.result || part.output) === 'string'
+                      ? part.result || part.output
+                      : JSON.stringify(part.result || part.output),
+                  ).slice(0, 600)
+                : '';
+            toolSteps.push({
+              seq: idx + 1,
+              kind: 'tool_result',
+              title: `调用工具 ${tName}`,
+              toolName: tName,
+              toolArgs: argsStr || undefined,
+              toolOutput: outStr || undefined,
+              status: 'success',
+              timestamp: isoFromMs(row.time_created) || updatedAtIso,
+            });
+          }
+        });
+      }
       messages.push({
         id: `native-oc-${sessionId}-${row.id || row.seq}`,
         role: isUser ? 'user' : 'assistant',
         content: text,
         agentId: isUser ? undefined : agentId,
         ok: isUser ? undefined : true,
+        steps: toolSteps.length > 0 ? toolSteps : undefined,
+        toolCalls: toolNames.length > 0 ? toolNames : undefined,
         createdAt: isoFromMs(row.time_created) || updatedAtIso,
       });
     }
@@ -303,16 +339,35 @@ export function syncNativeSessionsIntoStore(siteDir) {
       (nativeCount > localCount && (target.origin?.startsWith('native') || localCount === 0));
 
     if (shouldRefresh) {
-      const checkpointByTurn = new Map();
-      for (const m of target.messages || []) {
-        if (m?.role === 'assistant' && m.checkpointHash) {
-          checkpointByTurn.set(String(m.content || '').slice(0, 80), m.checkpointHash);
-        }
+      // 保留本地已采集的 checkpointHash、steps 与 toolCalls，避免原生纯文本摘要覆盖工具链详情
+      const localMetaBySnippet = new Map();
+      const localAssistantList = (target.messages || []).filter((m) => m?.role === 'assistant');
+      for (const m of localAssistantList) {
+        localMetaBySnippet.set(String(m.content || '').slice(0, 80), {
+          checkpointHash: m.checkpointHash || null,
+          steps: Array.isArray(m.steps) && m.steps.length > 0 ? m.steps : undefined,
+          toolCalls: Array.isArray(m.toolCalls) && m.toolCalls.length > 0 ? m.toolCalls : undefined,
+        });
       }
+      let assistantIdx = 0;
       target.messages = item.messages.map((m) => {
         if (m.role !== 'assistant') return m;
-        const hash = checkpointByTurn.get(String(m.content || '').slice(0, 80));
-        return hash ? { ...m, checkpointHash: hash } : m;
+        const snippet = String(m.content || '').slice(0, 80);
+        const bySnippet = localMetaBySnippet.get(snippet);
+        const byPos = localAssistantList[assistantIdx];
+        assistantIdx += 1;
+        const meta = bySnippet || (byPos ? {
+          checkpointHash: byPos.checkpointHash || null,
+          steps: Array.isArray(byPos.steps) && byPos.steps.length > 0 ? byPos.steps : undefined,
+          toolCalls: Array.isArray(byPos.toolCalls) && byPos.toolCalls.length > 0 ? byPos.toolCalls : undefined,
+        } : null);
+        if (!meta) return m;
+        return {
+          ...m,
+          checkpointHash: m.checkpointHash || meta.checkpointHash || undefined,
+          steps: Array.isArray(m.steps) && m.steps.length > 0 ? m.steps : meta.steps,
+          toolCalls: Array.isArray(m.toolCalls) && m.toolCalls.length > 0 ? m.toolCalls : meta.toolCalls,
+        };
       });
       if (!target.title || target.origin?.startsWith('native')) {
         target.title = item.title;
