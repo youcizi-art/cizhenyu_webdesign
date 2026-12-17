@@ -84,9 +84,7 @@ export function App() {
     <ConfigProvider locale={zhCN} theme={{ token: { colorPrimary: '#18181b', borderRadius: 12 } }}>
       <div className="relative flex h-screen flex-col overflow-hidden bg-[#f3f1ec] text-zinc-900">
         {deletingSiteKey && <DeletingSiteOverlay siteKey={deletingSiteKey} />}
-        {ws.loading && !ws.bootstrap && (
-          <WorkspaceLoadingOverlay label="正在加载站点工作区…" />
-        )}
+        {ws.loading && !ws.bootstrap && <WorkspaceLoadingOverlay />}
 
         <SitesTopBar
           sites={ws.bootstrap?.sites || []}
@@ -109,7 +107,9 @@ export function App() {
           onOpenNativeAgent={(k) =>
             void ws.openNativeAgentUi(k, { sessionId: stream.activeSessionId }).then(() => {
               // 从原生窗口返回后刷新，同步原生侧新增/续写的对话
-              void stream.refreshWorkspace(stream.activeSessionId || undefined);
+              void stream.refreshWorkspace(stream.activeSessionId || undefined, {
+                silent: true,
+              });
             })
           }
           onRetryInstall={(k) => void ws.retryInstall(k)}

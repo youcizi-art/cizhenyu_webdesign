@@ -70,7 +70,7 @@ export function useSiteAgentStream(
   turnSettledRef.current = onTurnSettled;
 
   const refreshWorkspace = useCallback(
-    async (targetSessionId?: string) => {
+    async (targetSessionId?: string, opts?: { silent?: boolean }) => {
       if (!siteKey) {
         setBlueprint(null);
         setSessions([]);
@@ -79,7 +79,9 @@ export function useSiteAgentStream(
         setLive(IDLE_LIVE);
         return;
       }
-      setLoadingWorkspace(true);
+      const silent = Boolean(opts?.silent);
+      // Only block UI for intentional waits (site/session switch), not background focus sync
+      if (!silent) setLoadingWorkspace(true);
       try {
         const q = targetSessionId ? `?sessionId=${encodeURIComponent(targetSessionId)}` : '';
         const data = await apiJson<SiteWorkspaceResponse>(
@@ -109,7 +111,7 @@ export function useSiteAgentStream(
           setLive(IDLE_LIVE);
         }
       } finally {
-        setLoadingWorkspace(false);
+        if (!silent) setLoadingWorkspace(false);
       }
     },
     [siteKey],
@@ -120,7 +122,7 @@ export function useSiteAgentStream(
     void refreshWorkspace();
   }, [refreshWorkspace]);
 
-  // 窗口重新可见时同步原生 DSH/OpenCode 对话到项目会话列表（节流）
+  // Background sync when window refocuses (native DSH/OpenCode sessions) — never show loading
   useEffect(() => {
     if (!siteKey) return undefined;
     let lastAt = 0;
@@ -128,7 +130,7 @@ export function useSiteAgentStream(
       const now = Date.now();
       if (now - lastAt < 2500) return;
       lastAt = now;
-      void refreshWorkspace(activeSessionRef.current || undefined);
+      void refreshWorkspace(activeSessionRef.current || undefined, { silent: true });
     };
     const onVisible = () => {
       if (document.visibilityState === 'visible') syncIfStale();

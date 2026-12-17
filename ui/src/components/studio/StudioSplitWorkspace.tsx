@@ -142,9 +142,7 @@ export function StudioSplitWorkspace({
 
   return (
     <div className="relative flex min-h-0 flex-1 overflow-hidden bg-[#f3f1ec]">
-      {loadingWorkspace && (
-        <WorkspaceLoadingOverlay embedded label="正在加载对话与工作区…" />
-      )}
+      {loadingWorkspace && <WorkspaceLoadingOverlay embedded />}
       <SessionSidebar
         sessions={sessions}
         activeSessionId={activeSessionId}
