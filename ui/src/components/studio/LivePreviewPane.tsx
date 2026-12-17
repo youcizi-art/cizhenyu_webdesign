@@ -318,7 +318,7 @@ export function LivePreviewPane({
               type="button"
               title="桌面视口"
               onClick={() => setViewport('desktop')}
-              className={`rounded-full p-1.5 transition ${
+              className={`cursor-pointer rounded-full p-1.5 transition ${
                 viewport === 'desktop' ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-500 hover:text-zinc-900'
               }`}
             >
@@ -328,7 +328,7 @@ export function LivePreviewPane({
               type="button"
               title="平板视口"
               onClick={() => setViewport('tablet')}
-              className={`rounded-full p-1.5 transition ${
+              className={`cursor-pointer rounded-full p-1.5 transition ${
                 viewport === 'tablet' ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-500 hover:text-zinc-900'
               }`}
             >
@@ -338,7 +338,7 @@ export function LivePreviewPane({
               type="button"
               title="移动端视口"
               onClick={() => setViewport('mobile')}
-              className={`rounded-full p-1.5 transition ${
+              className={`cursor-pointer rounded-full p-1.5 transition ${
                 viewport === 'mobile' ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-500 hover:text-zinc-900'
               }`}
             >
@@ -350,7 +350,7 @@ export function LivePreviewPane({
             type="button"
             title="回到站点首页"
             onClick={() => navigateToPath(defaultHomePath)}
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-zinc-300/80 bg-white/80 text-zinc-600 transition hover:bg-white hover:text-zinc-900"
+            className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-zinc-300/80 bg-white/80 text-zinc-600 transition hover:bg-white hover:text-zinc-900"
           >
             <Home className="h-3.5 w-3.5" />
           </button>
@@ -401,7 +401,7 @@ export function LivePreviewPane({
                 title={pickerActive ? '点选中…点击关闭点选' : '点选给 AI'}
                 aria-label={pickerActive ? '点选中…点击关闭点选' : '点选给 AI'}
                 onClick={togglePicker}
-                className={`inline-flex h-7 w-7 items-center justify-center rounded-full border transition ${
+                className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border transition ${
                   pickerActive
                     ? 'border-zinc-900 bg-zinc-900 text-white shadow-lg shadow-zinc-900/15'
                     : 'border-zinc-300/80 bg-white/80 text-zinc-700 hover:border-zinc-400 hover:bg-white'
@@ -415,7 +415,7 @@ export function LivePreviewPane({
                 title="刷新当前页面"
                 aria-label="刷新当前页面"
                 onClick={() => navigateToPath(routePathRef.current)}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-zinc-300/80 bg-white/80 text-zinc-600 transition hover:bg-white hover:text-zinc-900"
+                className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-zinc-300/80 bg-white/80 text-zinc-600 transition hover:bg-white hover:text-zinc-900"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
               </button>
@@ -424,7 +424,7 @@ export function LivePreviewPane({
                 title="在系统浏览器中打开"
                 aria-label="在系统浏览器中打开"
                 onClick={() => onOpenExternal(`${baseUrl}${currentNormalizedPath}`)}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-zinc-300/80 bg-white/80 text-zinc-600 transition hover:bg-white hover:text-zinc-900"
+                className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-zinc-300/80 bg-white/80 text-zinc-600 transition hover:bg-white hover:text-zinc-900"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
               </button>
@@ -434,7 +434,7 @@ export function LivePreviewPane({
                 aria-label="停止预览"
                 disabled={previewBusy}
                 onClick={onStopPreview}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-zinc-300/80 bg-white/80 text-zinc-700 transition hover:bg-white disabled:opacity-45"
+                className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-zinc-300/80 bg-white/80 text-zinc-700 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-45"
               >
                 <Square className="h-3 w-3 text-red-500" />
               </button>
@@ -446,7 +446,7 @@ export function LivePreviewPane({
               aria-label={previewBusy ? '正在启动预览…' : '启动实时预览'}
               disabled={previewBusy || site.installStatus !== 'ready'}
               onClick={onStartPreview}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-zinc-900 text-white shadow-lg shadow-zinc-900/15 transition hover:bg-zinc-800 disabled:opacity-45"
+              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-zinc-900 text-white shadow-lg shadow-zinc-900/15 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-45"
             >
               {previewBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
             </button>
@@ -457,7 +457,7 @@ export function LivePreviewPane({
             title="关闭预览分栏"
             aria-label="关闭预览分栏"
             onClick={onClosePane}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-full text-zinc-400 transition hover:bg-white/80 hover:text-zinc-800"
+            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-zinc-400 transition hover:bg-white/80 hover:text-zinc-800"
           >
             <X className="h-4 w-4" />
           </button>
@@ -507,7 +507,7 @@ export function LivePreviewPane({
                 <button
                   type="button"
                   onClick={onRetryInstall}
-                  className="mt-4 rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-zinc-900/20 hover:bg-zinc-800"
+                  className="mt-4 cursor-pointer rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-zinc-900/20 hover:bg-zinc-800"
                 >
                   重新安装依赖
                 </button>
@@ -523,7 +523,7 @@ export function LivePreviewPane({
                   type="button"
                   disabled={previewBusy}
                   onClick={onStartPreview}
-                  className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-zinc-900/20 transition hover:bg-zinc-800 disabled:opacity-50"
+                  className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-zinc-900/20 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {previewBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3 w-3" />}
                   <span>{previewBusy ? '正在启动预览服务…' : '启动实时预览'}</span>
