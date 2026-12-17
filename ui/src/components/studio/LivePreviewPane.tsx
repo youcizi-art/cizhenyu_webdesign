@@ -293,7 +293,7 @@ export function LivePreviewPane({
               className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition ${
                 paneMode === 'preview'
                   ? 'bg-white text-zinc-900 shadow-xs'
-                  : 'text-zinc-600 hover:text-zinc-900'
+                  : 'text-zinc-500 hover:text-zinc-900'
               }`}
             >
               <Eye className="h-3.5 w-3.5" />
@@ -305,8 +305,8 @@ export function LivePreviewPane({
               onClick={() => setPaneMode('editor')}
               className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition ${
                 paneMode === 'editor'
-                  ? 'bg-zinc-900 text-white shadow-xs'
-                  : 'text-zinc-600 hover:text-zinc-900'
+                  ? 'bg-white text-zinc-900 shadow-xs'
+                  : 'text-zinc-500 hover:text-zinc-900'
               }`}
             >
               <Pencil className="h-3.5 w-3.5" />

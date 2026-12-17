@@ -54,6 +54,7 @@ export function useSiteAgentStream(
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [live, setLive] = useState<LiveBuildState>(IDLE_LIVE);
   const [loadingWorkspace, setLoadingWorkspace] = useState(false);
+  const [loadingSession, setLoadingSession] = useState(false);
   const [deletingSessionId, setDeletingSessionId] = useState<string | null>(null);
 
   const activeSessionRef = useRef<string | null>(null);
@@ -70,18 +71,27 @@ export function useSiteAgentStream(
   turnSettledRef.current = onTurnSettled;
 
   const refreshWorkspace = useCallback(
-    async (targetSessionId?: string, opts?: { silent?: boolean }) => {
+    async (
+      targetSessionId?: string,
+      opts?: { silent?: boolean; scope?: 'workspace' | 'session' },
+    ) => {
       if (!siteKey) {
         setBlueprint(null);
         setSessions([]);
         setActiveSessionId(null);
         setMessages([]);
         setLive(IDLE_LIVE);
+        setLoadingWorkspace(false);
+        setLoadingSession(false);
         return;
       }
       const silent = Boolean(opts?.silent);
-      // Only block UI for intentional waits (site/session switch), not background focus sync
-      if (!silent) setLoadingWorkspace(true);
+      const scope = opts?.scope || 'workspace';
+      // workspace = global (project switch); session = chat pane only; silent = focus sync
+      if (!silent) {
+        if (scope === 'session') setLoadingSession(true);
+        else setLoadingWorkspace(true);
+      }
       try {
         const q = targetSessionId ? `?sessionId=${encodeURIComponent(targetSessionId)}` : '';
         const data = await apiJson<SiteWorkspaceResponse>(
@@ -111,7 +121,10 @@ export function useSiteAgentStream(
           setLive(IDLE_LIVE);
         }
       } finally {
-        if (!silent) setLoadingWorkspace(false);
+        if (!silent) {
+          if (scope === 'session') setLoadingSession(false);
+          else setLoadingWorkspace(false);
+        }
       }
     },
     [siteKey],
@@ -266,7 +279,7 @@ export function useSiteAgentStream(
   const selectSession = useCallback(
     async (sessionId: string) => {
       setActiveSessionId(sessionId);
-      await refreshWorkspace(sessionId);
+      await refreshWorkspace(sessionId, { scope: 'session' });
     },
     [refreshWorkspace],
   );
@@ -401,6 +414,7 @@ export function useSiteAgentStream(
     messages,
     live,
     loadingWorkspace,
+    loadingSession,
     deletingSessionId,
     refreshWorkspace,
     selectSession,

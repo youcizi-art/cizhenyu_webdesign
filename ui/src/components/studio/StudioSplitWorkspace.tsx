@@ -28,8 +28,10 @@ export interface StudioSplitWorkspaceProps {
   previewBusy: boolean;
   restoringCheckpoint: boolean;
   deletingSessionId: string | null;
-  /** workspace / session async load */
+  /** project switch — full studio overlay */
   loadingWorkspace?: boolean;
+  /** conversation switch — chat pane only */
+  loadingSession?: boolean;
   fileChangeTick: number;
   onSelectSession: (id: string) => void;
   onStartNewChat: () => void;
@@ -78,6 +80,7 @@ export function StudioSplitWorkspace({
   restoringCheckpoint,
   deletingSessionId,
   loadingWorkspace = false,
+  loadingSession = false,
   fileChangeTick,
   onSelectSession,
   onStartNewChat,
@@ -101,10 +104,11 @@ export function StudioSplitWorkspace({
 
   const chatPane = (
     <div
-      className={`flex h-full min-h-0 flex-col ${
+      className={`relative flex h-full min-h-0 flex-col ${
         !previewOpen ? 'mx-auto w-full max-w-4xl px-4 py-4 sm:px-6' : ''
       }`}
     >
+      {loadingSession && <WorkspaceLoadingOverlay embedded />}
       <div
         className={`flex min-h-0 flex-1 flex-col overflow-hidden ${
           !previewOpen

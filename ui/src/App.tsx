@@ -8,7 +8,6 @@ import { SitesTopBar, type WorkspaceViewMode } from './components/topbar/SitesTo
 import { SiteSetupWizard } from './components/wizard/SiteSetupWizard';
 import { DeletingSiteOverlay } from './components/workspace/DeletingSiteOverlay';
 import { EmptySitesState } from './components/workspace/EmptySitesState';
-import { WorkspaceLoadingOverlay } from './components/workspace/WorkspaceLoadingOverlay';
 import { WorkspaceNotice } from './components/workspace/WorkspaceNotice';
 import { useSiteAgentStream } from './hooks/useSiteAgentStream';
 import { useSiteSetupFlow } from './hooks/useSiteSetupFlow';
@@ -84,7 +83,6 @@ export function App() {
     <ConfigProvider locale={zhCN} theme={{ token: { colorPrimary: '#18181b', borderRadius: 12 } }}>
       <div className="relative flex h-screen flex-col overflow-hidden bg-[#f3f1ec] text-zinc-900">
         {deletingSiteKey && <DeletingSiteOverlay siteKey={deletingSiteKey} />}
-        {ws.loading && !ws.bootstrap && <WorkspaceLoadingOverlay />}
 
         <SitesTopBar
           sites={ws.bootstrap?.sites || []}
@@ -114,7 +112,6 @@ export function App() {
           }
           onRetryInstall={(k) => void ws.retryInstall(k)}
           onDeleteSite={(k) => ws.deleteSite(k)}
-          onRefresh={() => void ws.loadBootstrap(false)}
         />
 
         {ws.notice && (
@@ -172,6 +169,7 @@ export function App() {
             restoringCheckpoint={ws.busyAction === 'restore'}
             deletingSessionId={stream.deletingSessionId}
             loadingWorkspace={stream.loadingWorkspace}
+            loadingSession={stream.loadingSession}
             fileChangeTick={fileChangeTick}
             onSelectSession={studio.handleSelectHistorySession}
             onStartNewChat={() => stream.startNewChat()}

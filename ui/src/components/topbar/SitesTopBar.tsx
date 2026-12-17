@@ -37,7 +37,6 @@ export interface SitesTopBarProps {
   onOpenNativeAgent: (siteKey: string) => void;
   onRetryInstall: (siteKey: string) => void;
   onDeleteSite: (siteKey: string) => Promise<void>;
-  onRefresh: () => void;
 }
 
 /**
@@ -64,7 +63,6 @@ export function SitesTopBar({
   onOpenNativeAgent,
   onRetryInstall,
   onDeleteSite,
-  onRefresh,
 }: SitesTopBarProps) {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
 
@@ -236,16 +234,6 @@ export function SitesTopBar({
               )}
             </button>
           )}
-
-          <button
-            type="button"
-            title="刷新状态"
-            aria-label="刷新状态"
-            onClick={onRefresh}
-            className={`inline-flex ${ctrlH} w-8 cursor-pointer items-center justify-center rounded-full border border-zinc-300/80 bg-white/80 text-zinc-600 transition hover:bg-white hover:text-zinc-900`}
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-          </button>
 
           {currentSite && (
             <>
