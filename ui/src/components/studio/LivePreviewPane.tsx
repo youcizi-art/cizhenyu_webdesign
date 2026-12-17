@@ -236,10 +236,12 @@ export function LivePreviewPane({
       if (ev.data.type === 'cizhenyu-inline-ai-rewrite' && ev.data.payload) {
         const p = ev.data.payload as PickedElementInfo;
         onElementPicked?.(p);
+        const pathHint = p.pathname || routePathRef.current || '/';
+        const textHint = (p.text || '').trim();
         onAiPromptDraft?.(
           p.tag === 'section'
-            ? `请重新优化当前页面（${p.pathname || routePathRef.current}）中这个区块的视觉层次、排版与文案内容。`
-            : `请润色优化这段文字（当前：「${p.text || ''}」），使其更专业且契合站点整体调性。`,
+            ? `Rewrite and improve the selected section on page \`${pathHint}\`: strengthen visual hierarchy, layout rhythm, and copy. Keep brand voice; do not invent trademarks. Current excerpt: "${textHint}".`
+            : `Polish this copy to be more professional and on-brand for the site. Keep the same intent and approximate length. Current text: "${textHint}". Tag: <${p.tag || 'element'}>. Page: \`${pathHint}\`.`,
         );
       }
     };

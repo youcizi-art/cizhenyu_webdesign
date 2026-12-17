@@ -3,6 +3,7 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import {
+  copyFileSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -486,6 +487,18 @@ export function refreshSiteInjectedAssets(siteKeyRaw, sitesDirOverride = '') {
   const agentsMdPath = join(detail.path, 'AGENTS.md');
   if (!existsSync(agentsMdPath)) {
     writeFileSync(agentsMdPath, generateSiteAgentsMd(detail.siteKey, detail.displayName), 'utf8');
+  }
+  // Keep inline visual-edit overlay in sync with the installed template (banner/section bar fixes, etc.)
+  const tplDir = detail.installedTemplateDir || DEFAULT_FALLBACK_TEMPLATE;
+  const overlaySrc = join(ROOT, 'templates', tplDir, 'src', 'core', 'dev', 'InlineEditorOverlay.astro');
+  const overlayDest = join(detail.path, 'src', 'core', 'dev', 'InlineEditorOverlay.astro');
+  if (existsSync(overlaySrc)) {
+    mkdirSync(join(detail.path, 'src', 'core', 'dev'), { recursive: true });
+    try {
+      copyFileSync(overlaySrc, overlayDest);
+    } catch {
+      // ignore locked / read-only site files
+    }
   }
   return detail;
 }
