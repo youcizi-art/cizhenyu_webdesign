@@ -1,0 +1,610 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  CloudUpload,
+  Database,
+  FolderSync,
+  Loader2,
+  Palette,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+  X,
+  XCircle,
+} from 'lucide-react';
+import type { BridgeContext, SiteAuditResponse, SiteProject } from '../../types/studio';
+
+const STEPS = [
+  { id: 'audit', index: '01', title: '质量体检', subtitle: 'SEO·GEO、UI 审美与 CMS 契约' },
+  { id: 'cms', index: '02', title: 'CMS 与数据', subtitle: '建表策略与 seed 灌入' },
+  { id: 'deploy', index: '03', title: '部署配置', subtitle: '域名、Worker 与运营同步' },
+  { id: 'launch', index: '04', title: '确认上线', subtitle: '核对并一键构建部署' },
+] as const;
+
+type StepIndex = 0 | 1 | 2 | 3;
+
+export interface SitePublishWizardProps {
+  site: SiteProject;
+  context?: BridgeContext;
+  busyAction: string | null;
+  onClose: () => void;
+  onRunAudit: (siteKey: string) => Promise<SiteAuditResponse>;
+  onTriggerCmsSetupByAgent: () => void;
+  onInjectSeed: (siteKey: string) => Promise<void>;
+  onPublishSite: (
+    siteKey: string,
+    domain: string,
+    projectName: string,
+    syncObject: boolean,
+  ) => Promise<void>;
+  onSyncToObject: (siteKey: string, siteOrigin: string) => Promise<void>;
+}
+
+function resolveInitialStep(site: SiteProject, context?: BridgeContext): StepIndex {
+  const cmsReady = Boolean(context?.cms?.loggedIn) && site.dataSource === 'cms';
+  const cfReady = Boolean(context?.cf?.authorized);
+  if (cmsReady && cfReady && site.hasDist) return 2;
+  if (cmsReady) return 1;
+  return 0;
+}
+
+/**
+ * 交付与上线全屏向导（视觉对齐建站向导：奶油画布、步骤轨、玻璃面板）。
+ */
+export function SitePublishWizard({
+  site,
+  context,
+  busyAction,
+  onClose,
+  onRunAudit,
+  onTriggerCmsSetupByAgent,
+  onInjectSeed,
+  onPublishSite,
+  onSyncToObject,
+}: SitePublishWizardProps) {
+  const [step, setStep] = useState<StepIndex>(() => resolveInitialStep(site, context));
+  const [audit, setAudit] = useState<SiteAuditResponse | null>(null);
+  const [loadingAudit, setLoadingAudit] = useState(false);
+  const [domain, setDomain] = useState('');
+  const [projectName, setProjectName] = useState(`site-${site.siteKey}`);
+  const [syncObject, setSyncObject] = useState(true);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const busy = Boolean(busyAction);
+
+  useEffect(() => {
+    setProjectName(`site-${site.siteKey}`);
+    setStep(resolveInitialStep(site, context));
+    setDomain('');
+    setSyncObject(true);
+  }, [site.siteKey]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoadingAudit(true);
+    void onRunAudit(site.siteKey)
+      .then((res) => {
+        if (!cancelled) setAudit(res);
+      })
+      .catch(() => {
+        if (!cancelled) setAudit(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingAudit(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [site.siteKey, onRunAudit]);
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0 });
+  }, [step]);
+
+  const meta = STEPS[step];
+  const cmsLoggedIn = Boolean(context?.cms?.loggedIn);
+  const cfAuthorized = Boolean(context?.cf?.authorized);
+
+  const canJumpTo = (i: number) => i <= step || i <= 3;
+
+  const goStep = (i: number) => {
+    setStep(Math.max(0, Math.min(3, i)) as StepIndex);
+  };
+
+  const refreshAudit = () => {
+    setLoadingAudit(true);
+    void onRunAudit(site.siteKey)
+      .then(setAudit)
+      .catch(() => setAudit(null))
+      .finally(() => setLoadingAudit(false));
+  };
+
+  const launchOrigin = domain.trim() ? `https://${domain.trim()}` : '';
+
+  const summaryLines = useMemo(
+    () => [
+      { label: '站点', value: `${site.displayName} (${site.siteKey})` },
+      {
+        label: '质量体检',
+        value: audit
+          ? `SEO ${audit.seoGeo.score} · UI ${audit.uiQuality.score} · CMS ${audit.cmsContract.valid ? '通过' : '待修'}`
+          : loadingAudit
+            ? '扫描中…'
+            : '未完成',
+      },
+      {
+        label: '数据源',
+        value: site.dataSource === 'cms' ? 'CMS' : '本地 mock / seed',
+      },
+      {
+        label: 'Worker',
+        value: projectName.trim() || `site-${site.siteKey}`,
+      },
+      {
+        label: '域名',
+        value: domain.trim() || '默认 *.workers.dev',
+      },
+      {
+        label: '运营同步',
+        value: syncObject ? `创建/更新 object/${site.siteKey}` : '本次不同步',
+      },
+    ],
+    [site, audit, loadingAudit, projectName, domain, syncObject],
+  );
+
+  return (
+    <div className="wd-wizard-enter relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f3f1ec]">
+      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="absolute -left-24 top-0 h-[420px] w-[420px] rounded-full bg-[#d9e2d0]/40 blur-3xl" />
+        <div className="absolute -right-16 bottom-0 h-[380px] w-[380px] rounded-full bg-[#cfd8e6]/50 blur-3xl" />
+        <div
+          className="absolute inset-0 opacity-[0.35]"
+          style={{
+            backgroundImage: 'radial-gradient(rgba(24,24,27,0.06) 0.8px, transparent 0.8px)',
+            backgroundSize: '18px 18px',
+          }}
+        />
+      </div>
+
+      <header className="relative z-10 flex shrink-0 items-center justify-between px-6 py-5 sm:px-10">
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
+            磁帧鱼 · WebDesign
+          </p>
+          <h1 className="mt-1 truncate text-lg font-semibold tracking-tight text-zinc-900 sm:text-xl">
+            交付与上线 · {site.displayName}
+          </h1>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={busy}
+          aria-label="关闭向导"
+          className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-zinc-300/80 bg-white/70 text-zinc-600 backdrop-blur transition hover:border-zinc-400 hover:text-zinc-900 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </header>
+
+      <div className="relative z-10 mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col overflow-hidden px-6 pb-6 sm:px-10 sm:pb-8">
+        <div className="grid min-h-0 flex-1 gap-8 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-14">
+          <nav
+            className="hidden min-h-0 lg:flex lg:flex-col lg:justify-center lg:gap-1.5 lg:overflow-y-auto"
+            aria-label="交付步骤"
+          >
+            {STEPS.map((s, i) => {
+              const active = i === step;
+              const done = i < step;
+              const jumpable = canJumpTo(i);
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  disabled={busy || (!jumpable && i > step)}
+                  onClick={() => {
+                    if (i <= step || jumpable) goStep(i);
+                  }}
+                  className={`flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left transition ${
+                    active
+                      ? 'cursor-pointer bg-zinc-900 text-white shadow-lg shadow-zinc-900/15'
+                      : done
+                        ? 'cursor-pointer text-zinc-800 hover:bg-white/70'
+                        : jumpable
+                          ? 'cursor-pointer text-zinc-500 hover:bg-white/50 hover:text-zinc-700'
+                          : 'cursor-not-allowed text-zinc-400'
+                  }`}
+                >
+                  <span
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums tracking-wide ${
+                      active
+                        ? 'bg-white/15 text-white ring-1 ring-white/25'
+                        : done
+                          ? 'bg-zinc-900 text-white'
+                          : 'bg-white/80 text-zinc-500 ring-1 ring-zinc-200'
+                    }`}
+                  >
+                    {done && !active ? <Check className="h-3.5 w-3.5" strokeWidth={2.5} /> : s.index}
+                  </span>
+                  <span className="truncate text-sm font-medium">{s.title}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="flex min-h-0 flex-col">
+            <div
+              ref={scrollRef}
+              key={step}
+              className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1"
+            >
+              <div className="mb-6 flex items-center gap-2 lg:hidden">
+                {STEPS.map((s, i) => (
+                  <div
+                    key={s.id}
+                    className={`h-1 flex-1 rounded-full ${i <= step ? 'bg-zinc-900' : 'bg-zinc-300/80'}`}
+                  />
+                ))}
+              </div>
+
+              <p className="text-xs font-medium tracking-[0.16em] text-zinc-500">
+                STEP {meta.index} / 04
+              </p>
+              <h2 className="mt-3 max-w-xl text-[clamp(1.5rem,2.8vw,2rem)] font-semibold leading-[1.15] tracking-tight text-zinc-900">
+                {meta.title}
+              </h2>
+              <p className="mt-3 max-w-lg text-[15px] leading-relaxed text-zinc-600">
+                {meta.subtitle}
+              </p>
+
+              <div className="mt-8 mb-2 rounded-[28px] border border-white/70 bg-white/80 p-6 shadow-[0_30px_80px_rgba(24,24,27,0.08)] backdrop-blur-md sm:p-8">
+                {step === 0 && (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-sm font-semibold text-zinc-900">
+                        <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                        <span>质量体检（SEO·GEO / UI / CMS）</span>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={loadingAudit}
+                        onClick={refreshAudit}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-zinc-300/80 bg-white/80 px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-45"
+                      >
+                        <RefreshCw className={`h-3.5 w-3.5 ${loadingAudit ? 'animate-spin' : ''}`} />
+                        <span>刷新体检</span>
+                      </button>
+                    </div>
+
+                    {loadingAudit && !audit ? (
+                      <div className="flex items-center gap-2 py-8 text-sm text-zinc-500">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span>正在运行 SEO/GEO、UI 审美与假数据排雷扫描…</span>
+                      </div>
+                    ) : audit ? (
+                      <div className="space-y-4">
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div className="rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3">
+                            <div className="text-[11px] text-zinc-500">SEO / GEO 得分</div>
+                            <div
+                              className={`mt-1 text-2xl font-semibold tabular-nums ${
+                                audit.seoGeo.allPassed ? 'text-emerald-600' : 'text-amber-600'
+                              }`}
+                            >
+                              {audit.seoGeo.score}
+                              <span className="text-sm font-medium text-zinc-400"> / 100</span>
+                            </div>
+                          </div>
+                          <div className="rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3">
+                            <div className="flex items-center gap-1 text-[11px] text-zinc-500">
+                              <Palette className="h-3 w-3" />
+                              <span>UI 审美与零裂图</span>
+                            </div>
+                            <div
+                              className={`mt-1 text-2xl font-semibold tabular-nums ${
+                                audit.uiQuality.allPassed ? 'text-emerald-600' : 'text-amber-600'
+                              }`}
+                            >
+                              {audit.uiQuality.score}
+                              <span className="text-sm font-medium text-zinc-400"> / 100</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="max-h-[220px] space-y-2 overflow-y-auto pr-1">
+                          {[...audit.uiQuality.checks, ...audit.seoGeo.checks].map((c) => (
+                            <div key={c.id} className="flex items-start gap-2 text-[13px]">
+                              {c.ok ? (
+                                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                              ) : (
+                                <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+                              )}
+                              <div>
+                                <div className="font-medium text-zinc-800">{c.title}</div>
+                                {!c.ok && <div className="mt-0.5 text-xs text-zinc-500">{c.detail}</div>}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+
+                        {audit.launchReadiness.warnings.length > 0 && (
+                          <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5">
+                            <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-amber-800">
+                              <AlertTriangle className="h-3.5 w-3.5" />
+                              <span>
+                                上线前真伪排雷提醒（{audit.launchReadiness.warnings.length} 项）
+                              </span>
+                            </div>
+                            <div className="space-y-1 text-xs leading-relaxed text-amber-900/90">
+                              {audit.launchReadiness.warnings.map((w, i) => (
+                                <div key={i}>
+                                  · <strong>{w.title}</strong>（{w.file}）：{w.suggestion}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="flex items-center justify-between border-t border-zinc-100 pt-3 text-sm">
+                          <span className="font-medium text-zinc-700">CMS 三层字段契约</span>
+                          <span
+                            className={
+                              audit.cmsContract.valid
+                                ? 'font-semibold text-emerald-600'
+                                : 'font-semibold text-red-600'
+                            }
+                          >
+                            {audit.cmsContract.valid
+                              ? `通过（${audit.cmsContract.collections.length} 个集合）`
+                              : `${audit.cmsContract.errors.length} 项错误`}
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="py-6 text-sm text-zinc-500">体检暂不可用，可稍后刷新或继续下一步。</p>
+                    )}
+                  </div>
+                )}
+
+                {step === 1 && (
+                  <div className="space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-sm font-semibold text-zinc-900">
+                        <Database className="h-4 w-4 text-zinc-900" />
+                        <span>CMS 集合建模与数据灌入</span>
+                      </div>
+                      <span
+                        className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${
+                          cmsLoggedIn
+                            ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80'
+                            : 'bg-zinc-100 text-zinc-500 ring-1 ring-zinc-200'
+                        }`}
+                      >
+                        {cmsLoggedIn ? 'CMS 已登录' : 'CMS 未登录'}
+                      </span>
+                    </div>
+                    <p className="text-[15px] leading-relaxed text-zinc-600">
+                      可由 Agent 调用 <code className="text-zinc-800">cmsmcp</code> 幂等建表并配置公开/会员
+                      API，或直接将 <code className="text-zinc-800">seed/</code> 多语种数据与媒体灌入 CMS。
+                      当前数据源：
+                      <strong className="ml-1 text-zinc-900">
+                        {site.dataSource === 'cms' ? 'cms' : 'mock'}
+                      </strong>
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onTriggerCmsSetupByAgent();
+                        }}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-zinc-300/80 bg-white/80 px-4 py-2.5 text-sm font-medium text-zinc-800 transition hover:border-zinc-400 hover:bg-white"
+                      >
+                        <Sparkles className="h-4 w-4 text-zinc-900" />
+                        <span>由 Agent 建表并切 CMS</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!cmsLoggedIn || busyAction === 'inject-seed'}
+                        onClick={() => void onInjectSeed(site.siteKey)}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-zinc-900/15 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-45"
+                      >
+                        {busyAction === 'inject-seed' && (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        )}
+                        <span>一键灌入 seed/ 数据</span>
+                      </button>
+                    </div>
+                    {!cmsLoggedIn && (
+                      <p className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs leading-relaxed text-amber-900">
+                        尚未登录 CMS 时可先跳过本步，上线后仍可回向导补灌数据；或先在顶栏完成 CMS
+                        登录后再灌入。
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {step === 2 && (
+                  <div className="space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-sm font-semibold text-zinc-900">
+                        <CloudUpload className="h-4 w-4 text-zinc-900" />
+                        <span>Cloudflare 部署参数</span>
+                      </div>
+                      <span
+                        className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${
+                          cfAuthorized
+                            ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80'
+                            : 'bg-amber-50 text-amber-700 ring-1 ring-amber-200/80'
+                        }`}
+                      >
+                        {cfAuthorized ? 'CF 已授权' : '请先在顶栏授权 CF'}
+                      </span>
+                    </div>
+
+                    <div>
+                      <label className="mb-1.5 block text-xs font-medium text-zinc-600">
+                        自定义域名（选填，留空使用默认 *.workers.dev）
+                      </label>
+                      <input
+                        value={domain}
+                        onChange={(e) => setDomain(e.target.value)}
+                        placeholder="例如：www.example.com"
+                        className="w-full rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3.5 text-[15px] text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-zinc-400 focus:bg-white focus:ring-4 focus:ring-zinc-900/5"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="mb-1.5 block text-xs font-medium text-zinc-600">
+                        Cloudflare Worker 服务名
+                      </label>
+                      <input
+                        value={projectName}
+                        onChange={(e) => setProjectName(e.target.value)}
+                        className="w-full rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3.5 text-[15px] text-zinc-900 outline-none transition focus:border-zinc-400 focus:bg-white focus:ring-4 focus:ring-zinc-900/5"
+                      />
+                    </div>
+
+                    <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3.5 text-sm text-zinc-700">
+                      <input
+                        type="checkbox"
+                        checked={syncObject}
+                        onChange={(e) => setSyncObject(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-zinc-900"
+                      />
+                      <span>
+                        部署成功后同步创建/更新{' '}
+                        <code className="text-zinc-900">object/{site.siteKey}</code> 运营项目
+                      </span>
+                    </label>
+                  </div>
+                )}
+
+                {step === 3 && (
+                  <div className="space-y-5">
+                    <p className="text-[15px] leading-relaxed text-zinc-600">
+                      确认下列配置后一键构建并部署。部署过程中请勿关闭本向导。
+                    </p>
+                    <dl className="space-y-3">
+                      {summaryLines.map((row) => (
+                        <div
+                          key={row.label}
+                          className="flex flex-wrap items-baseline justify-between gap-2 border-b border-zinc-100 pb-3 last:border-0"
+                        >
+                          <dt className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+                            {row.label}
+                          </dt>
+                          <dd className="text-sm font-medium text-zinc-900">{row.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+
+                    {!cfAuthorized && (
+                      <p className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs leading-relaxed text-amber-900">
+                        Cloudflare 尚未授权，无法执行部署。请先在顶栏完成 CF 授权后再回来上线。
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <button
+                        type="button"
+                        disabled={!cfAuthorized || busyAction === 'publish' || !projectName.trim()}
+                        onClick={() =>
+                          void onPublishSite(
+                            site.siteKey,
+                            domain.trim(),
+                            projectName.trim() || `site-${site.siteKey}`,
+                            syncObject,
+                          )
+                        }
+                        className="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-zinc-900 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-zinc-900/20 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-45"
+                      >
+                        {busyAction === 'publish' ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <CloudUpload className="h-4 w-4" />
+                        )}
+                        <span>
+                          {busyAction === 'publish' ? '正在构建部署…' : '一键构建并部署上线'}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        title="不重新部署，仅同步创建或更新 object/ 运营项目"
+                        disabled={busyAction === 'sync-object'}
+                        onClick={() => void onSyncToObject(site.siteKey, launchOrigin)}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-zinc-300/80 bg-white/80 px-4 py-3 text-sm font-medium text-zinc-700 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-45"
+                      >
+                        {busyAction === 'sync-object' ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <FolderSync className="h-4 w-4" />
+                        )}
+                        <span>仅同步 Object</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-zinc-900/5 pt-4">
+              <button
+                type="button"
+                onClick={() => (step === 0 ? onClose() : goStep(step - 1))}
+                disabled={busy}
+                className="inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium text-zinc-600 transition hover:bg-white/80 hover:text-zinc-900 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {step === 0 ? (
+                  '取消'
+                ) : (
+                  <>
+                    <ArrowLeft className="h-4 w-4" />
+                    上一步
+                  </>
+                )}
+              </button>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {step < 3 ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => goStep(step + 1)}
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-zinc-900 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-zinc-900/20 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-35"
+                  >
+                    继续
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={!cfAuthorized || busyAction === 'publish' || !projectName.trim()}
+                    onClick={() =>
+                      void onPublishSite(
+                        site.siteKey,
+                        domain.trim(),
+                        projectName.trim() || `site-${site.siteKey}`,
+                        syncObject,
+                      )
+                    }
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-zinc-900 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-zinc-900/20 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-35"
+                  >
+                    {busyAction === 'publish' ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <CloudUpload className="h-4 w-4" />
+                    )}
+                    {busyAction === 'publish' ? '部署中…' : '确认部署上线'}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

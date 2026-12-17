@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { BlueprintConfirmModal } from './components/blueprint/BlueprintConfirmModal';
-import { PublishDrawer } from './components/studio/PublishDrawer';
 import { StudioSplitWorkspace } from './components/studio/StudioSplitWorkspace';
 import { SitesTopBar, type WorkspaceViewMode } from './components/topbar/SitesTopBar';
+import { SitePublishWizard } from './components/wizard/SitePublishWizard';
 import { SiteSetupWizard } from './components/wizard/SiteSetupWizard';
 import { DeletingSiteOverlay } from './components/workspace/DeletingSiteOverlay';
 import { EmptySitesState } from './components/workspace/EmptySitesState';
@@ -147,6 +147,27 @@ export function App() {
             onClose={setup.closeSetupWizard}
             initialStep={setup.setupInitialStep}
           />
+        ) : publishOpen && ws.currentSite ? (
+          <SitePublishWizard
+            site={ws.currentSite}
+            context={ws.bootstrap?.context}
+            busyAction={ws.busyAction}
+            onClose={() => setPublishOpen(false)}
+            onRunAudit={ws.runAudit}
+            onTriggerCmsSetupByAgent={() => {
+              setPublishOpen(false);
+              studio.handleTriggerCmsSetupByAgent();
+            }}
+            onInjectSeed={async (k) => {
+              await ws.injectSeed(k, false);
+            }}
+            onPublishSite={async (k, domain, proj, syncObj) => {
+              await ws.publishSite(k, domain, proj, syncObj);
+            }}
+            onSyncToObject={async (k, origin) => {
+              await ws.syncToObjectProject(k, origin);
+            }}
+          />
         ) : !ws.currentSite ? (
           <EmptySitesState
             sitesRoot={ws.bootstrap?.sitesRoot}
@@ -203,25 +224,6 @@ export function App() {
           onConfirmAndStartBuild={(prompt) => {
             setup.setConfirmModalResult(null);
             studio.handleConfirmBlueprintAndBuild(prompt);
-          }}
-        />
-
-        <PublishDrawer
-          open={publishOpen}
-          site={ws.currentSite}
-          context={ws.bootstrap?.context}
-          busyAction={ws.busyAction}
-          onClose={() => setPublishOpen(false)}
-          onRunAudit={ws.runAudit}
-          onTriggerCmsSetupByAgent={studio.handleTriggerCmsSetupByAgent}
-          onInjectSeed={async (k) => {
-            await ws.injectSeed(k, false);
-          }}
-          onPublishSite={async (k, domain, proj, syncObj) => {
-            await ws.publishSite(k, domain, proj, syncObj);
-          }}
-          onSyncToObject={async (k, origin) => {
-            await ws.syncToObjectProject(k, origin);
           }}
         />
       </div>
