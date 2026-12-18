@@ -212,6 +212,7 @@ export function StudioSplitWorkspace({
       onRemoveAttachment={onRemoveAttachment}
       onSearchWorkspaceFiles={onSearchWorkspaceFiles}
       resolveMediaUrl={resolveMediaUrl}
+      onOpenMediaUrl={onOpenExternal}
     />
   );
 }

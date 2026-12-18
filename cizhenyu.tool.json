@@ -12,7 +12,16 @@
   },
   "install": {
     "runtime": "node",
-    "steps": [],
+    "steps": [
+      {
+        "run": "npm",
+        "args": ["install", "--prefix", "ui", "--no-audit", "--no-fund"]
+      },
+      {
+        "run": "npm",
+        "args": ["run", "ui:build"]
+      }
+    ],
     "readyCheck": [
       "server.mjs",
       "manage.mjs",
