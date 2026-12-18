@@ -85,20 +85,32 @@ export function useStudioComposer({
         ws.setNotice({ kind: 'info', text: '指令已加入排队，当前回合结束后将自动继续执行。' });
         return;
       }
+      // 立即清空输入，避免用户以为未发送而连点；失败时再回填
+      const snapshotAttachments = attachments;
+      const snapshotPicked = pickedElement;
+      setPromptValue('');
+      setPickedElement(null);
+      setAttachments([]);
       try {
-        await stream.startBuild({
+        const res = await stream.startBuild({
           prompt: trimmed,
           agentId: ws.selectedAgentId,
           sessionId: options?.forceNewSession ? null : stream.activeSessionId,
           forceNewSession: Boolean(options?.forceNewSession),
           activePreviewPath,
-          pickedElement,
-          attachments,
+          pickedElement: snapshotPicked,
+          attachments: snapshotAttachments,
         });
-        setPromptValue('');
-        setPickedElement(null);
-        setAttachments([]);
+        // startBuild 在互斥锁命中时静默返回 null：回填输入避免误丢内容
+        if (!res) {
+          setPromptValue(trimmed);
+          setPickedElement(snapshotPicked);
+          setAttachments(snapshotAttachments);
+        }
       } catch (err) {
+        setPromptValue(trimmed);
+        setPickedElement(snapshotPicked);
+        setAttachments(snapshotAttachments);
         ws.setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
       }
     },

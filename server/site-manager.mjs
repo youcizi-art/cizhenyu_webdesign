@@ -843,12 +843,15 @@ export function saveUploadedSiteAsset(siteKeyRaw, { kind = 'attachment', fileNam
   const uploadDir = join(detail.path, '.webdesign', 'uploads');
   mkdirSync(uploadDir, { recursive: true });
   const stamped = `${Date.now()}-${safeBase}`;
+  const relPath = `.webdesign/uploads/${stamped}`;
   writeFileSync(join(uploadDir, stamped), buf);
   return {
     ok: true,
     kind: 'attachment',
     name: safeBase,
-    relPath: `.webdesign/uploads/${stamped}`,
+    relPath,
+    // 会话内可预览/下载的 Studio API 地址
+    publicUrl: `/api/sites/${encodeURIComponent(detail.siteKey)}/asset?path=${encodeURIComponent(relPath)}`,
     size: buf.length,
   };
 }

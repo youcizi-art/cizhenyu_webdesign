@@ -128,10 +128,63 @@ function mimeType(file) {
     case '.png': return 'image/png';
     case '.jpg':
     case '.jpeg': return 'image/jpeg';
+    case '.gif': return 'image/gif';
     case '.webp': return 'image/webp';
+    case '.bmp': return 'image/bmp';
+    case '.avif': return 'image/avif';
+    case '.ico': return 'image/x-icon';
+    case '.mp4': return 'video/mp4';
+    case '.webm': return 'video/webm';
+    case '.mp3': return 'audio/mpeg';
+    case '.wav': return 'audio/wav';
+    case '.pdf': return 'application/pdf';
+    case '.zip': return 'application/zip';
     case '.json': return 'application/json; charset=utf-8';
+    case '.txt':
+    case '.md':
+    case '.csv': return 'text/plain; charset=utf-8';
     default: return 'application/octet-stream';
   }
+}
+
+/**
+ * 在站点目录内解析可安全读取的资源路径（防穿越；兼容 public/、uploads、绝对路径落入站点根）。
+ */
+function resolveSiteAssetFile(siteDir, rawPath) {
+  const siteRoot = normalize(resolve(siteDir));
+  let cleaned = String(rawPath || '')
+    .trim()
+    .replace(/\\/g, '/')
+    .replace(/^file:\/\/\/?/i, '');
+  if (!cleaned || cleaned.includes('\0')) return null;
+
+  // Windows 绝对路径：仅当落在站点根内时接受
+  if (/^[A-Za-z]:\//.test(cleaned) || cleaned.startsWith('//')) {
+    const abs = normalize(resolve(cleaned));
+    if (!abs.startsWith(siteRoot)) return null;
+    return existsSync(abs) ? abs : null;
+  }
+
+  cleaned = cleaned.replace(/^(\.\/)+/, '').replace(/^\/+/, '');
+  if (!cleaned || cleaned.split('/').some((p) => p === '..')) return null;
+
+  const candidates = [
+    join(siteRoot, cleaned),
+    join(siteRoot, 'public', cleaned),
+    join(siteRoot, 'seed', 'media', cleaned.replace(/^media\//, '')),
+  ];
+  // /logo.png 一类预览根路径：再试 public 根文件名
+  const baseName = cleaned.split('/').pop();
+  if (baseName && baseName !== cleaned) {
+    candidates.push(join(siteRoot, 'public', baseName));
+  }
+
+  for (const candidate of candidates) {
+    const abs = normalize(resolve(candidate));
+    if (!abs.startsWith(siteRoot)) continue;
+    if (existsSync(abs)) return abs;
+  }
+  return null;
 }
 
 function serveStaticFile(res, urlPath) {
@@ -509,6 +562,32 @@ async function handleRequest(req, res) {
       };
       walk(detail.path);
       sendJson(res, 200, { ok: true, files: files.slice(0, 40) });
+      return;
+    }
+
+    // 会话消息内图片/附件预览与下载（工作区相对路径 → 可读字节流）
+    if (subAction === 'asset' && method === 'GET') {
+      const detail = getSiteDetail(siteKey, sitesDir);
+      const rel = String(parsedUrl.searchParams.get('path') || '').trim();
+      const asDownload = parsedUrl.searchParams.get('download') === '1';
+      const abs = resolveSiteAssetFile(detail.path, rel);
+      if (!abs) {
+        sendJson(res, 404, { ok: false, error: '资源不存在或路径非法' });
+        return;
+      }
+      const buf = readFileSync(abs);
+      const name = abs.split(/[\\/]/).pop() || 'file';
+      const headers = {
+        'Content-Type': mimeType(abs),
+        'Access-Control-Allow-Origin': '*',
+        'Cache-Control': 'private, max-age=60',
+        'Content-Length': String(buf.length),
+      };
+      if (asDownload) {
+        headers['Content-Disposition'] = `attachment; filename*=UTF-8''${encodeURIComponent(name)}`;
+      }
+      res.writeHead(200, headers);
+      res.end(buf);
       return;
     }
 

@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import {
   AgentChatWorkspace,
   DEFAULT_SLASH_COMMANDS,
+  createAgentMediaUrlResolver,
   type AgentCheckpointDiffResult,
   type AgentContextBadge,
   type AgentQueuedMessage,
@@ -145,6 +146,18 @@ export function StudioSplitWorkspace({
     ];
   }, [pickedElement, onClearPickedElement]);
 
+  // 仅注入 WebDesign 自己的 asset API；路径规范化等通用逻辑在 embeds 内
+  const resolveMediaUrl = useMemo(
+    () =>
+      createAgentMediaUrlResolver({
+        toAssetUrl: (path) =>
+          `/api/sites/${encodeURIComponent(site.siteKey)}/asset?path=${encodeURIComponent(path)}`,
+        previewOrigin: site.preview?.url || null,
+        assetUrlMarker: `/api/sites/${encodeURIComponent(site.siteKey)}/asset`,
+      }),
+    [site.siteKey, site.preview?.url],
+  );
+
   return (
     <AgentChatWorkspace
       sessions={sessions}
@@ -198,6 +211,7 @@ export function StudioSplitWorkspace({
       onUploadAttachment={onUploadAttachment}
       onRemoveAttachment={onRemoveAttachment}
       onSearchWorkspaceFiles={onSearchWorkspaceFiles}
+      resolveMediaUrl={resolveMediaUrl}
     />
   );
 }

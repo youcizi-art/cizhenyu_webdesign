@@ -277,6 +277,8 @@ export interface UploadedAttachment {
   name: string;
   relPath: string;
   size: number;
+  /** Studio 可访问的预览/下载地址（上传接口返回） */
+  publicUrl?: string;
 }
 
 export interface SiteAuditResponse {
