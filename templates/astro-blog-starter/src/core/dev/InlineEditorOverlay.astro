@@ -1,9 +1,9 @@
 ---
 /**
- * Dev-only overlay + route sync + AI element pick (0 bytes in production).
- * - Picker mode: post element context to parent →「点选给 AI」(copy/layout/style)
- * - Media mode: images/videos only; provenance via data-wd-media (static|seed|cms)
- * - Copy / link / section reorder are NOT product paths (Agent-owned)
+ * Dev-only：预览点选定位（0 bytes in production）。
+ * - 任意元素可点选（含带背景图的 div / img / video 等）
+ * - 选中后在元素旁弹出：改文案 / 调布局 / 样式 / 其它 → 交给父页填入 Agent 对话
+ * - 不提供任何在线写回 / contenteditable / 本地换图
  */
 interface Props {
   locale: string;
@@ -25,6 +25,7 @@ const isDev = import.meta.env.DEV;
           return window.location.pathname || '/';
         }
       }
+
       function reportLocation() {
         try {
           if (window.parent && window.parent !== window) {
@@ -45,8 +46,8 @@ const isDev = import.meta.env.DEV;
       }
       reportLocation();
 
-      if (window.__wdInlineEditorReady) return;
-      window.__wdInlineEditorReady = true;
+      if (window.__wdPickOverlayReady) return;
+      window.__wdPickOverlayReady = true;
 
       window.addEventListener('popstate', reportLocation);
       window.addEventListener('hashchange', reportLocation);
@@ -65,10 +66,15 @@ const isDev = import.meta.env.DEV;
       };
 
       let pickerMode = false;
-      let mediaMode = false;
+      /** @type {Element | null} */
+      let selectedEl = null;
 
       function isOverlayUi(node) {
         return Boolean(node && node instanceof Element && node.closest && node.closest('[data-wd-overlay="1"]'));
+      }
+
+      function getCurrentLocale() {
+        return document.documentElement.lang || initialLocale || 'en-US';
       }
 
       function findSourceAttr(el) {
@@ -82,73 +88,54 @@ const isDev = import.meta.env.DEV;
         return { file: '', loc: '' };
       }
 
-      function getCurrentLocale() {
-        return document.documentElement.lang || initialLocale || 'en-US';
+      function extractUrlFromCss(value) {
+        const m = String(value || '').match(/url\((['"]?)(.*?)\1\)/i);
+        return m ? String(m[2] || '').trim() : '';
       }
 
-      /** Resolve data-wd-media (+ field/kind); fall back to URL heuristics when untagged. */
-      function resolveMediaMeta(el) {
-        let cur = el;
-        let tagged = '';
-        let field = '';
-        let mediaKind = '';
-        while (cur && cur !== document.body) {
-          if (!tagged && cur.getAttribute) {
-            const t = cur.getAttribute('data-wd-media');
-            if (t) tagged = String(t).trim().toLowerCase();
+      function collectMediaHints(el) {
+        const tag = (el.tagName || '').toLowerCase();
+        let mediaSrc = '';
+        let bgImage = '';
+        let mediaType = '';
+        if (tag === 'img') {
+          mediaSrc = el.getAttribute('src') || el.currentSrc || '';
+          mediaType = 'image';
+        } else if (tag === 'video') {
+          mediaSrc = el.getAttribute('src') || el.currentSrc || el.getAttribute('poster') || '';
+          mediaType = 'video';
+        } else if (tag === 'source') {
+          mediaSrc = el.getAttribute('src') || '';
+          mediaType = 'source';
+        }
+        try {
+          const cs = window.getComputedStyle(el);
+          const bg = extractUrlFromCss(cs.backgroundImage);
+          if (bg) {
+            bgImage = bg;
+            if (!mediaSrc) {
+              mediaSrc = bg;
+              mediaType = mediaType || 'background';
+            }
           }
-          if (!field && cur.getAttribute) {
-            const f = cur.getAttribute('data-wd-media-field');
-            if (f) field = String(f).trim();
-          }
-          if (!mediaKind && cur.getAttribute) {
-            const k = cur.getAttribute('data-wd-media-kind');
-            if (k) mediaKind = String(k).trim().toLowerCase();
-          }
-          if (tagged && field) break;
-          cur = cur.parentElement;
-        }
-
-        const tagName = (el.tagName || '').toLowerCase();
-        if (!mediaKind) {
-          mediaKind = tagName === 'video' || tagName === 'source' ? 'video' : 'image';
-        }
-
-        const src =
-          el.getAttribute('src') ||
-          el.getAttribute('poster') ||
-          (el.currentSrc || '') ||
-          '';
-
-        let kind = tagged;
-        if (!kind || kind === 'unknown') {
-          kind = inferMediaKindFromUrl(src);
-        }
-        if (!['static', 'seed', 'cms', 'unknown'].includes(kind)) {
-          kind = 'unknown';
-        }
-        return { kind: kind, field: field, mediaKind: mediaKind, src: src, tagged: Boolean(tagged) };
+        } catch {}
+        const wdField = el.getAttribute && el.getAttribute('data-wd-media-field');
+        return {
+          mediaSrc: String(mediaSrc || '').slice(0, 300),
+          bgImage: String(bgImage || '').slice(0, 300),
+          mediaType: mediaType || '',
+          mediaField: wdField ? String(wdField).trim() : '',
+        };
       }
 
-      function inferMediaKindFromUrl(src) {
-        const s = String(src || '').trim().toLowerCase();
-        if (!s) return 'unknown';
-        if (
-          s.includes('/api/p/') ||
-          s.includes('payload') ||
-          s.includes('r2.') ||
-          s.includes('cloudflare') ||
-          (s.startsWith('http') && s.includes('/media/'))
-        ) {
-          return 'cms';
-        }
-        if (s.startsWith('/media/') || s.includes('seed/media') || s.includes('/seed/')) {
-          return 'seed';
-        }
-        if (s.startsWith('/') && !s.startsWith('//')) {
-          return 'static';
-        }
-        return 'unknown';
+      function pickableTarget(raw) {
+        if (!raw || !(raw instanceof Element)) return null;
+        if (isOverlayUi(raw)) return null;
+        let el = raw;
+        // Prefer meaningful nodes over tiny wrappers / text fragments
+        if (el.nodeType !== 1) el = el.parentElement;
+        if (!el || el === document.documentElement || el === document.body) return null;
+        return el;
       }
 
       function createUiEl(tag, css) {
@@ -161,215 +148,128 @@ const isDev = import.meta.env.DEV;
 
       const hoverBox = createUiEl(
         'div',
-        'position:fixed;pointer-events:none;z-index:2147483640;border:2px solid #2563eb;background:rgba(37,99,235,0.08);border-radius:6px;transition:all 50ms ease;display:none;',
+        'position:fixed;pointer-events:none;z-index:2147483640;border:2px solid #2563eb;background:rgba(37,99,235,0.08);border-radius:6px;transition:all 40ms ease;display:none;',
       );
-
+      const selectBox = createUiEl(
+        'div',
+        'position:fixed;pointer-events:none;z-index:2147483641;border:2px solid #0f172a;background:rgba(15,23,42,0.06);border-radius:6px;display:none;',
+      );
       const popover = createUiEl(
         'div',
-        'position:fixed;z-index:2147483646;background:#ffffff;color:#0f172a;border:1px solid #cbd5e1;border-radius:12px;padding:12px;box-shadow:0 16px 40px rgba(15,23,42,0.18);display:none;min-width:260px;max-width:360px;font:400 12px/1.4 system-ui,-apple-system,sans-serif;',
+        'position:fixed;z-index:2147483646;background:#0f172a;color:#f8fafc;border-radius:12px;padding:8px;box-shadow:0 16px 40px rgba(15,23,42,0.35);display:none;min-width:228px;font:400 12px/1.3 system-ui,-apple-system,sans-serif;',
       );
-
-      function makeBtn(label, bg, color, onClick) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.textContent = label;
-        b.style.cssText =
-          'cursor:pointer;border:none;border-radius:6px;padding:5px 8px;font:600 11px/1 system-ui,sans-serif;background:' +
-          bg +
-          ';color:' +
-          color +
-          ';';
-        b.addEventListener('click', function (ev) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          onClick();
-        });
-        return b;
-      }
 
       function hidePopover() {
         popover.style.display = 'none';
         popover.innerHTML = '';
       }
 
-      function positionNear(boxEl, rect) {
-        const top = Math.max(12, Math.min(window.innerHeight - 220, rect.bottom + 8));
-        const left = Math.max(12, Math.min(window.innerWidth - 370, rect.left));
-        boxEl.style.top = top + 'px';
-        boxEl.style.left = left + 'px';
+      function clearSelection() {
+        selectedEl = null;
+        selectBox.style.display = 'none';
+        hidePopover();
+      }
+
+      function positionBox(boxEl, rect) {
         boxEl.style.display = 'block';
+        boxEl.style.top = rect.top + 'px';
+        boxEl.style.left = rect.left + 'px';
+        boxEl.style.width = Math.max(0, rect.width) + 'px';
+        boxEl.style.height = Math.max(0, rect.height) + 'px';
       }
 
-      function commitInlineEdit(payload) {
-        window.parent.postMessage(
-          {
-            type: 'cizhenyu-inline-edit-commit',
-            payload: Object.assign({ locale: getCurrentLocale(), pathname: window.location.pathname }, payload),
-          },
-          '*',
-        );
+      function positionPopover(rect) {
+        const popW = 240;
+        const popH = 120;
+        let top = rect.bottom + 8;
+        let left = rect.left;
+        if (top + popH > window.innerHeight - 8) {
+          top = Math.max(8, rect.top - popH - 8);
+        }
+        if (left + popW > window.innerWidth - 8) {
+          left = Math.max(8, window.innerWidth - popW - 8);
+        }
+        if (left < 8) left = 8;
+        popover.style.top = top + 'px';
+        popover.style.left = left + 'px';
+        popover.style.display = 'block';
       }
 
-      function postMediaAi(el, meta) {
-        const srcInfo = findSourceAttr(el);
-        window.parent.postMessage(
-          {
-            type: 'cizhenyu-inline-media-ai',
-            payload: {
-              tag: (el.tagName || 'img').toLowerCase(),
-              text: (meta.field || meta.src || '').slice(0, 120),
-              className: typeof el.className === 'string' ? el.className.trim().slice(0, 100) : '',
-              sourceFile: srcInfo.file,
-              sourceLoc: srcInfo.loc,
-              pathname: window.location.pathname,
-              locale: getCurrentLocale(),
-              mediaKind: meta.kind,
-              mediaField: meta.field || '',
-              mediaSrc: meta.src || '',
-              mediaType: meta.mediaKind || 'image',
-            },
-          },
-          '*',
-        );
+      function buildPayload(el) {
+        const src = findSourceAttr(el);
+        const media = collectMediaHints(el);
+        return {
+          tag: (el.tagName || 'div').toLowerCase(),
+          text: (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 120),
+          className: typeof el.className === 'string' ? el.className.trim().slice(0, 160) : '',
+          sourceFile: src.file,
+          sourceLoc: src.loc,
+          pathname: window.location.pathname || '/',
+          locale: getCurrentLocale(),
+          mediaSrc: media.mediaSrc || undefined,
+          bgImage: media.bgImage || undefined,
+          mediaType: media.mediaType || undefined,
+          mediaField: media.mediaField || undefined,
+        };
+      }
+
+      function postToParent(type, payload) {
+        try {
+          window.parent.postMessage({ type: type, payload: payload }, '*');
+        } catch {}
+      }
+
+      function showIntentPopover(el) {
+        selectedEl = el;
+        const rect = el.getBoundingClientRect();
+        positionBox(selectBox, rect);
         hidePopover();
-      }
-
-      function kindLabel(kind, tagged) {
-        if (kind === 'static') return '站点静态资源';
-        if (kind === 'seed') return 'Seed / 品牌位媒体';
-        if (kind === 'cms') return 'CMS 内容媒体';
-        return tagged ? '未分类媒体' : '未打标媒体';
-      }
-
-      function openMediaEditor(mediaEl) {
-        hidePopover();
-        const srcInfo = findSourceAttr(mediaEl);
-        const meta = resolveMediaMeta(mediaEl);
-        const oldSrc = meta.src || mediaEl.getAttribute('src') || '';
-        const rect = mediaEl.getBoundingClientRect();
-        const isVideo = meta.mediaKind === 'video';
-
-        popover.innerHTML = '';
 
         const title = document.createElement('div');
-        title.textContent = isVideo ? '媒体：视频' : '媒体：图片';
-        title.style.cssText = 'font-weight:700;margin-bottom:4px;';
+        title.textContent = '<' + (el.tagName || 'el').toLowerCase() + '> 交给 AI';
+        title.style.cssText = 'font:600 11px/1.2 system-ui,sans-serif;opacity:0.85;margin:0 2px 6px;';
         popover.appendChild(title);
 
-        const badge = document.createElement('div');
-        badge.textContent = kindLabel(meta.kind, meta.tagged) + (meta.field ? ' · ' + meta.field : '');
-        badge.style.cssText =
-          'display:inline-block;margin-bottom:8px;padding:2px 8px;border-radius:999px;font:600 10px/1.4 system-ui,sans-serif;background:#f1f5f9;color:#334155;';
-        popover.appendChild(badge);
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;';
 
-        const tip = document.createElement('div');
-        tip.style.cssText = 'margin-bottom:10px;color:#64748b;font-size:11px;line-height:1.45;';
+        const actions = [
+          { intent: 'copy', label: '改文案' },
+          { intent: 'layout', label: '调布局' },
+          { intent: 'style', label: '调样式' },
+          { intent: 'custom', label: '其它' },
+        ];
 
-        if (meta.kind === 'cms') {
-          tip.textContent = '此媒体来自 CMS。本地替换会被灌入/同步覆盖，请到 CMS 改字段，或交给 AI。';
-          popover.appendChild(tip);
-          const actions = document.createElement('div');
-          actions.style.cssText = 'display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;';
-          actions.appendChild(makeBtn('关闭', '#f1f5f9', '#475569', hidePopover));
-          actions.appendChild(makeBtn('让 AI 改该字段', '#2563eb', '#ffffff', function () { postMediaAi(mediaEl, meta); }));
-          popover.appendChild(actions);
-          positionNear(popover, rect);
-          return;
-        }
-
-        if (meta.kind === 'unknown') {
-          tip.textContent = '未打标媒体：无法安全判定来源，不提供假保存。请用「点选给 AI」或先在模板加 data-wd-media。';
-          popover.appendChild(tip);
-          const actions = document.createElement('div');
-          actions.style.cssText = 'display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;';
-          actions.appendChild(makeBtn('关闭', '#f1f5f9', '#475569', hidePopover));
-          actions.appendChild(makeBtn('点选给 AI', '#2563eb', '#ffffff', function () { postMediaAi(mediaEl, meta); }));
-          popover.appendChild(actions);
-          positionNear(popover, rect);
-          return;
-        }
-
-        if (meta.kind === 'seed') {
-          tip.textContent = '可本地替换；灌入 CMS 后以 CMS 字段为准。';
-        } else {
-          tip.textContent = '站点静态资源，可上传或填 URL 替换。';
-        }
-        popover.appendChild(tip);
-
-        const urlInput = document.createElement('input');
-        urlInput.value = oldSrc;
-        urlInput.placeholder = isVideo ? 'Video URL' : 'Image URL or upload below';
-        urlInput.style.cssText = 'width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:6px;padding:6px 8px;margin-bottom:8px;font-size:12px;';
-        popover.appendChild(urlInput);
-
-        const fileInput = document.createElement('input');
-        fileInput.type = 'file';
-        fileInput.accept = isVideo
-          ? 'video/mp4,video/webm,video/ogg'
-          : 'image/png,image/jpeg,image/webp,image/svg+xml,image/gif';
-        fileInput.style.cssText = 'display:none;';
-        fileInput.addEventListener('change', function () {
-          const f = fileInput.files && fileInput.files[0];
-          if (!f) return;
-          const reader = new FileReader();
-          reader.onload = function () {
-            window.parent.postMessage(
-              {
-                type: 'cizhenyu-inline-upload-image',
-                payload: {
-                  fileName: f.name,
-                  dataBase64: String(reader.result || ''),
-                  oldSrc: oldSrc,
-                  sourceFile: srcInfo.file,
-                  sourceLoc: srcInfo.loc,
-                  locale: getCurrentLocale(),
-                  mediaKind: meta.kind,
-                  mediaField: meta.field || '',
-                  mediaType: meta.mediaKind || 'image',
-                },
-              },
-              '*',
-            );
-            hidePopover();
-          };
-          reader.readAsDataURL(f);
+        actions.forEach(function (a) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = a.label;
+          b.setAttribute('data-wd-overlay', '1');
+          b.style.cssText =
+            'cursor:pointer;border:none;border-radius:8px;padding:7px 10px;font:600 11px/1 system-ui,sans-serif;background:#f8fafc;color:#0f172a;';
+          b.addEventListener('click', function (ev) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const payload = buildPayload(el);
+            postToParent('cizhenyu-element-picked', payload);
+            postToParent('cizhenyu-element-intent', Object.assign({}, payload, { intent: a.intent }));
+          });
+          row.appendChild(b);
         });
-        popover.appendChild(fileInput);
 
-        const actions = document.createElement('div');
-        actions.style.cssText = 'display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;';
-        actions.appendChild(makeBtn('上传', '#f1f5f9', '#0f172a', function () { fileInput.click(); }));
-        actions.appendChild(makeBtn('关闭', '#f1f5f9', '#475569', hidePopover));
-        actions.appendChild(makeBtn('让 AI 改', '#eff6ff', '#1d4ed8', function () { postMediaAi(mediaEl, meta); }));
-        actions.appendChild(
-          makeBtn('应用 URL', '#2563eb', '#ffffff', function () {
-            commitInlineEdit({
-              mode: 'image',
-              oldSrc: oldSrc,
-              newSrc: urlInput.value.trim(),
-              sourceFile: srcInfo.file,
-              sourceLoc: srcInfo.loc,
-              mediaKind: meta.kind,
-              mediaField: meta.field || '',
-              mediaType: meta.mediaKind || 'image',
-            });
-            hidePopover();
-          }),
-        );
-        popover.appendChild(actions);
-        positionNear(popover, rect);
+        popover.appendChild(row);
+        positionPopover(rect);
+        postToParent('cizhenyu-element-picked', buildPayload(el));
       }
 
-      function findMediaTarget(target) {
-        if (!target || !(target instanceof Element)) return null;
-        if (target.tagName === 'IMG' || target.tagName === 'VIDEO') return target;
-        const img = target.closest('img');
-        if (img) return img;
-        const video = target.closest('video');
-        if (video) return video;
-        const marked = target.closest('[data-wd-media]');
-        if (marked && (marked.tagName === 'IMG' || marked.tagName === 'VIDEO')) return marked;
-        return null;
+      function refreshSelectedChrome() {
+        if (!selectedEl || !selectedEl.isConnected) {
+          clearSelection();
+          return;
+        }
+        const rect = selectedEl.getBoundingClientRect();
+        positionBox(selectBox, rect);
+        if (popover.style.display !== 'none') positionPopover(rect);
       }
 
       window.addEventListener('message', function (ev) {
@@ -380,39 +280,29 @@ const isDev = import.meta.env.DEV;
         }
         if (ev.data.type === 'cizhenyu-picker-toggle') {
           pickerMode = Boolean(ev.data.enabled);
-          if (pickerMode) {
-            mediaMode = false;
-            hidePopover();
-          }
           document.documentElement.style.cursor = pickerMode ? 'crosshair' : '';
-          if (!pickerMode) hoverBox.style.display = 'none';
+          if (!pickerMode) {
+            hoverBox.style.display = 'none';
+            clearSelection();
+          }
           return;
         }
+        // legacy no-ops: online edit fully removed
         if (ev.data.type === 'cizhenyu-inline-edit-toggle') {
-          // Product path: media replacement only (mediaOnly ignored / always true)
-          mediaMode = Boolean(ev.data.enabled);
-          if (mediaMode) {
-            pickerMode = false;
-            document.documentElement.style.cursor = '';
-          } else {
-            hoverBox.style.display = 'none';
-            hidePopover();
-          }
+          return;
         }
       });
 
       document.addEventListener(
         'mousemove',
         function (ev) {
-          if (!pickerMode && !mediaMode) return;
-          const target = ev.target;
-          if (!target || !(target instanceof Element) || isOverlayUi(target)) return;
-          const rect = target.getBoundingClientRect();
-          hoverBox.style.display = 'block';
-          hoverBox.style.top = rect.top + 'px';
-          hoverBox.style.left = rect.left + 'px';
-          hoverBox.style.width = rect.width + 'px';
-          hoverBox.style.height = rect.height + 'px';
+          if (!pickerMode) return;
+          const target = pickableTarget(ev.target);
+          if (!target || target === selectedEl) {
+            if (!target) hoverBox.style.display = 'none';
+            return;
+          }
+          positionBox(hoverBox, target.getBoundingClientRect());
         },
         true,
       );
@@ -420,50 +310,38 @@ const isDev = import.meta.env.DEV;
       document.addEventListener(
         'click',
         function (ev) {
-          if (!pickerMode && !mediaMode) return;
-          const target = ev.target;
-          if (!target || !(target instanceof Element) || isOverlayUi(target)) return;
-
-          if (pickerMode) {
-            ev.preventDefault();
-            ev.stopPropagation();
-            const src = findSourceAttr(target);
-            window.parent.postMessage(
-              {
-                type: 'cizhenyu-element-picked',
-                payload: {
-                  tag: target.tagName.toLowerCase(),
-                  text: (target.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80),
-                  className: typeof target.className === 'string' ? target.className.trim().slice(0, 100) : '',
-                  sourceFile: src.file,
-                  sourceLoc: src.loc,
-                  pathname: window.location.pathname,
-                  locale: getCurrentLocale(),
-                },
-              },
-              '*',
-            );
-            pickerMode = false;
-            document.documentElement.style.cursor = '';
-            hoverBox.style.display = 'none';
-            return;
-          }
-
-          if (mediaMode) {
-            ev.preventDefault();
-            ev.stopPropagation();
-            const mediaEl = findMediaTarget(target);
-            if (mediaEl) {
-              openMediaEditor(mediaEl);
-            }
-            // Non-media clicks ignored — copy/link belong to「点选给 AI」
-          }
+          if (!pickerMode) return;
+          if (isOverlayUi(ev.target)) return;
+          const target = pickableTarget(ev.target);
+          if (!target) return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          hoverBox.style.display = 'none';
+          showIntentPopover(target);
         },
         true,
       );
 
       document.addEventListener('keydown', function (ev) {
-        if (ev.key === 'Escape') hidePopover();
+        if (ev.key === 'Escape') {
+          if (selectedEl) {
+            clearSelection();
+            return;
+          }
+          if (pickerMode) {
+            pickerMode = false;
+            document.documentElement.style.cursor = '';
+            hoverBox.style.display = 'none';
+            postToParent('cizhenyu-picker-closed', {});
+          }
+        }
+      });
+
+      window.addEventListener('scroll', refreshSelectedChrome, true);
+      window.addEventListener('resize', refreshSelectedChrome);
+      document.addEventListener('astro:page-load', function () {
+        clearSelection();
+        reportLocation();
       });
     })();
   </script>

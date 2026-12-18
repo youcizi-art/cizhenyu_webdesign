@@ -19,12 +19,16 @@ function contextBlock(info: PickedElementInfo, dataSource?: string | null): stri
   if (dataSource) lines.push(`- Data source: \`${dataSource}\` (mock=seed files; cms=Payload CMS)`);
   const text = (info.text || '').trim();
   if (text) lines.push(`- Visible text: "${text.slice(0, 160)}"`);
-  if (info.className) lines.push(`- class: \`${info.className.slice(0, 120)}\``);
+  if (info.className) lines.push(`- class: \`${info.className.slice(0, 160)}\``);
+  if (info.mediaSrc) lines.push(`- Media/src: \`${info.mediaSrc.slice(0, 220)}\``);
+  if (info.bgImage) lines.push(`- CSS background-image: \`${info.bgImage.slice(0, 220)}\``);
+  if (info.mediaType) lines.push(`- Media hint: \`${info.mediaType}\``);
+  if (info.mediaField) lines.push(`- Media field: \`${info.mediaField}\``);
   return lines.join('\n');
 }
 
 /**
- * 点选元素后的 Agent 指令模板（文案走 Agent；布局/样式只改皮肤）。
+ * 点选元素后的 Agent 指令模板（全部改动走 Agent，无预览内写回）。
  */
 export function buildPickIntentPrompt(
   intent: PickIntent,
@@ -33,6 +37,7 @@ export function buildPickIntentPrompt(
 ): string {
   const ctx = contextBlock(info, dataSource);
   const isCms = dataSource === 'cms';
+  const hasMedia = Boolean(info.mediaSrc || info.bgImage);
 
   if (intent === 'copy') {
     return [
@@ -68,11 +73,13 @@ export function buildPickIntentPrompt(
 
   if (intent === 'style') {
     return [
-      'Please fine-tune visual style around the picked element (typography, color within brand tokens, emphasis).',
+      'Please fine-tune visual style around the picked element (typography, color within brand tokens, emphasis, decorative media).',
       'Rules:',
       '- Use existing theme/CSS variables/Tailwind patterns; avoid one-off purple/neon clichés.',
       '- Do not add user-facing style controls; implement in source.',
-      '- Do not rewrite content unless a style change requires a class-bound structure tweak.',
+      hasMedia
+        ? '- This node may use img/src or CSS background-image; update the correct asset reference (static public / seed / CMS field) rather than a one-off hardcoded URL.'
+        : '- Do not rewrite content unless a style change requires a class-bound structure tweak.',
       '',
       'Picked element:',
       ctx,
@@ -83,52 +90,11 @@ export function buildPickIntentPrompt(
 
   return [
     'Please help with the picked element (describe the change below).',
+    'You may change copy, layout, style, or media (including CSS background-image / img / video) as needed.',
     '',
     'Picked element:',
     ctx,
     '',
     'Request: ',
   ].join('\n');
-}
-
-/**
- * 媒体辅助：按来源生成「让 AI 改该字段」指令（cms 禁止本地假保存）。
- */
-export function buildMediaFieldPrompt(
-  info: PickedElementInfo,
-  dataSource?: string | null,
-): string {
-  const field = (info.mediaField || '').trim();
-  const kind = (info.mediaKind || 'unknown').trim() || 'unknown';
-  const mediaType = (info.mediaType || 'image').trim() || 'image';
-  const src = (info.mediaSrc || info.text || '').trim();
-  const isCms = dataSource === 'cms' || kind === 'cms';
-
-  const lines = [
-    `Please update the ${mediaType} for the picked media element.`,
-    'Rules:',
-    kind === 'static'
-      ? '- This is a site-static asset (skin / brand.logo). Replace the local file and update the reference in site.config / Astro source.'
-      : kind === 'seed'
-        ? '- This is a seed/brand media field. Update the matching seed JSON field for all locales when applicable; note it may be overwritten after CMS inject.'
-        : isCms
-          ? '- This media is CMS-owned. Do NOT hardcode a local-only src that will be overwritten. Update the Payload/CMS field (or cmsmcp), or the seed inject source of truth if still mock.'
-          : '- Provenance is unclear (untagged). Infer the correct source of truth (seed vs CMS vs static public asset) before changing; do not invent a one-off hardcoded URL.',
-    '',
-    'Picked media:',
-    `- Kind: \`${kind}\``,
-    `- Media type: \`${mediaType}\``,
-    field ? `- Field: \`${field}\`` : '- Field: (unknown — locate from nearby seed/CMS schema)',
-    src ? `- Current src: \`${src.slice(0, 200)}\`` : null,
-    `- Page: \`${info.pathname || '/'}\``,
-    info.sourceFile
-      ? `- Location: \`${info.sourceFile}${info.sourceLoc ? `:${info.sourceLoc}` : ''}\``
-      : null,
-    dataSource ? `- Data source: \`${dataSource}\`` : null,
-    info.locale ? `- UI locale: \`${info.locale}\`` : null,
-    '',
-    'Desired change: ',
-  ].filter(Boolean) as string[];
-
-  return lines.join('\n');
 }

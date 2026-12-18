@@ -273,12 +273,13 @@ export interface PickedElementInfo {
   pathname?: string;
   /** 预览页当前语种（来自 document.lang / overlay） */
   locale?: string;
-  /** 媒体判定：static | seed | cms | unknown */
-  mediaKind?: string;
-  /** 如 company_info.logo / product.cover / brand.logo */
-  mediaField?: string;
+  /** img/video/src 或从 background-image 提取的 URL */
   mediaSrc?: string;
-  mediaType?: 'image' | 'video' | string;
+  /** 计算样式 background-image 中的 url(...) */
+  bgImage?: string;
+  mediaType?: 'image' | 'video' | 'background' | 'source' | string;
+  /** 可选 data-wd-media-field */
+  mediaField?: string;
 }
 
 export interface UploadedAttachment {

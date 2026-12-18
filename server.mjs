@@ -45,7 +45,6 @@ import {
   syncSiteToObjectProject,
 } from './server/object-bridge.mjs';
 import { codeStamp, defaultPort, ensureHome, pidPath, portPath, ROOT } from './server/paths.mjs';
-import { applySiteInlineEdit, saveInlineUploadedImage } from './server/inline-editor.mjs';
 import {
   resolveLatestEngineSessionId,
   syncNativeSessionsIntoStore,
@@ -609,19 +608,12 @@ async function handleRequest(req, res) {
       return;
     }
 
-    if (subAction === 'inline-edit' && method === 'POST') {
-      const body = await readJsonBody(req);
-      const detail = getSiteDetail(siteKey, sitesDir);
-      const result = applySiteInlineEdit(detail.path, detail.siteKey, body || {});
-      sendJson(res, 200, result);
-      return;
-    }
-
-    if (subAction === 'inline-upload-image' && method === 'POST') {
-      const body = await readJsonBody(req);
-      const detail = getSiteDetail(siteKey, sitesDir);
-      const uploaded = saveInlineUploadedImage(detail.path, body || {});
-      sendJson(res, 200, uploaded);
+    if ((subAction === 'inline-edit' || subAction === 'inline-upload-image') && method === 'POST') {
+      sendJson(res, 410, {
+        ok: false,
+        error:
+          '预览内在线修改已下线：请点选元素后选择「改文案 / 调布局 / 调样式 / 其它」，由 Agent 改源码与数据。',
+      });
       return;
     }
 

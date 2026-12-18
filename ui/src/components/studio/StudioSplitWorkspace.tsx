@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useMemo } from 'react';
 import {
   AgentChatWorkspace,
   DEFAULT_SLASH_COMMANDS,
@@ -18,7 +18,6 @@ import type {
   SiteProject,
 } from '../../types/studio';
 import type { LiveBuildState } from '../../hooks/useSiteAgentStream';
-import { buildPickIntentPrompt, type PickIntent } from '../../lib/pickPromptTemplates';
 import { LivePreviewPane } from './LivePreviewPane';
 
 export interface StudioSplitWorkspaceProps {
@@ -91,7 +90,7 @@ const WEBDESIGN_SLASH_COMMANDS: AgentSlashCommand[] = [
 /**
  * WebDesign 三栏式构建与预览工作台：
  * - 直接复用平台通用 CLI Agent 会话套件 <AgentChatWorkspace />；
- * - 通过 rightPane 挂载实时预览（媒体辅助 + 部件开关）；点选元素经 contextBadges 交给 Agent。
+ * - 通过 rightPane 挂载实时预览（点选定位 + 部件开关）；意图浮层在 iframe 内，指令填入对话。
  */
 export function StudioSplitWorkspace({
   site,
@@ -139,14 +138,6 @@ export function StudioSplitWorkspace({
   onActivePathChange,
   onPatchWidgets,
 }: StudioSplitWorkspaceProps) {
-  const applyPickIntent = useCallback(
-    (intent: PickIntent) => {
-      if (!pickedElement) return;
-      onPromptChange(buildPickIntentPrompt(intent, pickedElement, site.dataSource));
-    },
-    [pickedElement, onPromptChange, site.dataSource],
-  );
-
   const contextBadges = useMemo<AgentContextBadge[]>(() => {
     if (!pickedElement) return [];
     const label = pickedElement.sourceFile
@@ -159,23 +150,8 @@ export function StudioSplitWorkspace({
         highlight: true,
         onRemove: onClearPickedElement,
       },
-      {
-        key: 'pick-copy',
-        label: '改文案',
-        onClick: () => applyPickIntent('copy'),
-      },
-      {
-        key: 'pick-layout',
-        label: '调布局',
-        onClick: () => applyPickIntent('layout'),
-      },
-      {
-        key: 'pick-style',
-        label: '调样式',
-        onClick: () => applyPickIntent('style'),
-      },
     ];
-  }, [pickedElement, onClearPickedElement, applyPickIntent]);
+  }, [pickedElement, onClearPickedElement]);
 
   // 仅注入 WebDesign 自己的 asset API；路径规范化等通用逻辑在 embeds 内
   const resolveMediaUrl = useMemo(
@@ -202,7 +178,7 @@ export function StudioSplitWorkspace({
       contextBadges={contextBadges}
       slashCommands={WEBDESIGN_SLASH_COMMANDS}
       welcomeTitle="站点 AI 构建与改版对话"
-      welcomeDescription="右侧点选元素后，可在输入区上方点「改文案 / 调布局 / 调样式」生成指令；媒体替换与部件开关在预览工具栏。"
+      welcomeDescription="右侧开启点选后，点击任意元素，在元素旁选择「改文案 / 调布局 / 调样式 / 其它」即可把指令填入对话；部件开关仍在预览工具栏。"
       quickPrompts={QUICK_ITERATION_PROMPTS}
       placeholder="输入构建或修改指令（支持 Ctrl+V 粘贴截图、@引用文件、/audit 体检），按 Enter 发送…"
       restoringCheckpoint={restoringCheckpoint}
