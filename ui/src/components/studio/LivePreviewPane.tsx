@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Crosshair,
   ExternalLink,
+  Eye,
   Home,
   Loader2,
   Monitor,
@@ -14,7 +15,6 @@ import {
   X,
 } from 'lucide-react';
 import type { PickedElementInfo, SiteBlueprint, SiteProject } from '../../types/studio';
-import { buildPickIntentPrompt, type PickIntent } from '../../lib/pickPromptTemplates';
 import { PreviewWidgetsPanel } from './PreviewWidgetsPanel';
 
 type ViewportSize = 'desktop' | 'tablet' | 'mobile';
@@ -33,7 +33,6 @@ export interface LivePreviewPaneProps {
   onRetryInstall: () => void;
   onActivePathChange?: (path: string) => void;
   onElementPicked?: (info: PickedElementInfo) => void;
-  onAiPromptDraft?: (draft: string) => void;
   onPatchWidgets?: (patch: Partial<SiteBlueprint>) => Promise<void> | void;
 }
 
@@ -57,14 +56,8 @@ function buildPreviewIframeSrc(baseUrl: string, path: string, nonce: number): st
   }
 }
 
-function asPickIntent(raw: unknown): PickIntent {
-  const v = String(raw || '').trim();
-  if (v === 'copy' || v === 'layout' || v === 'style' || v === 'custom') return v;
-  return 'custom';
-}
-
 /**
- * 右侧实时预览：浏览 + 点选任意元素交给 Agent；部件勾选仍可写 blueprint。
+ * 右侧实时预览：浏览 / 点选定位交给 Agent；部件勾选仍可写 blueprint。
  * 不提供预览内在线改文案 / 换图。
  */
 export function LivePreviewPane({
@@ -81,7 +74,6 @@ export function LivePreviewPane({
   onRetryInstall,
   onActivePathChange,
   onElementPicked,
-  onAiPromptDraft,
   onPatchWidgets,
 }: LivePreviewPaneProps) {
   const defaultHomePath = `/${site.defaultLocale || 'en-US'}/`;
@@ -148,17 +140,11 @@ export function LivePreviewPane({
       }
       if (ev.data.type === 'cizhenyu-element-picked' && ev.data.payload) {
         onElementPicked?.(ev.data.payload as PickedElementInfo);
-        return;
-      }
-      if (ev.data.type === 'cizhenyu-element-intent' && ev.data.payload) {
-        const p = ev.data.payload as PickedElementInfo & { intent?: string };
-        onElementPicked?.(p);
-        onAiPromptDraft?.(buildPickIntentPrompt(asPickIntent(p.intent), p, site.dataSource));
       }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [site.dataSource, onActivePathChange, onElementPicked, onAiPromptDraft]);
+  }, [onActivePathChange, onElementPicked]);
 
   const handleIframeLoad = () => {
     postToIframe({ type: 'cizhenyu-request-location' });
@@ -167,8 +153,7 @@ export function LivePreviewPane({
     }
   };
 
-  const togglePicker = () => {
-    const next = !pickerActive;
+  const setPickerEnabled = (next: boolean) => {
     if (next) setWidgetsOpen(false);
     setPickerActive(next);
     postToIframe({ type: 'cizhenyu-picker-toggle', enabled: next });
@@ -189,6 +174,36 @@ export function LivePreviewPane({
     <div className="flex h-full flex-col bg-[#f3f1ec]/80">
       <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-zinc-900/5 bg-white/70 px-3 backdrop-blur-md">
         <div className="flex min-w-0 flex-1 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-0.5 rounded-full bg-[#fafaf8] p-0.5 ring-1 ring-zinc-200">
+            <button
+              type="button"
+              title="实时预览（浏览）"
+              aria-label="实时预览"
+              onClick={() => setPickerEnabled(false)}
+              className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition ${
+                !pickerActive
+                  ? 'bg-white text-zinc-900 shadow-xs'
+                  : 'text-zinc-500 hover:text-zinc-900'
+              }`}
+            >
+              <Eye className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              title={pickerActive ? '点选中…再点可关闭' : '点选元素交给 AI'}
+              aria-label={pickerActive ? '点选中…再点可关闭' : '点选元素交给 AI'}
+              disabled={!site.preview?.running}
+              onClick={() => setPickerEnabled(!pickerActive)}
+              className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                pickerActive
+                  ? 'bg-zinc-900 text-white shadow-xs'
+                  : 'text-zinc-500 hover:text-zinc-900'
+              }`}
+            >
+              <Crosshair className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
           <div className="flex items-center gap-1 rounded-full bg-[#fafaf8] p-0.5 ring-1 ring-zinc-200">
             <button
               type="button"
@@ -250,28 +265,13 @@ export function LivePreviewPane({
         <div className="flex shrink-0 items-center gap-1.5">
           {site.preview?.running ? (
             <>
-              <button
-                type="button"
-                title={pickerActive ? '点选中…点击关闭' : '点选元素交给 AI'}
-                aria-label={pickerActive ? '点选中…点击关闭' : '点选元素交给 AI'}
-                onClick={togglePicker}
-                className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border transition ${
-                  pickerActive
-                    ? 'border-zinc-900 bg-zinc-900 text-white shadow-lg shadow-zinc-900/15'
-                    : 'border-zinc-300/80 bg-white/80 text-zinc-700 hover:border-zinc-400 hover:bg-white'
-                }`}
-              >
-                <Crosshair className="h-3.5 w-3.5" />
-              </button>
-
               {onPatchWidgets && (
                 <button
                   type="button"
                   title="部件开关（询盘/CRM/订阅等）"
                   aria-label="部件开关"
                   onClick={() => {
-                    setPickerActive(false);
-                    postToIframe({ type: 'cizhenyu-picker-toggle', enabled: false });
+                    setPickerEnabled(false);
                     setWidgetsOpen((v) => !v);
                   }}
                   className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border transition ${
@@ -346,7 +346,7 @@ export function LivePreviewPane({
             {pickerActive && (
               <div className="pointer-events-none absolute left-3 top-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-zinc-900/95 px-3 py-1 text-[11px] font-medium text-white shadow-lg shadow-zinc-900/20">
                 <Crosshair className="h-3 w-3" />
-                <span>点击任意元素 → 在元素旁选择「改文案 / 调布局 / 调样式 / 其它」</span>
+                <span>点击任意元素定位 → 在左侧输入框描述需求后发送</span>
               </div>
             )}
             {isBuilding && (
@@ -380,7 +380,7 @@ export function LivePreviewPane({
                 <Loader2 className="mb-3 h-8 w-8 animate-spin text-zinc-700" />
                 <h3 className="text-sm font-semibold tracking-tight text-zinc-900">正在后台安装 Astro v7 依赖</h3>
                 <p className="mt-1.5 text-[15px] leading-relaxed text-zinc-600">
-                  安装完成后即可预览；点选任意元素后在浮层选择意图交给 Agent。
+                  安装完成后即可预览；点选任意元素定位后，在左侧输入框描述需求交给 Agent。
                 </p>
               </>
             ) : site.installStatus === 'error' ? (
@@ -400,7 +400,7 @@ export function LivePreviewPane({
                 <Monitor className="mb-3 h-8 w-8 text-zinc-400" />
                 <h3 className="text-sm font-semibold tracking-tight text-zinc-900">实时预览尚未启动</h3>
                 <p className="mt-1.5 text-[15px] leading-relaxed text-zinc-600">
-                  启动预览后可点选任意元素，在元素旁选择改文案 / 调布局 / 调样式 / 其它，指令将填入左侧对话。
+                  启动预览后可点选任意元素完成定位，再在左侧输入框写清需求并发送。
                 </p>
                 <button
                   type="button"

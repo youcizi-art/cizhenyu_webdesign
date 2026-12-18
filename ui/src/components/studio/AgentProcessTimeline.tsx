@@ -118,7 +118,7 @@ export function AgentProcessTimeline({
             </span>
           </div>
           <p className="text-[15px] leading-relaxed text-zinc-600">
-            在下方发送构建或修改指令，后台 Agent 将改写页面与数据并在右侧预览热更新。也可开启点选，在任意元素旁选择意图后填入对话。
+            在下方发送构建或修改指令，后台 Agent 将改写页面与数据并在右侧预览热更新。也可开启点选定位元素，再在输入框写清需求。
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
             {quickPrompts.map((p, idx) => (

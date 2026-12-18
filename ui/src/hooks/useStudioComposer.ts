@@ -215,7 +215,7 @@ export function useStudioComposer({
       setPickedElement(info);
       ws.setNotice({
         kind: 'info',
-        text: `已定位 <${info.tag}>：在预览元素旁选择「改文案 / 调布局 / 调样式 / 其它」即可填入对话。`,
+        text: `已定位 <${info.tag}>：请在输入框描述需求后发送（可改文案、布局、样式、换图等）。`,
       });
     },
     [ws],

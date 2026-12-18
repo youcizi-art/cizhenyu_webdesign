@@ -178,7 +178,7 @@ export function StudioSplitWorkspace({
       contextBadges={contextBadges}
       slashCommands={WEBDESIGN_SLASH_COMMANDS}
       welcomeTitle="站点 AI 构建与改版对话"
-      welcomeDescription="右侧开启点选后，点击任意元素，在元素旁选择「改文案 / 调布局 / 调样式 / 其它」即可把指令填入对话；部件开关仍在预览工具栏。"
+      welcomeDescription="右侧眼睛旁开启点选后，点击任意元素完成定位，再在输入框写清需求并发送；部件开关在预览工具栏。"
       quickPrompts={QUICK_ITERATION_PROMPTS}
       placeholder="输入构建或修改指令（支持 Ctrl+V 粘贴截图、@引用文件、/audit 体检），按 Enter 发送…"
       restoringCheckpoint={restoringCheckpoint}
@@ -201,7 +201,6 @@ export function StudioSplitWorkspace({
           onRetryInstall={onRetryInstall}
           onActivePathChange={onActivePathChange}
           onElementPicked={onElementPicked}
-          onAiPromptDraft={onPromptChange}
           onPatchWidgets={onPatchWidgets}
         />
       }
