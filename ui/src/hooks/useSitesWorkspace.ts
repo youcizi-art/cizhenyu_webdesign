@@ -187,7 +187,7 @@ export function useSitesWorkspace() {
   const uploadSiteFile = useCallback(
     async (siteKey: string, kind: 'logo' | 'attachment', file: File) => {
       const dataBase64 = await readFileAsBase64(file);
-      return apiJson<UploadedAttachment & { publicUrl?: string }>(
+      return apiJson<UploadedAttachment & { publicUrl?: string; staged?: boolean }>(
         `/api/sites/${encodeURIComponent(siteKey)}/upload`,
         {
           method: 'POST',
@@ -199,9 +199,20 @@ export function useSitesWorkspace() {
   );
 
   const removeSiteLogo = useCallback(async (siteKey: string) => {
-    return apiJson<{ ok: boolean; removed: string[] }>(
+    return apiJson<{ ok: boolean; removed: string[]; staged?: boolean }>(
       `/api/sites/${encodeURIComponent(siteKey)}/logo`,
       { method: 'DELETE' },
+    );
+  }, []);
+
+  /** 向导修改 siteKey 时迁移建站前暂存的 Logo */
+  const relocateStagedLogo = useCallback(async (fromKey: string, toKey: string) => {
+    const from = fromKey.trim().toLowerCase();
+    const to = toKey.trim().toLowerCase();
+    if (!from || !to || from === to) return { ok: true, moved: false };
+    return apiJson<{ ok: boolean; moved: boolean }>(
+      `/api/sites/${encodeURIComponent(to)}/staged-logo/relocate`,
+      { method: 'POST', body: JSON.stringify({ fromKey: from }) },
     );
   }, []);
 
@@ -470,6 +481,7 @@ export function useSitesWorkspace() {
     restoreCheckpoint,
     uploadSiteFile,
     removeSiteLogo,
+    relocateStagedLogo,
     startPreview,
     stopPreview,
     retryInstall,

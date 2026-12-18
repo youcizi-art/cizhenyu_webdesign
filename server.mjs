@@ -69,7 +69,9 @@ import {
   listSites,
   refreshSiteInjectedAssets,
   reinstallSiteTemplate,
+  relocateStagedSiteLogo,
   removeSiteLogo,
+  resolveStagedLogoAbsPath,
   saveUploadedSiteAsset,
   startSitePreview,
   stopAllPreviews,
@@ -453,7 +455,8 @@ async function handleRequest(req, res) {
     if (subAction === 'upload' && method === 'POST') {
       const body = await readJsonBody(req);
       const uploaded = saveUploadedSiteAsset(siteKey, body || {}, sitesDir);
-      if (uploaded.kind === 'logo') {
+      // 仅站点已落盘时写蓝图；暂存 Logo 的 logoPath 由前端临时蓝图持有，建站时再迁入
+      if (uploaded.kind === 'logo' && !uploaded.staged) {
         const site = getSiteDetail(siteKey, sitesDir);
         saveSiteBlueprint(site.path, site.siteKey, { logoPath: uploaded.relPath });
       }
@@ -464,6 +467,32 @@ async function handleRequest(req, res) {
     if (subAction === 'logo' && method === 'DELETE') {
       const removed = removeSiteLogo(siteKey, sitesDir);
       sendJson(res, 200, removed);
+      return;
+    }
+
+    // 建站前暂存 Logo 预览
+    if (subAction === 'staged-logo' && method === 'GET') {
+      const abs = resolveStagedLogoAbsPath(siteKey, sitesDir);
+      if (!abs) {
+        sendJson(res, 404, { ok: false, error: '暂存 Logo 不存在' });
+        return;
+      }
+      const buf = readFileSync(abs);
+      res.writeHead(200, {
+        'Content-Type': mimeType(abs),
+        'Access-Control-Allow-Origin': '*',
+        'Cache-Control': 'private, max-age=30',
+        'Content-Length': String(buf.length),
+      });
+      res.end(buf);
+      return;
+    }
+
+    // 向导修改站点标识时迁移暂存 Logo 目录
+    if (subAction === 'staged-logo/relocate' && method === 'POST') {
+      const body = await readJsonBody(req);
+      const moved = relocateStagedSiteLogo(body?.fromKey || '', siteKey, sitesDir);
+      sendJson(res, 200, moved);
       return;
     }
 

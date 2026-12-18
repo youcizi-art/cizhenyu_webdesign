@@ -328,6 +328,9 @@ export function createSiteProject(input, sitesDirOverride = '') {
     dataSource: 'mock',
   });
 
+  // 向导在建站前上传的 Logo 暂存于 .webdesign-staging/<siteKey>/，此处迁入 seed/media + public
+  const promotedLogo = promoteStagedLogoToSite(siteKey, sitesRoot);
+
   // 将「定位与主题」写入初始蓝图，并立即物化合规的 collections.contract.ts 与 seed collectionSlug
   const initialBlueprint = defaultBlueprintForSite(
     siteKey,
@@ -341,6 +344,9 @@ export function createSiteProject(input, sitesDirOverride = '') {
       deployTarget: input.deployTarget || '',
     },
   );
+  if (promotedLogo) {
+    initialBlueprint.logoPath = promotedLogo;
+  }
   writeJsonPretty(join(siteDir, 'src', 'data', 'site.blueprint.json'), initialBlueprint);
   normalizeSeedCollectionSlugs(siteDir, ns);
   materializeBlueprintIntoSite(siteDir, siteKey, initialBlueprint);
@@ -529,6 +535,12 @@ export async function deleteSiteProject(siteKeyRaw, sitesDirOverride = '') {
   killInstallJob(siteKey);
   stopSitePreview(siteKey);
   killOrphanProcessesForSite(siteKey, siteDir);
+  // 顺带清掉同 key 的建站前暂存（若有残留）
+  try {
+    removeStagedSiteLogo(siteKey, sitesRoot);
+  } catch {
+    // ignore
+  }
 
   // 等待 Windows 异步回收刚关闭的 fs.watch / 子进程目录句柄，避免立即删除报 EPERM
   await new Promise((r) => setTimeout(r, 450));
@@ -794,6 +806,181 @@ export async function buildSiteForProduction(siteKeyRaw, sitesDirOverride = '') 
   };
 }
 
+/** 建站前 Logo 暂存根：`{sitesRoot}/.webdesign-staging/<siteKey>/`（点开头，不进入站点列表） */
+function resolveStagingRoot(sitesDirOverride = '') {
+  const sitesRoot = resolveSitesRoot(sitesDirOverride);
+  return join(sitesRoot, '.webdesign-staging');
+}
+
+function resolveStagingSiteDir(siteKeyRaw, sitesDirOverride = '') {
+  const siteKey = sanitizeSiteKey(siteKeyRaw);
+  return { siteKey, dir: join(resolveStagingRoot(sitesDirOverride), siteKey) };
+}
+
+function siteProjectExists(siteKeyRaw, sitesDirOverride = '') {
+  const siteKey = sanitizeSiteKey(siteKeyRaw);
+  const sitesRoot = resolveSitesRoot(sitesDirOverride);
+  return existsSync(join(sitesRoot, siteKey, 'package.json'));
+}
+
+/** 清空暂存目录内 logo.*，返回绝对路径列表 */
+function clearStagedLogoFiles(stagingDir) {
+  const removed = [];
+  if (!existsSync(stagingDir)) return removed;
+  for (const ent of readdirSync(stagingDir, { withFileTypes: true })) {
+    if (!ent.isFile() || !/^logo\.[a-z0-9]+$/i.test(ent.name)) continue;
+    const abs = join(stagingDir, ent.name);
+    rmSync(abs, { force: true });
+    removed.push(abs);
+  }
+  return removed;
+}
+
+function findStagedLogoFile(stagingDir) {
+  if (!existsSync(stagingDir)) return null;
+  for (const ent of readdirSync(stagingDir, { withFileTypes: true })) {
+    if (ent.isFile() && /^logo\.[a-z0-9]+$/i.test(ent.name)) {
+      return { name: ent.name, abs: join(stagingDir, ent.name) };
+    }
+  }
+  return null;
+}
+
+function decodeUploadBuffer(fileName, dataBase64) {
+  const rawBase64 = String(dataBase64 || '').replace(/^data:[^;]+;base64,/, '').trim();
+  if (!rawBase64) {
+    throw new Error('上传文件内容为空');
+  }
+  const buf = Buffer.from(rawBase64, 'base64');
+  if (buf.length > 8 * 1024 * 1024) {
+    throw new Error('单个文件大小不能超过 8MB');
+  }
+  const safeBase =
+    String(fileName || 'file')
+      .replace(/[^a-zA-Z0-9._-]/g, '_')
+      .replace(/^\.+/, '')
+      .slice(0, 80) || 'asset.bin';
+  const extMatch = safeBase.match(/\.[a-zA-Z0-9]{1,8}$/);
+  const ext = extMatch ? extMatch[0].toLowerCase() : '.png';
+  return { buf, safeBase, ext };
+}
+
+/**
+ * 站点工程尚未创建时，将 Logo 写入暂存目录；蓝图里仍记最终路径 `seed/media/logo.ext`。
+ */
+export function saveStagedSiteLogo(siteKeyRaw, { fileName = '', dataBase64 = '' }, sitesDirOverride = '') {
+  const { siteKey, dir } = resolveStagingSiteDir(siteKeyRaw, sitesDirOverride);
+  const { buf, ext } = decodeUploadBuffer(fileName, dataBase64);
+  mkdirSync(dir, { recursive: true });
+  clearStagedLogoFiles(dir);
+  const targetName = `logo${ext}`;
+  writeFileSync(join(dir, targetName), buf);
+  return {
+    ok: true,
+    kind: 'logo',
+    staged: true,
+    name: targetName,
+    relPath: `seed/media/${targetName}`,
+    publicUrl: `/api/sites/${encodeURIComponent(siteKey)}/staged-logo`,
+    size: buf.length,
+  };
+}
+
+/** 清除建站前暂存 Logo（站点目录不存在时也可调用） */
+export function removeStagedSiteLogo(siteKeyRaw, sitesDirOverride = '') {
+  const { siteKey, dir } = resolveStagingSiteDir(siteKeyRaw, sitesDirOverride);
+  const removedAbs = clearStagedLogoFiles(dir);
+  if (existsSync(dir)) {
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch {
+      // ignore
+    }
+  }
+  return {
+    ok: true,
+    staged: true,
+    removed: removedAbs.map((p) => p.replace(/\\/g, '/')),
+    siteKey,
+  };
+}
+
+/**
+ * 站点标识在向导中被修改时，迁移暂存 Logo 目录，避免创建时找不到文件。
+ */
+export function relocateStagedSiteLogo(fromKeyRaw, toKeyRaw, sitesDirOverride = '') {
+  let fromKey;
+  let toKey;
+  try {
+    fromKey = sanitizeSiteKey(fromKeyRaw);
+    toKey = sanitizeSiteKey(toKeyRaw);
+  } catch {
+    return { ok: false, moved: false };
+  }
+  if (!fromKey || !toKey || fromKey === toKey) {
+    return { ok: true, moved: false, fromKey, toKey };
+  }
+  const root = resolveStagingRoot(sitesDirOverride);
+  const fromDir = join(root, fromKey);
+  const toDir = join(root, toKey);
+  if (!existsSync(fromDir)) {
+    return { ok: true, moved: false, fromKey, toKey };
+  }
+  if (existsSync(toDir)) {
+    clearStagedLogoFiles(toDir);
+    rmSync(toDir, { recursive: true, force: true });
+  }
+  mkdirSync(root, { recursive: true });
+  cpSync(fromDir, toDir, { recursive: true });
+  rmSync(fromDir, { recursive: true, force: true });
+  return { ok: true, moved: true, fromKey, toKey };
+}
+
+/**
+ * 将暂存 Logo 写入站点 `seed/media` 与 `public`，并删除暂存目录。
+ * @returns {string} 最终相对路径 `seed/media/logo.ext`，无暂存则返回空串
+ */
+export function promoteStagedLogoToSite(siteKeyRaw, sitesDirOverride = '') {
+  const siteKey = sanitizeSiteKey(siteKeyRaw);
+  const sitesRoot = resolveSitesRoot(sitesDirOverride);
+  const siteDir = join(sitesRoot, siteKey);
+  if (!existsSync(siteDir)) return '';
+
+  const { dir: stagingDir } = resolveStagingSiteDir(siteKey, sitesRoot);
+  const staged = findStagedLogoFile(stagingDir);
+  if (!staged) {
+    if (existsSync(stagingDir)) {
+      try {
+        rmSync(stagingDir, { recursive: true, force: true });
+      } catch {
+        // ignore
+      }
+    }
+    return '';
+  }
+
+  const seedMediaDir = join(siteDir, 'seed', 'media');
+  const pubDir = join(siteDir, 'public');
+  mkdirSync(seedMediaDir, { recursive: true });
+  mkdirSync(pubDir, { recursive: true });
+  clearSiteLogoFiles(siteDir);
+  copyFileSync(staged.abs, join(seedMediaDir, staged.name));
+  copyFileSync(staged.abs, join(pubDir, staged.name));
+  try {
+    rmSync(stagingDir, { recursive: true, force: true });
+  } catch {
+    // ignore
+  }
+  return `seed/media/${staged.name}`;
+}
+
+/** 解析暂存 Logo 绝对路径（供预览 API） */
+export function resolveStagedLogoAbsPath(siteKeyRaw, sitesDirOverride = '') {
+  const { dir } = resolveStagingSiteDir(siteKeyRaw, sitesDirOverride);
+  const staged = findStagedLogoFile(dir);
+  return staged?.abs || null;
+}
+
 /** 删除 seed/media 与 public 下所有 logo.* 文件，返回已删除相对路径 */
 function clearSiteLogoFiles(siteDir) {
   const removed = [];
@@ -812,10 +999,17 @@ function clearSiteLogoFiles(siteDir) {
 
 /**
  * 清除站点 Logo：删除落盘文件，并清空蓝图 logoPath。
+ * 若站点尚未创建，则清除暂存 Logo。
  */
 export function removeSiteLogo(siteKeyRaw, sitesDirOverride = '') {
+  if (!siteProjectExists(siteKeyRaw, sitesDirOverride)) {
+    return removeStagedSiteLogo(siteKeyRaw, sitesDirOverride);
+  }
+
   const detail = getSiteDetail(siteKeyRaw, sitesDirOverride);
   const removed = clearSiteLogoFiles(detail.path);
+  // 同时清掉可能残留的暂存，避免后续创建/重建误迁入
+  removeStagedSiteLogo(detail.siteKey, sitesDirOverride);
   const blueprint = saveSiteBlueprint(detail.path, detail.siteKey, { logoPath: '' });
 
   // 同步清掉 site.config.json 中的品牌 logo 引用
@@ -835,24 +1029,19 @@ export function removeSiteLogo(siteKeyRaw, sitesDirOverride = '') {
 
 /**
  * 保存站点 Logo 或参考附件（Base64 上传落盘）。
+ * 站点工程不存在且 kind=logo 时写入暂存目录，供建站后迁入。
  */
 export function saveUploadedSiteAsset(siteKeyRaw, { kind = 'attachment', fileName = '', dataBase64 = '' }, sitesDirOverride = '') {
-  const detail = getSiteDetail(siteKeyRaw, sitesDirOverride);
-  const rawBase64 = String(dataBase64 || '').replace(/^data:[^;]+;base64,/, '').trim();
-  if (!rawBase64) {
-    throw new Error('上传文件内容为空');
-  }
-  const buf = Buffer.from(rawBase64, 'base64');
-  if (buf.length > 8 * 1024 * 1024) {
-    throw new Error('单个文件大小不能超过 8MB');
+  const siteKey = sanitizeSiteKey(siteKeyRaw);
+  if (!siteProjectExists(siteKey, sitesDirOverride)) {
+    if (kind !== 'logo') {
+      throw new Error('站点尚未创建，仅支持上传品牌 Logo（将暂存至建站后自动迁入）');
+    }
+    return saveStagedSiteLogo(siteKey, { fileName, dataBase64 }, sitesDirOverride);
   }
 
-  const safeBase = String(fileName || 'file')
-    .replace(/[^a-zA-Z0-9._-]/g, '_')
-    .replace(/^\.+/, '')
-    .slice(0, 80) || 'asset.bin';
-  const extMatch = safeBase.match(/\.[a-zA-Z0-9]{1,8}$/);
-  const ext = extMatch ? extMatch[0].toLowerCase() : '.png';
+  const detail = getSiteDetail(siteKey, sitesDirOverride);
+  const { buf, safeBase, ext } = decodeUploadBuffer(fileName, dataBase64);
 
   if (kind === 'logo') {
     const seedMediaDir = join(detail.path, 'seed', 'media');
@@ -861,12 +1050,14 @@ export function saveUploadedSiteAsset(siteKeyRaw, { kind = 'attachment', fileNam
     mkdirSync(pubDir, { recursive: true });
     // 更换扩展名时清掉旧 logo.*，避免残留垃圾文件
     clearSiteLogoFiles(detail.path);
+    removeStagedSiteLogo(detail.siteKey, sitesDirOverride);
     const targetName = `logo${ext}`;
     writeFileSync(join(seedMediaDir, targetName), buf);
     writeFileSync(join(pubDir, targetName), buf);
     return {
       ok: true,
       kind: 'logo',
+      staged: false,
       name: targetName,
       relPath: `seed/media/${targetName}`,
       publicUrl: `/${targetName}`,

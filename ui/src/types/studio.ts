@@ -292,6 +292,8 @@ export interface UploadedAttachment {
   size: number;
   /** Studio 可访问的预览/下载地址（上传接口返回） */
   publicUrl?: string;
+  /** 站点尚未创建时落盘到 .webdesign-staging，建站后迁入工程 */
+  staged?: boolean;
 }
 
 export interface SiteAuditResponse {

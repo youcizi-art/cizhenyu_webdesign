@@ -44,6 +44,8 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
   );
   const [provisionalBlueprint, setProvisionalBlueprint] = useState<SiteBlueprint | null>(null);
   const mergedProvisionalForKeyRef = useRef<string | null>(null);
+  /** 暂存 Logo 当前落在哪个 siteKey 目录下（建站前可随标识变更迁移） */
+  const stagedLogoKeyRef = useRef<string>('');
 
   const catalog = ws.bootstrap?.catalog;
   const streamBlueprint = stream.blueprint;
@@ -254,35 +256,56 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
 
   const handleUploadLogo = useCallback(
     async (file: File) => {
-      if (!wizardSite) {
+      const targetKey = (
+        wizardSite?.siteKey ||
+        setupDraft.siteKey.trim().toLowerCase()
+      ).trim();
+      if (!targetKey) {
         ws.setNotice({
-          kind: 'info',
-          text: '请先「创建站点并拉取模板」后再上传 Logo。',
+          kind: 'error',
+          text: '请先填写站点标识，再上传品牌 Logo。',
         });
         return;
       }
       setUploadingLogo(true);
       try {
-        const res = await ws.uploadSiteFile(wizardSite.siteKey, 'logo', file);
+        const res = await ws.uploadSiteFile(targetKey, 'logo', file);
+        if (res.staged) {
+          stagedLogoKeyRef.current = targetKey;
+        } else {
+          stagedLogoKeyRef.current = '';
+        }
         updateBlueprintLocal({ logoPath: res.relPath });
-        ws.setNotice({ kind: 'success', text: `品牌 Logo 已保存至 ${res.relPath}` });
+        ws.setNotice({
+          kind: 'success',
+          text: res.staged
+            ? `品牌 Logo 已暂存，创建站点后将自动写入 ${res.relPath}`
+            : `品牌 Logo 已保存至 ${res.relPath}`,
+        });
       } catch (err) {
         ws.setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
       } finally {
         setUploadingLogo(false);
       }
     },
-    [ws, wizardSite, updateBlueprintLocal],
+    [ws, wizardSite, setupDraft.siteKey, updateBlueprintLocal],
   );
 
   const handleClearLogo = useCallback(async () => {
-    if (!wizardSite) {
+    const targetKey = (
+      wizardSite?.siteKey ||
+      stagedLogoKeyRef.current ||
+      setupDraft.siteKey.trim().toLowerCase()
+    ).trim();
+    if (!targetKey) {
       updateBlueprintLocal({ logoPath: '' });
+      stagedLogoKeyRef.current = '';
       return;
     }
     setUploadingLogo(true);
     try {
-      await ws.removeSiteLogo(wizardSite.siteKey);
+      await ws.removeSiteLogo(targetKey);
+      stagedLogoKeyRef.current = '';
       updateBlueprintLocal({ logoPath: '' });
       ws.setNotice({ kind: 'success', text: '已清除品牌 Logo 文件。' });
     } catch (err) {
@@ -290,12 +313,29 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
     } finally {
       setUploadingLogo(false);
     }
-  }, [ws, wizardSite, updateBlueprintLocal]);
+  }, [ws, wizardSite, setupDraft.siteKey, updateBlueprintLocal]);
+
+  // 向导中修改站点标识时，迁移尚未建站的暂存 Logo
+  useEffect(() => {
+    const next = setupDraft.siteKey.trim().toLowerCase();
+    const from = stagedLogoKeyRef.current;
+    if (!from || !next || from === next || wizardSite) return;
+    if (!provisionalBlueprint?.logoPath) return;
+    void ws
+      .relocateStagedLogo(from, next)
+      .then((res) => {
+        if (res?.moved || res?.ok) stagedLogoKeyRef.current = next;
+      })
+      .catch(() => {
+        // 迁移失败不阻断向导；创建前会再尝试一次对齐
+      });
+  }, [setupDraft.siteKey, wizardSite, provisionalBlueprint?.logoPath, ws]);
 
   const openCreateWizard = useCallback(() => {
     setSetupDraft(emptySetupDraft(catalog?.siteTypes[0]?.id || 'b2b'));
     setProvisionalBlueprint(null);
     mergedProvisionalForKeyRef.current = null;
+    stagedLogoKeyRef.current = '';
     setSetupInitialStep(0);
     setSetupMode('create');
     setViewMode('blueprint');
@@ -329,6 +369,16 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
 
     setEnsuringSite(true);
     try {
+      // 建站前把暂存 Logo 对齐到最终 siteKey，避免标识中途改过导致迁入失败
+      const stagedFrom = stagedLogoKeyRef.current.trim();
+      if (stagedFrom && stagedFrom !== targetSiteKey && provisionalBlueprint?.logoPath) {
+        try {
+          await ws.relocateStagedLogo(stagedFrom, targetSiteKey);
+          stagedLogoKeyRef.current = targetSiteKey;
+        } catch {
+          // createSite 内仍会按最终 key 尝试 promote
+        }
+      }
       const created = await ws.createSite({
         siteKey: targetSiteKey,
         displayName: setupDraft.displayName.trim(),
@@ -337,11 +387,12 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
         industryId: setupDraft.industryId,
         customIndustryName: setupDraft.customIndustryName,
       });
+      if (created) stagedLogoKeyRef.current = '';
       return Boolean(created);
     } finally {
       setEnsuringSite(false);
     }
-  }, [ws, setupDraft, setupMode, syncDraftIntoBlueprint]);
+  }, [ws, setupDraft, setupMode, syncDraftIntoBlueprint, provisionalBlueprint?.logoPath]);
 
   const resolveBlueprintForGenerate = useCallback(
     async (siteKey: string): Promise<SiteBlueprint | null> => {

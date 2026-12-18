@@ -544,11 +544,11 @@ export function SiteSetupWizard({
                       </div>
                     )}
 
-                    <div className="rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3.5 text-sm leading-relaxed text-zinc-600">
-                      {templatePulled
-                        ? '模板已拉取。可继续完善视觉与栏目，或直接生成蓝图进入 Agent。'
-                        : '主按钮可继续完善后续蓝图（尚未创建站点）。次按钮可二次确认后拉取模板；未拉取前无法进入 Agent。'}
-                    </div>
+                    {templatePulled ? (
+                      <div className="rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3.5 text-sm leading-relaxed text-zinc-600">
+                        模板已拉取。可继续完善视觉与栏目，或直接生成蓝图进入 Agent。
+                      </div>
+                    ) : null}
                   </div>
                 )}
 
@@ -560,22 +560,15 @@ export function SiteSetupWizard({
                 )}
 
                 {step === 3 && blueprint && (
-                  <>
-                    {!templatePulled && (
-                      <p className="mb-4 rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-sm text-amber-900">
-                        当前为本地蓝图预览，尚未拉取站点模板。Logo 上传与进入 Agent 需先在第 3 步确认拉取模板，或在最后一步生成时一并拉取。
-                      </p>
-                    )}
-                    <StepVisualAndRefs
-                      blueprint={blueprint}
-                      palettes={catalog.palettes}
-                      templates={catalog.templates}
-                      uploadingLogo={uploadingLogo}
-                      onChangeBlueprint={onChangeBlueprint}
-                      onUploadLogo={onUploadLogo}
-                      onClearLogo={onClearLogo}
-                    />
-                  </>
+                  <StepVisualAndRefs
+                    blueprint={blueprint}
+                    palettes={catalog.palettes}
+                    templates={catalog.templates}
+                    uploadingLogo={uploadingLogo}
+                    onChangeBlueprint={onChangeBlueprint}
+                    onUploadLogo={onUploadLogo}
+                    onClearLogo={onClearLogo}
+                  />
                 )}
 
                 {step === 4 && blueprint && (

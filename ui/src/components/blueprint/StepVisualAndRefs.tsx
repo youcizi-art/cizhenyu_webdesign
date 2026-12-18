@@ -184,8 +184,8 @@ export function StepVisualAndRefs({
             )}
             <p className="mt-2 text-xs text-zinc-500">
               {blueprint.logoPath
-                ? '可更换或清除；清除会删除项目内 logo 文件，避免残留垃圾。'
-                : '未上传时，Agent 会生成矢量品牌徽标。'}
+                ? '可更换或清除；未建站时文件暂存在本地缓存，创建站点后自动写入工程。'
+                : '可在拉取模板前上传；未上传时 Agent 会生成矢量品牌徽标。'}
             </p>
           </div>
         </div>
