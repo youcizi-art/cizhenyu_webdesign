@@ -12,6 +12,7 @@ import {
   getSiteTypeSpec,
   normalizeSelectedModules,
 } from './site-catalog.mjs';
+import { resolveDefaultDeployTarget } from './site-types.mjs';
 import { MODULE_FIELDS_MAP } from './module-fields.mjs';
 import {
   findVisualRecipeById,
@@ -42,6 +43,65 @@ function writeJsonPretty(file, value) {
   writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
 }
 
+/**
+ * 将 site.config.navigation 同步为 CMS seed（nav_menu + nav_menu_item），保证三方同源。
+ */
+export function syncNavigationSeeds(siteDir, ns, navItems, locales = ['en-US']) {
+  const seedDir = join(siteDir, 'seed');
+  mkdirSync(seedDir, { recursive: true });
+  const items = Array.isArray(navItems) ? navItems : [];
+  const localeList = (Array.isArray(locales) && locales.length ? locales : ['en-US']).map(String);
+  const menuLocales = {};
+  for (const loc of localeList) {
+    menuLocales[loc] = {
+      name: loc.startsWith('zh') ? '主导航' : 'Primary navigation',
+      location: 'header',
+      status: 'published',
+    };
+  }
+  writeJsonPretty(join(seedDir, 'nav_menu.json'), {
+    collectionSlug: `${ns}_nav_menu`,
+    items: [
+      {
+        languageGroupKey: `${ns}-nav-menu-header`,
+        locales: menuLocales,
+      },
+    ],
+  });
+
+  const navSeedItems = items.map((item, index) => {
+    const key = String(item?.key || `nav_${index + 1}`).trim() || `nav_${index + 1}`;
+    const href = String(item?.href || '/').trim() || '/';
+    const labels =
+      item?.labels && typeof item.labels === 'object' ? item.labels : { 'en-US': key, 'zh-CN': key };
+    const localesPayload = {};
+    for (const loc of localeList) {
+      const label =
+        labels[loc] ||
+        labels['en-US'] ||
+        labels['zh-CN'] ||
+        Object.values(labels)[0] ||
+        key;
+      localesPayload[loc] = {
+        label: String(label),
+        href,
+        sort_order: index,
+        status: 'published',
+        menu_location: 'header',
+        menu_key: 'header',
+      };
+    }
+    return {
+      languageGroupKey: `${ns}-nav-item-${key}`,
+      locales: localesPayload,
+    };
+  });
+  writeJsonPretty(join(seedDir, 'nav_menu_item.json'), {
+    collectionSlug: `${ns}_nav_menu_item`,
+    items: navSeedItems,
+  });
+}
+
 export function defaultBlueprintForSite(siteKey, siteCfg = {}, positioning = {}) {
   const siteType = getSiteTypeSpec(positioning.siteType || 'b2b');
   const resolvedTpl = resolveTemplateForSiteType(siteType.id);
@@ -60,10 +120,23 @@ export function defaultBlueprintForSite(siteKey, siteCfg = {}, positioning = {})
         ? tplDefaults.locales
         : ['en-US', 'zh-CN'];
 
+  const deployTarget = resolveDefaultDeployTarget(
+    siteType.id,
+    positioning.deployTarget || siteCfg.deployTarget || '',
+  );
+
   return {
     version: 2,
     siteKey,
     siteType: siteType.id,
+    deployTarget,
+    ...(positioning.deployTargetReason || siteCfg.deployTargetReason
+      ? {
+          deployTargetReason: String(
+            positioning.deployTargetReason || siteCfg.deployTargetReason || '',
+          ).trim(),
+        }
+      : {}),
     installedTemplateDir:
       positioning.installedTemplateDir ||
       siteCfg.installedTemplateDir ||
@@ -123,11 +196,16 @@ export function readSiteBlueprint(siteDir, siteKey) {
   const fallback = defaultBlueprintForSite(siteKey, siteCfg);
   if (!existing) return fallback;
   const siteType = existing.siteType || 'b2b';
+  const deployTarget = resolveDefaultDeployTarget(
+    siteType,
+    existing.deployTarget || siteCfg.deployTarget || fallback.deployTarget,
+  );
   return {
     ...fallback,
     ...existing,
     siteKey,
     siteType,
+    deployTarget,
     analytics: { ...fallback.analytics, ...(existing.analytics || {}) },
     referenceSites: Array.isArray(existing.referenceSites) ? existing.referenceSites : [],
     selectedModules: normalizeSelectedModules(existing.selectedModules || fallback.selectedModules, siteType),
@@ -151,6 +229,10 @@ export function saveSiteBlueprint(siteDir, siteKey, patch) {
     siteKey,
     siteType: lockedSiteType,
     installedTemplateDir: lockedTemplateDir,
+    deployTarget: resolveDefaultDeployTarget(
+      lockedSiteType,
+      patch.deployTarget || current.deployTarget,
+    ),
     // Once true, never clear via a stale client patch (update-build mode depends on this)
     hasBuiltOnce: Boolean(current.hasBuiltOnce || patch.hasBuiltOnce),
     analytics: { ...current.analytics, ...(patch.analytics || {}) },
@@ -264,10 +346,13 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
       }
     }
   }
+  const deployTarget = resolveDefaultDeployTarget(bp.siteType, bp.deployTarget);
   writeJsonPretty(siteCfgPath, {
     ...existingCfg,
     siteKey: ns,
     siteType: bp.siteType,
+    deployTarget,
+    ...(bp.deployTargetReason ? { deployTargetReason: bp.deployTargetReason } : {}),
     installedTemplateDir: bp.installedTemplateDir || existingCfg.installedTemplateDir || 'astro-site-starter',
     displayName: bp.displayName || existingCfg.displayName || siteKey,
     theme: bp.daisyTheme || existingCfg.theme || 'corporate',
@@ -307,6 +392,9 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
     navigation: navItems,
   });
 
+  // 2.5 导航 seed 与 site.config.navigation 同源
+  syncNavigationSeeds(siteDir, ns, navItems, bp.locales || ['en-US']);
+
   // 3. 同步 seed/seed.manifest.json 语种与实际存在的 seedOrder
   const manifestPath = join(siteDir, 'seed', 'seed.manifest.json');
   const existingManifest = readJsonSafe(manifestPath, null);
@@ -315,8 +403,21 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
       .filter((m) => !m.isFeatureOnly && m.apiMode !== 'submit_only')
       .map((m) => `${m.logical}.json`)
       .filter((f) => existsSync(join(siteDir, 'seed', f)));
+    // 导航 seed 固定插在 company_info 之后
+    const withNav = [];
+    const seen = new Set();
+    const pushSeed = (name) => {
+      if (!name || seen.has(name)) return;
+      if (!existsSync(join(siteDir, 'seed', name))) return;
+      seen.add(name);
+      withNav.push(name);
+    };
+    pushSeed('company_info.json');
+    pushSeed('nav_menu.json');
+    pushSeed('nav_menu_item.json');
+    for (const f of candidateSeeds) pushSeed(f);
     const nextSeedOrder =
-      candidateSeeds.length > 0 ? candidateSeeds : existingManifest.seedOrder || ['company_info.json'];
+      withNav.length > 0 ? withNav : existingManifest.seedOrder || ['company_info.json'];
     writeJsonPretty(manifestPath, {
       ...existingManifest,
       locales: bp.locales,
@@ -513,6 +614,11 @@ ${b.replyLocaleHint}
 - Palette: primary \`${bp.primaryColor}\` · accent \`${bp.accentColor}\` · surface \`${bp.surfaceMode}\` · DaisyUI \`${bp.daisyTheme}\`
 - Locales: ${bp.locales.join(', ')} (default: ${bp.defaultLocale})
 - Nav modules (zero 404): ${b.moduleList}
+- Deploy target: \`${bp.deployTarget || siteTypeSpec.defaultDeployTarget || 'pages'}\` — ${
+    (bp.deployTarget || siteTypeSpec.defaultDeployTarget) === 'workers_static_assets'
+      ? 'community/dynamic SSR → \`npm run build\` must emit \`dist/server/entry.mjs\` (Workers)'
+      : 'display site → build for traditional Cloudflare Pages (static Direct Upload; NO \`dist/server/entry.mjs\`). Prefer SSG/prerender for SEO/GEO and edge HTML cache.'
+  }
 ${b.visualPromptBlock}${b.extraRules}${b.realMaterialsSnippet}${b.objectResearchSnippet}
 [Execution order]
 1. Skim \`.agents/skills/site-build-blueprint/SKILL.md\` and \`.agents/skills/ui-ux-design-system/SKILL.md\` (≤5 explore steps).${b.refStep}
@@ -522,6 +628,7 @@ ${n ? '3' : '2'}. **Rewrite visual system + homepage (write files)**:
    - ${b.homepageDirective}
 ${n ? '4' : '3'}. **Rewrite multilingual data + interior pages**:
    - ${b.seedDirective}
+   - Keep \`seed/nav_menu.json\` + \`seed/nav_menu_item.json\` aligned with \`site.config.json\` navigation (same labels/hrefs).
    - Ensure every \`site.config.json\` navigation link has a matching page (zero 404).
 ${n ? '5' : '4'}. **Gates + report**: run \`npx astro check\`, \`webdesign_audit_ui_quality\` (demo-data + 404 gates), \`webdesign_audit_seo_geo\`. Then list **files you changed**, **reference-site takeaways**, and preview paths.`;
 }
@@ -538,7 +645,7 @@ function buildUpdateBuildPrompt(
   const b = sharedPromptBlocks(bp, siteTypeSpec, activeModules, refSites, tplManifest, extra);
   const n = refSites.length > 0;
 
-  return `INCREMENTAL UPDATE for site "${bp.displayName || siteKey}" (type: ${siteTypeSpec.id}, dir \`${siteKey}\`). The site has already been built once — do NOT rebuild from scratch.
+  return `INCREMENTAL UPDATE for site "${bp.displayName || siteKey}" (type: ${siteTypeSpec.id}, dir \`${siteKey}\`, deployTarget: \`${bp.deployTarget || siteTypeSpec.defaultDeployTarget || 'pages'}\`). The site has already been built once — do NOT rebuild from scratch. Keep navigation seed (\`seed/nav_menu*.json\`) aligned with \`site.config.json\` navigation.
 ${b.replyLocaleHint}
 [Update mode rules]
 - Diff the updated blueprint against the current codebase; change only what the blueprint / materials imply.

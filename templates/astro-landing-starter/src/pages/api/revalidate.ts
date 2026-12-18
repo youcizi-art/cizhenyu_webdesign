@@ -15,7 +15,7 @@ import {
 } from '@/core/cms/runtime-env';
 import { getDefaultLocale, getSupportedLocales } from '@/core/i18n/locale';
 
-export const prerender = false;
+export const prerender = import.meta.env.CIZHENYU_IS_PAGES === '1';
 
 type Body = {
   secret?: string;

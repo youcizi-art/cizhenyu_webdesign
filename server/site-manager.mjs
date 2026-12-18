@@ -80,15 +80,21 @@ function syncSkillsIntoSite(siteDir) {
   }
 }
 
-function runNpmCommand(cwd, args, timeoutMs = 900000, onSpawn = undefined) {
+function runNpmCommand(cwd, args, timeoutMs = 900000, onSpawnOrEnv = undefined) {
   return new Promise((resolveCmd, reject) => {
     const isWin = process.platform === 'win32';
     const cmd = isWin ? 'cmd.exe' : 'npm';
     const fullArgs = isWin ? ['/d', '/s', '/c', `npm ${args.join(' ')}`] : args;
+    const onSpawn = typeof onSpawnOrEnv === 'function' ? onSpawnOrEnv : undefined;
+    const extraEnv =
+      onSpawnOrEnv && typeof onSpawnOrEnv === 'object' && !Array.isArray(onSpawnOrEnv)
+        ? onSpawnOrEnv
+        : undefined;
     const child = spawn(cmd, fullArgs, {
       cwd,
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
+      env: extraEnv ? { ...process.env, ...extraEnv } : process.env,
     });
     if (onSpawn) onSpawn(child);
     let out = '';
@@ -229,6 +235,12 @@ export function getSiteDetail(siteKeyRaw, sitesDirOverride = '') {
     hasBlueprint: hasBlueprintFile,
     hasBuiltOnce: Boolean(blueprint.hasBuiltOnce || chatHistoryExists || hasDist),
     siteType: blueprint.siteType || 'b2b',
+    deployTarget:
+      blueprint.deployTarget ||
+      siteCfg.deployTarget ||
+      (['forum', 'qa'].includes(blueprint.siteType || siteCfg.siteType || '')
+        ? 'workers_static_assets'
+        : 'pages'),
     installedTemplateDir:
       siteCfg.installedTemplateDir || blueprint.installedTemplateDir || DEFAULT_FALLBACK_TEMPLATE,
     hasDedicatedTemplate: resolvedTpl.hasDedicatedTemplate,
@@ -326,6 +338,7 @@ export function createSiteProject(input, sitesDirOverride = '') {
       installedTemplateDir: resolvedTpl.templateDirName,
       industryId: String(input.industryId || '').trim(),
       customIndustryName: String(input.customIndustryName || '').trim(),
+      deployTarget: input.deployTarget || '',
     },
   );
   writeJsonPretty(join(siteDir, 'src', 'data', 'site.blueprint.json'), initialBlueprint);
@@ -750,12 +763,33 @@ export async function buildSiteForProduction(siteKeyRaw, sitesDirOverride = '') 
       900000
     );
   }
-  const res = await runNpmCommand(detail.path, ['run', 'build'], 300000);
+  const siteCfg = readJsonSafe(join(detail.path, 'src', 'data', 'site.config.json'), {});
+  const bp = readJsonSafe(join(detail.path, 'src', 'data', 'site.blueprint.json'), {});
+  const { resolveDefaultDeployTarget } = await import('./site-types.mjs');
+  const deployTarget = resolveDefaultDeployTarget(
+    detail.siteType || bp.siteType || siteCfg.siteType || 'b2b',
+    bp.deployTarget || siteCfg.deployTarget || '',
+  );
+  const res = await runNpmCommand(detail.path, ['run', 'build'], 300000, {
+    CIZHENYU_DEPLOY_TARGET: deployTarget,
+  });
   const distDir = join(detail.path, 'dist').replace(/\\/g, '/');
+  const hasEntry = existsSync(join(detail.path, 'dist', 'server', 'entry.mjs'));
+  if (deployTarget === 'pages' && hasEntry) {
+    throw new Error(
+      `deployTarget=pages 但产物含 dist/server/entry.mjs；请用 Pages 静态构建（CIZHENYU_DEPLOY_TARGET=pages）后重试`,
+    );
+  }
+  if (deployTarget === 'workers_static_assets' && !hasEntry) {
+    throw new Error(
+      `deployTarget=workers_static_assets 但缺少 dist/server/entry.mjs；请用 Workers 构建后重试`,
+    );
+  }
   return {
     ok: true,
     siteKey: detail.siteKey,
     distDir,
+    deployTarget,
     logs: (res.stdout + '\n' + res.stderr).trim().slice(-2000),
   };
 }

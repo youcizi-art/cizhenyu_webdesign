@@ -16,6 +16,6 @@ function absentCatalog(): Response {
   });
 }
 
-export const prerender = false;
+export const prerender = import.meta.env.CIZHENYU_IS_PAGES === '1';
 
 export const GET: APIRoute = async () => absentCatalog();

@@ -26,6 +26,7 @@ export interface SiteProject {
   hasBlueprint: boolean;
   hasBuiltOnce: boolean;
   siteType: string;
+  deployTarget?: 'pages' | 'workers_static_assets' | string;
   installedTemplateDir?: string;
   hasDedicatedTemplate?: boolean;
   topic: string;
@@ -57,6 +58,8 @@ export interface SiteBlueprint {
   version: number;
   siteKey: string;
   siteType: string;
+  deployTarget?: 'pages' | 'workers_static_assets' | string;
+  deployTargetReason?: string;
   installedTemplateDir?: string;
   topic: string;
   industryId: string;
@@ -96,6 +99,7 @@ export interface SiteTypeSpec {
   description: string;
   supportsIndustryPresets: boolean;
   supportsMembership: boolean;
+  defaultDeployTarget?: 'pages' | 'workers_static_assets' | string;
   recommendedTemplate: string;
   defaultModules: string[];
 }

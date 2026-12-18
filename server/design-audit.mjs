@@ -140,6 +140,51 @@ export function auditSiteUiQuality(siteDir, siteKey) {
       : `以下导航栏目缺失对应页面文件导致 404：${missingRoutes.join('、')}，请立即在 src/pages/ 下补齐`,
   );
 
+  // 5.5) 导航 seed 与 site.config.navigation 同源
+  const navMenuSeed = join(siteDir, 'seed', 'nav_menu.json');
+  const navItemSeed = join(siteDir, 'seed', 'nav_menu_item.json');
+  const hasNavSeeds = existsSync(navMenuSeed) && existsSync(navItemSeed);
+  let navSeedAligned = hasNavSeeds;
+  let navSeedDetail = hasNavSeeds
+    ? 'seed/nav_menu.json 与 nav_menu_item.json 已存在'
+    : '缺少 seed/nav_menu.json 或 seed/nav_menu_item.json';
+  if (hasNavSeeds) {
+    try {
+      const cfg = existsSync(siteCfgPath)
+        ? JSON.parse(readFileSync(siteCfgPath, 'utf8'))
+        : {};
+      const navs = Array.isArray(cfg?.navigation) ? cfg.navigation : [];
+      const itemSeed = JSON.parse(readFileSync(navItemSeed, 'utf8'));
+      const seedItems = Array.isArray(itemSeed?.items) ? itemSeed.items : [];
+      const seedHrefs = new Set();
+      for (const row of seedItems) {
+        const locales = row?.locales && typeof row.locales === 'object' ? row.locales : {};
+        for (const loc of Object.values(locales)) {
+          const href = String(loc?.href || '').trim();
+          if (href) seedHrefs.add(href);
+        }
+      }
+      const missingInSeed = [];
+      for (const item of navs) {
+        const href = String(item?.href || '').trim();
+        if (!href || href.startsWith('#') || /^https?:\/\//i.test(href)) continue;
+        if (!seedHrefs.has(href) && !seedHrefs.has(href.replace(/\/$/, '') || '/')) {
+          missingInSeed.push(href);
+        }
+      }
+      if (missingInSeed.length) {
+        navSeedAligned = false;
+        navSeedDetail = `site.config.navigation 有链接未出现在 seed/nav_menu_item.json：${missingInSeed.join('、')}`;
+      } else {
+        navSeedDetail = `导航 seed 与 site.config.navigation 对齐（${navs.length} 项）`;
+      }
+    } catch (e) {
+      navSeedAligned = false;
+      navSeedDetail = `导航 seed 解析失败：${e instanceof Error ? e.message : String(e)}`;
+    }
+  }
+  push('nav-seed-aligned', navSeedAligned, '导航 seed 与配置同源', navSeedDetail);
+
   // 6) 首页视觉重构、章节密度与“模板演示品牌清零”强校验（防止 Agent 直接拿演示模板当完成品交差）
   const customHomeRel = typeof auditRules.homepageFile === 'string' ? auditRules.homepageFile.trim() : '';
   const localeHomePath = join(siteDir, 'src', 'pages', '[locale]', 'index.astro');
@@ -358,6 +403,35 @@ export function scanLaunchReadiness(siteDir, siteKey) {
       }
     } catch {
       // ignore
+    }
+  }
+
+  const navMenuPath = join(siteDir, 'seed', 'nav_menu.json');
+  const navItemPath = join(siteDir, 'seed', 'nav_menu_item.json');
+  if (!existsSync(navMenuPath) || !existsSync(navItemPath)) {
+    warnings.push({
+      level: 'warning',
+      file: 'seed/nav_menu.json',
+      title: '缺少导航 seed（nav_menu / nav_menu_item）',
+      suggestion: '请重新编译蓝图或补齐 seed/nav_menu.json 与 seed/nav_menu_item.json，保证与 site.config.navigation 同源后再上线。',
+    });
+  } else {
+    const manPath = join(siteDir, 'seed', 'seed.manifest.json');
+    if (existsSync(manPath)) {
+      try {
+        const man = JSON.parse(readFileSync(manPath, 'utf8'));
+        const order = Array.isArray(man.seedOrder) ? man.seedOrder : [];
+        if (!order.includes('nav_menu.json') || !order.includes('nav_menu_item.json')) {
+          warnings.push({
+            level: 'warning',
+            file: 'seed/seed.manifest.json',
+            title: 'seed.manifest 未纳入导航文件',
+            suggestion: '请在 seedOrder 中于 company_info 之后加入 nav_menu.json 与 nav_menu_item.json。',
+          });
+        }
+      } catch {
+        // ignore
+      }
     }
   }
 

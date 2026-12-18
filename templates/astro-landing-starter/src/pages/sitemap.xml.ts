@@ -3,7 +3,7 @@ import { getSiteOrigin } from '@/core/cms/runtime-env';
 import { getDefaultLocale, getSupportedLocales } from '@/core/i18n/locale';
 import { buildSitemapResponse, type SitemapSourceItem } from '@/core/seo/sitemap-builder';
 
-export const prerender = false;
+export const prerender = import.meta.env.CIZHENYU_IS_PAGES === '1';
 
 export const GET: APIRoute = async ({ url }) => {
   const origin = getSiteOrigin(url.origin);

@@ -7,7 +7,10 @@
   "dataSource": "mock",
   "theme": "nord",
   "defaultLocale": "en-US",
-  "locales": ["en-US", "zh-CN"],
+  "locales": [
+    "en-US",
+    "zh-CN"
+  ],
   "routingMode": "prefix_always",
   "enabledModules": [
     "company_info",
@@ -38,12 +41,45 @@
     "surfaceMode": "light",
     "tagline": "Structured product documentation, verified Q&A, and domain glossary."
   },
-  "conversionDock": { "enabled": false, "whatsapp": "", "email": "" },
+  "conversionDock": {
+    "enabled": false,
+    "whatsapp": "",
+    "email": ""
+  },
   "navigation": [
-    { "key": "home", "href": "/", "labels": { "en-US": "Overview", "zh-CN": "首页" } },
-    { "key": "docs", "href": "/docs", "labels": { "en-US": "Docs", "zh-CN": "知识文档" } },
-    { "key": "questions", "href": "/questions", "labels": { "en-US": "Q&A", "zh-CN": "问答广场" } },
-    { "key": "glossary", "href": "/glossary", "labels": { "en-US": "Glossary", "zh-CN": "术语词典" } }
+    {
+      "key": "home",
+      "href": "/",
+      "labels": {
+        "en-US": "Overview",
+        "zh-CN": "首页"
+      }
+    },
+    {
+      "key": "docs",
+      "href": "/docs",
+      "labels": {
+        "en-US": "Docs",
+        "zh-CN": "知识文档"
+      }
+    },
+    {
+      "key": "questions",
+      "href": "/questions",
+      "labels": {
+        "en-US": "Q&A",
+        "zh-CN": "问答广场"
+      }
+    },
+    {
+      "key": "glossary",
+      "href": "/glossary",
+      "labels": {
+        "en-US": "Glossary",
+        "zh-CN": "术语词典"
+      }
+    }
   ],
-  "customHeadScript": ""
+  "customHeadScript": "",
+  "deployTarget": "workers_static_assets"
 }

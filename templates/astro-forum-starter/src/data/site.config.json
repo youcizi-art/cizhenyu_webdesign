@@ -7,7 +7,10 @@
   "dataSource": "mock",
   "theme": "corporate",
   "defaultLocale": "en-US",
-  "locales": ["en-US", "zh-CN"],
+  "locales": [
+    "en-US",
+    "zh-CN"
+  ],
   "routingMode": "prefix_always",
   "enabledModules": [
     "company_info",
@@ -23,18 +26,42 @@
     "revalidateSeconds": 172800,
     "revalidateSecretEnv": "REVALIDATE_SECRET"
   },
-  "hooks": { "revalidateUrl": "/api/revalidate" },
-  "aiCrawlers": { "allowSearch": true, "disallowTraining": true },
+  "hooks": {
+    "revalidateUrl": "/api/revalidate"
+  },
+  "aiCrawlers": {
+    "allowSearch": true,
+    "disallowTraining": true
+  },
   "brand": {
     "primaryColor": "#4f46e5",
     "accentColor": "#0ea5e9",
     "surfaceMode": "light",
     "tagline": "Open discussions, project showcases, and member-driven threads."
   },
-  "conversionDock": { "enabled": false, "whatsapp": "", "email": "" },
+  "conversionDock": {
+    "enabled": false,
+    "whatsapp": "",
+    "email": ""
+  },
   "navigation": [
-    { "key": "home", "href": "/", "labels": { "en-US": "Discussions", "zh-CN": "讨论广场" } },
-    { "key": "forum", "href": "/forum", "labels": { "en-US": "All Threads", "zh-CN": "全部帖子" } }
+    {
+      "key": "home",
+      "href": "/",
+      "labels": {
+        "en-US": "Discussions",
+        "zh-CN": "讨论广场"
+      }
+    },
+    {
+      "key": "forum",
+      "href": "/forum",
+      "labels": {
+        "en-US": "All Threads",
+        "zh-CN": "全部帖子"
+      }
+    }
   ],
-  "customHeadScript": ""
+  "customHeadScript": "",
+  "deployTarget": "workers_static_assets"
 }

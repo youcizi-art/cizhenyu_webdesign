@@ -1,5 +1,16 @@
 {
   "version": 1,
-  "locales": ["en-US", "zh-CN"],
-  "seedOrder": ["company_info.json", "doc_page.json", "question.json", "answer.json", "entity.json"]
+  "locales": [
+    "en-US",
+    "zh-CN"
+  ],
+  "seedOrder": [
+    "company_info.json",
+    "nav_menu.json",
+    "nav_menu_item.json",
+    "doc_page.json",
+    "question.json",
+    "answer.json",
+    "entity.json"
+  ]
 }

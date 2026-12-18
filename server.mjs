@@ -750,6 +750,12 @@ async function handleRequest(req, res) {
         body.projectName || handoff?.projectName || `site-${detail.siteKey}`,
       ).trim();
       const built = await buildSiteForProduction(siteKey, sitesDir);
+      const deployTarget =
+        body.deployTarget ||
+        built.deployTarget ||
+        detail.deployTarget ||
+        handoff?.deployTarget ||
+        '';
       const deployed = await deployStandaloneSiteViaBridge({
         siteKey: detail.namespace,
         displayName: detail.displayName || handoff?.displayName || detail.siteKey,
@@ -757,6 +763,7 @@ async function handleRequest(req, res) {
         domain,
         hostnames,
         projectName,
+        deployTarget: deployTarget || undefined,
         cmsOrigin: String(body.cmsOrigin || handoff?.cmsOrigin || ctx?.cms?.origin || '').trim(),
         cmsWorkerName: String(body.cmsWorkerName || handoff?.cmsWorkerName || '').trim() || undefined,
         overwriteDomainBindings:

@@ -1,7 +1,22 @@
 /**
  * 8 大站点类型定义：每种站点类型对应 templates/ 下独立完整的 Astro 模板目录。
  * 现有 B2B 模板 (astro-site-starter) 保持不变，其余站点类型逐一独立演进、互不牵连。
+ *
+ * deployTarget:
+ * - pages — 展示型（缓存 / SEO / 免费档高 UV）
+ * - workers_static_assets — 社区/高动态 SSR
  */
+
+export const DEPLOY_TARGET_PAGES = 'pages';
+export const DEPLOY_TARGET_WORKERS = 'workers_static_assets';
+
+/** 按站点类型解析默认部署目标；显式 override 仅接受合法枚举值。 */
+export function resolveDefaultDeployTarget(siteTypeId, override = '') {
+  const raw = String(override || '').trim();
+  if (raw === DEPLOY_TARGET_PAGES || raw === DEPLOY_TARGET_WORKERS) return raw;
+  const spec = SITE_TYPES.find((t) => t.id === siteTypeId);
+  return spec?.defaultDeployTarget || DEPLOY_TARGET_PAGES;
+}
 
 export const SITE_TYPES = [
   {
@@ -12,6 +27,7 @@ export const SITE_TYPES = [
     description: '面向制造商、供应链与企业服务，内置 19 个标准 B2B 集合与行业预设，支持多语种、规格表与 CRM 询盘。',
     supportsIndustryPresets: true,
     supportsMembership: false,
+    defaultDeployTarget: DEPLOY_TARGET_PAGES,
     recommendedTemplate: 'precision-industrial',
     defaultModules: [
       'company_info',
@@ -37,6 +53,7 @@ export const SITE_TYPES = [
     description: '单页锚点高转化叙事架构（根路径直出免重定向、价格周期切换、UTM 留资捕获），适合产品首发与活动投放。',
     supportsIndustryPresets: false,
     supportsMembership: false,
+    defaultDeployTarget: DEPLOY_TARGET_PAGES,
     recommendedTemplate: 'saas-launch-landing',
     defaultModules: ['company_info', 'content_block', 'case_study', 'faq', 'inquiry'],
   },
@@ -48,6 +65,7 @@ export const SITE_TYPES = [
     description: '出版级长文排版、代码高亮、悬浮目录 TOC、标签归档、深浅主题切换与 RSS 订阅，专注高可读性与 GEO 权威引用。',
     supportsIndustryPresets: false,
     supportsMembership: false,
+    defaultDeployTarget: DEPLOY_TARGET_PAGES,
     recommendedTemplate: 'minimal-digital-garden',
     defaultModules: [
       'company_info',
@@ -69,6 +87,7 @@ export const SITE_TYPES = [
     description: '多维参数横向对比矩阵、Top 榜单、优缺点评测卡、FTC 合规免责声明与 /go/[slug] 联盟外链追踪跳板。',
     supportsIndustryPresets: false,
     supportsMembership: false,
+    defaultDeployTarget: DEPLOY_TARGET_PAGES,
     recommendedTemplate: 'pro-review-matrix',
     defaultModules: [
       'company_info',
@@ -90,6 +109,7 @@ export const SITE_TYPES = [
     description: '头条焦点矩阵、7×24 快讯流、多频道分类、作者专栏、RSS 订阅与邮件简报，可选会员专属深度报道权限。',
     supportsIndustryPresets: false,
     supportsMembership: true,
+    defaultDeployTarget: DEPLOY_TARGET_PAGES,
     recommendedTemplate: 'tech-newsroom-grid',
     defaultModules: [
       'company_info',
@@ -111,6 +131,7 @@ export const SITE_TYPES = [
     description: '独立于轻论坛：融合三栏树状文档知识库（Docs/Wiki）与社区问答采纳，天然适配 TechArticle/QAPage 结构化数据抢占 AI 引用。',
     supportsIndustryPresets: false,
     supportsMembership: true,
+    defaultDeployTarget: DEPLOY_TARGET_WORKERS,
     recommendedTemplate: 'modern-docs-kb',
     defaultModules: [
       'company_info',
@@ -133,6 +154,7 @@ export const SITE_TYPES = [
     description: '独立于知识库：基于 CMS 会员体系与细粒度权限，提供版块分类、主题发帖、盖楼回帖讨论与会员个人中心。',
     supportsIndustryPresets: false,
     supportsMembership: true,
+    defaultDeployTarget: DEPLOY_TARGET_WORKERS,
     recommendedTemplate: 'clean-discussion-forum',
     defaultModules: [
       'company_info',
@@ -153,6 +175,7 @@ export const SITE_TYPES = [
     description: '剥离固定行业预设的纯净 Astro v7 底座，可自由组合任意 CMS 模型、会员权限及后续支付插件能力，由 Agent 自由规划。',
     supportsIndustryPresets: false,
     supportsMembership: true,
+    defaultDeployTarget: DEPLOY_TARGET_PAGES,
     recommendedTemplate: 'modern-b2b-solution',
     defaultModules: [
       'company_info',

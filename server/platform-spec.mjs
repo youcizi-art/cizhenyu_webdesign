@@ -169,6 +169,6 @@ export function generateSiteAgentsMd(siteKey, displayName) {
 ## 2. 推荐对话协作流
 1. **边聊边改构建全静态站**：保持 \`src/data/site.config.json\` 中 \`"dataSource": "mock"\`。将多语种演示数据写入 \`seed/*.json\`（配图放 \`seed/media/\`），修改 \`src/styles/tokens.css\`、\`src/components/*\` 与 \`src/pages/[locale]/*\`，可启动 \`npm run dev\` 供用户实时预览，并用 \`webdesign_audit_seo_geo\` 自检。
 2. **满意后对接 CMS / CRM**：先运行 \`webdesign_validate_cms_contract\` 校验 \`src/data/contracts/collections.contract.ts\`，再调用 \`cmsmcp\` 创建 \`${ns}_*\` 集合，接着调用 \`deploy_inject_seed\` 一键将 \`seed/\` 数据与图片灌入 CMS，并将 \`dataSource\` 切换为 \`"cms"\`。如需挂载 CRM，可通过 \`deploy_get_context\` / \`crmmcp\` 读取 CRM 地址并写入 \`customHeadScript\`。
-3. **一键部署上线**：调用 \`deploy_publish_site\` 自动完成 \`astro build\`、Cloudflare Workers Static Assets 上传、自定义域名绑定、48h 边缘 HTML 缓存配置与 CMS \`FrontendSite\` 注册。
+3. **一键部署上线**：调用 \`deploy_publish_site\`。按 \`site.config.json\` 的 \`deployTarget\` 构建：展示站（b2b/news/blog/landing/affiliate/custom）默认 **Pages** 静态 Direct Upload；社区站（forum/qa）默认 **Workers Static Assets**（\`dist/server/entry.mjs\`）。产物与目标不符会失败，不会静默改道。随后绑定自定义域名、48h 边缘 HTML 缓存与 CMS \`FrontendSite\` 注册。
 `;
 }

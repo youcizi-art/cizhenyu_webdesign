@@ -37,6 +37,7 @@ export type DeployHandoff = {
   projectName?: string;
   displayName?: string;
   clearRebuild?: boolean;
+  deployTarget?: string;
   consumedAt?: string;
 };
 
@@ -94,9 +95,17 @@ export function SitePublishWizard({
   const [handoff, setHandoff] = useState<DeployHandoff | null>(null);
   const [syncObject, setSyncObject] = useState(true);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const handoffAppliedRef = useRef(false);
+  const userSteppedRef = useRef(false);
   const busy = Boolean(busyAction);
+  const deployTarget =
+    handoff?.deployTarget ||
+    site.deployTarget ||
+    (site.siteType === 'forum' || site.siteType === 'qa' ? 'workers_static_assets' : 'pages');
 
   useEffect(() => {
+    handoffAppliedRef.current = false;
+    userSteppedRef.current = false;
     setProjectName(`site-${site.siteKey}`);
     setStep(resolveInitialStep(site, context));
     setDomain('');
@@ -107,15 +116,18 @@ export function SitePublishWizard({
     let cancelled = false;
     void onLoadHandoff(site.siteKey)
       .then((h) => {
-        if (cancelled || !h || h.consumedAt) return;
+        if (cancelled || !h || h.consumedAt || handoffAppliedRef.current) return;
+        handoffAppliedRef.current = true;
         setHandoff(h);
         if (h.primaryHost) setDomain(h.primaryHost);
         else if (h.hostnames?.[0]) setDomain(h.hostnames[0]);
         if (h.projectName) setProjectName(h.projectName);
         if (Array.isArray(h.hostnames) && h.hostnames.length) setHostnames(h.hostnames);
         if (h.cmsWorkerName) setCmsWorkerName(h.cmsWorkerName);
-        // Deploy 交接后优先进入 CMS / 部署配置
-        if (h.cmsOrigin || h.primaryHost) setStep(1);
+        // 仅在用户尚未手动切换步骤时，一次性抬到 CMS 配置步；禁止异步回跳覆盖
+        if (!userSteppedRef.current && (h.cmsOrigin || h.primaryHost)) {
+          setStep((prev) => (prev < 1 ? 1 : prev));
+        }
       })
       .catch(() => {
         /* 无交接文件时忽略 */
@@ -154,6 +166,7 @@ export function SitePublishWizard({
   const canJumpTo = (i: number) => i <= step || i <= 3;
 
   const goStep = (i: number) => {
+    userSteppedRef.current = true;
     setStep(Math.max(0, Math.min(3, i)) as StepIndex);
   };
 
@@ -192,14 +205,23 @@ export function SitePublishWizard({
         value: site.dataSource === 'cms' ? 'CMS' : '本地 mock / seed',
       },
       {
-        label: 'Worker',
+        label: '部署目标',
+        value:
+          deployTarget === 'workers_static_assets'
+            ? 'Workers Static Assets（社区/高动态）'
+            : 'Cloudflare Pages（展示站 / 缓存优先）',
+      },
+      {
+        label: '项目名',
         value: projectName.trim() || `site-${site.siteKey}`,
       },
       {
         label: '域名',
         value: effectiveHostnames.length
           ? effectiveHostnames.join(', ')
-          : '默认 *.workers.dev',
+          : deployTarget === 'workers_static_assets'
+            ? '默认 *.workers.dev'
+            : '默认 *.pages.dev',
       },
       ...(handoff
         ? [
@@ -214,7 +236,7 @@ export function SitePublishWizard({
         value: syncObject ? `创建/更新 object/${site.siteKey}` : '本次不同步',
       },
     ],
-    [site, audit, loadingAudit, projectName, effectiveHostnames, syncObject, handoff],
+    [site, audit, loadingAudit, projectName, effectiveHostnames, syncObject, handoff, deployTarget],
   );
 
   return (
@@ -538,9 +560,20 @@ export function SitePublishWizard({
                       </p>
                     ) : null}
 
+                    <div className="rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3 text-xs text-zinc-600">
+                      <span className="font-medium text-zinc-800">部署目标（只读）：</span>
+                      {deployTarget === 'workers_static_assets'
+                        ? 'Workers Static Assets — 社区/高动态 SSR'
+                        : 'Cloudflare Pages — 展示站静态 + 边缘 HTML 缓存'}
+                      <span className="mt-1 block text-zinc-500">
+                        变更目标需改蓝图/站点类型并重新构建，不在此向导切换。
+                      </span>
+                    </div>
+
                     <div>
                       <label className="mb-1.5 block text-xs font-medium text-zinc-600">
-                        自定义域名（选填，留空使用默认 *.workers.dev）
+                        自定义域名（选填，留空使用默认{' '}
+                        {deployTarget === 'workers_static_assets' ? '*.workers.dev' : '*.pages.dev'}）
                       </label>
                       <input
                         value={domain}
@@ -562,7 +595,8 @@ export function SitePublishWizard({
 
                     <div>
                       <label className="mb-1.5 block text-xs font-medium text-zinc-600">
-                        Cloudflare Worker 服务名
+                        Cloudflare 项目名
+                        {deployTarget === 'workers_static_assets' ? '（Worker）' : '（Pages）'}
                       </label>
                       <input
                         value={projectName}
@@ -611,10 +645,21 @@ export function SitePublishWizard({
                       </p>
                     )}
 
+                    {audit && !audit.launchReadiness.ready && (
+                      <p className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs leading-relaxed text-amber-900">
+                        上线前排雷未通过（含导航 seed / 占位数据等）。请先回到「质量体检」修复警告后再一键上线。
+                      </p>
+                    )}
+
                     <div className="flex flex-wrap gap-2 pt-1">
                       <button
                         type="button"
-                        disabled={!cfAuthorized || busyAction === 'publish' || !projectName.trim()}
+                        disabled={
+                          !cfAuthorized ||
+                          busyAction === 'publish' ||
+                          !projectName.trim() ||
+                          Boolean(audit && !audit.launchReadiness.ready)
+                        }
                         onClick={() =>
                           void onPublishSite(
                             site.siteKey,

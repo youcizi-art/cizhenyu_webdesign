@@ -1,0 +1,20 @@
+{
+  "collectionSlug": "b2b_nav_menu",
+  "items": [
+    {
+      "languageGroupKey": "b2b-nav-menu-header",
+      "locales": {
+        "en-US": {
+          "name": "Primary navigation",
+          "location": "header",
+          "status": "published"
+        },
+        "zh-CN": {
+          "name": "主导航",
+          "location": "header",
+          "status": "published"
+        }
+      }
+    }
+  ]
+}

@@ -3,7 +3,7 @@ import { getSiteOrigin } from '@/core/cms/runtime-env';
 import { buildLocalizedPath, getDefaultLocale, getSupportedLocales } from '@/core/i18n/locale';
 import { loadArticles, loadProducts } from '@/data/loaders/site-loader';
 
-export const prerender = false;
+export const prerender = import.meta.env.CIZHENYU_IS_PAGES === '1';
 
 type SitemapEntry = {
   loc: string;

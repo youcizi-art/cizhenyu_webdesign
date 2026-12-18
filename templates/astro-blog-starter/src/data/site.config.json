@@ -7,7 +7,10 @@
   "dataSource": "mock",
   "theme": "lofi",
   "defaultLocale": "en-US",
-  "locales": ["en-US", "zh-CN"],
+  "locales": [
+    "en-US",
+    "zh-CN"
+  ],
   "routingMode": "prefix_always",
   "enabledModules": [
     "company_info",
@@ -46,10 +49,39 @@
     "email": ""
   },
   "navigation": [
-    { "key": "home", "href": "/", "labels": { "en-US": "Home", "zh-CN": "首页" } },
-    { "key": "articles", "href": "/articles", "labels": { "en-US": "Essays", "zh-CN": "文章" } },
-    { "key": "archives", "href": "/archives", "labels": { "en-US": "Archives", "zh-CN": "归档" } },
-    { "key": "about", "href": "/about", "labels": { "en-US": "About", "zh-CN": "关于" } }
+    {
+      "key": "home",
+      "href": "/",
+      "labels": {
+        "en-US": "Home",
+        "zh-CN": "首页"
+      }
+    },
+    {
+      "key": "articles",
+      "href": "/articles",
+      "labels": {
+        "en-US": "Essays",
+        "zh-CN": "文章"
+      }
+    },
+    {
+      "key": "archives",
+      "href": "/archives",
+      "labels": {
+        "en-US": "Archives",
+        "zh-CN": "归档"
+      }
+    },
+    {
+      "key": "about",
+      "href": "/about",
+      "labels": {
+        "en-US": "About",
+        "zh-CN": "关于"
+      }
+    }
   ],
-  "customHeadScript": ""
+  "customHeadScript": "",
+  "deployTarget": "pages"
 }

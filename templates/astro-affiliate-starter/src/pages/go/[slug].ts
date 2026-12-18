@@ -3,7 +3,7 @@ import { warmRuntimeEnv } from '@/core/cms/runtime-env';
 import { getDefaultLocale } from '@/core/i18n/locale';
 import { loadOfferBySlug } from '@/data/loaders/site-loader';
 
-export const prerender = false;
+export const prerender = import.meta.env.CIZHENYU_IS_PAGES === '1';
 
 /**
  * 联盟外链 302 跳板端点 (/go/[slug])：

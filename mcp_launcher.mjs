@@ -114,7 +114,7 @@ const TOOLS = [
   {
     name: 'deploy_publish_site',
     description:
-      '构建单站 Astro v7 生产产物并调用 Deploy 边缘部署服务：一键上传至 Cloudflare Workers Static Assets、写入 SITE_KEY / REVALIDATE_SECRET / PUBLIC_CMS_API_BASE、绑定自定义域名、配置 48h 边缘 HTML 缓存规则并同步注册 CMS FrontendSite（需传 confirm=true）。',
+      '构建单站生产产物并调用 Deploy 边缘部署：按 site.config deployTarget 选择 Cloudflare Pages（展示站静态）或 Workers Static Assets（社区/高动态）；写入 SITE_KEY / REVALIDATE_SECRET / PUBLIC_CMS_API_BASE、绑定自定义域名、配置 48h 边缘 HTML 缓存并同步 CMS FrontendSite（需传 confirm=true）。产物与 deployTarget 不符会失败。',
     inputSchema: {
       type: 'object',
       properties: {

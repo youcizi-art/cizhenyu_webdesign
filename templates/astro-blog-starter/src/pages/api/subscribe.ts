@@ -3,7 +3,7 @@ import { applyApiNoStoreHeaders } from '@/core/cache/http';
 import { warmRuntimeEnv } from '@/core/cms/runtime-env';
 import { submitNewsletterSubscriber } from '@/data/loaders/site-loader';
 
-export const prerender = false;
+export const prerender = import.meta.env.CIZHENYU_IS_PAGES === '1';
 
 export const POST: APIRoute = async ({ request }) => {
   await warmRuntimeEnv();

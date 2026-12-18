@@ -3,7 +3,7 @@ import { getSiteOrigin } from '@/core/cms/runtime-env';
 import { buildLocalizedPath, getDefaultLocale } from '@/core/i18n/locale';
 import { loadArticles, loadCompanyProfile } from '@/data/loaders/site-loader';
 
-export const prerender = false;
+export const prerender = import.meta.env.CIZHENYU_IS_PAGES === '1';
 
 const esc = (v: string) => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 

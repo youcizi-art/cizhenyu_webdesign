@@ -7,9 +7,21 @@ import {
   COLOR_PALETTE_PRESETS,
   SUPPORTED_LOCALE_OPTIONS,
 } from './industry-presets.mjs';
-import { SITE_TYPES } from './site-types.mjs';
+import {
+  DEPLOY_TARGET_PAGES,
+  DEPLOY_TARGET_WORKERS,
+  resolveDefaultDeployTarget,
+  SITE_TYPES,
+} from './site-types.mjs';
 
-export { COLOR_PALETTE_PRESETS, SITE_TYPES, SUPPORTED_LOCALE_OPTIONS };
+export {
+  COLOR_PALETTE_PRESETS,
+  DEPLOY_TARGET_PAGES,
+  DEPLOY_TARGET_WORKERS,
+  resolveDefaultDeployTarget,
+  SITE_TYPES,
+  SUPPORTED_LOCALE_OPTIONS,
+};
 
 export const MODULE_GROUPS = [
   { id: 'core', label: '站点底座', description: '站点身份、全局导航、首屏区块与基础表单' },
