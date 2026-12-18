@@ -49,8 +49,34 @@ const AGENT_SKILL_REL_DIRS = [
   join('.claude', 'skills'),
 ];
 
-/** @type {Map<string, { state: 'installing' | 'error', startedAt: string, error?: string, child?: import('node:child_process').ChildProcess }>} */
+/**
+ * @typedef {{
+ *   state: 'installing' | 'error' | 'cancelled',
+ *   startedAt: string,
+ *   error?: string,
+ *   child?: import('node:child_process').ChildProcess,
+ *   log?: string,
+ *   exitCode?: number | null,
+ * }} InstallJob
+ */
+/** @type {Map<string, InstallJob>} */
 const installJobs = new Map();
+const INSTALL_LOG_MAX = 120_000;
+
+function appendInstallLog(siteKey, chunk) {
+  const job = installJobs.get(siteKey);
+  if (!job) return;
+  const next = `${job.log || ''}${chunk}`;
+  job.log = next.length > INSTALL_LOG_MAX ? next.slice(-INSTALL_LOG_MAX) : next;
+}
+
+/** Astro CLI 真正可用（避免仅有 node_modules/astro 目录但 .bin 尚未链完的假 ready） */
+function isAstroCliReady(siteDir) {
+  const astroPkg = join(siteDir, 'node_modules', 'astro', 'package.json');
+  if (!existsSync(astroPkg)) return false;
+  const binName = process.platform === 'win32' ? 'astro.cmd' : 'astro';
+  return existsSync(join(siteDir, 'node_modules', '.bin', binName));
+}
 
 function readJsonSafe(file, fallback = null) {
   if (!existsSync(file)) return fallback;
@@ -80,7 +106,7 @@ function syncSkillsIntoSite(siteDir) {
   }
 }
 
-function runNpmCommand(cwd, args, timeoutMs = 900000, onSpawnOrEnv = undefined) {
+function runNpmCommand(cwd, args, timeoutMs = 900000, onSpawnOrEnv = undefined, onLog = undefined) {
   return new Promise((resolveCmd, reject) => {
     const isWin = process.platform === 'win32';
     const cmd = isWin ? 'cmd.exe' : 'npm';
@@ -108,18 +134,22 @@ function runNpmCommand(cwd, args, timeoutMs = 900000, onSpawnOrEnv = undefined) 
       reject(new Error(`执行 npm ${args.join(' ')} 超时`));
     }, timeoutMs);
 
-    child.stdout.on('data', (d) => {
-      out += d.toString();
-    });
-    child.stderr.on('data', (d) => {
-      err += d.toString();
-    });
+    const push = (chunk, isErr = false) => {
+      const text = chunk.toString();
+      if (isErr) err += text;
+      else out += text;
+      if (onLog) onLog(text);
+    };
+    child.stdout.on('data', (d) => push(d, false));
+    child.stderr.on('data', (d) => push(d, true));
     child.on('close', (code) => {
       clearTimeout(timer);
       if (code === 0) {
-        resolveCmd({ stdout: out, stderr: err });
+        resolveCmd({ stdout: out, stderr: err, code });
       } else {
-        reject(new Error(`npm ${args.join(' ')} 退出码 ${code}:\n${(err || out).slice(-800)}`));
+        const e = new Error(`npm ${args.join(' ')} 退出码 ${code}:\n${(err || out).slice(-800)}`);
+        e.exitCode = code;
+        reject(e);
       }
     });
   });
@@ -134,12 +164,15 @@ export function triggerSiteNpmInstall(siteKeyRaw, sitesDirOverride = '') {
   }
   const current = installJobs.get(siteKey);
   if (current?.state === 'installing') {
-    return;
+    return { ok: true, alreadyRunning: true, siteKey };
   }
 
+  const header = `$ npm install --prefer-offline --no-audit --no-fund\n# cwd: ${siteDir}\n# started: ${new Date().toISOString()}\n\n`;
   installJobs.set(siteKey, {
     state: 'installing',
     startedAt: new Date().toISOString(),
+    log: header,
+    exitCode: null,
   });
 
   runNpmCommand(
@@ -149,23 +182,64 @@ export function triggerSiteNpmInstall(siteKeyRaw, sitesDirOverride = '') {
     (child) => {
       const job = installJobs.get(siteKey);
       if (job) job.child = child;
-    }
+    },
+    (chunk) => appendInstallLog(siteKey, chunk),
   )
     .then(() => {
+      const job = installJobs.get(siteKey);
+      if (!job) return;
+      appendInstallLog(siteKey, `\n# npm install 完成 ${new Date().toISOString()}\n`);
+      // 保留短暂日志供 UI 读取后清除；状态以磁盘就绪为准
       installJobs.delete(siteKey);
     })
     .catch((err) => {
-      // 删除站点时主动终止安装会走到这里，此时任务已被移除，无需再记录错误
+      // 删除/取消时任务已被移除
       if (!installJobs.has(siteKey)) return;
+      const msg = err instanceof Error ? err.message : String(err);
+      appendInstallLog(siteKey, `\n# 失败: ${msg}\n`);
       installJobs.set(siteKey, {
         state: 'error',
-        startedAt: new Date().toISOString(),
-        error: err instanceof Error ? err.message : String(err),
+        startedAt: installJobs.get(siteKey)?.startedAt || new Date().toISOString(),
+        error: msg,
+        log: installJobs.get(siteKey)?.log || msg,
+        exitCode: err?.exitCode ?? 1,
       });
     });
+
+  return { ok: true, alreadyRunning: false, siteKey };
 }
 
-/** 终止站点正在进行的依赖安装进程树，避免 Windows 下目录被占用而无法删除。 */
+/** 终止站点正在进行的依赖安装进程树（Ctrl+C 语义），保留日志便于重试前查看。 */
+export function cancelSiteNpmInstall(siteKeyRaw) {
+  const siteKey = sanitizeSiteKey(siteKeyRaw);
+  const job = installJobs.get(siteKey);
+  if (!job || job.state !== 'installing') {
+    return { ok: true, cancelled: false, siteKey };
+  }
+  const log = `${job.log || ''}\n# 用户取消安装 (Ctrl+C) ${new Date().toISOString()}\n`;
+  const pid = job.child?.pid;
+  installJobs.set(siteKey, {
+    state: 'cancelled',
+    startedAt: job.startedAt,
+    error: '安装已取消',
+    log,
+    exitCode: null,
+  });
+  if (pid) {
+    try {
+      if (process.platform === 'win32') {
+        spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true });
+      } else {
+        job.child.kill('SIGTERM');
+      }
+    } catch {
+      // ignore
+    }
+  }
+  return { ok: true, cancelled: true, siteKey };
+}
+
+/** 终止安装进程并清除任务（删除站点 / 换模板时用） */
 function killInstallJob(siteKey) {
   const job = installJobs.get(siteKey);
   installJobs.delete(siteKey);
@@ -182,16 +256,36 @@ function killInstallJob(siteKey) {
   }
 }
 
+export function getSiteInstallLog(siteKeyRaw) {
+  const siteKey = sanitizeSiteKey(siteKeyRaw);
+  const job = installJobs.get(siteKey);
+  return {
+    ok: true,
+    siteKey,
+    state: job?.state || null,
+    log: job?.log || '',
+    error: job?.error || null,
+    startedAt: job?.startedAt || null,
+  };
+}
+
 function getInstallStatus(siteKey, siteDir) {
   const job = installJobs.get(siteKey);
   if (job?.state === 'installing') {
     return { status: 'installing', error: null };
   }
-  if (existsSync(join(siteDir, 'node_modules', 'astro'))) {
+  if (isAstroCliReady(siteDir)) {
     return { status: 'ready', error: null };
   }
-  if (job?.state === 'error') {
-    return { status: 'error', error: job.error || '依赖安装失败' };
+  if (job?.state === 'error' || job?.state === 'cancelled') {
+    return {
+      status: 'error',
+      error: job.error || (job.state === 'cancelled' ? '安装已取消' : '依赖安装失败'),
+    };
+  }
+  // 有不完整 node_modules 时视为 pending，避免假 ready
+  if (existsSync(join(siteDir, 'node_modules', 'astro'))) {
+    return { status: 'pending', error: null };
   }
   return { status: 'pending', error: null };
 }
@@ -498,7 +592,8 @@ export function reinstallSiteTemplate(siteKeyRaw, nextSiteTypeRaw, sitesDirOverr
 }
 
 /**
- * 刷新已有站点的 Skills 与 AGENTS.md（打开 Agent 前调用，确保老站点也能获得最新规范）。
+ * 刷新已有站点的 Skills / AGENTS.md / 关键预览基建（打开 Agent 或预览前调用）。
+ * 同步 astro.config 与 static-paths，修复 Pages 静态化后本地预览 GetStaticPathsRequired。
  */
 export function refreshSiteInjectedAssets(siteKeyRaw, sitesDirOverride = '') {
   const detail = getSiteDetail(siteKeyRaw, sitesDirOverride);
@@ -507,19 +602,25 @@ export function refreshSiteInjectedAssets(siteKeyRaw, sitesDirOverride = '') {
   if (!existsSync(agentsMdPath)) {
     writeFileSync(agentsMdPath, generateSiteAgentsMd(detail.siteKey, detail.displayName), 'utf8');
   }
-  // Keep media-assist / pick-overlay in sync with the installed template
   const tplDir = detail.installedTemplateDir || DEFAULT_FALLBACK_TEMPLATE;
-  const overlaySrc = join(ROOT, 'templates', tplDir, 'src', 'core', 'dev', 'InlineEditorOverlay.astro');
-  const overlayDest = join(detail.path, 'src', 'core', 'dev', 'InlineEditorOverlay.astro');
-  if (existsSync(overlaySrc)) {
-    mkdirSync(join(detail.path, 'src', 'core', 'dev'), { recursive: true });
+  const tplRoot = join(ROOT, 'templates', tplDir);
+  const syncPairs = [
+    ['src/core/dev/InlineEditorOverlay.astro', 'src/core/dev/InlineEditorOverlay.astro'],
+    ['src/core/i18n/static-paths.ts', 'src/core/i18n/static-paths.ts'],
+    ['astro.config.mjs', 'astro.config.mjs'],
+  ];
+  for (const [relSrc, relDest] of syncPairs) {
+    const src = join(tplRoot, relSrc);
+    const dest = join(detail.path, relDest);
+    if (!existsSync(src)) continue;
     try {
-      copyFileSync(overlaySrc, overlayDest);
+      mkdirSync(resolve(dest, '..'), { recursive: true });
+      copyFileSync(src, dest);
     } catch {
       // ignore locked / read-only site files
     }
   }
-  return detail;
+  return getSiteDetail(siteKeyRaw, sitesDirOverride);
 }
 
 export async function deleteSiteProject(siteKeyRaw, sitesDirOverride = '') {

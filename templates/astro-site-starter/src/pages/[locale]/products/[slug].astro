@@ -7,7 +7,12 @@ import WdMedia from '@/core/dev/WdMedia.astro';
 import { getDataSourceMode, getSiteOrigin } from '@/core/cms/runtime-env';
 import { buildLocalizedPath, normalizeLocaleCode } from '@/core/i18n/locale';
 import { buildBreadcrumbJsonLd, buildProductJsonLd } from '@/core/seo/schema-org';
-import { loadCompanyProfile, loadProductBySlug } from '@/data/loaders/site-loader';
+import { loadCompanyProfile, loadProductBySlug, loadProducts } from '@/data/loaders/site-loader';
+import { localeSlugStaticPaths } from '@/core/i18n/static-paths';
+
+export async function getStaticPaths() {
+  return localeSlugStaticPaths((locale) => loadProducts(locale));
+}
 
 const locale = normalizeLocaleCode(Astro.params.locale);
 const slug = String(Astro.params.slug || '');

@@ -3,6 +3,9 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import { ForumBoardExplorer } from '@/components/ForumBoardExplorer';
 import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
 import { loadBoards, loadCompanyProfile, loadThreads } from '@/data/loaders/site-loader';
+import { localeStaticPaths } from '@/core/i18n/static-paths';
+
+export const getStaticPaths = localeStaticPaths;
 
 const rawLocale = Astro.params.locale || getDefaultLocale();
 if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/forum'), 302);

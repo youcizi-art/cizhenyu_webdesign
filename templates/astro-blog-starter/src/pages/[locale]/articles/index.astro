@@ -3,6 +3,9 @@ import { Tag } from '@lucide/astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
 import { loadAllTags, loadArticles, loadCompanyProfile } from '@/data/loaders/site-loader';
+import { localeStaticPaths } from '@/core/i18n/static-paths';
+
+export const getStaticPaths = localeStaticPaths;
 
 const rawLocale = Astro.params.locale || getDefaultLocale();
 if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/articles'), 302);

@@ -12,6 +12,9 @@ import {
   loadFaqs,
   loadProducts,
 } from '@/data/loaders/site-loader';
+import { localeStaticPaths } from '@/core/i18n/static-paths';
+
+export const getStaticPaths = localeStaticPaths;
 
 const locale = normalizeLocaleCode(Astro.params.locale);
 const origin = getSiteOrigin(Astro.url.origin);

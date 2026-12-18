@@ -42,6 +42,7 @@ export interface StudioSplitWorkspaceProps {
   /** conversation switch — chat pane only */
   loadingSession?: boolean;
   fileChangeTick: number;
+  pendingBuildPrompt?: string | null;
   onSelectSession: (id: string) => void;
   onStartNewChat: () => void;
   onDeleteSession: (id: string) => void;
@@ -65,6 +66,9 @@ export interface StudioSplitWorkspaceProps {
   onClosePreviewPane: () => void;
   onOpenExternal: (url: string) => void;
   onRetryInstall: () => void;
+  onCancelInstall?: () => void;
+  onFetchInstallLog?: () => Promise<{ log: string; error?: string | null; state?: string | null }>;
+  onAskAgentFixInstall?: (errorText: string) => void;
   onActivePathChange: (path: string) => void;
   onPatchWidgets?: (patch: Partial<SiteBlueprint>) => Promise<void> | void;
 }
@@ -112,6 +116,7 @@ export function StudioSplitWorkspace({
   loadingWorkspace = false,
   loadingSession = false,
   fileChangeTick,
+  pendingBuildPrompt = null,
   onSelectSession,
   onStartNewChat,
   onDeleteSession,
@@ -135,6 +140,9 @@ export function StudioSplitWorkspace({
   onClosePreviewPane,
   onOpenExternal,
   onRetryInstall,
+  onCancelInstall,
+  onFetchInstallLog,
+  onAskAgentFixInstall,
   onActivePathChange,
   onPatchWidgets,
 }: StudioSplitWorkspaceProps) {
@@ -194,11 +202,15 @@ export function StudioSplitWorkspace({
           isBuilding={live.running}
           previewBusy={previewBusy}
           fileChangeTick={fileChangeTick}
+          pendingBuildPrompt={pendingBuildPrompt}
           onStartPreview={onStartPreview}
           onStopPreview={onStopPreview}
           onClosePane={onClosePreviewPane}
           onOpenExternal={onOpenExternal}
           onRetryInstall={onRetryInstall}
+          onCancelInstall={onCancelInstall}
+          onFetchInstallLog={onFetchInstallLog}
+          onAskAgentFixInstall={onAskAgentFixInstall}
           onActivePathChange={onActivePathChange}
           onElementPicked={onElementPicked}
           onPatchWidgets={onPatchWidgets}

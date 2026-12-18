@@ -327,6 +327,7 @@ export function useSiteAgentStream(
       modelId?: string;
       sessionId?: string | null;
       forceNewSession?: boolean;
+      skipInstallGate?: boolean;
       activePreviewPath?: string;
       pickedElement?: PickedElementInfo | null;
       attachments?: UploadedAttachment[];

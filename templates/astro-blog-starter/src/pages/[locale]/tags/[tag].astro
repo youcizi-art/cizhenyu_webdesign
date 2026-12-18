@@ -1,7 +1,19 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
-import { loadArticles, loadCompanyProfile } from '@/data/loaders/site-loader';
+import { buildLocalizedPath, getDefaultLocale, isSupportedLocale, getSupportedLocales } from '@/core/i18n/locale';
+import { loadAllTags, loadArticles, loadCompanyProfile } from '@/data/loaders/site-loader';
+
+export async function getStaticPaths() {
+  const out: Array<{ params: { locale: string; tag: string } }> = [];
+  for (const locale of getSupportedLocales()) {
+    const tags = await loadAllTags(locale);
+    for (const item of tags || []) {
+      const tag = String(item?.tag || '').trim();
+      if (tag) out.push({ params: { locale, tag } });
+    }
+  }
+  return out;
+}
 
 const rawLocale = Astro.params.locale || getDefaultLocale();
 if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/articles'), 302);

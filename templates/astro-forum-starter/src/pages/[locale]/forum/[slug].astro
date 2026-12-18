@@ -2,7 +2,12 @@
 import { ArrowLeft } from '@lucide/astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
-import { loadCompanyProfile, loadRepliesForThread, loadThreadBySlug } from '@/data/loaders/site-loader';
+import { loadCompanyProfile, loadRepliesForThread, loadThreadBySlug, loadThreads } from '@/data/loaders/site-loader';
+import { localeSlugStaticPaths } from '@/core/i18n/static-paths';
+
+export async function getStaticPaths() {
+  return localeSlugStaticPaths((locale) => loadThreads(locale));
+}
 
 const rawLocale = Astro.params.locale || getDefaultLocale();
 if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/forum'), 302);

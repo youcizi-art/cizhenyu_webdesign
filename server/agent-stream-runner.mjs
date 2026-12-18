@@ -569,19 +569,37 @@ async function pollTurnLoop({
         const noFileMutated = Boolean(
           runState.beforeHash && checkpoint?.hash && checkpoint.hash === runState.beforeHash,
         );
+        const toolNameOf = (t) =>
+          String(t?.name || t?.tool || t?.toolName || t?.fn || '').toLowerCase();
+        const onlyExploreTools =
+          toolCalls.length > 0 &&
+          toolCalls.every((t) =>
+            /^(read|explore|grep|glob|list|search|ls|cat|find|pwsh|bash|shell|exec|run_terminal|terminal)/i.test(
+              toolNameOf(t),
+            ),
+          );
         const pseudoToolNoOp =
           Boolean(status.runOk) &&
           toolCalls.length === 0 &&
           noFileMutated &&
           looksLikePseudoToolCall(rawAnswer);
+        // 廉价/flash 模型常见：中途 truncated、空 finalAnswer、只读探索未改 src/seed，却被桥接标为成功
+        const emptyNoopBuild =
+          Boolean(status.runOk) &&
+          !pseudoToolNoOp &&
+          !rawAnswer &&
+          (noFileMutated || onlyExploreTools || toolCalls.length === 0);
+        const turnFailed = pseudoToolNoOp || emptyNoopBuild;
 
-        const effectiveOk = Boolean(status.runOk) && !pseudoToolNoOp;
-        const effectiveStatus = pseudoToolNoOp ? 'failed' : status.status;
+        const effectiveOk = Boolean(status.runOk) && !turnFailed;
+        const effectiveStatus = turnFailed ? 'failed' : status.status;
         const effectiveError = pseudoToolNoOp
           ? '当前所选模型未触发原生工具调用（0 次文件写入），而是将函数调用以纯文本输出。请在顶栏「模型与接入」切换支持稳定原生 Tool Calling 的工程级模型后重试。'
-          : status.error || null;
-        const effectiveContent = pseudoToolNoOp
-          ? `${effectiveError}\n\n---\n模型原始文本输出：\n${rawAnswer}`
+          : emptyNoopBuild
+            ? '本轮未产生有效站点代码变更（可能因依赖未装完或模型提前结束）。请确认依赖已就绪后，换用更稳的工程级模型重试首轮构建。'
+            : status.error || null;
+        const effectiveContent = turnFailed
+          ? `${effectiveError}${rawAnswer ? `\n\n---\n模型原始文本输出：\n${rawAnswer}` : ''}`
           : rawAnswer ||
             (effectiveOk ? '已完成本轮站点构建与代码更新。' : status.error || status.phaseText);
 

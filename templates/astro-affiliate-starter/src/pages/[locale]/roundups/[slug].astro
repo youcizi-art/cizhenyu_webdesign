@@ -3,6 +3,11 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import { ComparisonMatrix } from '@/components/ComparisonMatrix';
 import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
 import { loadCompanyProfile, loadOffers, loadRoundupBySlug } from '@/data/loaders/site-loader';
+import { localeSlugStaticPaths } from '@/core/i18n/static-paths';
+
+export async function getStaticPaths() {
+  return localeSlugStaticPaths((locale) => loadOffers(locale));
+}
 
 const rawLocale = Astro.params.locale || getDefaultLocale();
 if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/roundups'), 302);

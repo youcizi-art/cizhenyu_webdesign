@@ -1,7 +1,12 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
-import { loadCompanyProfile, loadPageBySlug } from '@/data/loaders/site-loader';
+import { loadCompanyProfile, loadPageBySlug, loadPages } from '@/data/loaders/site-loader';
+import { localeSlugStaticPaths } from '@/core/i18n/static-paths';
+
+export async function getStaticPaths() {
+  return localeSlugStaticPaths((locale) => loadPages(locale));
+}
 
 const rawLocale = Astro.params.locale || getDefaultLocale();
 if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/'), 302);

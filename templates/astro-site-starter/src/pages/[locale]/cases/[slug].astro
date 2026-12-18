@@ -2,7 +2,12 @@
 import { ArrowLeft, Building2, CheckCircle2 } from '@lucide/astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { buildLocalizedPath, normalizeLocaleCode } from '@/core/i18n/locale';
-import { loadCaseStudyBySlug, loadCompanyProfile } from '@/data/loaders/site-loader';
+import { loadCaseStudies, loadCaseStudyBySlug, loadCompanyProfile } from '@/data/loaders/site-loader';
+import { localeSlugStaticPaths } from '@/core/i18n/static-paths';
+
+export async function getStaticPaths() {
+  return localeSlugStaticPaths((locale) => loadCaseStudies(locale));
+}
 
 const locale = normalizeLocaleCode(Astro.params.locale);
 const isZh = locale.toLowerCase().startsWith('zh');

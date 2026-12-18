@@ -5,6 +5,9 @@ import WdMedia from '@/core/dev/WdMedia.astro';
 import { getDataSourceMode } from '@/core/cms/runtime-env';
 import { buildLocalizedPath, normalizeLocaleCode } from '@/core/i18n/locale';
 import { loadCompanyProfile, loadProducts } from '@/data/loaders/site-loader';
+import { localeStaticPaths } from '@/core/i18n/static-paths';
+
+export const getStaticPaths = localeStaticPaths;
 
 const locale = normalizeLocaleCode(Astro.params.locale);
 const isZh = locale.toLowerCase().startsWith('zh');

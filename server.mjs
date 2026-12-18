@@ -61,10 +61,12 @@ import {
 import {
   auditSiteSeoGeo,
   buildSiteForProduction,
+  cancelSiteNpmInstall,
   createSiteProject,
   deleteSiteProject,
   extractCollectionsFromContractTs,
   getSiteDetail,
+  getSiteInstallLog,
   inspectSiteCmsContract,
   listSites,
   refreshSiteInjectedAssets,
@@ -505,6 +507,31 @@ async function handleRequest(req, res) {
         return;
       }
 
+      const skipInstallGate = body?.skipInstallGate === true;
+      // 常规构建：必须等依赖就绪；显式 skip（如「请 Agent 修安装」）可在 error/cancelled 时放行
+      if (detail.installStatus !== 'ready' && !skipInstallGate) {
+        sendJson(res, 409, {
+          ok: false,
+          error:
+            detail.installStatus === 'installing'
+              ? '站点依赖仍在安装中，请等待安装完成（或取消后重试）后再启动 Agent。'
+              : detail.installStatus === 'error'
+                ? `站点依赖安装异常：${detail.installError || '请先在右侧终端重试，或点「请 Agent 修复」'}。`
+                : '站点依赖尚未就绪，请先完成 npm install 后再启动 Agent。',
+          installStatus: detail.installStatus,
+          installError: detail.installError || null,
+        });
+        return;
+      }
+      if (detail.installStatus === 'installing' && skipInstallGate) {
+        sendJson(res, 409, {
+          ok: false,
+          error: '依赖安装仍在进行，请先取消安装再让 Agent 修复。',
+          installStatus: detail.installStatus,
+        });
+        return;
+      }
+
       // 只要执行了首次构建，即标记 hasBuiltOnce=true，后续打开项目永久默认进入构建与预览工作台
       const existingBp = readSiteBlueprint(detail.path, detail.siteKey);
       const updatedBp = saveSiteBlueprint(detail.path, detail.siteKey, {
@@ -525,7 +552,16 @@ async function handleRequest(req, res) {
       const agentId = String(body.agentId || 'dsh_agent').trim();
 
       if (detail.installStatus === 'ready' && !detail.preview?.running) {
-        void startSitePreview(detail.siteKey, sitesDir).catch(() => {});
+        try {
+          await startSitePreview(detail.siteKey, sitesDir);
+        } catch (err) {
+          sendJson(res, 409, {
+            ok: false,
+            error: `预览服务未能启动，已暂缓 Agent：${err instanceof Error ? err.message : String(err)}`,
+            installStatus: detail.installStatus,
+          });
+          return;
+        }
       }
 
       const started = await startHeadlessBuildTurn({
@@ -546,6 +582,7 @@ async function handleRequest(req, res) {
         ...started,
         sessions: listSiteSessions(detail.path),
         blueprint: updatedBp,
+        site: getSiteDetail(siteKey, sitesDir),
       });
       return;
     }
@@ -659,6 +696,20 @@ async function handleRequest(req, res) {
     if (subAction === 'install' && method === 'POST') {
       triggerSiteNpmInstall(siteKey, sitesDir);
       sendJson(res, 200, { ok: true, site: getSiteDetail(siteKey, sitesDir) });
+      return;
+    }
+
+    if (subAction === 'install-cancel' && method === 'POST') {
+      const out = cancelSiteNpmInstall(siteKey);
+      sendJson(res, 200, { ...out, site: getSiteDetail(siteKey, sitesDir) });
+      return;
+    }
+
+    if (subAction === 'install-log' && method === 'GET') {
+      sendJson(res, 200, {
+        ...getSiteInstallLog(siteKey),
+        site: getSiteDetail(siteKey, sitesDir),
+      });
       return;
     }
 

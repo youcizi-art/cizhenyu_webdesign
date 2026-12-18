@@ -40,13 +40,18 @@ export function useStudioComposer({
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [activePreviewPath, setActivePreviewPath] = useState('');
   const [queuedMessages, setQueuedMessages] = useState<AgentQueuedMessage[]>([]);
+  /** 依赖未就绪时暂存首轮构建指令，安装+预览就绪后自动派发 */
+  const [pendingBuildPrompt, setPendingBuildPrompt] = useState<string | null>(null);
   const prevRunningRef = useRef<boolean>(false);
+  const pendingDispatchRef = useRef(false);
 
   const resetComposerForSiteChange = useCallback(() => {
     setAttachments([]);
     setPickedElement(null);
     setPromptValue('');
     setQueuedMessages([]);
+    setPendingBuildPrompt(null);
+    pendingDispatchRef.current = false;
   }, []);
 
   const handleUploadAttachment = useCallback(
@@ -70,7 +75,7 @@ export function useStudioComposer({
   );
 
   const handleSendChatPrompt = useCallback(
-    async (rawInput: string, options?: { forceNewSession?: boolean }) => {
+    async (rawInput: string, options?: { forceNewSession?: boolean; bypassInstallGate?: boolean }) => {
       if (!ws.currentSite) return;
       const trimmed = rawInput.trim();
       if (!trimmed) return;
@@ -85,6 +90,22 @@ export function useStudioComposer({
         ws.setNotice({ kind: 'info', text: '指令已加入排队，当前回合结束后将自动继续执行。' });
         return;
       }
+
+      // 依赖未就绪：挂起首轮构建，等安装完成后再发（服务端也会 409 双保险）
+      if (!options?.bypassInstallGate && ws.currentSite.installStatus !== 'ready') {
+        setPendingBuildPrompt(trimmed);
+        setPromptValue('');
+        setPreviewOpen(true);
+        ws.setNotice({
+          kind: 'info',
+          text:
+            ws.currentSite.installStatus === 'installing'
+              ? '依赖仍在安装：已暂存构建指令，安装并启动预览后再自动交给 Agent。'
+              : '依赖尚未就绪：已暂存构建指令。请在右侧终端重试/修复安装，就绪后将自动启动 Agent。',
+        });
+        return;
+      }
+
       // 立即清空输入，避免用户以为未发送而连点；失败时再回填
       const snapshotAttachments = attachments;
       const snapshotPicked = pickedElement;
@@ -97,6 +118,7 @@ export function useStudioComposer({
           agentId: ws.selectedAgentId,
           sessionId: options?.forceNewSession ? null : stream.activeSessionId,
           forceNewSession: Boolean(options?.forceNewSession),
+          skipInstallGate: Boolean(options?.bypassInstallGate) && ws.currentSite.installStatus !== 'ready',
           activePreviewPath,
           pickedElement: snapshotPicked,
           attachments: snapshotAttachments,
@@ -106,16 +128,60 @@ export function useStudioComposer({
           setPromptValue(trimmed);
           setPickedElement(snapshotPicked);
           setAttachments(snapshotAttachments);
+        } else {
+          setPendingBuildPrompt(null);
+          await ws.loadBootstrap(true);
         }
       } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (/依赖|安装|预览服务未能启动|install/i.test(msg)) {
+          setPendingBuildPrompt(trimmed);
+          setPreviewOpen(true);
+          ws.setNotice({ kind: 'info', text: msg });
+          return;
+        }
         setPromptValue(trimmed);
         setPickedElement(snapshotPicked);
         setAttachments(snapshotAttachments);
-        ws.setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
+        ws.setNotice({ kind: 'error', text: msg });
       }
     },
-    [ws, stream, activePreviewPath, pickedElement, attachments],
+    [ws, stream, activePreviewPath, pickedElement, attachments, setPreviewOpen],
   );
+
+  // 依赖就绪后：自动启动预览并派发暂存的构建指令
+  useEffect(() => {
+    const site = ws.currentSite;
+    const prompt = pendingBuildPrompt;
+    if (!site || !prompt || site.installStatus !== 'ready') return;
+    if (stream.live.running || pendingDispatchRef.current) return;
+    pendingDispatchRef.current = true;
+    let cancelled = false;
+    (async () => {
+      try {
+        if (!site.preview?.running) {
+          await ws.startPreview(site.siteKey, false);
+        }
+        if (cancelled) return;
+        ws.setNotice({ kind: 'info', text: '依赖与预览已就绪，正在启动 Agent 构建…' });
+        await handleSendChatPrompt(prompt, { forceNewSession: true, bypassInstallGate: true });
+      } catch (err) {
+        if (!cancelled) {
+          ws.setNotice({
+            kind: 'error',
+            text: err instanceof Error ? err.message : String(err),
+          });
+        }
+      } finally {
+        pendingDispatchRef.current = false;
+      }
+    })();
+    return () => {
+      cancelled = true;
+      pendingDispatchRef.current = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- gate on installStatus + pending prompt
+  }, [ws.currentSite?.siteKey, ws.currentSite?.installStatus, ws.currentSite?.preview?.running, pendingBuildPrompt]);
 
   // 当前回合从运行态转为结束态时，自动取出队首排队指令继续执行
   useEffect(() => {
@@ -156,16 +222,51 @@ export function useStudioComposer({
       setViewMode('studio');
       setPreviewOpen(true);
       stream.startNewChat();
+      const installReady = ws.currentSite?.installStatus === 'ready';
       const updateMode = Boolean(ws.currentSite?.hasBuiltOnce || stream.blueprint?.hasBuiltOnce);
+      const engineLabel =
+        ws.selectedAgentId === 'opencode_agent' ? 'OpenCode (CLI)' : 'DSH Agent (RPC)';
+      if (!installReady) {
+        setPendingBuildPrompt(finalPrompt.trim());
+        ws.setNotice({
+          kind: 'info',
+          text: `蓝图已确认。正在安装依赖（右侧可看终端日志）；安装并启动预览后，将用 ${engineLabel} 自动开始${updateMode ? '增量更新' : '站点'}构建。`,
+        });
+        return;
+      }
       ws.setNotice({
         kind: 'info',
         text: updateMode
-          ? `已使用 ${ws.selectedAgentId === 'opencode_agent' ? 'OpenCode (CLI)' : 'DSH Agent (RPC)'} 创建新对话并启动增量更新构建。`
-          : `已使用 ${ws.selectedAgentId === 'opencode_agent' ? 'OpenCode (CLI)' : 'DSH Agent (RPC)'} 自动创建新对话并启动站点构建。`,
+          ? `已使用 ${engineLabel} 创建新对话并启动增量更新构建。`
+          : `已使用 ${engineLabel} 自动创建新对话并启动站点构建。`,
       });
-      void handleSendChatPrompt(finalPrompt, { forceNewSession: true });
+      void handleSendChatPrompt(finalPrompt, { forceNewSession: true, bypassInstallGate: true });
     },
     [ws, stream, handleSendChatPrompt, clearSetupMode, setViewMode, setPreviewOpen],
+  );
+
+  const handleAskAgentFixInstall = useCallback(
+    async (errorText: string) => {
+      if (!ws.currentSite) return;
+      const logSnippet = errorText.trim().slice(-3500);
+      const prompt = [
+        `站点依赖安装失败，请在项目目录 \`${ws.currentSite.siteKey}\` 内自行排查并修复，然后重新执行 \`npm install\` 直至成功。`,
+        '不要改业务页面文案；优先处理 package.json、lockfile、网络镜像、原生依赖与 Astro 相关问题。',
+        '',
+        '--- 安装错误/日志（截取）---',
+        logSnippet || '(无日志)',
+      ].join('\n');
+      // 修依赖场景允许在非 ready 时也发起（用户显式请求）；服务端若仍 409 则提示先取消卡住的 install
+      if (ws.currentSite.installStatus === 'installing') {
+        try {
+          await ws.cancelInstall(ws.currentSite.siteKey);
+        } catch {
+          // ignore
+        }
+      }
+      void handleSendChatPrompt(prompt, { forceNewSession: false, bypassInstallGate: true });
+    },
+    [ws, handleSendChatPrompt],
   );
 
   const handleRestoreCheckpoint = useCallback(
@@ -297,6 +398,8 @@ export function useStudioComposer({
     handleSteerNow,
     handleRemoveQueued,
     handleConfirmBlueprintAndBuild,
+    pendingBuildPrompt,
+    handleAskAgentFixInstall,
     handleRestoreCheckpoint,
     handleInspectCheckpointDiff,
     handleSearchWorkspaceFiles,

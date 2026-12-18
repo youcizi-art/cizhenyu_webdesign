@@ -85,9 +85,11 @@ export function useSitesWorkspace() {
   }, [loadBootstrap]);
 
   useEffect(() => {
-    const hasInstalling = (bootstrap?.sites || []).some((s) => s.installStatus === 'installing');
+    const hasInstalling = (bootstrap?.sites || []).some(
+      (s) => s.installStatus === 'installing' || s.installStatus === 'pending',
+    );
     if (!hasInstalling) return undefined;
-    const timer = setInterval(() => void loadBootstrap(true), 3000);
+    const timer = setInterval(() => void loadBootstrap(true), 2500);
     return () => clearInterval(timer);
   }, [bootstrap?.sites, loadBootstrap]);
 
@@ -269,6 +271,36 @@ export function useSitesWorkspace() {
     },
     [loadBootstrap],
   );
+
+  const cancelInstall = useCallback(
+    async (siteKey: string) => {
+      setBusyAction('install-cancel');
+      try {
+        await apiJson(`/api/sites/${encodeURIComponent(siteKey)}/install-cancel`, {
+          method: 'POST',
+        });
+        await loadBootstrap(true);
+        setNotice({ kind: 'info', text: '已取消依赖安装（可随时重试）。' });
+      } catch (err) {
+        setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
+      } finally {
+        setBusyAction(null);
+      }
+    },
+    [loadBootstrap],
+  );
+
+  const fetchInstallLog = useCallback(async (siteKey: string) => {
+    return apiJson<{
+      ok: boolean;
+      siteKey: string;
+      state: string | null;
+      log: string;
+      error: string | null;
+      startedAt: string | null;
+      site?: SiteProject;
+    }>(`/api/sites/${encodeURIComponent(siteKey)}/install-log`);
+  }, []);
 
   const openFolder = useCallback(async (siteKey: string) => {
     try {
@@ -485,6 +517,8 @@ export function useSitesWorkspace() {
     startPreview,
     stopPreview,
     retryInstall,
+    cancelInstall,
+    fetchInstallLog,
     openFolder,
     openExternalUrl,
     openNativeAgentUi,

@@ -4,7 +4,12 @@ import GeoAnswer from '@/core/geo/GeoAnswer.astro';
 import { getSiteOrigin } from '@/core/cms/runtime-env';
 import { buildLocalizedPath, normalizeLocaleCode } from '@/core/i18n/locale';
 import { buildArticleJsonLd, buildBreadcrumbJsonLd } from '@/core/seo/schema-org';
-import { loadArticleBySlug, loadCompanyProfile } from '@/data/loaders/site-loader';
+import { loadArticleBySlug, loadArticles, loadCompanyProfile } from '@/data/loaders/site-loader';
+import { localeSlugStaticPaths } from '@/core/i18n/static-paths';
+
+export async function getStaticPaths() {
+  return localeSlugStaticPaths((locale) => loadArticles(locale));
+}
 
 const locale = normalizeLocaleCode(Astro.params.locale);
 const slug = String(Astro.params.slug || '');

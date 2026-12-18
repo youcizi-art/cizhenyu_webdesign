@@ -12,6 +12,8 @@ import {
   Smartphone,
   Square,
   Tablet,
+  Terminal,
+  Wrench,
   X,
 } from 'lucide-react';
 import type { PickedElementInfo, SiteBlueprint, SiteProject } from '../../types/studio';
@@ -26,11 +28,15 @@ export interface LivePreviewPaneProps {
   isBuilding: boolean;
   previewBusy: boolean;
   fileChangeTick: number;
+  pendingBuildPrompt?: string | null;
   onStartPreview: () => void;
   onStopPreview: () => void;
   onClosePane: () => void;
   onOpenExternal: (url: string) => void;
   onRetryInstall: () => void;
+  onCancelInstall?: () => void;
+  onFetchInstallLog?: () => Promise<{ log: string; error?: string | null; state?: string | null }>;
+  onAskAgentFixInstall?: (errorText: string) => void;
   onActivePathChange?: (path: string) => void;
   onElementPicked?: (info: PickedElementInfo) => void;
   onPatchWidgets?: (patch: Partial<SiteBlueprint>) => Promise<void> | void;
@@ -67,11 +73,15 @@ export function LivePreviewPane({
   isBuilding,
   previewBusy,
   fileChangeTick,
+  pendingBuildPrompt = null,
   onStartPreview,
   onStopPreview,
   onClosePane,
   onOpenExternal,
   onRetryInstall,
+  onCancelInstall,
+  onFetchInstallLog,
+  onAskAgentFixInstall,
   onActivePathChange,
   onElementPicked,
   onPatchWidgets,
@@ -83,11 +93,42 @@ export function LivePreviewPane({
   const [reloadNonce, setReloadNonce] = useState<number>(0);
   const [pickerActive, setPickerActive] = useState<boolean>(false);
   const [widgetsOpen, setWidgetsOpen] = useState(false);
+  const [installLog, setInstallLog] = useState('');
+  const logEndRef = useRef<HTMLPreElement | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const routePathRef = useRef<string>(defaultHomePath);
   routePathRef.current = routePath;
   const pickerActiveRef = useRef(false);
   pickerActiveRef.current = pickerActive;
+
+  const showInstallConsole =
+    site.installStatus === 'installing' ||
+    site.installStatus === 'error' ||
+    site.installStatus === 'pending' ||
+    Boolean(pendingBuildPrompt && site.installStatus !== 'ready');
+
+  useEffect(() => {
+    if (!onFetchInstallLog || !showInstallConsole) return;
+    let cancelled = false;
+    const pull = async () => {
+      try {
+        const res = await onFetchInstallLog();
+        if (!cancelled) setInstallLog(res.log || res.error || '');
+      } catch {
+        // ignore transient poll errors
+      }
+    };
+    void pull();
+    const timer = window.setInterval(() => void pull(), 1200);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [onFetchInstallLog, showInstallConsole, site.siteKey, site.installStatus]);
+
+  useEffect(() => {
+    logEndRef.current?.scrollTo({ top: logEndRef.current.scrollHeight });
+  }, [installLog]);
 
   const navigateToPath = useCallback(
     (targetPath: string) => {
@@ -373,48 +414,93 @@ export function LivePreviewPane({
               className="h-full w-full border-0 bg-white"
             />
           </div>
-        ) : (
-          <div className="flex max-w-md flex-col items-center rounded-[28px] border border-white/70 bg-white/80 p-8 text-center shadow-[0_30px_80px_rgba(24,24,27,0.08)] backdrop-blur-md">
-            {site.installStatus === 'installing' ? (
-              <>
-                <Loader2 className="mb-3 h-8 w-8 animate-spin text-zinc-700" />
-                <h3 className="text-sm font-semibold tracking-tight text-zinc-900">正在后台安装 Astro v7 依赖</h3>
-                <p className="mt-1.5 text-[15px] leading-relaxed text-zinc-600">
-                  安装完成后即可预览；点选任意元素定位后，在左侧输入框描述需求交给 Agent。
-                </p>
-              </>
-            ) : site.installStatus === 'error' ? (
-              <>
-                <h3 className="text-sm font-semibold text-red-700">站点依赖安装异常</h3>
-                <p className="mt-1.5 text-sm text-zinc-500">{site.installError || '请点击下方重试安装'}</p>
-                <button
-                  type="button"
-                  onClick={onRetryInstall}
-                  className="mt-4 cursor-pointer rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-zinc-900/20 hover:bg-zinc-800"
-                >
-                  重新安装依赖
-                </button>
-              </>
-            ) : (
-              <>
-                <Monitor className="mb-3 h-8 w-8 text-zinc-400" />
-                <h3 className="text-sm font-semibold tracking-tight text-zinc-900">实时预览尚未启动</h3>
-                <p className="mt-1.5 text-[15px] leading-relaxed text-zinc-600">
-                  启动预览后可点选任意元素完成定位，再在左侧输入框写清需求并发送。
-                </p>
-                <button
-                  type="button"
-                  disabled={previewBusy}
-                  onClick={onStartPreview}
-                  className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-zinc-900/20 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {previewBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3 w-3" />}
-                  <span>{previewBusy ? '正在启动预览服务…' : '启动实时预览'}</span>
-                </button>
-              </>
-            )}
-          </div>
-        )}
+        ) : showInstallConsole ? (
+            <div className="flex h-full w-full max-w-3xl flex-col overflow-hidden rounded-[28px] border border-white/70 bg-white/90 shadow-[0_30px_80px_rgba(24,24,27,0.08)] backdrop-blur-md">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200/80 px-4 py-3">
+                <div className="flex min-w-0 items-center gap-2">
+                  <Terminal className="h-4 w-4 shrink-0 text-zinc-700" />
+                  <div className="min-w-0">
+                    <h3 className="truncate text-sm font-semibold text-zinc-900">
+                      {site.installStatus === 'installing'
+                        ? '正在安装依赖 (npm install)'
+                        : site.installStatus === 'error'
+                          ? '依赖安装失败'
+                          : '等待依赖就绪'}
+                    </h3>
+                    <p className="truncate text-xs text-zinc-500">
+                      {pendingBuildPrompt
+                        ? '蓝图已确认：安装并启动预览后将自动开始 Agent 构建'
+                        : '可随时取消（等同 Ctrl+C）后重试，或把错误交给 Agent 修复'}
+                    </p>
+                  </div>
+                  {site.installStatus === 'installing' ? (
+                    <Loader2 className="h-4 w-4 shrink-0 animate-spin text-zinc-500" />
+                  ) : null}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {site.installStatus === 'installing' && onCancelInstall ? (
+                    <button
+                      type="button"
+                      onClick={onCancelInstall}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50"
+                    >
+                      <Square className="h-3 w-3 text-red-500" />
+                      取消
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={onRetryInstall}
+                    disabled={site.installStatus === 'installing'}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                    重试 npm install
+                  </button>
+                  {onAskAgentFixInstall && site.installStatus === 'error' ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onAskAgentFixInstall(
+                          [site.installError, installLog].filter(Boolean).join('\n\n'),
+                        )
+                      }
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 transition hover:bg-amber-100"
+                    >
+                      <Wrench className="h-3 w-3" />
+                      请 Agent 修复
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+              <pre
+                ref={logEndRef}
+                className="min-h-0 flex-1 overflow-auto bg-zinc-950 px-4 py-3 font-mono text-[11px] leading-relaxed text-zinc-100"
+              >
+                {installLog.trim() ||
+                  (site.installStatus === 'installing'
+                    ? '等待 npm 输出…'
+                    : site.installError || '暂无安装日志。点击「重试 npm install」开始。')}
+              </pre>
+            </div>
+          ) : (
+            <div className="flex max-w-md flex-col items-center rounded-[28px] border border-white/70 bg-white/80 p-8 text-center shadow-[0_30px_80px_rgba(24,24,27,0.08)] backdrop-blur-md">
+              <Monitor className="mb-3 h-8 w-8 text-zinc-400" />
+              <h3 className="text-sm font-semibold tracking-tight text-zinc-900">实时预览尚未启动</h3>
+              <p className="mt-1.5 text-[15px] leading-relaxed text-zinc-600">
+                启动预览后可点选任意元素完成定位，再在左侧输入框写清需求并发送。
+              </p>
+              <button
+                type="button"
+                disabled={previewBusy}
+                onClick={onStartPreview}
+                className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-zinc-900/20 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {previewBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3 w-3" />}
+                <span>{previewBusy ? '正在启动预览服务…' : '启动实时预览'}</span>
+              </button>
+            </div>
+          )}
       </div>
     </div>
   );

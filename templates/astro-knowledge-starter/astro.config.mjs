@@ -8,9 +8,7 @@ import tailwindcss from '@tailwindcss/vite';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 
-function resolveDeployTarget() {
-  const env = String(process.env.CIZHENYU_DEPLOY_TARGET || '').trim();
-  if (env === 'pages' || env === 'workers_static_assets') return env;
+function resolveDeployTargetFromConfig() {
   const cfgPath = path.join(root, 'src', 'data', 'site.config.json');
   if (existsSync(cfgPath)) {
     try {
@@ -25,11 +23,14 @@ function resolveDeployTarget() {
   return 'workers_static_assets';
 }
 
-const deployTarget = resolveDeployTarget();
+const envTarget = String(process.env.CIZHENYU_DEPLOY_TARGET || '').trim();
+const deployTarget = envTarget || resolveDeployTargetFromConfig() || 'pages';
 const useWorkers = deployTarget === 'workers_static_assets';
+const isProdBuild = Boolean(envTarget);
+const useStatic = isProdBuild && !useWorkers;
 
 export default defineConfig({
-  output: useWorkers ? 'server' : 'static',
+  output: useStatic ? 'static' : 'server',
   integrations: [react()],
   ...(useWorkers
     ? {
@@ -44,7 +45,9 @@ export default defineConfig({
   vite: {
     plugins: [tailwindcss()],
     define: {
-      'import.meta.env.CIZHENYU_IS_PAGES': JSON.stringify(useWorkers ? '0' : '1'),
+      'import.meta.env.CIZHENYU_IS_PAGES': JSON.stringify(
+        useStatic || (!useWorkers && isProdBuild) ? '1' : '0',
+      ),
     },
     resolve: {
       dedupe: ['react', 'react-dom'],

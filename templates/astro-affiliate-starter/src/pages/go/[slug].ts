@@ -1,9 +1,17 @@
 import type { APIRoute } from 'astro';
 import { warmRuntimeEnv } from '@/core/cms/runtime-env';
 import { getDefaultLocale } from '@/core/i18n/locale';
-import { loadOfferBySlug } from '@/data/loaders/site-loader';
+import { loadOfferBySlug, loadOffers } from '@/data/loaders/site-loader';
 
 export const prerender = import.meta.env.CIZHENYU_IS_PAGES === '1';
+
+export async function getStaticPaths() {
+  const offers = await loadOffers(getDefaultLocale());
+  return (offers || [])
+    .map((item) => String(item?.slug || '').trim())
+    .filter(Boolean)
+    .map((slug) => ({ params: { slug } }));
+}
 
 /**
  * 联盟外链 302 跳板端点 (/go/[slug])：

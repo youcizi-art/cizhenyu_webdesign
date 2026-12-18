@@ -11,6 +11,9 @@ import {
   loadOffers,
   loadRoundups,
 } from '@/data/loaders/site-loader';
+import { localeStaticPaths } from '@/core/i18n/static-paths';
+
+export const getStaticPaths = localeStaticPaths;
 
 const rawLocale = Astro.params.locale || getDefaultLocale();
 if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/'), 302);

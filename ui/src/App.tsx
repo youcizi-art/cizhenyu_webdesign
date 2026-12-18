@@ -233,6 +233,7 @@ export function App() {
             loadingWorkspace={stream.loadingWorkspace}
             loadingSession={stream.loadingSession}
             fileChangeTick={fileChangeTick}
+            pendingBuildPrompt={studio.pendingBuildPrompt}
             onSelectSession={studio.handleSelectHistorySession}
             onStartNewChat={() => stream.startNewChat()}
             onDeleteSession={studio.handleDeleteSession}
@@ -258,6 +259,12 @@ export function App() {
             onClosePreviewPane={() => setPreviewOpen(false)}
             onOpenExternal={(u) => void ws.openExternalUrl(u)}
             onRetryInstall={() => void ws.retryInstall(ws.currentSite!.siteKey)}
+            onCancelInstall={() => void ws.cancelInstall(ws.currentSite!.siteKey)}
+            onFetchInstallLog={async () => {
+              const res = await ws.fetchInstallLog(ws.currentSite!.siteKey);
+              return { log: res.log || '', error: res.error, state: res.state };
+            }}
+            onAskAgentFixInstall={(text) => void studio.handleAskAgentFixInstall(text)}
             onActivePathChange={studio.setActivePreviewPath}
             onPatchWidgets={async (patch) => {
               const res = await ws.patchSiteBlueprint(ws.currentSite!.siteKey, patch);
