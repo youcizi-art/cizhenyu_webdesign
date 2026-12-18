@@ -27,6 +27,19 @@ const STEPS = [
 
 type StepIndex = 0 | 1 | 2 | 3;
 
+export type DeployHandoff = {
+  siteKey?: string;
+  mode?: string;
+  cmsWorkerName?: string;
+  cmsOrigin?: string;
+  hostnames?: string[];
+  primaryHost?: string;
+  projectName?: string;
+  displayName?: string;
+  clearRebuild?: boolean;
+  consumedAt?: string;
+};
+
 export interface SitePublishWizardProps {
   site: SiteProject;
   context?: BridgeContext;
@@ -35,11 +48,14 @@ export interface SitePublishWizardProps {
   onRunAudit: (siteKey: string) => Promise<SiteAuditResponse>;
   onTriggerCmsSetupByAgent: () => void;
   onInjectSeed: (siteKey: string) => Promise<void>;
+  onBootstrapCms: (siteKey: string, opts?: { clearRebuild?: boolean }) => Promise<unknown>;
+  onLoadHandoff: (siteKey: string) => Promise<DeployHandoff | null>;
   onPublishSite: (
     siteKey: string,
     domain: string,
     projectName: string,
     syncObject: boolean,
+    extra?: { hostnames?: string[]; cmsWorkerName?: string },
   ) => Promise<void>;
   onSyncToObject: (siteKey: string, siteOrigin: string) => Promise<void>;
 }
@@ -63,6 +79,8 @@ export function SitePublishWizard({
   onRunAudit,
   onTriggerCmsSetupByAgent,
   onInjectSeed,
+  onBootstrapCms,
+  onLoadHandoff,
   onPublishSite,
   onSyncToObject,
 }: SitePublishWizardProps) {
@@ -71,6 +89,9 @@ export function SitePublishWizard({
   const [loadingAudit, setLoadingAudit] = useState(false);
   const [domain, setDomain] = useState('');
   const [projectName, setProjectName] = useState(`site-${site.siteKey}`);
+  const [hostnames, setHostnames] = useState<string[]>([]);
+  const [cmsWorkerName, setCmsWorkerName] = useState('');
+  const [handoff, setHandoff] = useState<DeployHandoff | null>(null);
   const [syncObject, setSyncObject] = useState(true);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const busy = Boolean(busyAction);
@@ -79,8 +100,30 @@ export function SitePublishWizard({
     setProjectName(`site-${site.siteKey}`);
     setStep(resolveInitialStep(site, context));
     setDomain('');
+    setHostnames([]);
+    setCmsWorkerName('');
+    setHandoff(null);
     setSyncObject(true);
-  }, [site.siteKey]);
+    let cancelled = false;
+    void onLoadHandoff(site.siteKey)
+      .then((h) => {
+        if (cancelled || !h || h.consumedAt) return;
+        setHandoff(h);
+        if (h.primaryHost) setDomain(h.primaryHost);
+        else if (h.hostnames?.[0]) setDomain(h.hostnames[0]);
+        if (h.projectName) setProjectName(h.projectName);
+        if (Array.isArray(h.hostnames) && h.hostnames.length) setHostnames(h.hostnames);
+        if (h.cmsWorkerName) setCmsWorkerName(h.cmsWorkerName);
+        // Deploy 交接后优先进入 CMS / 部署配置
+        if (h.cmsOrigin || h.primaryHost) setStep(1);
+      })
+      .catch(() => {
+        /* 无交接文件时忽略 */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [site.siteKey, onLoadHandoff]);
 
   useEffect(() => {
     let cancelled = false;
@@ -124,6 +167,15 @@ export function SitePublishWizard({
 
   const launchOrigin = domain.trim() ? `https://${domain.trim()}` : '';
 
+  const effectiveHostnames = useMemo(() => {
+    const list = hostnames.length
+      ? hostnames
+      : domain.trim()
+        ? [domain.trim()]
+        : [];
+    return [...new Set(list.map((h) => h.trim().toLowerCase()).filter(Boolean))];
+  }, [hostnames, domain]);
+
   const summaryLines = useMemo(
     () => [
       { label: '站点', value: `${site.displayName} (${site.siteKey})` },
@@ -145,14 +197,24 @@ export function SitePublishWizard({
       },
       {
         label: '域名',
-        value: domain.trim() || '默认 *.workers.dev',
+        value: effectiveHostnames.length
+          ? effectiveHostnames.join(', ')
+          : '默认 *.workers.dev',
       },
+      ...(handoff
+        ? [
+            {
+              label: 'Deploy 交接',
+              value: handoff.mode === 'update' ? '更新部署交接' : '新建部署交接',
+            },
+          ]
+        : []),
       {
         label: '运营同步',
         value: syncObject ? `创建/更新 object/${site.siteKey}` : '本次不同步',
       },
     ],
-    [site, audit, loadingAudit, projectName, domain, syncObject],
+    [site, audit, loadingAudit, projectName, effectiveHostnames, syncObject, handoff],
   );
 
   return (
@@ -386,14 +448,47 @@ export function SitePublishWizard({
                       </span>
                     </div>
                     <p className="text-[15px] leading-relaxed text-zinc-600">
-                      可由 Agent 调用 <code className="text-zinc-800">cmsmcp</code> 幂等建表并配置公开/会员
-                      API，或直接将 <code className="text-zinc-800">seed/</code> 多语种数据与媒体灌入 CMS。
-                      当前数据源：
+                      推荐先按 <code className="text-zinc-800">collections.contract.ts</code>{' '}
+                      确定性建表，再灌入 <code className="text-zinc-800">seed/</code>
+                      。复杂场景仍可用 Agent + cmsmcp 兜底。当前数据源：
                       <strong className="ml-1 text-zinc-900">
                         {site.dataSource === 'cms' ? 'cms' : 'mock'}
                       </strong>
                     </p>
+                    {handoff ? (
+                      <p className="rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs leading-relaxed text-emerald-900">
+                        已接收 Deploy 交接
+                        {handoff.cmsOrigin ? ` · CMS ${handoff.cmsOrigin}` : ''}
+                        {handoff.clearRebuild ? ' · 将清空本站后重建' : ''}
+                      </p>
+                    ) : null}
                     <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={!cmsLoggedIn || busyAction === 'bootstrap-cms'}
+                        onClick={() =>
+                          void onBootstrapCms(site.siteKey, {
+                            clearRebuild: Boolean(handoff?.clearRebuild),
+                          })
+                        }
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-zinc-900/15 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-45"
+                      >
+                        {busyAction === 'bootstrap-cms' && (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        )}
+                        <span>按契约创建模型/集合</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!cmsLoggedIn || busyAction === 'inject-seed'}
+                        onClick={() => void onInjectSeed(site.siteKey)}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-zinc-300/80 bg-white/80 px-4 py-2.5 text-sm font-medium text-zinc-800 transition hover:border-zinc-400 hover:bg-white disabled:cursor-not-allowed disabled:opacity-45"
+                      >
+                        {busyAction === 'inject-seed' && (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        )}
+                        <span>一键灌入 seed/ 数据</span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => {
@@ -403,18 +498,7 @@ export function SitePublishWizard({
                         className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-zinc-300/80 bg-white/80 px-4 py-2.5 text-sm font-medium text-zinc-800 transition hover:border-zinc-400 hover:bg-white"
                       >
                         <Sparkles className="h-4 w-4 text-zinc-900" />
-                        <span>由 Agent 建表并切 CMS</span>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={!cmsLoggedIn || busyAction === 'inject-seed'}
-                        onClick={() => void onInjectSeed(site.siteKey)}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-zinc-900/15 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-45"
-                      >
-                        {busyAction === 'inject-seed' && (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        )}
-                        <span>一键灌入 seed/ 数据</span>
+                        <span>由 Agent 建表（兜底）</span>
                       </button>
                     </div>
                     {!cmsLoggedIn && (
@@ -444,17 +528,37 @@ export function SitePublishWizard({
                       </span>
                     </div>
 
+                    {handoff ? (
+                      <p className="rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs leading-relaxed text-emerald-900">
+                        域名与 Worker 名已由 Deploy 交接预填
+                        {cmsWorkerName ? ` · CMS Worker ${cmsWorkerName}` : ''}
+                        {effectiveHostnames.length > 1
+                          ? ` · 将绑定 ${effectiveHostnames.length} 个主机名`
+                          : ''}
+                      </p>
+                    ) : null}
+
                     <div>
                       <label className="mb-1.5 block text-xs font-medium text-zinc-600">
                         自定义域名（选填，留空使用默认 *.workers.dev）
                       </label>
                       <input
                         value={domain}
-                        onChange={(e) => setDomain(e.target.value)}
+                        onChange={(e) => {
+                          setDomain(e.target.value);
+                          if (!hostnames.length) return;
+                        }}
                         placeholder="例如：www.example.com"
                         className="w-full rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3.5 text-[15px] text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-zinc-400 focus:bg-white focus:ring-4 focus:ring-zinc-900/5"
                       />
                     </div>
+
+                    {effectiveHostnames.length > 1 ? (
+                      <div className="rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3 text-xs text-zinc-600">
+                        <span className="font-medium text-zinc-800">全部主机名：</span>
+                        {effectiveHostnames.join(' · ')}
+                      </div>
+                    ) : null}
 
                     <div>
                       <label className="mb-1.5 block text-xs font-medium text-zinc-600">
@@ -517,6 +621,10 @@ export function SitePublishWizard({
                             domain.trim(),
                             projectName.trim() || `site-${site.siteKey}`,
                             syncObject,
+                            {
+                              hostnames: effectiveHostnames,
+                              cmsWorkerName: cmsWorkerName || undefined,
+                            },
                           )
                         }
                         className="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-zinc-900 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-zinc-900/20 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-45"
@@ -588,6 +696,10 @@ export function SitePublishWizard({
                         domain.trim(),
                         projectName.trim() || `site-${site.siteKey}`,
                         syncObject,
+                        {
+                          hostnames: effectiveHostnames,
+                          cmsWorkerName: cmsWorkerName || undefined,
+                        },
                       )
                     }
                     className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-zinc-900 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-zinc-900/20 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-35"

@@ -29,6 +29,7 @@ import {
   wrapUserTurnPrompt,
 } from './server/blueprint-compiler.mjs';
 import {
+  bootstrapSiteViaBridge,
   deployStandaloneSiteViaBridge,
   dispatchToDeployAgent,
   getBridgeContextSafe,
@@ -63,6 +64,7 @@ import {
   buildSiteForProduction,
   createSiteProject,
   deleteSiteProject,
+  extractCollectionsFromContractTs,
   getSiteDetail,
   inspectSiteCmsContract,
   listSites,
@@ -433,6 +435,22 @@ async function handleRequest(req, res) {
       return;
     }
 
+    // 工作台轻量更新蓝图开关（部件勾选等），并 rematerialize site.config
+    if (subAction === 'blueprint' && method === 'PATCH') {
+      const body = await readJsonBody(req);
+      const site = refreshSiteInjectedAssets(siteKey, sitesDir);
+      const generated = materializeBlueprintIntoSite(site.path, site.siteKey, body || {}, {
+        objectContextSummary: '',
+        crmOrigin: ctx?.crm?.origin || '',
+      });
+      sendJson(res, 200, {
+        ok: true,
+        blueprint: generated.blueprint || readSiteBlueprint(site.path, site.siteKey),
+        site: getSiteDetail(siteKey, sitesDir),
+      });
+      return;
+    }
+
     if (subAction === 'upload' && method === 'POST') {
       const body = await readJsonBody(req);
       const uploaded = saveUploadedSiteAsset(siteKey, body || {}, sitesDir);
@@ -649,6 +667,56 @@ async function handleRequest(req, res) {
       return;
     }
 
+    if (subAction === 'handoff' && method === 'GET') {
+      const detail = getSiteDetail(siteKey, sitesDir);
+      const handoffPath = join(detail.path, '.webdesign', 'deploy-handoff.json');
+      let handoff = null;
+      if (existsSync(handoffPath)) {
+        try {
+          handoff = JSON.parse(readFileSync(handoffPath, 'utf8'));
+        } catch {
+          handoff = null;
+        }
+      }
+      sendJson(res, 200, { ok: true, handoff, path: handoffPath.replace(/\\/g, '/') });
+      return;
+    }
+
+    if (subAction === 'bootstrap-cms' && method === 'POST') {
+      const body = await readJsonBody(req);
+      const detail = getSiteDetail(siteKey, sitesDir);
+      const collections = extractCollectionsFromContractTs(detail.path);
+      if (!collections.length) {
+        sendJson(res, 400, {
+          ok: false,
+          error: '未找到 collections.contract.ts 或契约为空，请先完成蓝图生成',
+        });
+        return;
+      }
+      const handoffPath = join(detail.path, '.webdesign', 'deploy-handoff.json');
+      let handoff = null;
+      if (existsSync(handoffPath)) {
+        try {
+          handoff = JSON.parse(readFileSync(handoffPath, 'utf8'));
+        } catch {
+          handoff = null;
+        }
+      }
+      const result = await bootstrapSiteViaBridge({
+        siteKey: detail.namespace,
+        displayName: detail.displayName,
+        cmsOrigin: body.cmsOrigin || handoff?.cmsOrigin || ctx?.cms?.origin || '',
+        siteOrigin: body.siteOrigin || (handoff?.primaryHost ? `https://${handoff.primaryHost}` : ''),
+        skipExisting: body.skipExisting !== false,
+        clearRebuild: Boolean(body.clearRebuild ?? handoff?.clearRebuild),
+        locales: detail.locales || [],
+        defaultLocale: detail.defaultLocale || '',
+        collections,
+      });
+      sendJson(res, 200, { ok: true, result });
+      return;
+    }
+
     if (subAction === 'sync-object' && method === 'POST') {
       const body = await readJsonBody(req);
       const detail = getSiteDetail(siteKey, sitesDir);
@@ -669,15 +737,41 @@ async function handleRequest(req, res) {
     if (subAction === 'publish' && method === 'POST') {
       const body = await readJsonBody(req);
       const detail = getSiteDetail(siteKey, sitesDir);
+      const handoffPath = join(detail.path, '.webdesign', 'deploy-handoff.json');
+      let handoff = null;
+      if (existsSync(handoffPath)) {
+        try {
+          handoff = JSON.parse(readFileSync(handoffPath, 'utf8'));
+        } catch {
+          handoff = null;
+        }
+      }
+      const domain = String(body.domain || handoff?.primaryHost || '').trim();
+      const hostnames = Array.isArray(body.hostnames)
+        ? body.hostnames.map((h) => String(h || '').trim()).filter(Boolean)
+        : Array.isArray(handoff?.hostnames)
+          ? handoff.hostnames
+          : domain
+            ? [domain]
+            : [];
+      const projectName = String(
+        body.projectName || handoff?.projectName || `site-${detail.siteKey}`,
+      ).trim();
       const built = await buildSiteForProduction(siteKey, sitesDir);
       const deployed = await deployStandaloneSiteViaBridge({
         siteKey: detail.namespace,
-        displayName: detail.displayName,
+        displayName: detail.displayName || handoff?.displayName || detail.siteKey,
         distDir: built.distDir,
-        domain: String(body.domain || '').trim(),
-        projectName: String(body.projectName || '').trim(),
-        cmsOrigin: String(body.cmsOrigin || ctx?.cms?.origin || '').trim(),
-        syncCmsFrontendSite: detail.dataSource === 'cms',
+        domain,
+        hostnames,
+        projectName,
+        cmsOrigin: String(body.cmsOrigin || handoff?.cmsOrigin || ctx?.cms?.origin || '').trim(),
+        cmsWorkerName: String(body.cmsWorkerName || handoff?.cmsWorkerName || '').trim() || undefined,
+        overwriteDomainBindings:
+          body.overwriteDomainBindings != null
+            ? Boolean(body.overwriteDomainBindings)
+            : handoff?.mode !== 'update',
+        syncCmsFrontendSite: detail.dataSource === 'cms' || Boolean(handoff?.cmsOrigin),
       });
       let objectSync = null;
       if (body.syncObject !== false) {
@@ -686,7 +780,8 @@ async function handleRequest(req, res) {
             {
               siteKey: detail.siteKey,
               displayName: detail.displayName,
-              siteOrigin: deployed?.url || (body.domain ? `https://${body.domain}` : ''),
+              siteOrigin:
+                deployed?.siteUrl || deployed?.url || (domain ? `https://${domain}` : ''),
               cmsLinked: detail.dataSource === 'cms',
             },
             objectDir,
@@ -696,7 +791,18 @@ async function handleRequest(req, res) {
           // 运营项目孵化失败不影响已成功的部署结果
         }
       }
-      sendJson(res, 200, { ok: true, build: built, deploy: deployed, objectSync });
+      if (handoff && existsSync(handoffPath)) {
+        try {
+          writeFileSync(
+            handoffPath,
+            `${JSON.stringify({ ...handoff, consumedAt: new Date().toISOString() }, null, 2)}\n`,
+            'utf8',
+          );
+        } catch {
+          // ignore
+        }
+      }
+      sendJson(res, 200, { ok: true, build: built, deploy: deployed, objectSync, handoff });
       return;
     }
 

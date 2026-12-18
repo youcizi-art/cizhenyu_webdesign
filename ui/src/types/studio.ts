@@ -271,6 +271,8 @@ export interface PickedElementInfo {
   sourceFile?: string;
   sourceLoc?: string;
   pathname?: string;
+  /** 预览页当前语种（来自 document.lang / overlay） */
+  locale?: string;
 }
 
 export interface UploadedAttachment {

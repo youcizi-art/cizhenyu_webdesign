@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { BlueprintConfirmModal } from './components/blueprint/BlueprintConfirmModal';
@@ -25,6 +25,9 @@ export function App() {
   const [viewMode, setViewMode] = useState<WorkspaceViewMode>('studio');
   const [previewOpen, setPreviewOpen] = useState(true);
   const [fileChangeTick, setFileChangeTick] = useState(0);
+  /** Deploy 深链：选站后需立刻打开发布向导，避免被 siteKey 切换 effect 关掉 */
+  const pendingPublishOpen = useRef(false);
+  const deepLinkApplied = useRef(false);
 
   const bumpFileChange = useCallback(() => {
     setFileChangeTick((t) => t + 1);
@@ -70,10 +73,41 @@ export function App() {
 
   // 站点切换时清空工作台编排态（向导态由 useSiteSetupFlow 处理）
   useEffect(() => {
-    setPublishOpen(false);
+    if (pendingPublishOpen.current) {
+      pendingPublishOpen.current = false;
+      setPublishOpen(true);
+    } else {
+      setPublishOpen(false);
+    }
     studio.resetComposerForSiteChange();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: siteKey gate
   }, [ws.currentSite?.siteKey]);
+
+  // Deploy 交接深链：?siteKey=&view=publish
+  useEffect(() => {
+    if (deepLinkApplied.current || !ws.bootstrap) return;
+    const params = new URLSearchParams(window.location.search);
+    const siteKey = (params.get('siteKey') || '').trim();
+    const view = (params.get('view') || '').trim();
+    if (!siteKey) {
+      deepLinkApplied.current = true;
+      return;
+    }
+    const exists = (ws.bootstrap.sites || []).some((s) => s.siteKey === siteKey);
+    if (!exists) return;
+    deepLinkApplied.current = true;
+    setup.clearSetupMode();
+    if (view === 'publish') {
+      if (ws.selectedSiteKey === siteKey) {
+        setPublishOpen(true);
+      } else {
+        pendingPublishOpen.current = true;
+        ws.setSelectedSiteKey(siteKey);
+      }
+    } else if (ws.selectedSiteKey !== siteKey) {
+      ws.setSelectedSiteKey(siteKey);
+    }
+  }, [ws.bootstrap, ws.selectedSiteKey, ws.setSelectedSiteKey, setup.clearSetupMode]);
 
   const deletingSiteKey = ws.busyAction?.startsWith('delete:')
     ? ws.busyAction.slice('delete:'.length)
@@ -161,8 +195,12 @@ export function App() {
             onInjectSeed={async (k) => {
               await ws.injectSeed(k, false);
             }}
-            onPublishSite={async (k, domain, proj, syncObj) => {
-              await ws.publishSite(k, domain, proj, syncObj);
+            onBootstrapCms={async (k, opts) => {
+              await ws.bootstrapCms(k, opts);
+            }}
+            onLoadHandoff={async (k) => ws.loadDeployHandoff(k)}
+            onPublishSite={async (k, domain, proj, syncObj, extra) => {
+              await ws.publishSite(k, domain, proj, syncObj, extra);
             }}
             onSyncToObject={async (k, origin) => {
               await ws.syncToObjectProject(k, origin);

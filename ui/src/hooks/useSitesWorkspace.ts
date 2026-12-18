@@ -316,24 +316,83 @@ export function useSitesWorkspace() {
     }
   }, []);
 
+  const loadDeployHandoff = useCallback(async (siteKey: string) => {
+    const res = await apiJson<{
+      ok: boolean;
+      handoff: {
+        siteKey?: string;
+        mode?: string;
+        cmsWorkerName?: string;
+        cmsOrigin?: string;
+        hostnames?: string[];
+        primaryHost?: string;
+        projectName?: string;
+        displayName?: string;
+        clearRebuild?: boolean;
+        consumedAt?: string;
+      } | null;
+    }>(`/api/sites/${encodeURIComponent(siteKey)}/handoff`);
+    return res.handoff;
+  }, []);
+
+  const bootstrapCms = useCallback(async (siteKey: string, opts?: { clearRebuild?: boolean }) => {
+    setBusyAction('bootstrap-cms');
+    try {
+      const res = await apiJson<{ ok: boolean; result?: { logs?: string[] } }>(
+        `/api/sites/${encodeURIComponent(siteKey)}/bootstrap-cms`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            skipExisting: true,
+            clearRebuild: Boolean(opts?.clearRebuild),
+          }),
+        },
+      );
+      setNotice({
+        kind: 'success',
+        text: '已按集合契约幂等创建模型/集合并登记 FrontendSite，可继续灌入 seed。',
+      });
+      await loadBootstrap(true);
+      return res;
+    } catch (err) {
+      setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
+      return null;
+    } finally {
+      setBusyAction(null);
+    }
+  }, [loadBootstrap]);
+
   const publishSite = useCallback(
-    async (siteKey: string, domain: string, projectName: string, syncObject = true) => {
+    async (
+      siteKey: string,
+      domain: string,
+      projectName: string,
+      syncObject = true,
+      extra?: { hostnames?: string[]; cmsWorkerName?: string },
+    ) => {
       setBusyAction('publish');
       try {
         const res = await apiJson<{
           ok: boolean;
-          deploy?: { url?: string };
+          deploy?: { siteUrl?: string; url?: string; pagesDevUrl?: string };
           objectSync?: { objectProjectId?: string } | null;
         }>(`/api/sites/${encodeURIComponent(siteKey)}/publish`, {
           method: 'POST',
-          body: JSON.stringify({ domain, projectName, syncObject }),
+          body: JSON.stringify({
+            domain,
+            projectName,
+            syncObject,
+            hostnames: extra?.hostnames,
+            cmsWorkerName: extra?.cmsWorkerName,
+          }),
         });
+        const url = res.deploy?.siteUrl || res.deploy?.url || res.deploy?.pagesDevUrl;
         const objTip = res.objectSync?.objectProjectId
           ? `，并已同步孵化运营项目 object/${res.objectSync.objectProjectId}`
           : '';
         setNotice({
           kind: 'success',
-          text: `${res.deploy?.url ? `站点已上线：${res.deploy.url}` : '站点已部署至 Cloudflare'}${objTip}`,
+          text: `${url ? `站点已上线：${url}` : '站点已部署至 Cloudflare'}${objTip}`,
         });
         await loadBootstrap(true);
         return res;
@@ -397,6 +456,8 @@ export function useSitesWorkspace() {
     openNativeAgentUi,
     runAudit,
     injectSeed,
+    loadDeployHandoff,
+    bootstrapCms,
     publishSite,
     syncToObjectProject,
   };

@@ -184,6 +184,10 @@ export async function injectSeedViaBridge(payload) {
   return bridgeRequest('POST', '/v1/cms/inject-seed', payload, 180000);
 }
 
+export async function bootstrapSiteViaBridge(payload) {
+  return bridgeRequest('POST', '/v1/cms/bootstrap-site', payload, 180000);
+}
+
 export async function deployStandaloneSiteViaBridge(payload) {
   return bridgeRequest('POST', '/v1/pages/deploy-site', payload, 240000);
 }
