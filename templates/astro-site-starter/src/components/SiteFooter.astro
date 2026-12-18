@@ -1,7 +1,9 @@
 ---
 import { Mail, MapPin, Phone } from '@lucide/astro';
 import type { CompanyProfile } from '@/data/loaders/site-loader';
+import { getDataSourceMode } from '@/core/cms/runtime-env';
 import { loadNavItems } from '@/data/loaders/site-loader';
+import WdMedia from '@/core/dev/WdMedia.astro';
 
 interface Props {
   locale: string;
@@ -11,12 +13,25 @@ interface Props {
 const { locale, company } = Astro.props;
 const navItems = loadNavItems(locale);
 const year = new Date().getFullYear();
+const footerLogo = String(company.footer_logo || company.logo || '').trim();
+const mediaSource = getDataSourceMode() === 'cms' ? 'cms' : 'seed';
 ---
 <footer class="bg-neutral text-neutral-content mt-16">
   <div class="max-w-6xl mx-auto px-4 sm:px-6 py-14">
     <div class="grid grid-cols-1 md:grid-cols-3 gap-10">
       <div class="space-y-3">
-        <div class="text-lg font-semibold tracking-tight">{company.name}</div>
+        <div class="flex items-center gap-3">
+          {footerLogo ? (
+            <WdMedia
+              src={footerLogo}
+              alt={company.name}
+              source={mediaSource}
+              field={company.footer_logo ? 'company_info.footer_logo' : 'company_info.logo'}
+              class="size-9 rounded-md object-contain bg-white/10 p-1"
+            />
+          ) : null}
+          <div class="text-lg font-semibold tracking-tight">{company.name}</div>
+        </div>
         <p class="text-sm text-neutral-content/75 leading-relaxed">{company.summary}</p>
       </div>
 

@@ -215,6 +215,8 @@ export function App() {
         ) : (
           <StudioSplitWorkspace
             site={ws.currentSite}
+            blueprint={stream.blueprint}
+            widgetsBusy={ws.busyAction === 'widgets'}
             sessions={stream.sessions}
             activeSessionId={stream.activeSessionId}
             messages={stream.messages}
@@ -257,6 +259,11 @@ export function App() {
             onOpenExternal={(u) => void ws.openExternalUrl(u)}
             onRetryInstall={() => void ws.retryInstall(ws.currentSite!.siteKey)}
             onActivePathChange={studio.setActivePreviewPath}
+            onPatchWidgets={async (patch) => {
+              const res = await ws.patchSiteBlueprint(ws.currentSite!.siteKey, patch);
+              if (res?.blueprint) stream.setBlueprint(res.blueprint);
+              bumpFileChange();
+            }}
           />
         )}
 

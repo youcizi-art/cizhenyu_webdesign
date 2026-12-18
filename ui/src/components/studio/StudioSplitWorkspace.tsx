@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import {
   AgentChatWorkspace,
   DEFAULT_SLASH_COMMANDS,
@@ -14,13 +14,17 @@ import type {
   ChatMessage,
   ChatSessionSummary,
   PickedElementInfo,
+  SiteBlueprint,
   SiteProject,
 } from '../../types/studio';
 import type { LiveBuildState } from '../../hooks/useSiteAgentStream';
+import { buildPickIntentPrompt, type PickIntent } from '../../lib/pickPromptTemplates';
 import { LivePreviewPane } from './LivePreviewPane';
 
 export interface StudioSplitWorkspaceProps {
   site: SiteProject;
+  blueprint?: SiteBlueprint | null;
+  widgetsBusy?: boolean;
   sessions: ChatSessionSummary[];
   activeSessionId: string | null;
   messages: ChatMessage[];
@@ -63,6 +67,7 @@ export interface StudioSplitWorkspaceProps {
   onOpenExternal: (url: string) => void;
   onRetryInstall: () => void;
   onActivePathChange: (path: string) => void;
+  onPatchWidgets?: (patch: Partial<SiteBlueprint>) => Promise<void> | void;
 }
 
 const QUICK_ITERATION_PROMPTS = [
@@ -86,10 +91,12 @@ const WEBDESIGN_SLASH_COMMANDS: AgentSlashCommand[] = [
 /**
  * WebDesign 三栏式构建与预览工作台：
  * - 直接复用平台通用 CLI Agent 会话套件 <AgentChatWorkspace />；
- * - 通过 rightPane 插槽挂载 WebDesign 专属实时预览与可视化直改画布，通过 contextBadges 注入点选元素定位。
+ * - 通过 rightPane 挂载实时预览（媒体辅助 + 部件开关）；点选元素经 contextBadges 交给 Agent。
  */
 export function StudioSplitWorkspace({
   site,
+  blueprint = null,
+  widgetsBusy = false,
   sessions,
   activeSessionId,
   messages,
@@ -130,7 +137,16 @@ export function StudioSplitWorkspace({
   onOpenExternal,
   onRetryInstall,
   onActivePathChange,
+  onPatchWidgets,
 }: StudioSplitWorkspaceProps) {
+  const applyPickIntent = useCallback(
+    (intent: PickIntent) => {
+      if (!pickedElement) return;
+      onPromptChange(buildPickIntentPrompt(intent, pickedElement, site.dataSource));
+    },
+    [pickedElement, onPromptChange, site.dataSource],
+  );
+
   const contextBadges = useMemo<AgentContextBadge[]>(() => {
     if (!pickedElement) return [];
     const label = pickedElement.sourceFile
@@ -143,8 +159,23 @@ export function StudioSplitWorkspace({
         highlight: true,
         onRemove: onClearPickedElement,
       },
+      {
+        key: 'pick-copy',
+        label: '改文案',
+        onClick: () => applyPickIntent('copy'),
+      },
+      {
+        key: 'pick-layout',
+        label: '调布局',
+        onClick: () => applyPickIntent('layout'),
+      },
+      {
+        key: 'pick-style',
+        label: '调样式',
+        onClick: () => applyPickIntent('style'),
+      },
     ];
-  }, [pickedElement, onClearPickedElement]);
+  }, [pickedElement, onClearPickedElement, applyPickIntent]);
 
   // 仅注入 WebDesign 自己的 asset API；路径规范化等通用逻辑在 embeds 内
   const resolveMediaUrl = useMemo(
@@ -171,7 +202,7 @@ export function StudioSplitWorkspace({
       contextBadges={contextBadges}
       slashCommands={WEBDESIGN_SLASH_COMMANDS}
       welcomeTitle="站点 AI 构建与改版对话"
-      welcomeDescription="在下方发送构建或修改指令（支持 Ctrl+V 直接粘贴截图、@引用源码文件、运行中排队或立即插话），右侧画布将实时热更新。"
+      welcomeDescription="右侧点选元素后，可在输入区上方点「改文案 / 调布局 / 调样式」生成指令；媒体替换与部件开关在预览工具栏。"
       quickPrompts={QUICK_ITERATION_PROMPTS}
       placeholder="输入构建或修改指令（支持 Ctrl+V 粘贴截图、@引用文件、/audit 体检），按 Enter 发送…"
       restoringCheckpoint={restoringCheckpoint}
@@ -182,6 +213,8 @@ export function StudioSplitWorkspace({
       rightPane={
         <LivePreviewPane
           site={site}
+          blueprint={blueprint}
+          widgetsBusy={widgetsBusy}
           isBuilding={live.running}
           previewBusy={previewBusy}
           fileChangeTick={fileChangeTick}
@@ -193,6 +226,7 @@ export function StudioSplitWorkspace({
           onActivePathChange={onActivePathChange}
           onElementPicked={onElementPicked}
           onAiPromptDraft={onPromptChange}
+          onPatchWidgets={onPatchWidgets}
         />
       }
       onSelectSession={onSelectSession}

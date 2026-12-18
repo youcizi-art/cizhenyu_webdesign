@@ -445,7 +445,7 @@ async function handleRequest(req, res) {
       });
       sendJson(res, 200, {
         ok: true,
-        blueprint: generated.blueprint || readSiteBlueprint(site.path, site.siteKey),
+        blueprint: generated.blueprint,
         site: getSiteDetail(siteKey, sitesDir),
       });
       return;

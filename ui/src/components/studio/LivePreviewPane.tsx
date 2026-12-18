@@ -5,23 +5,29 @@ import {
   ExternalLink,
   Eye,
   Home,
+  Image as ImageIcon,
   Loader2,
   Monitor,
-  Pencil,
   Play,
+  Puzzle,
   RefreshCw,
   Smartphone,
   Square,
   Tablet,
   X,
 } from 'lucide-react';
-import type { PickedElementInfo, SiteProject } from '../../types/studio';
+import type { PickedElementInfo, SiteBlueprint, SiteProject } from '../../types/studio';
+import { buildMediaFieldPrompt } from '../../lib/pickPromptTemplates';
+import { PreviewWidgetsPanel } from './PreviewWidgetsPanel';
 
 type ViewportSize = 'desktop' | 'tablet' | 'mobile';
-type PaneMode = 'preview' | 'editor';
+/** preview=浏览；media=仅替换静态媒体（文案/链接交 Agent） */
+type PaneMode = 'preview' | 'media';
 
 export interface LivePreviewPaneProps {
   site: SiteProject;
+  blueprint?: SiteBlueprint | null;
+  widgetsBusy?: boolean;
   isBuilding: boolean;
   previewBusy: boolean;
   fileChangeTick: number;
@@ -33,6 +39,7 @@ export interface LivePreviewPaneProps {
   onActivePathChange?: (path: string) => void;
   onElementPicked?: (info: PickedElementInfo) => void;
   onAiPromptDraft?: (draft: string) => void;
+  onPatchWidgets?: (patch: Partial<SiteBlueprint>) => Promise<void> | void;
 }
 
 function normalizePath(raw: string): string {
@@ -56,13 +63,15 @@ function buildPreviewIframeSrc(baseUrl: string, path: string, nonce: number): st
 }
 
 /**
- * 右侧实时预览与「所见即所得原地直改」分栏窗：
- * - 实时预览与可视化编辑共享同一当前页面与语种（支持全 8 类模板所有页面）；
- * - 可视化编辑模式支持原地直接改字、换图、改链接与区块上下排序/删除，0 Token 写回 Seed 或源码；
- * - 保留桌面/平板/手机切换与十字准星点选元素交由 AI 修改。
+ * 右侧实时预览辅助分栏：
+ * - 默认预览 +「点选给 AI」（文案/布局/样式）；
+ * - 「媒体」模式仅允许换图/视频类静态资源；
+ * - 「部件」面板勾选 CRM/Dock/Newsletter 等固定组件。
  */
 export function LivePreviewPane({
   site,
+  blueprint = null,
+  widgetsBusy = false,
   isBuilding,
   previewBusy,
   fileChangeTick,
@@ -74,6 +83,7 @@ export function LivePreviewPane({
   onActivePathChange,
   onElementPicked,
   onAiPromptDraft,
+  onPatchWidgets,
 }: LivePreviewPaneProps) {
   const defaultHomePath = `/${site.defaultLocale || 'en-US'}/`;
   const [paneMode, setPaneMode] = useState<PaneMode>('preview');
@@ -82,6 +92,7 @@ export function LivePreviewPane({
   const [committedPath, setCommittedPath] = useState<string>(defaultHomePath);
   const [reloadNonce, setReloadNonce] = useState<number>(0);
   const [pickerActive, setPickerActive] = useState<boolean>(false);
+  const [widgetsOpen, setWidgetsOpen] = useState(false);
   const [inlineSaving, setInlineSaving] = useState<boolean>(false);
   const [inlineToast, setInlineToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -127,14 +138,14 @@ export function LivePreviewPane({
     onActivePathChange?.(def);
   }, [site.siteKey, site.defaultLocale, onActivePathChange]);
 
-  // 切换「可视化编辑 / 实时预览」模式时同步通知 iframe
+  // 切换「媒体辅助 / 实时预览」时同步 iframe（媒体模式禁止改文案）
   useEffect(() => {
-    if (paneMode === 'editor') {
+    if (paneMode === 'media') {
       setPickerActive(false);
       postToIframe({ type: 'cizhenyu-picker-toggle', enabled: false });
-      postToIframe({ type: 'cizhenyu-inline-edit-toggle', enabled: true });
+      postToIframe({ type: 'cizhenyu-inline-edit-toggle', enabled: true, mediaOnly: true });
     } else {
-      postToIframe({ type: 'cizhenyu-inline-edit-toggle', enabled: false });
+      postToIframe({ type: 'cizhenyu-inline-edit-toggle', enabled: false, mediaOnly: false });
     }
   }, [paneMode, postToIframe]);
 
@@ -167,7 +178,12 @@ export function LivePreviewPane({
           return;
         }
         if (data.changed) {
-          showInlineToast('ok', `已实时写回 ${data.targetFile || '站点文件'}`);
+          const mk = String(payload.mediaKind || '').toLowerCase();
+          const okText =
+            mk === 'seed'
+              ? `已替换（灌入 CMS 后以 CMS 为准）· ${data.targetFile || 'seed'}`
+              : `已实时写回 ${data.targetFile || '站点文件'}`;
+          showInlineToast('ok', okText);
           setCommittedPath(normalizePath(routePathRef.current));
           setReloadNonce((n) => n + 1);
         } else if (data.msg) {
@@ -182,7 +198,7 @@ export function LivePreviewPane({
     [site.siteKey, showInlineToast],
   );
 
-  // 监听来自 Astro 开发态 iframe 的路由同步、点选元素与原地直改消息
+  // 监听来自 Astro 开发态 iframe：路由同步、点选给 AI、媒体辅助写回
   useEffect(() => {
     const onMessage = (ev: MessageEvent) => {
       if (!ev.data || typeof ev.data !== 'object') return;
@@ -200,11 +216,46 @@ export function LivePreviewPane({
         return;
       }
       if (ev.data.type === 'cizhenyu-inline-edit-commit' && ev.data.payload) {
-        void commitInlineEditRequest(ev.data.payload as Record<string, unknown>);
+        const payload = ev.data.payload as Record<string, unknown>;
+        const mode = String(payload.mode || '');
+        const mediaKind = String(payload.mediaKind || '').toLowerCase();
+        // 产品路径：仅 static/seed 媒体替换；文案/链接/区块排序一律 Agent
+        if (mode === 'text' || mode === 'link') {
+          showInlineToast('err', '文案与链接请用「点选给 AI」修改（需同步多语 / CMS）');
+          return;
+        }
+        if (mode === 'section-move' || mode === 'section-delete') {
+          showInlineToast('err', '区块排序未开放，请用「点选给 AI」调布局');
+          return;
+        }
+        if (mode !== 'image') {
+          showInlineToast('err', `仅支持媒体替换，不支持：${mode || 'unknown'}`);
+          return;
+        }
+        if (mediaKind === 'cms' || mediaKind === 'unknown') {
+          showInlineToast(
+            'err',
+            mediaKind === 'cms'
+              ? 'CMS 媒体不可本地假保存，请用「让 AI 改该字段」或到 CMS 修改'
+              : '未打标媒体不可假保存，请用「点选给 AI」或先加 data-wd-media',
+          );
+          return;
+        }
+        void commitInlineEditRequest(payload);
         return;
       }
       if (ev.data.type === 'cizhenyu-inline-upload-image' && ev.data.payload) {
         const p = ev.data.payload as Record<string, unknown>;
+        const mediaKind = String(p.mediaKind || '').toLowerCase();
+        if (mediaKind === 'cms' || mediaKind === 'unknown') {
+          showInlineToast(
+            'err',
+            mediaKind === 'cms'
+              ? 'CMS 媒体不可本地上传覆盖，请用「让 AI 改该字段」'
+              : '未打标媒体不可假保存，请用「点选给 AI」',
+          );
+          return;
+        }
         setInlineSaving(true);
         void fetch(`/api/sites/${encodeURIComponent(site.siteKey)}/inline-upload-image`, {
           method: 'POST',
@@ -225,12 +276,21 @@ export function LivePreviewPane({
               sourceFile: p.sourceFile,
               sourceLoc: p.sourceLoc,
               locale: p.locale,
+              mediaKind: p.mediaKind,
+              mediaField: p.mediaField,
+              mediaType: p.mediaType,
             });
           })
           .catch((err) => {
             showInlineToast('err', err instanceof Error ? err.message : '图片上传异常');
             setInlineSaving(false);
           });
+        return;
+      }
+      if (ev.data.type === 'cizhenyu-inline-media-ai' && ev.data.payload) {
+        const p = ev.data.payload as PickedElementInfo;
+        onElementPicked?.(p);
+        onAiPromptDraft?.(buildMediaFieldPrompt(p, site.dataSource));
         return;
       }
       if (ev.data.type === 'cizhenyu-inline-ai-rewrite' && ev.data.payload) {
@@ -258,14 +318,15 @@ export function LivePreviewPane({
 
   const handleIframeLoad = () => {
     postToIframe({ type: 'cizhenyu-request-location' });
-    if (paneModeRef.current === 'editor') {
-      postToIframe({ type: 'cizhenyu-inline-edit-toggle', enabled: true });
+    if (paneModeRef.current === 'media') {
+      postToIframe({ type: 'cizhenyu-inline-edit-toggle', enabled: true, mediaOnly: true });
     }
   };
 
   const togglePicker = () => {
     const next = !pickerActive;
-    if (next && paneMode === 'editor') setPaneMode('preview');
+    if (next && paneMode === 'media') setPaneMode('preview');
+    if (next) setWidgetsOpen(false);
     setPickerActive(next);
     postToIframe({ type: 'cizhenyu-picker-toggle', enabled: next });
   };
@@ -285,7 +346,7 @@ export function LivePreviewPane({
     <div className="flex h-full flex-col bg-[#f3f1ec]/80">
       <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-zinc-900/5 bg-white/70 px-3 backdrop-blur-md">
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          {/* 实时预览 / 所见即所得可视化编辑 切换（图标 + 悬停提示） */}
+          {/* 实时预览 / 媒体辅助（文案请点选给 AI） */}
           <div className="flex shrink-0 items-center gap-0.5 rounded-full bg-[#fafaf8] p-0.5 ring-1 ring-zinc-200">
             <button
               type="button"
@@ -302,16 +363,19 @@ export function LivePreviewPane({
             </button>
             <button
               type="button"
-              title="可视化编辑"
-              aria-label="可视化编辑"
-              onClick={() => setPaneMode('editor')}
+              title="媒体辅助：点击图片替换（文案请用点选给 AI）"
+              aria-label="媒体辅助"
+              onClick={() => {
+                setWidgetsOpen(false);
+                setPaneMode('media');
+              }}
               className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition ${
-                paneMode === 'editor'
+                paneMode === 'media'
                   ? 'bg-white text-zinc-900 shadow-xs'
                   : 'text-zinc-500 hover:text-zinc-900'
               }`}
             >
-              <Pencil className="h-3.5 w-3.5" />
+              <ImageIcon className="h-3.5 w-3.5" />
             </button>
           </div>
 
@@ -400,7 +464,7 @@ export function LivePreviewPane({
             <>
               <button
                 type="button"
-                title={pickerActive ? '点选中…点击关闭点选' : '点选给 AI'}
+                title={pickerActive ? '点选中…点击关闭点选' : '点选给 AI（文案/布局/样式）'}
                 aria-label={pickerActive ? '点选中…点击关闭点选' : '点选给 AI'}
                 onClick={togglePicker}
                 className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border transition ${
@@ -411,6 +475,26 @@ export function LivePreviewPane({
               >
                 <Crosshair className="h-3.5 w-3.5" />
               </button>
+
+              {onPatchWidgets && (
+                <button
+                  type="button"
+                  title="部件开关（询盘/CRM/订阅等）"
+                  aria-label="部件开关"
+                  onClick={() => {
+                    setPickerActive(false);
+                    postToIframe({ type: 'cizhenyu-picker-toggle', enabled: false });
+                    setWidgetsOpen((v) => !v);
+                  }}
+                  className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border transition ${
+                    widgetsOpen
+                      ? 'border-zinc-900 bg-zinc-900 text-white'
+                      : 'border-zinc-300/80 bg-white/80 text-zinc-700 hover:border-zinc-400 hover:bg-white'
+                  }`}
+                >
+                  <Puzzle className="h-3.5 w-3.5" />
+                </button>
+              )}
 
               <button
                 type="button"
@@ -474,7 +558,13 @@ export function LivePreviewPane({
             {pickerActive && (
               <div className="pointer-events-none absolute left-3 top-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-zinc-900/95 px-3 py-1 text-[11px] font-medium text-white shadow-lg shadow-zinc-900/20">
                 <Crosshair className="h-3 w-3" />
-                <span>点击页面任意标题、按钮或区块即可精准定位给 AI</span>
+                <span>点击标题/按钮/区块 → 左侧选择「改文案 / 调布局 / 调样式」</span>
+              </div>
+            )}
+            {paneMode === 'media' && (
+              <div className="pointer-events-none absolute left-3 top-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-zinc-900/95 px-3 py-1 text-[11px] font-medium text-white shadow-lg shadow-zinc-900/20">
+                <ImageIcon className="h-3 w-3" />
+                <span>点击图片替换；文案请改用「点选给 AI」</span>
               </div>
             )}
             {isBuilding && (
@@ -482,6 +572,15 @@ export function LivePreviewPane({
                 <Loader2 className="h-3 w-3 animate-spin text-white/70" />
                 <span>Agent 实时更新中…</span>
               </div>
+            )}
+            {onPatchWidgets && (
+              <PreviewWidgetsPanel
+                open={widgetsOpen}
+                blueprint={blueprint}
+                busy={widgetsBusy}
+                onClose={() => setWidgetsOpen(false)}
+                onPatch={onPatchWidgets}
+              />
             )}
             <iframe
               ref={iframeRef}
@@ -499,7 +598,7 @@ export function LivePreviewPane({
                 <Loader2 className="mb-3 h-8 w-8 animate-spin text-zinc-700" />
                 <h3 className="text-sm font-semibold tracking-tight text-zinc-900">正在后台安装 Astro v7 依赖</h3>
                 <p className="mt-1.5 text-[15px] leading-relaxed text-zinc-600">
-                  依赖安装完成后即可在此实时预览与可视化编辑；你现在就可以在左侧让 Agent 开始构建页面。
+                  依赖安装完成后即可实时预览；可用「点选给 AI」改文案/布局，用媒体模式换图。
                 </p>
               </>
             ) : site.installStatus === 'error' ? (
@@ -519,7 +618,7 @@ export function LivePreviewPane({
                 <Monitor className="mb-3 h-8 w-8 text-zinc-400" />
                 <h3 className="text-sm font-semibold tracking-tight text-zinc-900">实时预览尚未启动</h3>
                 <p className="mt-1.5 text-[15px] leading-relaxed text-zinc-600">
-                  启动本地 Astro Dev Server 后，支持实时预览与所见即所得原地可视化编辑。
+                  启动本地 Astro Dev Server 后可预览页面；细节文案请点选交给 AI，图片可在媒体辅助中替换。
                 </p>
                 <button
                   type="button"

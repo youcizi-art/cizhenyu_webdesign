@@ -90,3 +90,45 @@ export function buildPickIntentPrompt(
     'Request: ',
   ].join('\n');
 }
+
+/**
+ * 媒体辅助：按来源生成「让 AI 改该字段」指令（cms 禁止本地假保存）。
+ */
+export function buildMediaFieldPrompt(
+  info: PickedElementInfo,
+  dataSource?: string | null,
+): string {
+  const field = (info.mediaField || '').trim();
+  const kind = (info.mediaKind || 'unknown').trim() || 'unknown';
+  const mediaType = (info.mediaType || 'image').trim() || 'image';
+  const src = (info.mediaSrc || info.text || '').trim();
+  const isCms = dataSource === 'cms' || kind === 'cms';
+
+  const lines = [
+    `Please update the ${mediaType} for the picked media element.`,
+    'Rules:',
+    kind === 'static'
+      ? '- This is a site-static asset (skin / brand.logo). Replace the local file and update the reference in site.config / Astro source.'
+      : kind === 'seed'
+        ? '- This is a seed/brand media field. Update the matching seed JSON field for all locales when applicable; note it may be overwritten after CMS inject.'
+        : isCms
+          ? '- This media is CMS-owned. Do NOT hardcode a local-only src that will be overwritten. Update the Payload/CMS field (or cmsmcp), or the seed inject source of truth if still mock.'
+          : '- Provenance is unclear (untagged). Infer the correct source of truth (seed vs CMS vs static public asset) before changing; do not invent a one-off hardcoded URL.',
+    '',
+    'Picked media:',
+    `- Kind: \`${kind}\``,
+    `- Media type: \`${mediaType}\``,
+    field ? `- Field: \`${field}\`` : '- Field: (unknown — locate from nearby seed/CMS schema)',
+    src ? `- Current src: \`${src.slice(0, 200)}\`` : null,
+    `- Page: \`${info.pathname || '/'}\``,
+    info.sourceFile
+      ? `- Location: \`${info.sourceFile}${info.sourceLoc ? `:${info.sourceLoc}` : ''}\``
+      : null,
+    dataSource ? `- Data source: \`${dataSource}\`` : null,
+    info.locale ? `- UI locale: \`${info.locale}\`` : null,
+    '',
+    'Desired change: ',
+  ].filter(Boolean) as string[];
+
+  return lines.join('\n');
+}

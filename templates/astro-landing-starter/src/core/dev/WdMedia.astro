@@ -1,0 +1,57 @@
+---
+/**
+ * 媒体打标组件：预览「媒体辅助」依赖 data-wd-media 判定来源。
+ * - static：站点皮肤/蓝图上传的本地资源，可直接替换
+ * - seed：mock 期 seed 字段；可换，灌入后以 CMS 为准
+ * - cms：Payload 内容媒体；禁止本地假保存，交 Agent/CMS
+ * - content：按当前 dataSource 自动映射为 seed | cms
+ */
+import { getDataSourceMode } from '@/core/cms/runtime-env';
+
+interface Props {
+  src: string;
+  alt?: string;
+  /** static | seed | cms | content（content 随 dataSource 映射） */
+  source?: 'static' | 'seed' | 'cms' | 'content';
+  /** 如 brand.logo / company_info.logo / product.cover */
+  field?: string;
+  kind?: 'image' | 'video';
+  class?: string;
+  loading?: 'lazy' | 'eager';
+  controls?: boolean;
+}
+
+const {
+  src,
+  alt = '',
+  source = 'content',
+  field = '',
+  kind = 'image',
+  class: className = '',
+  loading = 'lazy',
+  controls = true,
+} = Astro.props;
+
+const resolvedSource =
+  source === 'content' ? (getDataSourceMode() === 'cms' ? 'cms' : 'seed') : source;
+---
+{kind === 'video' ? (
+  <video
+    src={src}
+    class={className}
+    controls={controls}
+    data-wd-media={resolvedSource}
+    data-wd-media-field={field || undefined}
+    data-wd-media-kind="video"
+  />
+) : (
+  <img
+    src={src}
+    alt={alt}
+    class={className}
+    loading={loading}
+    data-wd-media={resolvedSource}
+    data-wd-media-field={field || undefined}
+    data-wd-media-kind="image"
+  />
+)}

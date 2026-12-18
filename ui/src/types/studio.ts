@@ -273,6 +273,12 @@ export interface PickedElementInfo {
   pathname?: string;
   /** 预览页当前语种（来自 document.lang / overlay） */
   locale?: string;
+  /** 媒体判定：static | seed | cms | unknown */
+  mediaKind?: string;
+  /** 如 company_info.logo / product.cover / brand.logo */
+  mediaField?: string;
+  mediaSrc?: string;
+  mediaType?: 'image' | 'video' | string;
 }
 
 export interface UploadedAttachment {

@@ -579,8 +579,9 @@ export function wrapUserTurnPrompt({
     const loc = pickedElement.sourceFile
       ? `${pickedElement.sourceFile}${pickedElement.sourceLoc ? `:${pickedElement.sourceLoc}` : ''}`
       : `page ${pickedElement.pathname || activePreviewPath}`;
+    const localeLine = pickedElement.locale ? `\n- UI locale: \`${pickedElement.locale}\`` : '';
     parts.push(
-      `\n[Picked element]\n- Location: \`${loc}\`\n- Tag: \`<${pickedElement.tag || 'element'}>\`\n- Text: "${pickedElement.text || ''}"\nPrefer editing the matching source for this element.`,
+      `\n[Picked element]\n- Location: \`${loc}\`\n- Tag: \`<${pickedElement.tag || 'element'}>\`${localeLine}\n- Page: \`${pickedElement.pathname || activePreviewPath || '/'}\`\n- Text: "${pickedElement.text || ''}"\nPrefer editing the matching seed/CMS field for copy (all locales) or Astro skin for layout/style. Do not invent trademarks.`,
     );
   } else if (activePreviewPath) {
     parts.push(`\n(Current preview route: \`${activePreviewPath}\`)`);

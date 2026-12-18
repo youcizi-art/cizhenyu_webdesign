@@ -1,17 +1,25 @@
 ---
 import { Globe, Layers } from '@lucide/astro';
 import { buildLocalizedPath, getSupportedLocales } from '@/core/i18n/locale';
+import { getDataSourceMode, getResolvedSiteConfig } from '@/core/cms/runtime-env';
 import { loadNavItems } from '@/data/loaders/site-loader';
+import WdMedia from '@/core/dev/WdMedia.astro';
 
 interface Props {
   locale: string;
   restPath?: string;
   companyName: string;
+  /** company_info.logo（seed/CMS） */
+  companyLogo?: string;
 }
 
-const { locale, restPath = '/', companyName } = Astro.props;
+const { locale, restPath = '/', companyName, companyLogo = '' } = Astro.props;
 const navItems = loadNavItems(locale);
 const locales = getSupportedLocales();
+const siteCfg = getResolvedSiteConfig() as Record<string, any>;
+const brandLogo = String(siteCfg.brand?.logo || '').trim();
+const contentLogo = String(companyLogo || '').trim();
+const dataSource = getDataSourceMode();
 ---
 <header class="sticky top-0 z-40 border-b border-base-200 bg-base-100/90 backdrop-blur">
   <div class="navbar max-w-6xl mx-auto px-4 sm:px-6">
@@ -20,9 +28,29 @@ const locales = getSupportedLocales();
         class="inline-flex items-center gap-2.5 font-semibold text-base tracking-tight text-base-content hover:text-primary transition-colors"
         href={buildLocalizedPath(locale, '/')}
       >
-        <span class="inline-flex items-center justify-center size-8 rounded-lg bg-primary text-primary-content">
-          <Layers class="size-4" />
-        </span>
+        {brandLogo ? (
+          <WdMedia
+            src={brandLogo}
+            alt={companyName}
+            source="static"
+            field="brand.logo"
+            class="size-8 rounded-lg object-contain"
+            loading="eager"
+          />
+        ) : contentLogo ? (
+          <WdMedia
+            src={contentLogo}
+            alt={companyName}
+            source={dataSource === 'cms' ? 'cms' : 'seed'}
+            field="company_info.logo"
+            class="size-8 rounded-lg object-contain"
+            loading="eager"
+          />
+        ) : (
+          <span class="inline-flex items-center justify-center size-8 rounded-lg bg-primary text-primary-content">
+            <Layers class="size-4" />
+          </span>
+        )}
         <span>{companyName}</span>
       </a>
     </div>

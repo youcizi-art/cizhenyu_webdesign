@@ -110,7 +110,12 @@ if (noStore) {
     {customHeadScript ? <Fragment set:html={customHeadScript} /> : null}
   </head>
   <body class="min-h-screen flex flex-col bg-base-100 text-base-content antialiased">
-    <SiteHeader locale={locale} restPath={restPath} companyName={company.name} />
+    <SiteHeader
+      locale={locale}
+      restPath={restPath}
+      companyName={company.name}
+      companyLogo={company.logo || company.footer_logo || ''}
+    />
     <main class="flex-1">
       <slot />
     </main>

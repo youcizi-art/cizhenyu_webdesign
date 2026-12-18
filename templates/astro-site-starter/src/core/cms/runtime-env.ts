@@ -21,6 +21,8 @@ export type SiteConfigShape = {
     accentColor?: string;
     surfaceMode?: string;
     tagline?: string;
+    /** 蓝图上传的站点 Logo（相对 public/ 或 /media/） */
+    logo?: string;
   };
   aiCrawlers?: {
     allowSearch?: boolean;

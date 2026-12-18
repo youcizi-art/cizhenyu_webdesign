@@ -488,7 +488,7 @@ export function refreshSiteInjectedAssets(siteKeyRaw, sitesDirOverride = '') {
   if (!existsSync(agentsMdPath)) {
     writeFileSync(agentsMdPath, generateSiteAgentsMd(detail.siteKey, detail.displayName), 'utf8');
   }
-  // Keep inline visual-edit overlay in sync with the installed template (banner/section bar fixes, etc.)
+  // Keep media-assist / pick-overlay in sync with the installed template
   const tplDir = detail.installedTemplateDir || DEFAULT_FALLBACK_TEMPLATE;
   const overlaySrc = join(ROOT, 'templates', tplDir, 'src', 'core', 'dev', 'InlineEditorOverlay.astro');
   const overlayDest = join(detail.path, 'src', 'core', 'dev', 'InlineEditorOverlay.astro');

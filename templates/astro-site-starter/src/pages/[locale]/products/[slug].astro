@@ -3,7 +3,8 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import GeoAnswer from '@/core/geo/GeoAnswer.astro';
 import SpecTable from '@/core/geo/SpecTable.astro';
 import InquiryForm from '@/components/InquiryForm.astro';
-import { getSiteOrigin } from '@/core/cms/runtime-env';
+import WdMedia from '@/core/dev/WdMedia.astro';
+import { getDataSourceMode, getSiteOrigin } from '@/core/cms/runtime-env';
 import { buildLocalizedPath, normalizeLocaleCode } from '@/core/i18n/locale';
 import { buildBreadcrumbJsonLd, buildProductJsonLd } from '@/core/seo/schema-org';
 import { loadCompanyProfile, loadProductBySlug } from '@/data/loaders/site-loader';
@@ -67,6 +68,18 @@ const jsonLdNodes = [
       {product.sku ? <div class="badge badge-outline badge-primary mb-3">SKU: {product.sku}</div> : null}
       <h1 class="text-3xl sm:text-4xl font-bold tracking-tight">{product.title}</h1>
       <p class="mt-4 text-lg text-base-content/75 leading-relaxed">{product.summary}</p>
+      {product.cover ? (
+        <div class="mt-6 overflow-hidden rounded-2xl border border-base-200 bg-base-200/40">
+          <WdMedia
+            src={product.cover}
+            alt={product.title}
+            source={getDataSourceMode() === 'cms' ? 'cms' : 'seed'}
+            field="product.cover"
+            class="w-full max-h-[420px] object-cover"
+            loading="eager"
+          />
+        </div>
+      ) : null}
       <GeoAnswer
         label={isZh ? '核心规格摘要' : 'Technical Summary'}
         answer={product.short_answer || product.summary}

@@ -1,11 +1,8 @@
 /**
- * 所见即所得原地直改写回引擎（Direct Inline Editor Engine）：
- * - 全 8 套模板、所有页面、所有语种 100% 通用，0 Token 即时落盘 + Git Checkpoint 自动留档；
- * - 支持：
- *   1. mode = 'text'：优先精准写回对应语种的 seed/*.json（自动同步后续 CMS 灌库），未命中再按 Astro sourceFile:sourceLoc 精准写回源码；
- *   2. mode = 'link'：同时更新按钮/链接文案与跳转 href（支持 site.config.json 导航与源码 href）；
- *   3. mode = 'image'：支持本地上传图片至 seed/media/ 与 public/media/ 并写回 seed/*.json 或源码 img src；
- *   4. mode = 'section-move' / 'section-delete'：基于词法级 <section> 嵌套平衡解析器实现区块上移、下移与安全删除。
+ * 预览「媒体辅助」写回引擎（非满页可视化编辑器）：
+ * - 产品路径仅接受 mode = 'image'（static / seed 媒体替换；cms / unknown 拒绝）；
+ * - text / link / section-* 已下线：多语文案与导航请走「点选给 AI」或 CMS；
+ * - 落盘后创建 Git Checkpoint 便于撤销。
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, normalize, resolve } from 'node:path';
@@ -330,59 +327,27 @@ export function saveInlineUploadedImage(siteDir, { fileName = 'image.png', dataB
  * 统一执行所见即所得原地直改写回，并在修改后创建 Git Checkpoint 以便随时撤销。
  */
 export function applySiteInlineEdit(siteDir, siteKey, payload = {}) {
-  const mode = String(payload.mode || 'text').trim();
+  const mode = String(payload.mode || '').trim();
   const locale = String(payload.locale || 'en-US').trim();
   const sourceFile = String(payload.sourceFile || '').trim();
   const sourceLoc = String(payload.sourceLoc || '').trim();
 
-  if (mode === 'text') {
-    const oldText = String(payload.oldText || '').trim();
-    const newText = String(payload.newText || '').trim();
-    if (!oldText || !newText || oldText === newText) {
-      return { ok: true, changed: false, msg: '文本未发生变化' };
-    }
-    const touched =
-      replaceInSeedFiles(siteDir, locale, oldText, newText) ||
-      updateNavigationInConfig(siteDir, locale, { oldText, newText }) ||
-      replaceInSourceFile(siteDir, sourceFile, sourceLoc, oldText, newText);
-    if (!touched) {
-      throw new Error('未能定位该文本的存储位置（可能是动态拼接内容），可点击「AI 润色」交由 Agent 精准修改');
-    }
-    const checkpoint = createSiteCheckpoint(siteDir, `inline-edit(text): ${touched}`);
-    return { ok: true, changed: true, targetFile: touched, checkpoint };
+  if (mode === 'text' || mode === 'link') {
+    throw new Error('文案与链接请用「点选给 AI」修改（需同步多语 / CMS），预览不再支持直接保存');
   }
 
-  if (mode === 'link') {
-    const oldText = String(payload.oldText || '').trim();
-    const newText = String(payload.newText || '').trim();
-    const oldHref = String(payload.oldHref || '').trim();
-    const newHref = String(payload.newHref || '').trim();
-    const touchedFiles = [];
-
-    const navTouched = updateNavigationInConfig(siteDir, locale, { oldText, newText, oldHref, newHref });
-    if (navTouched) touchedFiles.push(navTouched);
-
-    if (oldText && newText && oldText !== newText && !navTouched) {
-      const t =
-        replaceInSeedFiles(siteDir, locale, oldText, newText) ||
-        replaceInSourceFile(siteDir, sourceFile, sourceLoc, oldText, newText);
-      if (t) touchedFiles.push(t);
-    }
-    if (oldHref && newHref && oldHref !== newHref && !navTouched) {
-      const h =
-        replaceInSeedFiles(siteDir, locale, oldHref, newHref) ||
-        replaceInSourceFile(siteDir, sourceFile, sourceLoc, oldHref, newHref);
-      if (h && !touchedFiles.includes(h)) touchedFiles.push(h);
-    }
-
-    if (touchedFiles.length === 0) {
-      throw new Error('未能定位该链接或按钮的文案/地址存储位置，请尝试交由 AI 修改');
-    }
-    const checkpoint = createSiteCheckpoint(siteDir, `inline-edit(link): ${touchedFiles.join(',')}`);
-    return { ok: true, changed: true, targetFile: touchedFiles.join(', '), checkpoint };
+  if (mode === 'section-move' || mode === 'section-delete') {
+    throw new Error('区块排序/删除未作为产品能力开放，请用「点选给 AI」调整布局');
   }
 
   if (mode === 'image') {
+    const mediaKind = String(payload.mediaKind || '').trim().toLowerCase();
+    if (mediaKind === 'cms') {
+      throw new Error('CMS 媒体不可本地假保存，请到 CMS 修改或交给 Agent');
+    }
+    if (mediaKind === 'unknown') {
+      throw new Error('未打标媒体不可假保存，请先加 data-wd-media 或交给 Agent');
+    }
     const oldSrc = String(payload.oldSrc || '').trim();
     const newSrc = String(payload.newSrc || '').trim();
     if (!newSrc) throw new Error('新图片地址不能为空');
@@ -393,23 +358,8 @@ export function applySiteInlineEdit(siteDir, siteKey, payload = {}) {
       throw new Error('未能定位该图片的源码或 Seed 字段路径');
     }
     const checkpoint = createSiteCheckpoint(siteDir, `inline-edit(image): ${touched}`);
-    return { ok: true, changed: true, targetFile: touched, checkpoint };
+    return { ok: true, changed: true, targetFile: touched, checkpoint, mediaKind: mediaKind || 'static' };
   }
 
-  if (mode === 'section-move' || mode === 'section-delete') {
-    const action = mode === 'section-delete' ? 'delete' : String(payload.direction || 'up');
-    const res = mutateSectionOrder(
-      siteDir,
-      sourceFile,
-      sourceLoc,
-      action,
-      typeof payload.sectionIndex === 'number' ? payload.sectionIndex : -1,
-    );
-    if (res.changed) {
-      res.checkpoint = createSiteCheckpoint(siteDir, `inline-edit(section-${action}): ${res.targetFile}`);
-    }
-    return res;
-  }
-
-  throw new Error(`未知的原地编辑模式: ${mode}`);
+  throw new Error(`未知或不支持的媒体编辑模式: ${mode || '(empty)'}（仅支持 image）`);
 }

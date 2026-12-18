@@ -430,6 +430,28 @@ export function useSitesWorkspace() {
     [loadBootstrap],
   );
 
+  /** 工作台部件勾选：PATCH 蓝图并 rematerialize site.config */
+  const patchSiteBlueprint = useCallback(
+    async (siteKey: string, patch: Record<string, unknown>) => {
+      setBusyAction('widgets');
+      try {
+        const res = await apiJson<{ ok: boolean; blueprint: SiteBlueprint; site: SiteProject }>(
+          `/api/sites/${encodeURIComponent(siteKey)}/blueprint`,
+          { method: 'PATCH', body: JSON.stringify(patch) },
+        );
+        setNotice({ kind: 'success', text: '部件配置已更新，预览将按新配置加载。' });
+        await loadBootstrap(true);
+        return res;
+      } catch (err) {
+        setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
+        return null;
+      } finally {
+        setBusyAction(null);
+      }
+    },
+    [loadBootstrap],
+  );
+
   return {
     bootstrap,
     selectedSiteKey,
@@ -460,5 +482,6 @@ export function useSitesWorkspace() {
     bootstrapCms,
     publishSite,
     syncToObjectProject,
+    patchSiteBlueprint,
   };
 }

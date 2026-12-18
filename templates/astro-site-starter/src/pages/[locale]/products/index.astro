@@ -1,11 +1,14 @@
 ---
 import { ArrowRight } from '@lucide/astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import WdMedia from '@/core/dev/WdMedia.astro';
+import { getDataSourceMode } from '@/core/cms/runtime-env';
 import { buildLocalizedPath, normalizeLocaleCode } from '@/core/i18n/locale';
 import { loadCompanyProfile, loadProducts } from '@/data/loaders/site-loader';
 
 const locale = normalizeLocaleCode(Astro.params.locale);
 const isZh = locale.toLowerCase().startsWith('zh');
+const mediaSource = getDataSourceMode() === 'cms' ? 'cms' : 'seed';
 const [company, products] = await Promise.all([
   loadCompanyProfile(locale),
   loadProducts(locale),
@@ -26,7 +29,16 @@ const [company, products] = await Promise.all([
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
       {products.map((p) => (
-        <article class="card bg-base-100 border border-base-200 shadow-xs hover:shadow-md transition-shadow">
+        <article class="card bg-base-100 border border-base-200 shadow-xs hover:shadow-md transition-shadow overflow-hidden">
+          {p.cover ? (
+            <WdMedia
+              src={p.cover}
+              alt={p.title}
+              source={mediaSource}
+              field="product.cover"
+              class="h-44 w-full object-cover"
+            />
+          ) : null}
           <div class="card-body">
             {p.category_label ? <div class="badge badge-soft badge-primary badge-sm">{p.category_label}</div> : null}
             <h2 class="card-title text-xl mt-1">{p.title}</h2>
