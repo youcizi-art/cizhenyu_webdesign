@@ -1,7 +1,23 @@
 import type { AgentModelOption, AgentModelSelection } from '@cizhenyu/workbench-embeds/agent-chat';
+import {
+  evaluateModelForPolicy,
+  inferModelProfile,
+  type ToolModelPolicy,
+} from '@cizhenyu/workbench-embeds/model-policy';
 
-/** WebDesign 工程场景默认思考档：深度思考（小改可在输入区改回「关闭思考」） */
-export const WEBDESIGN_DEFAULT_REASONING_EFFORT = 'high';
+/**
+ * WebDesign 工程默认思考档：
+ * - 66opc / flash 等上游默认开思考时，优先「关闭思考」，避免思考预算吃光 maxTokens 截断；
+ * - 真正的 reasoner / pro 仍默认深度思考。
+ */
+export function defaultReasoningEffort(model: string, efforts: string[]): string {
+  if (!efforts.length) return '';
+  const mid = String(model || '');
+  const wantsDeep = /pro|reasoner|thinking/i.test(mid);
+  if (!wantsDeep && efforts.includes('off')) return 'off';
+  if (efforts.includes('high')) return 'high';
+  return efforts[0];
+}
 
 type CatalogGroup = {
   id?: string;
@@ -26,44 +42,58 @@ export function inferReasoningEfforts(provider: string, model: string): string[]
 
 export function flattenAgentModelCatalog(
   catalog: { groups?: CatalogGroup[]; default?: { provider?: string; model?: string } } | null,
+  modelPolicy: ToolModelPolicy | null = { preset: 'agentic-coding' },
 ): { options: AgentModelOption[]; selection: AgentModelSelection | null } {
   const options: AgentModelOption[] = [];
   for (const g of catalog?.groups || []) {
     const provider = String(g.id || '').trim();
     if (!provider) continue;
+    const groupLabel = String(g.name || provider).trim() || provider;
     for (const m of g.models || []) {
       const model = String(m.id || '').trim();
       if (!model) continue;
+      const label = String(m.name || model).trim() || model;
       const efforts = inferReasoningEfforts(provider, model);
+      const profile = inferModelProfile(provider, model);
+      const verdict = modelPolicy
+        ? evaluateModelForPolicy(profile, modelPolicy)
+        : null;
+      const reasons = verdict?.reasons?.length ? verdict.reasons.join('；') : '';
       options.push({
         provider,
         model,
-        label: String(m.name || model).trim() || model,
+        label,
+        groupLabel,
         reasoningEfforts: efforts,
+        recommended: verdict?.tier === 'recommended',
+        disabled: Boolean(modelPolicy && verdict && !verdict.eligible),
+        title: reasons
+          ? `${label}\n${provider}/${model}\n不可用于当前工具：${reasons}`
+          : `${label}\n${provider}/${model}`,
       });
     }
   }
 
   if (options.length === 0) return { options: [], selection: null };
 
+  const selectable = options.filter((o) => !o.disabled);
+  const pool = selectable.length > 0 ? selectable : options;
+
   const defProv = String(catalog?.default?.provider || '').trim();
   const defModel = String(catalog?.default?.model || '').trim();
   const hit =
-    options.find((o) => o.provider === defProv && o.model === defModel) ||
-    options.find((o) => o.provider === defProv) ||
-    options[0];
+    pool.find((o) => o.provider === defProv && o.model === defModel) ||
+    pool.find((o) => o.recommended) ||
+    pool.find((o) => o.provider === defProv) ||
+    pool[0];
 
   const efforts = hit.reasoningEfforts || [];
-  const effort = efforts.includes(WEBDESIGN_DEFAULT_REASONING_EFFORT)
-    ? WEBDESIGN_DEFAULT_REASONING_EFFORT
-    : efforts[0] || '';
-
   return {
     options,
     selection: {
       provider: hit.provider,
       model: hit.model,
-      reasoningEffort: effort,
+      reasoningEffort: defaultReasoningEffort(hit.model, efforts),
     },
   };
 }

@@ -33,23 +33,23 @@ function formatElapsed(sec: number): string {
   return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
 }
 
-function mapEventStatus(ev: AgentStreamEvent): 'pending' | 'success' | 'error' {
-  if (ev.status === 'running') return 'pending';
+function mapEventStatus(ev: AgentStreamEvent, settled = false): 'pending' | 'success' | 'error' {
+  if (ev.status === 'running' && !settled) return 'pending';
   if (ev.status === 'error' || ev.kind === 'error') return 'error';
   return 'success';
 }
 
-function renderThoughtItems(events: AgentStreamEvent[]) {
+function renderThoughtItems(events: AgentStreamEvent[], settled = false) {
   const recent = events.slice(-30);
   return recent.map((ev) => ({
     key: String(ev.seq),
     title: ev.title,
     description: ev.detail ? (ev.detail.length > 220 ? `${ev.detail.slice(0, 220)}…` : ev.detail) : undefined,
-    status: mapEventStatus(ev),
+    status: mapEventStatus(ev, settled),
     icon:
-      ev.status === 'running' ? (
+      ev.status === 'running' && !settled ? (
         <Loader2 className="h-3.5 w-3.5 animate-spin text-zinc-700" />
-      ) : ev.kind === 'error' ? (
+      ) : ev.kind === 'error' || ev.status === 'error' ? (
         <AlertCircle className="h-3.5 w-3.5 text-red-500" />
       ) : ev.kind === 'thinking' ? (
         <Brain className="h-3.5 w-3.5 text-zinc-600" />
@@ -182,7 +182,7 @@ export function AgentProcessTimeline({
                   查看本轮思考与构建过程（{msg.steps.length} 条记录）
                 </summary>
                 <div className="mt-2.5">
-                  <ThoughtChain size="small" items={renderThoughtItems(msg.steps)} />
+                  <ThoughtChain size="small" items={renderThoughtItems(msg.steps, true)} />
                 </div>
               </details>
             )}
@@ -251,7 +251,7 @@ export function AgentProcessTimeline({
                   <span>{latestActiveError.title}</span>
                 </div>
                 <span className="rounded-full border border-red-300 bg-white px-2.5 py-0.5 text-[11px] font-medium text-red-700">
-                  请到 Deploy 顶栏「模型与接入」切换模型或配置 Free Token
+                  请在输入区切换模型，或到 Deploy 顶栏「模型与接入」配置 Free Token / 直连
                 </span>
               </div>
               {latestActiveError.detail && (
@@ -282,7 +282,7 @@ export function AgentProcessTimeline({
 
           {live.events.length > 0 && (
             <div className="max-h-[260px] overflow-y-auto rounded-2xl border border-zinc-200 bg-white/95 p-3">
-              <ThoughtChain size="small" items={renderThoughtItems(live.events)} />
+              <ThoughtChain size="small" items={renderThoughtItems(live.events, !live.running)} />
             </div>
           )}
 

@@ -627,7 +627,9 @@ async function pollTurnLoop({
           ok: effectiveOk,
           content: effectiveContent,
           error: effectiveError,
-          steps: runState.events.slice(-60),
+          steps: runState.events.slice(-60).map((ev) =>
+            ev && ev.status === 'running' ? { ...ev, status: 'success' } : ev,
+          ),
           toolCalls,
           checkpointHash: checkpoint?.hash || null,
           createdAt: new Date().toISOString(),
@@ -663,7 +665,9 @@ async function pollTurnLoop({
       ok: false,
       content: `构建连接中断：${msg}`,
       error: msg,
-      steps: runState.events.slice(-60),
+      steps: runState.events.slice(-60).map((ev) =>
+        ev && ev.status === 'running' ? { ...ev, status: 'error' } : ev,
+      ),
       checkpointHash: null,
       createdAt: new Date().toISOString(),
     };
