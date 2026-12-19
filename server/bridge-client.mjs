@@ -3,32 +3,77 @@
  *
  * Deploy 每次重启会重写 `.deploy-bridge.json` 并换新 Token；
  * 工具长驻进程环境变量可能仍是旧值，因此优先读最新凭据文件，env 仅作兜底，并在 401 时轮询候选。
+ *
+ * CMS/CRM/CF 登录态必须与工作台顶栏同源：走同一 /v1/context，并归一化字段。
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { resolveCredentialsDir, resolveSystemRoot } from './paths.mjs';
+import { ROOT, resolveCredentialsDir, resolveSystemRoot } from './paths.mjs';
 
 const DEFAULT_BRIDGE_URL = 'http://127.0.0.1:13991';
 const BRIDGE_FILE = '.deploy-bridge.json';
 
 let lastGoodAuth = null;
 
+/** 与工作台 / geo 同源：从 Deploy 持久化状态读 systemRoot */
+function readPersistedSystemRoot() {
+  const candidates = [];
+  if (process.platform === 'win32' && process.env.LOCALAPPDATA) {
+    candidates.push(join(process.env.LOCALAPPDATA, 'cizhenyu_deploy', 'ops', 'work_root.json'));
+  } else if (process.platform === 'darwin') {
+    candidates.push(join(homedir(), 'Library', 'Application Support', 'cizhenyu_deploy', 'ops', 'work_root.json'));
+  } else {
+    candidates.push(join(homedir(), '.local', 'share', 'cizhenyu_deploy', 'ops', 'work_root.json'));
+  }
+  for (const file of candidates) {
+    if (!existsSync(file)) continue;
+    try {
+      const parsed = JSON.parse(readFileSync(file, 'utf8'));
+      const sr = String(parsed?.systemRoot || parsed?.system_root || '').trim();
+      if (sr) return resolve(sr);
+    } catch {
+      // ignore
+    }
+  }
+  return '';
+}
+
 function bridgeFileCandidates() {
-  const files = [];
-  const pushCred = (dir) => {
-    if (!dir) return;
-    files.push(join(resolve(dir), BRIDGE_FILE));
+  const files = new Set();
+  const addDir = (d) => {
+    if (d) files.add(join(resolve(d), BRIDGE_FILE));
   };
+  const addAgentHome = (sys) => {
+    if (!sys) return;
+    files.add(join(resolve(sys), 'agents', 'dsh_agent', 'home', '.cizhenyu', 'deploy-bridge.json'));
+  };
+
   const authDir = String(process.env.CIZHENYU_AUTH_DIR || '').trim();
-  if (authDir) pushCred(authDir);
+  if (authDir) addDir(authDir);
+
   const sysRoot = String(process.env.CIZHENYU_SYSTEM_ROOT || '').trim();
-  if (sysRoot) pushCred(join(resolve(sysRoot), 'credentials'));
-  pushCred(resolveCredentialsDir());
-  pushCred(join(resolveSystemRoot(), 'credentials'));
-  files.push(
-    join(resolveSystemRoot(), 'agents', 'dsh_agent', 'home', '.cizhenyu', 'deploy-bridge.json'),
-  );
-  return [...new Set(files)];
+  if (sysRoot) {
+    addDir(join(sysRoot, 'credentials'));
+    addAgentHome(sysRoot);
+  }
+
+  const persistedSys = readPersistedSystemRoot();
+  if (persistedSys) {
+    addDir(join(persistedSys, 'credentials'));
+    addAgentHome(persistedSys);
+  }
+
+  const resolvedSys = resolveSystemRoot();
+  addDir(resolveCredentialsDir());
+  addDir(join(resolvedSys, 'credentials'));
+  addAgentHome(resolvedSys);
+
+  // 安装在 {systemRoot}/scripts/webdesign 时，上两级即系统根
+  addDir(resolve(ROOT, '..', '..', 'credentials'));
+  addAgentHome(resolve(ROOT, '..', '..'));
+
+  return [...files];
 }
 
 function resolveBridgeCandidates() {
@@ -71,21 +116,41 @@ function resolveBridgeCandidates() {
 }
 
 async function sendOnce(auth, method, path, body, timeoutMs) {
-  const headers = { Accept: 'application/json' };
-  if (auth.token) headers.Authorization = `Bearer ${auth.token}`;
-  let payload;
-  if (body !== undefined) {
-    headers['Content-Type'] = 'application/json';
-    payload = JSON.stringify(body);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const headers = { Accept: 'application/json' };
+    if (auth.token) headers.Authorization = `Bearer ${auth.token}`;
+    let payload;
+    if (body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+      payload = JSON.stringify(body);
+    }
+    const res = await fetch(`${auth.baseUrl}${path}`, {
+      method,
+      headers,
+      body: payload,
+      signal: controller.signal,
+    });
+    const text = await res.text();
+    let data = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      data = null;
+    }
+    return { status: res.status, data };
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new Error('连接磁帧鱼客户端超时，请稍后重试');
+    }
+    if (String(err?.cause?.code || err?.code || '').includes('ECONNREFUSED')) {
+      throw new Error('磁帧鱼客户端未运行，请先打开磁帧鱼客户端');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
   }
-  const res = await fetch(`${auth.baseUrl}${path}`, {
-    method,
-    headers,
-    body: payload,
-    signal: AbortSignal.timeout(timeoutMs),
-  });
-  const data = await res.json().catch(() => null);
-  return { status: res.status, data };
 }
 
 async function bridgeRequest(method, path, body = undefined, timeoutMs = 45000) {
@@ -103,7 +168,7 @@ async function bridgeRequest(method, path, body = undefined, timeoutMs = 45000) 
       continue;
     }
     if (status >= 400 || (data && data.ok === false)) {
-      throw new Error(data?.message || `Deploy 能力桥请求失败 (${status})`);
+      throw new Error(data?.message || data?.error || `Deploy 能力桥请求失败 (${status})`);
     }
     lastGoodAuth = auth;
     return data;
@@ -111,18 +176,58 @@ async function bridgeRequest(method, path, body = undefined, timeoutMs = 45000) 
   throw new Error('Deploy 能力桥凭据已过期，请重启磁帧鱼客户端后再试');
 }
 
-export async function getBridgeContextSafe() {
+function offlineContext(message = '') {
+  return {
+    ok: false,
+    bridgeOffline: true,
+    message,
+    sitesDir: '',
+    objectDir: '',
+    cms: { loggedIn: false, origin: null, sites: [] },
+    crm: { loggedIn: false, origin: null },
+    cf: { authorized: false, accountId: null, zones: [] },
+  };
+}
+
+/**
+ * 与工作台顶栏同源：读取 Deploy /v1/context 并归一化 CMS/CRM/CF 状态。
+ */
+export async function getBridgeContextSafe(projectId = '') {
   try {
-    return await bridgeRequest('GET', '/v1/context', undefined, 8000);
-  } catch (err) {
+    const q = projectId ? `?projectId=${encodeURIComponent(String(projectId).trim())}` : '';
+    const data = await bridgeRequest('GET', `/v1/context${q}`, undefined, 8000);
+    const cms = data?.cms && typeof data.cms === 'object' ? data.cms : {};
+    const crm = data?.crm && typeof data.crm === 'object' ? data.crm : {};
+    const cf = data?.cf && typeof data.cf === 'object' ? data.cf : {};
     return {
-      ok: false,
-      bridgeOffline: true,
-      message: err instanceof Error ? err.message : String(err),
-      cms: { loggedIn: false, origin: null, sites: [] },
-      crm: { loggedIn: false, origin: null },
-      cf: { authorized: false, accountId: null, zones: [] },
+      ok: true,
+      bridgeOffline: false,
+      message: '',
+      sitesDir: data?.sitesDir || '',
+      objectDir: data?.objectDir || '',
+      workRoot: data?.workRoot || '',
+      systemRoot: data?.systemRoot || '',
+      cms: {
+        loggedIn: Boolean(cms.loggedIn ?? cms.logged_in ?? cms.ok),
+        origin: cms.origin || cms.baseUrl || cms.url || null,
+        username: cms.username || cms.user || undefined,
+        sites: Array.isArray(cms.sites) ? cms.sites : [],
+      },
+      crm: {
+        loggedIn: Boolean(crm.loggedIn ?? crm.logged_in ?? crm.ok),
+        origin: crm.origin || crm.baseUrl || crm.url || null,
+        username: crm.username || crm.user || undefined,
+      },
+      cf: {
+        authorized: Boolean(cf.authorized ?? cf.ok ?? cf.accountId ?? cf.account_id),
+        accountId: cf.accountId || cf.account_id || null,
+        zones: Array.isArray(cf.zones) ? cf.zones : [],
+      },
+      projectId: data?.projectId || projectId || null,
+      project: data?.project || null,
     };
+  } catch (err) {
+    return offlineContext(err instanceof Error ? err.message : String(err));
   }
 }
 
@@ -152,6 +257,12 @@ export async function prepareDeployWorkspace(payload) {
 
 export async function startSiteAgentTurn(payload) {
   return bridgeRequest('POST', '/v1/site-agent/turn/start', payload, 60000);
+}
+
+/** 与原生 Agent / Deploy 同源的模型目录（含 Free Token 直连商家） */
+export async function listSiteAgentModels(agentId = 'dsh_agent') {
+  const q = new URLSearchParams({ agentId: String(agentId || 'dsh_agent') });
+  return bridgeRequest('GET', `/v1/site-agent/models?${q.toString()}`, undefined, 25000);
 }
 
 export async function getSiteAgentTurnStatus(turnId, afterSeq = 0) {

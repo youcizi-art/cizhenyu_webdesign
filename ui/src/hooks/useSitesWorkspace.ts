@@ -93,6 +93,17 @@ export function useSitesWorkspace() {
     return () => clearInterval(timer);
   }, [bootstrap?.sites, loadBootstrap]);
 
+  /** 仅刷新 Deploy 环境摘要（CMS/CRM/CF），供交付向导与顶栏对齐 */
+  const refreshContext = useCallback(async () => {
+    try {
+      const data = await apiJson<{ ok: boolean; context: BootstrapResponse['context'] }>('/api/context');
+      setBootstrap((prev) => (prev ? { ...prev, context: data.context } : prev));
+      return data.context;
+    } catch {
+      return null;
+    }
+  }, []);
+
   const currentSite: SiteProject | null =
     (bootstrap?.sites || []).find((s) => s.siteKey === selectedSiteKey) || null;
 
@@ -342,22 +353,32 @@ export function useSitesWorkspace() {
     return apiJson<SiteAuditResponse>(`/api/sites/${encodeURIComponent(siteKey)}/audit`);
   }, []);
 
-  const injectSeed = useCallback(async (siteKey: string, skipExisting = false) => {
-    setBusyAction('inject-seed');
-    try {
-      const res = await apiJson<{ ok: boolean; result: unknown }>(
-        `/api/sites/${encodeURIComponent(siteKey)}/inject-seed`,
-        { method: 'POST', body: JSON.stringify({ skipExisting }) },
-      );
-      setNotice({ kind: 'success', text: '站点 seed/ 多语种数据与媒体已成功灌入 CMS！' });
-      return res;
-    } catch (err) {
-      setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
-      return null;
-    } finally {
-      setBusyAction(null);
-    }
-  }, []);
+  const injectSeed = useCallback(
+    async (
+      siteKey: string,
+      skipExisting = false,
+      opts?: { silent?: boolean },
+    ): Promise<{ ok: boolean; result?: unknown; error?: string } | null> => {
+      setBusyAction('inject-seed');
+      try {
+        const res = await apiJson<{ ok: boolean; result: unknown }>(
+          `/api/sites/${encodeURIComponent(siteKey)}/inject-seed`,
+          { method: 'POST', body: JSON.stringify({ skipExisting }) },
+        );
+        if (!opts?.silent) {
+          setNotice({ kind: 'success', text: '站点 seed/ 多语种数据与媒体已成功灌入 CMS！' });
+        }
+        return res;
+      } catch (err) {
+        const error = err instanceof Error ? err.message : String(err);
+        if (!opts?.silent) setNotice({ kind: 'error', text: error });
+        return { ok: false, error };
+      } finally {
+        setBusyAction(null);
+      }
+    },
+    [],
+  );
 
   const loadDeployHandoff = useCallback(async (siteKey: string) => {
     const res = await apiJson<{
@@ -378,32 +399,41 @@ export function useSitesWorkspace() {
     return res.handoff;
   }, []);
 
-  const bootstrapCms = useCallback(async (siteKey: string, opts?: { clearRebuild?: boolean }) => {
-    setBusyAction('bootstrap-cms');
-    try {
-      const res = await apiJson<{ ok: boolean; result?: { logs?: string[] } }>(
-        `/api/sites/${encodeURIComponent(siteKey)}/bootstrap-cms`,
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            skipExisting: true,
-            clearRebuild: Boolean(opts?.clearRebuild),
-          }),
-        },
-      );
-      setNotice({
-        kind: 'success',
-        text: '已按集合契约幂等创建模型/集合并登记 FrontendSite，可继续灌入 seed。',
-      });
-      await loadBootstrap(true);
-      return res;
-    } catch (err) {
-      setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
-      return null;
-    } finally {
-      setBusyAction(null);
-    }
-  }, [loadBootstrap]);
+  const bootstrapCms = useCallback(
+    async (
+      siteKey: string,
+      opts?: { clearRebuild?: boolean; silent?: boolean },
+    ): Promise<{ ok: boolean; result?: { logs?: string[] }; error?: string } | null> => {
+      setBusyAction('bootstrap-cms');
+      try {
+        const res = await apiJson<{ ok: boolean; result?: { logs?: string[] } }>(
+          `/api/sites/${encodeURIComponent(siteKey)}/bootstrap-cms`,
+          {
+            method: 'POST',
+            body: JSON.stringify({
+              skipExisting: true,
+              clearRebuild: Boolean(opts?.clearRebuild),
+            }),
+          },
+        );
+        if (!opts?.silent) {
+          setNotice({
+            kind: 'success',
+            text: '已按集合契约幂等创建模型/集合并登记 FrontendSite，可继续灌入 seed。',
+          });
+        }
+        await loadBootstrap(true);
+        return res;
+      } catch (err) {
+        const error = err instanceof Error ? err.message : String(err);
+        if (!opts?.silent) setNotice({ kind: 'error', text: error });
+        return { ok: false, error };
+      } finally {
+        setBusyAction(null);
+      }
+    },
+    [loadBootstrap],
+  );
 
   const publishSite = useCallback(
     async (
@@ -507,6 +537,7 @@ export function useSitesWorkspace() {
     notice,
     setNotice,
     loadBootstrap,
+    refreshContext,
     createSite,
     deleteSite,
     generateBlueprint,

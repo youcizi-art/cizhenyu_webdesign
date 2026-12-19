@@ -109,6 +109,12 @@ export function App() {
     }
   }, [ws.bootstrap, ws.selectedSiteKey, ws.setSelectedSiteKey, setup.clearSetupMode]);
 
+  // 打开交付向导时强制刷新 CMS/CRM/CF，避免沿用启动时的过期 context
+  useEffect(() => {
+    if (!publishOpen) return;
+    void ws.refreshContext();
+  }, [publishOpen, ws.refreshContext]);
+
   const deletingSiteKey = ws.busyAction?.startsWith('delete:')
     ? ws.busyAction.slice('delete:'.length)
     : null;
@@ -196,18 +202,15 @@ export function App() {
             context={ws.bootstrap?.context}
             busyAction={ws.busyAction}
             onClose={() => setPublishOpen(false)}
+            onRefreshContext={ws.refreshContext}
             onRunAudit={ws.runAudit}
             onTriggerCmsSetupByAgent={() => {
               setPublishOpen(false);
               studio.handleTriggerCmsSetupByAgent();
             }}
-            onInjectSeed={async (k) => {
-              await ws.injectSeed(k, false);
-            }}
-            onBootstrapCms={async (k, opts) => {
-              await ws.bootstrapCms(k, opts);
-            }}
-            onLoadHandoff={async (k) => ws.loadDeployHandoff(k)}
+            onInjectSeed={(k, opts) => ws.injectSeed(k, false, opts)}
+            onBootstrapCms={(k, opts) => ws.bootstrapCms(k, opts)}
+            onLoadHandoff={ws.loadDeployHandoff}
             onPublishSite={async (k, domain, proj, syncObj, extra) => {
               await ws.publishSite(k, domain, proj, syncObj, extra);
             }}
@@ -249,6 +252,9 @@ export function App() {
             onRenameSession={studio.handleRenameSession}
             onPromptChange={studio.setPromptValue}
             onSubmitPrompt={(val) => void studio.handleSendChatPrompt(val)}
+            modelOptions={studio.modelOptions}
+            modelSelection={studio.modelSelection}
+            onModelSelectionChange={studio.setModelSelection}
             onSteerNow={(val) => void studio.handleSteerNow(val)}
             onRemoveQueued={studio.handleRemoveQueued}
             onCancelBuild={() => void stream.stopBuild()}

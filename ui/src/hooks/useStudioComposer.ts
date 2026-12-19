@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   AgentCheckpointDiffResult,
+  AgentModelOption,
+  AgentModelSelection,
   AgentQueuedMessage,
   AgentUploadedAttachment,
   AgentWorkspaceFileItem,
@@ -10,6 +12,7 @@ import type { PickedElementInfo } from '../types/studio';
 import type { useSiteAgentStream } from './useSiteAgentStream';
 import { apiJson, type useSitesWorkspace } from './useSitesWorkspace';
 import { CMS_CRM_DEPLOY_AGENT_PROMPT } from '../lib/agentPrompts';
+import { flattenAgentModelCatalog } from '../lib/agentModelDefaults';
 
 type SitesWorkspace = ReturnType<typeof useSitesWorkspace>;
 type SiteAgentStream = ReturnType<typeof useSiteAgentStream>;
@@ -42,8 +45,54 @@ export function useStudioComposer({
   const [queuedMessages, setQueuedMessages] = useState<AgentQueuedMessage[]>([]);
   /** 依赖未就绪时暂存首轮构建指令，安装+预览就绪后自动派发 */
   const [pendingBuildPrompt, setPendingBuildPrompt] = useState<string | null>(null);
+  const [modelOptions, setModelOptions] = useState<AgentModelOption[]>([]);
+  const [modelSelection, setModelSelection] = useState<AgentModelSelection | null>(null);
   const prevRunningRef = useRef<boolean>(false);
   const pendingDispatchRef = useRef(false);
+  const modelSelectionRef = useRef<AgentModelSelection | null>(null);
+  modelSelectionRef.current = modelSelection;
+
+  // 与原生 Agent UI 同源加载模型目录；工程默认思考档由 WebDesign 决定（非 Free Token）
+  useEffect(() => {
+    let cancelled = false;
+    const agentId = ws.selectedAgentId || 'dsh_agent';
+    void apiJson<{
+      ok?: boolean;
+      groups?: Array<{ id?: string; name?: string; models?: Array<{ id?: string; name?: string }> }>;
+      default?: { provider?: string; model?: string };
+    }>(`/api/agent-models?agentId=${encodeURIComponent(agentId)}`)
+      .then((catalog) => {
+        if (cancelled) return;
+        const { options, selection } = flattenAgentModelCatalog(catalog);
+        setModelOptions(options);
+        setModelSelection((prev) => {
+          if (!selection) return null;
+          if (
+            prev &&
+            options.some((o) => o.provider === prev.provider && o.model === prev.model)
+          ) {
+            const hit = options.find((o) => o.provider === prev.provider && o.model === prev.model);
+            const efforts = hit?.reasoningEfforts || [];
+            return {
+              ...prev,
+              reasoningEffort: efforts.includes(prev.reasoningEffort)
+                ? prev.reasoningEffort
+                : selection.reasoningEffort,
+            };
+          }
+          return selection;
+        });
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setModelOptions([]);
+          setModelSelection(null);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [ws.selectedAgentId]);
 
   const resetComposerForSiteChange = useCallback(() => {
     setAttachments([]);
@@ -113,9 +162,13 @@ export function useStudioComposer({
       setPickedElement(null);
       setAttachments([]);
       try {
+        const sel = modelSelectionRef.current;
         const res = await stream.startBuild({
           prompt: trimmed,
           agentId: ws.selectedAgentId,
+          modelProvider: sel?.provider,
+          modelId: sel?.model,
+          reasoningEffort: sel?.reasoningEffort || undefined,
           sessionId: options?.forceNewSession ? null : stream.activeSessionId,
           forceNewSession: Boolean(options?.forceNewSession),
           skipInstallGate: Boolean(options?.bypassInstallGate) && ws.currentSite.installStatus !== 'ready',
@@ -398,6 +451,9 @@ export function useStudioComposer({
     activePreviewPath,
     setActivePreviewPath,
     queuedMessages,
+    modelOptions,
+    modelSelection,
+    setModelSelection,
     resetComposerForSiteChange,
     handleUploadAttachment,
     handleSendChatPrompt,

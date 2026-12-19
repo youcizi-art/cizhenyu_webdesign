@@ -344,6 +344,7 @@ export async function startHeadlessBuildTurn({
   agentId,
   modelProvider,
   modelId,
+  reasoningEffort,
   displayPrompt,
   compiledPrompt,
   toolIds,
@@ -424,18 +425,32 @@ export async function startHeadlessBuildTurn({
       phaseText: runState.phaseText,
     });
 
-    // NOTE: DSH 内部未注册 cizhenyu-free-token 适配器，所有经由 Free Token 网关的模型必须映射为 deepseek-official
-    const effectiveModelProvider =
-      agentId === 'dsh_agent' && modelProvider === 'cizhenyu-free-token'
-        ? 'deepseek-official'
-        : modelProvider || undefined;
+    // Free Token 已改为控制面直连（cordis 里是 discount-token / deepseek / …），
+    // 不再存在本地代理时期的 deepseek-official 映射；未指定时交给 DSH agent-default-model。
+    let effectiveModelProvider = modelProvider || undefined;
+    let effectiveModelId = modelId || undefined;
+    if (agentId === 'dsh_agent' && effectiveModelProvider === 'cizhenyu-free-token') {
+      effectiveModelProvider = undefined;
+      effectiveModelId = undefined;
+    }
+    if (agentId === 'dsh_agent' && effectiveModelProvider === 'deepseek-official') {
+      // 旧会话/旧 UI 残留：官方 OpenAI 兼容面在 Free Token 接线里是 deepseek，不是 deepseek-official
+      if (!effectiveModelId || /flash/i.test(effectiveModelId)) {
+        effectiveModelProvider = 'deepseek';
+        effectiveModelId = effectiveModelId || 'deepseek-flash';
+      } else {
+        effectiveModelProvider = undefined;
+        effectiveModelId = undefined;
+      }
+    }
 
     const started = await startSiteAgentTurn({
       siteKey,
       workspacePath: siteDir,
       agentId,
       modelProvider: effectiveModelProvider,
-      modelId: modelId || undefined,
+      modelId: effectiveModelId,
+      reasoningEffort: String(reasoningEffort || '').trim() || undefined,
       prompt: compiledPrompt,
       sessionId: priorEngineSessionId || undefined,
       title: `WebDesign · ${siteKey} · ${targetSess.title}`,

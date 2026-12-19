@@ -17,6 +17,16 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { BridgeContext, SiteAuditResponse, SiteProject } from '../../types/studio';
+import {
+  CmsJobOverlay,
+  advanceJobSteps,
+  createBootstrapJobSteps,
+  createInjectSeedJobSteps,
+  finalizeJobSteps,
+  jobTitle,
+  type CmsJobKind,
+  type CmsJobOverlayState,
+} from './CmsJobOverlay';
 
 const STEPS = [
   { id: 'audit', index: '01', title: '质量体检', subtitle: 'SEO·GEO、UI 审美与 CMS 契约' },
@@ -46,10 +56,17 @@ export interface SitePublishWizardProps {
   context?: BridgeContext;
   busyAction: string | null;
   onClose: () => void;
+  onRefreshContext?: () => Promise<unknown>;
   onRunAudit: (siteKey: string) => Promise<SiteAuditResponse>;
   onTriggerCmsSetupByAgent: () => void;
-  onInjectSeed: (siteKey: string) => Promise<void>;
-  onBootstrapCms: (siteKey: string, opts?: { clearRebuild?: boolean }) => Promise<unknown>;
+  onInjectSeed: (
+    siteKey: string,
+    opts?: { silent?: boolean },
+  ) => Promise<{ ok: boolean; result?: unknown; error?: string } | null>;
+  onBootstrapCms: (
+    siteKey: string,
+    opts?: { clearRebuild?: boolean; silent?: boolean },
+  ) => Promise<{ ok: boolean; result?: { logs?: string[] }; error?: string } | null>;
   onLoadHandoff: (siteKey: string) => Promise<DeployHandoff | null>;
   onPublishSite: (
     siteKey: string,
@@ -77,6 +94,7 @@ export function SitePublishWizard({
   context,
   busyAction,
   onClose,
+  onRefreshContext,
   onRunAudit,
   onTriggerCmsSetupByAgent,
   onInjectSeed,
@@ -88,21 +106,29 @@ export function SitePublishWizard({
   const [step, setStep] = useState<StepIndex>(() => resolveInitialStep(site, context));
   const [audit, setAudit] = useState<SiteAuditResponse | null>(null);
   const [loadingAudit, setLoadingAudit] = useState(false);
+  const [refreshingContext, setRefreshingContext] = useState(false);
   const [domain, setDomain] = useState('');
   const [projectName, setProjectName] = useState(`site-${site.siteKey}`);
   const [hostnames, setHostnames] = useState<string[]>([]);
   const [cmsWorkerName, setCmsWorkerName] = useState('');
   const [handoff, setHandoff] = useState<DeployHandoff | null>(null);
   const [syncObject, setSyncObject] = useState(true);
+  const [cmsJob, setCmsJob] = useState<CmsJobOverlayState | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const handoffAppliedRef = useRef(false);
   const userSteppedRef = useRef(false);
-  const busy = Boolean(busyAction);
+  const cmsJobTickRef = useRef<number | null>(null);
+  const onLoadHandoffRef = useRef(onLoadHandoff);
+  const onRunAuditRef = useRef(onRunAudit);
+  onLoadHandoffRef.current = onLoadHandoff;
+  onRunAuditRef.current = onRunAudit;
+  const busy = Boolean(busyAction) || Boolean(cmsJob?.running);
   const deployTarget =
     handoff?.deployTarget ||
     site.deployTarget ||
     (site.siteType === 'forum' || site.siteType === 'qa' ? 'workers_static_assets' : 'pages');
 
+  // 仅在切换站点时重置向导；勿依赖回调引用，否则 busy/notice 重渲染会把步骤打回第一步
   useEffect(() => {
     handoffAppliedRef.current = false;
     userSteppedRef.current = false;
@@ -113,8 +139,10 @@ export function SitePublishWizard({
     setCmsWorkerName('');
     setHandoff(null);
     setSyncObject(true);
+    setCmsJob(null);
     let cancelled = false;
-    void onLoadHandoff(site.siteKey)
+    void onLoadHandoffRef
+      .current(site.siteKey)
       .then((h) => {
         if (cancelled || !h || h.consumedAt || handoffAppliedRef.current) return;
         handoffAppliedRef.current = true;
@@ -124,7 +152,6 @@ export function SitePublishWizard({
         if (h.projectName) setProjectName(h.projectName);
         if (Array.isArray(h.hostnames) && h.hostnames.length) setHostnames(h.hostnames);
         if (h.cmsWorkerName) setCmsWorkerName(h.cmsWorkerName);
-        // 仅在用户尚未手动切换步骤时，一次性抬到 CMS 配置步；禁止异步回跳覆盖
         if (!userSteppedRef.current && (h.cmsOrigin || h.primaryHost)) {
           setStep((prev) => (prev < 1 ? 1 : prev));
         }
@@ -135,12 +162,14 @@ export function SitePublishWizard({
     return () => {
       cancelled = true;
     };
-  }, [site.siteKey, onLoadHandoff]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only reset on site switch
+  }, [site.siteKey]);
 
   useEffect(() => {
     let cancelled = false;
     setLoadingAudit(true);
-    void onRunAudit(site.siteKey)
+    void onRunAuditRef
+      .current(site.siteKey)
       .then((res) => {
         if (!cancelled) setAudit(res);
       })
@@ -153,21 +182,131 @@ export function SitePublishWizard({
     return () => {
       cancelled = true;
     };
-  }, [site.siteKey, onRunAudit]);
+  }, [site.siteKey]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });
   }, [step]);
 
+  // context 异步刷新后：若用户未手动切步，按最新登录态抬升初始步（绝不回退）
+  useEffect(() => {
+    if (userSteppedRef.current) return;
+    setStep((prev) => {
+      const next = resolveInitialStep(site, context);
+      return next > prev ? next : prev;
+    });
+  }, [site, context]);
+
+  useEffect(() => {
+    return () => {
+      if (cmsJobTickRef.current != null) window.clearInterval(cmsJobTickRef.current);
+    };
+  }, []);
+
   const meta = STEPS[step];
   const cmsLoggedIn = Boolean(context?.cms?.loggedIn);
   const cfAuthorized = Boolean(context?.cf?.authorized);
+  const bridgeOffline = Boolean(context?.bridgeOffline || context?.ok === false);
 
   const canJumpTo = (i: number) => i <= step || i <= 3;
 
   const goStep = (i: number) => {
     userSteppedRef.current = true;
     setStep(Math.max(0, Math.min(3, i)) as StepIndex);
+  };
+
+  const refreshAuthContext = () => {
+    if (!onRefreshContext) return;
+    setRefreshingContext(true);
+    void onRefreshContext()
+      .catch(() => {})
+      .finally(() => setRefreshingContext(false));
+  };
+
+  const extractJobLogs = (result: unknown): string[] => {
+    if (!result || typeof result !== 'object') return [];
+    const r = result as Record<string, unknown>;
+    if (Array.isArray(r.logs)) return r.logs.map((x) => String(x));
+    if (typeof r.logs === 'string' && r.logs.trim()) return [r.logs.trim()];
+    if (typeof r.message === 'string' && r.message.trim()) return [r.message.trim()];
+    const nested = r.result;
+    if (nested && typeof nested === 'object') return extractJobLogs(nested);
+    return [];
+  };
+
+  const runCmsJob = async (kind: CmsJobKind) => {
+    userSteppedRef.current = true;
+    if (cmsJobTickRef.current != null) window.clearInterval(cmsJobTickRef.current);
+    const steps =
+      kind === 'bootstrap-cms' ? createBootstrapJobSteps() : createInjectSeedJobSteps();
+    steps[0] = { ...steps[0], status: 'running' };
+    setCmsJob({
+      kind,
+      title: jobTitle(kind),
+      running: true,
+      steps,
+      outcome: 'idle',
+      message: '正在执行，请勿关闭向导…',
+      logs: [],
+    });
+
+    cmsJobTickRef.current = window.setInterval(() => {
+      setCmsJob((prev) => {
+        if (!prev?.running) return prev;
+        return { ...prev, steps: advanceJobSteps(prev.steps) };
+      });
+    }, 900);
+
+    const clearTick = () => {
+      if (cmsJobTickRef.current != null) {
+        window.clearInterval(cmsJobTickRef.current);
+        cmsJobTickRef.current = null;
+      }
+    };
+
+    try {
+      const res =
+        kind === 'bootstrap-cms'
+          ? await onBootstrapCms(site.siteKey, {
+              clearRebuild: Boolean(handoff?.clearRebuild),
+              silent: true,
+            })
+          : await onInjectSeed(site.siteKey, { silent: true });
+
+      clearTick();
+      const failed = !res || res.ok === false || Boolean(res.error);
+      const errorText = res?.error || (failed ? '操作失败，请查看详情' : '');
+      const logs = extractJobLogs(res?.result ?? res);
+      setCmsJob((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          running: false,
+          steps: finalizeJobSteps(prev.steps, failed ? 'error' : 'success', errorText || undefined),
+          outcome: failed ? 'error' : 'success',
+          message: failed
+            ? errorText
+            : kind === 'bootstrap-cms'
+              ? '已按集合契约幂等创建模型/集合并登记 FrontendSite，可继续灌入 seed。'
+              : '站点 seed/ 多语种数据与媒体已成功灌入 CMS。',
+          logs,
+        };
+      });
+    } catch (err) {
+      clearTick();
+      const errorText = err instanceof Error ? err.message : String(err);
+      setCmsJob((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          running: false,
+          steps: finalizeJobSteps(prev.steps, 'error', errorText),
+          outcome: 'error',
+          message: errorText,
+          logs: [],
+        };
+      });
+    }
   };
 
   const refreshAudit = () => {
@@ -241,6 +380,9 @@ export function SitePublishWizard({
 
   return (
     <div className="wd-wizard-enter relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f3f1ec]">
+      {cmsJob ? (
+        <CmsJobOverlay job={cmsJob} onClose={() => setCmsJob(null)} />
+      ) : null}
       <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute -left-24 top-0 h-[420px] w-[420px] rounded-full bg-[#d9e2d0]/40 blur-3xl" />
         <div className="absolute -right-16 bottom-0 h-[380px] w-[380px] rounded-full bg-[#cfd8e6]/50 blur-3xl" />
@@ -459,15 +601,35 @@ export function SitePublishWizard({
                         <Database className="h-4 w-4 text-zinc-900" />
                         <span>CMS 集合建模与数据灌入</span>
                       </div>
-                      <span
-                        className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${
-                          cmsLoggedIn
-                            ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80'
-                            : 'bg-zinc-100 text-zinc-500 ring-1 ring-zinc-200'
-                        }`}
-                      >
-                        {cmsLoggedIn ? 'CMS 已登录' : 'CMS 未登录'}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${
+                            cmsLoggedIn
+                              ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80'
+                              : 'bg-zinc-100 text-zinc-500 ring-1 ring-zinc-200'
+                          }`}
+                        >
+                          {bridgeOffline
+                            ? '能力桥离线'
+                            : cmsLoggedIn
+                              ? 'CMS 已登录'
+                              : 'CMS 未登录'}
+                        </span>
+                        {onRefreshContext ? (
+                          <button
+                            type="button"
+                            onClick={refreshAuthContext}
+                            disabled={refreshingContext}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-600 transition hover:bg-zinc-50 disabled:opacity-50"
+                            title="刷新登录态"
+                          >
+                            <RefreshCw
+                              className={`h-3 w-3 ${refreshingContext ? 'animate-spin' : ''}`}
+                            />
+                            刷新状态
+                          </button>
+                        ) : null}
+                      </div>
                     </div>
                     <p className="text-[15px] leading-relaxed text-zinc-600">
                       推荐先按 <code className="text-zinc-800">collections.contract.ts</code>{' '}
@@ -487,26 +649,32 @@ export function SitePublishWizard({
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
-                        disabled={!cmsLoggedIn || busyAction === 'bootstrap-cms'}
-                        onClick={() =>
-                          void onBootstrapCms(site.siteKey, {
-                            clearRebuild: Boolean(handoff?.clearRebuild),
-                          })
+                        disabled={
+                          !cmsLoggedIn ||
+                          busyAction === 'bootstrap-cms' ||
+                          Boolean(cmsJob?.running)
                         }
+                        onClick={() => void runCmsJob('bootstrap-cms')}
                         className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-zinc-900/15 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-45"
                       >
-                        {busyAction === 'bootstrap-cms' && (
+                        {(busyAction === 'bootstrap-cms' ||
+                          (cmsJob?.running && cmsJob.kind === 'bootstrap-cms')) && (
                           <Loader2 className="h-4 w-4 animate-spin" />
                         )}
                         <span>按契约创建模型/集合</span>
                       </button>
                       <button
                         type="button"
-                        disabled={!cmsLoggedIn || busyAction === 'inject-seed'}
-                        onClick={() => void onInjectSeed(site.siteKey)}
+                        disabled={
+                          !cmsLoggedIn ||
+                          busyAction === 'inject-seed' ||
+                          Boolean(cmsJob?.running)
+                        }
+                        onClick={() => void runCmsJob('inject-seed')}
                         className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-zinc-300/80 bg-white/80 px-4 py-2.5 text-sm font-medium text-zinc-800 transition hover:border-zinc-400 hover:bg-white disabled:cursor-not-allowed disabled:opacity-45"
                       >
-                        {busyAction === 'inject-seed' && (
+                        {(busyAction === 'inject-seed' ||
+                          (cmsJob?.running && cmsJob.kind === 'inject-seed')) && (
                           <Loader2 className="h-4 w-4 animate-spin" />
                         )}
                         <span>一键灌入 seed/ 数据</span>
@@ -539,15 +707,35 @@ export function SitePublishWizard({
                         <CloudUpload className="h-4 w-4 text-zinc-900" />
                         <span>Cloudflare 部署参数</span>
                       </div>
-                      <span
-                        className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${
-                          cfAuthorized
-                            ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80'
-                            : 'bg-amber-50 text-amber-700 ring-1 ring-amber-200/80'
-                        }`}
-                      >
-                        {cfAuthorized ? 'CF 已授权' : '请先在顶栏授权 CF'}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${
+                            cfAuthorized
+                              ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80'
+                              : 'bg-amber-50 text-amber-700 ring-1 ring-amber-200/80'
+                          }`}
+                        >
+                          {bridgeOffline
+                            ? '能力桥离线'
+                            : cfAuthorized
+                              ? 'CF 已授权'
+                              : '请先在顶栏授权 CF'}
+                        </span>
+                        {onRefreshContext ? (
+                          <button
+                            type="button"
+                            onClick={refreshAuthContext}
+                            disabled={refreshingContext}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-600 transition hover:bg-zinc-50 disabled:opacity-50"
+                            title="刷新授权态"
+                          >
+                            <RefreshCw
+                              className={`h-3 w-3 ${refreshingContext ? 'animate-spin' : ''}`}
+                            />
+                            刷新状态
+                          </button>
+                        ) : null}
+                      </div>
                     </div>
 
                     {handoff ? (

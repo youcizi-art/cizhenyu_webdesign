@@ -36,6 +36,7 @@ import {
   injectSeedViaBridge,
   listDeployAgents,
   listDeployTools,
+  listSiteAgentModels,
 } from './server/bridge-client.mjs';
 import { getSiteCheckpointDiff, restoreSiteCheckpoint } from './server/checkpoint-manager.mjs';
 import { auditSiteUiQuality, scanLaunchReadiness } from './server/design-audit.mjs';
@@ -329,6 +330,30 @@ async function handleRequest(req, res) {
     return;
   }
 
+  // 轻量刷新：与顶栏同源的 CMS/CRM/CF 登录态（打开交付向导时强制拉一次）
+  if (pathname === '/api/context' && method === 'GET') {
+    const projectId = String(parsedUrl.searchParams.get('projectId') || '').trim();
+    const ctx = await getBridgeContextSafe(projectId);
+    sendJson(res, 200, { ok: true, context: ctx });
+    return;
+  }
+
+  if (pathname === '/api/agent-models' && method === 'GET') {
+    const agentId = String(parsedUrl.searchParams.get('agentId') || 'dsh_agent').trim();
+    try {
+      const catalog = await listSiteAgentModels(agentId);
+      sendJson(res, 200, { ok: true, ...(catalog && typeof catalog === 'object' ? catalog : {}) });
+    } catch (err) {
+      sendJson(res, 502, {
+        ok: false,
+        error: err instanceof Error ? err.message : String(err),
+        groups: [],
+        default: null,
+      });
+    }
+    return;
+  }
+
   if (pathname === '/api/open-folder' && method === 'POST') {
     const body = await readJsonBody(req);
     const ctx = await getBridgeContextSafe();
@@ -571,6 +596,7 @@ async function handleRequest(req, res) {
         agentId,
         modelProvider: String(body.modelProvider || '').trim() || undefined,
         modelId: String(body.modelId || '').trim() || undefined,
+        reasoningEffort: String(body.reasoningEffort || '').trim() || undefined,
         displayPrompt: userMessage,
         compiledPrompt,
         toolIds,

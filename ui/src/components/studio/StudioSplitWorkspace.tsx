@@ -5,6 +5,8 @@ import {
   createAgentMediaUrlResolver,
   type AgentCheckpointDiffResult,
   type AgentContextBadge,
+  type AgentModelOption,
+  type AgentModelSelection,
   type AgentQueuedMessage,
   type AgentSlashCommand,
   type AgentUploadedAttachment,
@@ -49,6 +51,9 @@ export interface StudioSplitWorkspaceProps {
   onRenameSession?: (id: string, nextTitle: string) => Promise<void> | void;
   onPromptChange: (val: string) => void;
   onSubmitPrompt: (val: string) => void;
+  modelOptions?: AgentModelOption[];
+  modelSelection?: AgentModelSelection | null;
+  onModelSelectionChange?: (next: AgentModelSelection) => void;
   onSteerNow?: (val: string) => void;
   onRemoveQueued?: (id: string) => void;
   onCancelBuild: () => void;
@@ -123,6 +128,9 @@ export function StudioSplitWorkspace({
   onRenameSession,
   onPromptChange,
   onSubmitPrompt,
+  modelOptions,
+  modelSelection = null,
+  onModelSelectionChange,
   onSteerNow,
   onRemoveQueued,
   onCancelBuild,
@@ -222,6 +230,9 @@ export function StudioSplitWorkspace({
       onRenameSession={onRenameSession}
       onPromptChange={onPromptChange}
       onSubmitPrompt={onSubmitPrompt}
+      modelOptions={modelOptions}
+      modelSelection={modelSelection}
+      onModelSelectionChange={onModelSelectionChange}
       onSteerNow={onSteerNow}
       onRemoveQueued={onRemoveQueued}
       onCancelTurn={onCancelBuild}

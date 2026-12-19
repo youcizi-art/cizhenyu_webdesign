@@ -325,6 +325,7 @@ export function useSiteAgentStream(
       agentId: string;
       modelProvider?: string;
       modelId?: string;
+      reasoningEffort?: string;
       sessionId?: string | null;
       forceNewSession?: boolean;
       skipInstallGate?: boolean;
