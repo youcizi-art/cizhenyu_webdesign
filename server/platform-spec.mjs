@@ -172,7 +172,7 @@ export function generateSiteAgentsMd(siteKey, displayName) {
 - 静态期保持 \`"dataSource": "mock"\`；写齐 seed 后 CMS 部署可一键建表+灌入。
 - 首轮构建结束前必须通过：\`npx astro check\`、\`webdesign_audit_ui_quality\`（**Floor 全过**）、\`webdesign_audit_seo_geo\`、\`webdesign_audit_cms_readiness\`。
 - UI 门禁分档：**Floor**（不可豁免）/ **Reflex**（可记理由豁免）/ **Finish**（工艺加分，不挡上线）。详见 \`ui-ux-design-system\`。
-- 蓝图 \`visualContract\`（字体角色、密度、圆角、动效、Hero 构图、imagery）驱动 Skin；**Hero-first**；禁止裂图路径。\`webdesign_audit_ui_quality\` **只审视觉**，不审业务数据真伪。
+- 蓝图 \`visualContract\`（字体角色、密度、圆角、动效、Hero 构图、imagery）驱动 Skin；**Hero-first**；禁止裂图路径。
 
 ## 1. 已注入项目的核心 Skills（动手前必读）
 请在 \`.agents/skills/\`（或 \`.opencode/skill/\`）下按当前任务阶段查阅对应规范：

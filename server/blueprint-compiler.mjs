@@ -830,8 +830,8 @@ ${refSites.length > 0 ? '\n> Before coding, call `webdesign_inspect_reference_si
 ${template ? template.agentDesignPrompt : 'Use a modern, restrained commercial design system.'}
 - Follow \`.agents/skills/ui-ux-design-system/SKILL.md\` (**Floor / Reflex / Finish** gates) and \`.agents/skills/modern-layout-archetypes/SKILL.md\`.
 - **Hero-first**: finish the first viewport (brand + headline + one sentence + CTA) before remaining sections.
-- **Visual imagery**: missing photos → follow \`visualContract.imagery\` (geometric / product cards / stand-ins); never fake image paths. UI quality gates do **not** judge whether copy/metrics are factually true.
-- Before finishing, run \`npx astro check\`, \`webdesign_audit_ui_quality\` (Floor must pass — visual only), \`webdesign_audit_seo_geo\`, \`webdesign_audit_cms_readiness\`.
+- Missing photos → follow \`visualContract.imagery\` (geometric / product cards / stand-ins); never fake image paths.
+- Before finishing, run \`npx astro check\`, \`webdesign_audit_ui_quality\` (Floor must pass), \`webdesign_audit_seo_geo\`, \`webdesign_audit_cms_readiness\`.
 ${realMaterialsBlock}${objectResearchBlock}`;
 
   for (const rel of SKILL_SYNC_DIRS) {
@@ -889,11 +889,11 @@ function sharedPromptBlocks(bp, siteTypeSpec, activeModules, refSites, tplManife
     : '';
 
   const vc = normalizeVisualContract(bp.visualContract, bp.siteType || siteTypeSpec.id);
-  const visualContractBlock = `\n[Visual contract — Skin/tokens only; data accuracy is out of scope for UI gates]\n${formatVisualContractBlock(vc)}\n- Hero-first: brand name hero-level on first viewport; headline must not overpower brand; one supporting sentence + CTA.\n- Imagery strategy \`${vc.imagery}\`: no fabricated photo paths / broken images; use geometric or product-card stand-ins when needed.\n- Motion \`${vc.motion}\`: ${vc.motion === 'none' ? 'keep still (respect reduced-motion anyway)' : 'ship 2–3 intentional motions (transform/opacity only; never transition-all)'}.\n`;
+  const visualContractBlock = `\n[Visual contract]\n${formatVisualContractBlock(vc)}\n- Hero-first: brand name hero-level on first viewport; headline must not overpower brand; one supporting sentence + CTA.\n- Imagery \`${vc.imagery}\`: no fabricated photo paths; use geometric or product-card stand-ins when needed.\n- Motion \`${vc.motion}\`: ${vc.motion === 'none' ? 'keep still (respect reduced-motion anyway)' : 'ship 2–3 intentional motions (transform/opacity only; never transition-all)'}.\n`;
 
   const realMaterialsSnippet = bp.realBusinessMaterials?.trim()
     ? `\n[User-provided business materials — prefer for homepage + seed]\n${bp.realBusinessMaterials.trim().slice(0, 2000)}\n`
-    : '\n[Visual placeholder] If photos are missing, use geometric/product-card stand-ins per visualContract.imagery (UI concern). Business copy/metrics accuracy is not part of visual gates.\n';
+    : '';
 
   const objectResearchSnippet = objectContextSummary?.trim()
     ? `\n[Linked Object research summary — weave into positioning & copy]\n${objectContextSummary.trim().slice(0, 2000)}\n`
