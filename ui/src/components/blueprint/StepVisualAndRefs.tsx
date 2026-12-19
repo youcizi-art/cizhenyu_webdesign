@@ -4,10 +4,92 @@ import type {
   ColorPalettePreset,
   SiteBlueprint,
   TemplateRecipeCard,
+  VisualContract,
 } from '../../types/studio';
 import { TemplateGalleryCard } from './TemplateGalleryCard';
 
 const REFERENCE_ASPECTS = ['视觉配色与排版', '首屏与栏目结构', '文案语调与交互'];
+
+const DENSITY_OPTS: Array<{ id: VisualContract['density']; label: string }> = [
+  { id: 'airy', label: '疏朗' },
+  { id: 'balanced', label: '均衡' },
+  { id: 'compact', label: '紧凑' },
+];
+const RADIUS_OPTS: Array<{ id: VisualContract['radius']; label: string }> = [
+  { id: 'sharp', label: '直角' },
+  { id: 'soft', label: '微圆' },
+  { id: 'pill', label: '胶囊' },
+];
+const MOTION_OPTS: Array<{ id: VisualContract['motion']; label: string }> = [
+  { id: 'none', label: '静止' },
+  { id: 'subtle', label: '克制' },
+  { id: 'moderate', label: '适中' },
+];
+const HERO_OPTS: Array<{ id: VisualContract['heroLayout']; label: string }> = [
+  { id: 'split', label: '左右分栏' },
+  { id: 'centered', label: '居中' },
+  { id: 'fullscreen', label: '满幅' },
+  { id: 'editorial', label: '编辑部' },
+];
+const IMAGERY_OPTS: Array<{ id: VisualContract['imagery']; label: string }> = [
+  { id: 'product', label: '产品/实物' },
+  { id: 'photo', label: '摄影' },
+  { id: 'geometric', label: '几何占位' },
+  { id: 'mixed', label: '混合' },
+];
+
+function patchVisual(
+  blueprint: SiteBlueprint,
+  patch: Partial<VisualContract>,
+): VisualContract {
+  const base = blueprint.visualContract || {
+    fontDisplay: 'brand-sans',
+    fontBody: 'brand-sans',
+    density: 'balanced' as const,
+    radius: 'soft' as const,
+    motion: 'subtle' as const,
+    heroLayout: 'split' as const,
+    imagery: 'mixed' as const,
+  };
+  return { ...base, ...patch };
+}
+
+function ChipRow<T extends string>({
+  label,
+  value,
+  options,
+  onPick,
+}: {
+  label: string;
+  value: T;
+  options: Array<{ id: T; label: string }>;
+  onPick: (id: T) => void;
+}) {
+  return (
+    <div>
+      <p className="mb-1.5 text-xs font-medium text-zinc-600">{label}</p>
+      <div className="flex flex-wrap gap-1.5">
+        {options.map((opt) => {
+          const active = value === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => onPick(opt.id)}
+              className={`cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
+                active
+                  ? 'bg-zinc-900 text-white'
+                  : 'bg-[#fafaf8] text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900'
+              }`}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 export interface StepVisualAndRefsProps {
   blueprint: SiteBlueprint;
@@ -187,6 +269,87 @@ export function StepVisualAndRefs({
                 ? '可更换或清除；未建站时文件暂存在本地缓存，创建站点后自动写入工程。'
                 : '可在拉取模板前上传；未上传时 Agent 会生成矢量品牌徽标。'}
             </p>
+          </div>
+
+          <div>
+            <p className="mb-3 text-sm font-medium text-zinc-800">视觉契约</p>
+            <p className="mb-3 text-xs leading-relaxed text-zinc-500">
+              材质方向（字体角色、疏密、圆角、动效、首屏构图、缺素材策略）。不规定章节顺序；章节仍由站点类型与模板配方决定。
+            </p>
+            <div className="space-y-3 rounded-2xl border border-zinc-200 bg-[#fafaf8] px-3.5 py-3.5">
+              <ChipRow
+                label="留白密度"
+                value={(blueprint.visualContract?.density || 'balanced') as VisualContract['density']}
+                options={DENSITY_OPTS}
+                onPick={(density) =>
+                  onChangeBlueprint({ visualContract: patchVisual(blueprint, { density }) })
+                }
+              />
+              <ChipRow
+                label="圆角"
+                value={(blueprint.visualContract?.radius || 'soft') as VisualContract['radius']}
+                options={RADIUS_OPTS}
+                onPick={(radius) =>
+                  onChangeBlueprint({ visualContract: patchVisual(blueprint, { radius }) })
+                }
+              />
+              <ChipRow
+                label="动效"
+                value={(blueprint.visualContract?.motion || 'subtle') as VisualContract['motion']}
+                options={MOTION_OPTS}
+                onPick={(motion) =>
+                  onChangeBlueprint({ visualContract: patchVisual(blueprint, { motion }) })
+                }
+              />
+              <ChipRow
+                label="首屏构图"
+                value={(blueprint.visualContract?.heroLayout || 'split') as VisualContract['heroLayout']}
+                options={HERO_OPTS}
+                onPick={(heroLayout) =>
+                  onChangeBlueprint({ visualContract: patchVisual(blueprint, { heroLayout }) })
+                }
+              />
+              <ChipRow
+                label="缺素材策略"
+                value={(blueprint.visualContract?.imagery || 'mixed') as VisualContract['imagery']}
+                options={IMAGERY_OPTS}
+                onPick={(imagery) =>
+                  onChangeBlueprint({ visualContract: patchVisual(blueprint, { imagery }) })
+                }
+              />
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <label className="block">
+                  <span className="mb-1 block text-[11px] font-medium text-zinc-500">展示字体</span>
+                  <input
+                    value={blueprint.visualContract?.fontDisplay || 'brand-sans'}
+                    onChange={(e) =>
+                      onChangeBlueprint({
+                        visualContract: patchVisual(blueprint, {
+                          fontDisplay: e.target.value || 'brand-sans',
+                        }),
+                      })
+                    }
+                    placeholder="brand-sans"
+                    className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-800 outline-none focus:border-zinc-400"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-[11px] font-medium text-zinc-500">正文字体</span>
+                  <input
+                    value={blueprint.visualContract?.fontBody || 'brand-sans'}
+                    onChange={(e) =>
+                      onChangeBlueprint({
+                        visualContract: patchVisual(blueprint, {
+                          fontBody: e.target.value || 'brand-sans',
+                        }),
+                      })
+                    }
+                    placeholder="brand-sans"
+                    className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-800 outline-none focus:border-zinc-400"
+                  />
+                </label>
+              </div>
+            </div>
           </div>
         </div>
 

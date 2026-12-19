@@ -18,12 +18,40 @@ function walkFiles(dir, exts, out = []) {
 }
 
 /**
+ * UI 门禁分档（借鉴 Hallmark Floor/Reflex/Finish，自研实现）：
+ * - floor：不可豁免，失败则 allPassed=false（上线/首轮构建硬门禁）
+ * - reflex：模型默认陋习；失败计入 score，但不单独否决 allPassed（可在蓝图/报告中说明豁免）
+ * - finish：工艺加分项，从不挡上线
+ */
+function summarizeUiTiers(checks) {
+  const by = { floor: [], reflex: [], finish: [] };
+  for (const c of checks) {
+    const t = c.tier === 'reflex' || c.tier === 'finish' ? c.tier : 'floor';
+    by[t].push(c);
+  }
+  const pack = (list) => {
+    const passed = list.filter((c) => c.ok).length;
+    return {
+      passed,
+      total: list.length,
+      allPassed: list.length === 0 || passed === list.length,
+      failed: list.filter((c) => !c.ok).map((c) => c.id),
+    };
+  };
+  return { floor: pack(by.floor), reflex: pack(by.reflex), finish: pack(by.finish) };
+}
+
+/**
  * 1. UI 审美与反“AI 廉价味”确定性静态体检器（供 MCP `webdesign_audit_ui_quality` 调用）。
+ * allPassed 仅要求 Floor 全过；score 综合 Floor+Reflex（Finish 不拉分）。
  */
 export function auditSiteUiQuality(siteDir, siteKey) {
-  const astroFiles = walkFiles(join(siteDir, 'src'), ['.astro', '.tsx']);
+  const pageFiles = walkFiles(join(siteDir, 'src'), ['.astro', '.tsx']);
+  const styleFiles = walkFiles(join(siteDir, 'src'), ['.css']);
+  const scanFiles = [...pageFiles, ...styleFiles];
   const checks = [];
-  const push = (id, ok, title, detail) => checks.push({ id, ok: Boolean(ok), title, detail });
+  const push = (id, ok, title, detail, tier = 'floor') =>
+    checks.push({ id, ok: Boolean(ok), title, detail, tier });
 
   // 1) 反 Emoji 图标检查
   const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
@@ -36,14 +64,51 @@ export function auditSiteUiQuality(siteDir, siteKey) {
   // 4) 本地图片引用存在性检查（消灭裂图）
   const brokenImages = [];
   const imgSrcRe = /<img[^>]+src=["'](\/[^"'?#]+)["']/gi;
+  // Floor / Reflex 增补
+  const transitionAllHits = [];
+  const eyebrowHits = [];
+  const trackedCapsHits = [];
+  const coloredWordHits = [];
+  const cardInCardHits = [];
+  let focusVisibleCount = 0;
+  let reducedMotionCount = 0;
+  const inventProofHits = [];
 
-  for (const file of astroFiles) {
+  const eyebrowRe =
+    /(?:class(?:Name)?=["'][^"']*(?:text-\[10px\]|text-xs)[^"']*(?:tracking-\[?0?\.\d+em\]|tracking-widest|tracking-wider)[^"']*uppercase|class(?:Name)?=["'][^"']*uppercase[^"']*(?:tracking-\[?0?\.\d+em\]|tracking-widest|tracking-wider)[^"']*(?:text-\[10px\]|text-xs))/i;
+  const trackedCapsRe =
+    /class(?:Name)?=["'][^"']*\b(?:tracking-widest|tracking-wider)\b[^"']*\buppercase\b[^"']*["']/i;
+  const coloredWordRe =
+    /<(?:h1|h2)[^>]*>[\s\S]{0,200}<(?:span|em|strong)[^>]*class(?:Name)?=["'][^"']*(?:text-primary|text-accent|text-secondary|bg-gradient)[^"']*["'][^>]*>[\s\S]{0,80}<\/(?:span|em|strong)>/i;
+  const inventProofRe =
+    /(?:\b(?:10,?000\+|50,?000\+|100,?000\+)\b[^.\n]{0,48}(?:customers?|clients?|users?|companies|brands)|(?:trusted by)\s+\d{2,}\+|服务(?:超|过)\s*\d{4,}\s*(?:家|位)|客户[数突破达至]+\s*\d{4,})/i;
+
+  for (const file of scanFiles) {
     const rel = file.slice(siteDir.length + 1).replace(/\\/g, '/');
+    // Studio 内联编辑器等开发态叠加层不计入交付门禁
+    if (/\/core\/dev\//i.test(rel) || /InlineEditorOverlay/i.test(rel)) continue;
     const raw = readFileSync(file, 'utf8');
+    const isPage = file.endsWith('.astro') || file.endsWith('.tsx');
     if (emojiRe.test(raw)) emojiHits.push(rel);
     if (neonRe.test(raw)) neonHits.push(rel);
-    if (/\b(?:sm:|md:|lg:)/.test(raw)) responsiveCount += 1;
+    if (isPage && /\b(?:sm:|md:|lg:)/.test(raw)) responsiveCount += 1;
+    if (/transition:\s*all\b|transition-all\b/i.test(raw)) transitionAllHits.push(rel);
+    if (isPage && eyebrowRe.test(raw)) eyebrowHits.push(rel);
+    if (isPage && trackedCapsRe.test(raw)) trackedCapsHits.push(rel);
+    if (isPage && coloredWordRe.test(raw)) coloredWordHits.push(rel);
+    if (
+      isPage &&
+      /class(?:Name)?=["'][^"']*\bcard\b[^"']*["'][\s\S]{0,400}class(?:Name)?=["'][^"']*\bcard\b/i.test(
+        raw,
+      )
+    ) {
+      cardInCardHits.push(rel);
+    }
+    if (/:focus-visible|focus-visible:/i.test(raw)) focusVisibleCount += 1;
+    if (/prefers-reduced-motion/i.test(raw)) reducedMotionCount += 1;
+    if (inventProofRe.test(raw)) inventProofHits.push(rel);
 
+    if (!isPage) continue;
     let m;
     while ((m = imgSrcRe.exec(raw)) !== null) {
       const imgPath = m[1];
@@ -58,6 +123,19 @@ export function auditSiteUiQuality(siteDir, siteKey) {
     }
   }
 
+  // 种子里也扫一遍捏造社会证明（Floor）
+  for (const sf of walkFiles(join(siteDir, 'seed'), ['.json'])) {
+    if (sf.endsWith('seed.manifest.json')) continue;
+    try {
+      const sRaw = readFileSync(sf, 'utf8');
+      if (inventProofRe.test(sRaw)) {
+        inventProofHits.push(sf.slice(siteDir.length + 1).replace(/\\/g, '/'));
+      }
+    } catch {
+      // ignore
+    }
+  }
+
   push(
     'no-emoji-ui',
     emojiHits.length === 0,
@@ -65,6 +143,7 @@ export function auditSiteUiQuality(siteDir, siteKey) {
     emojiHits.length === 0
       ? '全部页面组件均未出现 Emoji，符合 @lucide/astro 矢量图标标准'
       : `检测到 Emoji 图标：${emojiHits.slice(0, 4).join(', ')}，请替换为 @lucide/astro`,
+    'floor',
   );
 
   push(
@@ -74,6 +153,7 @@ export function auditSiteUiQuality(siteDir, siteKey) {
     neonHits.length === 0
       ? '色彩克制，未检测到廉价高饱和紫粉渐变'
       : `检测到高饱和俗套渐变：${neonHits.slice(0, 4).join(', ')}`,
+    'floor',
   );
 
   push(
@@ -83,13 +163,55 @@ export function auditSiteUiQuality(siteDir, siteKey) {
     brokenImages.length === 0
       ? '所有本地图片引用均已核验存在'
       : `存在可能裂图的缺失文件：${brokenImages.slice(0, 5).join('；')}`,
+    'floor',
+  );
+
+  push(
+    'no-eyebrow-labels',
+    eyebrowHits.length === 0,
+    '禁止 Eyebrow 标签（小字 + 加宽字距 + 全大写）',
+    eyebrowHits.length === 0
+      ? '未检测到典型 AI eyebrow 标签样式'
+      : `疑似 eyebrow：${eyebrowHits.slice(0, 4).join(', ')} — 改用正文字号的句子大小写标签`,
+    'floor',
+  );
+
+  push(
+    'no-tracked-caps-labels',
+    trackedCapsHits.length === 0,
+    '禁止追踪大写标签（tracking + uppercase）',
+    trackedCapsHits.length === 0
+      ? '标签未使用追踪大写陋习'
+      : `疑似追踪大写标签：${trackedCapsHits.slice(0, 4).join(', ')}`,
+    'floor',
+  );
+
+  push(
+    'no-invented-social-proof',
+    inventProofHits.length === 0,
+    '禁止捏造量化社会证明（客户数/好评率等）',
+    inventProofHits.length === 0
+      ? '未检测到可疑捏造指标话术'
+      : `疑似捏造指标：${inventProofHits.slice(0, 4).join(', ')} — 无真实材料时省略数字，勿编造`,
+    'floor',
+  );
+
+  push(
+    'no-transition-all',
+    transitionAllHits.length === 0,
+    '避免 transition: all / transition-all',
+    transitionAllHits.length === 0
+      ? '动效仅限 transform/opacity/colors/shadow 等明确属性'
+      : `检测到 transition-all：${transitionAllHits.slice(0, 4).join(', ')} — 改用 transition-colors / transition-shadow / transition-transform`,
+    'reflex',
   );
 
   push(
     'responsive-coverage',
-    astroFiles.length === 0 || responsiveCount >= Math.min(3, astroFiles.length),
+    pageFiles.length === 0 || responsiveCount >= Math.min(3, pageFiles.length),
     '移动端与多端响应式断点覆盖',
-    `共 ${responsiveCount}/${astroFiles.length} 个页面/组件使用了 sm:/md:/lg: 响应式布局`,
+    `共 ${responsiveCount}/${pageFiles.length} 个页面/组件使用了 sm:/md:/lg: 响应式布局`,
+    'floor',
   );
 
   const cssPath = join(siteDir, 'src', 'styles', 'global.css');
@@ -102,6 +224,63 @@ export function auditSiteUiQuality(siteDir, siteKey) {
     hasThemeBlock
       ? '已在 global.css 中配置品牌主题变量，避免散落硬编码色值'
       : '建议在 src/styles/global.css 中通过 @plugin "daisyui/theme" 声明统一品牌主辅色',
+    'floor',
+  );
+
+  // Reflex：模型默认陋习（不计 allPassed，但降分）
+  push(
+    'no-colored-word-headline',
+    coloredWordHits.length === 0,
+    '标题内避免单彩色强调词（AI 标题俗套）',
+    coloredWordHits.length === 0
+      ? '标题未使用单彩色 span 强调'
+      : `疑似单彩词标题：${coloredWordHits.slice(0, 4).join(', ')}`,
+    'reflex',
+  );
+
+  push(
+    'no-card-in-card',
+    cardInCardHits.length === 0,
+    '避免卡片套卡片',
+    cardInCardHits.length === 0
+      ? '未检测到明显 card-in-card'
+      : `疑似卡片嵌套：${cardInCardHits.slice(0, 4).join(', ')}`,
+    'reflex',
+  );
+
+  // Finish：工艺加分，不挡上线
+  push(
+    'focus-visible-coverage',
+    focusVisibleCount >= 1 || scanFiles.length === 0,
+    '交互焦点可见（:focus-visible）',
+    focusVisibleCount >= 1
+      ? `已在 ${focusVisibleCount} 处声明 focus-visible`
+      : '建议在 global.css 为 interactive 元素声明 :focus-visible',
+    'finish',
+  );
+
+  push(
+    'prefers-reduced-motion',
+    reducedMotionCount >= 1,
+    '动效尊重 prefers-reduced-motion',
+    reducedMotionCount >= 1
+      ? '已声明 reduced-motion 回退'
+      : '建议在 global.css 提供 prefers-reduced-motion: reduce 回退（有动效时必做）',
+    'finish',
+  );
+
+  // 有 daisy theme 时允许 system 回退；仅当硬写 Inter/Roboto 且无自有字体变量时告警
+  const weakFont =
+    /font-family\s*:\s*['"]?(?:Inter|Roboto|Open Sans)['"]?\s*,/i.test(cssRaw) &&
+    !/--font-|font-display|fontFamily|@font-face/i.test(cssRaw);
+  push(
+    'expressive-typography',
+    !weakFont,
+    '避免默认 AI 字体栈（Inter/Roboto 等独占）',
+    weakFont
+      ? 'global.css 疑似仅用 Inter/Roboto — 请按蓝图 visualContract 引入展示/正文字体对'
+      : '字体声明未落入典型 AI 默认栈独占',
+    'finish',
   );
 
   // 5) 导航栏零 404 路由完整性检查（兼容多语种 [locale] 与单页/单语种根路由及 #anchor）
@@ -139,6 +318,7 @@ export function auditSiteUiQuality(siteDir, siteKey) {
     missingRoutes.length === 0
       ? 'site.config.json 中全部导航栏目均已具备对应页面路由，无 404 死链'
       : `以下导航栏目缺失对应页面文件导致 404：${missingRoutes.join('、')}，请立即在 src/pages/ 下补齐`,
+    'floor',
   );
 
   // 5.5) 导航 seed 与 site.config.navigation 同源
@@ -184,7 +364,7 @@ export function auditSiteUiQuality(siteDir, siteKey) {
       navSeedDetail = `导航 seed 解析失败：${e instanceof Error ? e.message : String(e)}`;
     }
   }
-  push('nav-seed-aligned', navSeedAligned, '导航 seed 与配置同源', navSeedDetail);
+  push('nav-seed-aligned', navSeedAligned, '导航 seed 与配置同源', navSeedDetail, 'floor');
 
   // 6) 首页视觉重构、章节密度与“模板演示品牌清零”强校验（防止 Agent 直接拿演示模板当完成品交差）
   const customHomeRel = typeof auditRules.homepageFile === 'string' ? auditRules.homepageFile.trim() : '';
@@ -231,10 +411,32 @@ export function auditSiteUiQuality(siteDir, siteKey) {
       : hasStarterPlaceholder
         ? `检测到仍残留未替换的模板演示品牌/占位数据（${demoHits.slice(0, 4).join('、')}），禁止直接以模板交差，必须按用户站点主题全面重写源码与 seed/*.json`
         : `当前首页仅 ${sectionCount} 个章节，请按站点蓝图与 ui-ux-design-system 完善首页结构`,
+    'floor',
+  );
+
+  // Hero 信息预算（Reflex）：首个 section 内可见文案不宜过载
+  const firstSection = homeRaw.match(/<section\b[\s\S]*?<\/section>/i)?.[0] || '';
+  const heroTextApprox = firstSection
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const heroWordCount = heroTextApprox ? heroTextApprox.split(/\s+/).length : 0;
+  push(
+    'hero-copy-budget',
+    !firstSection || heroWordCount <= 90,
+    '首屏 Hero 文案预算（约 ≤90 词）',
+    !firstSection
+      ? '首页尚无 section，跳过 Hero 预算'
+      : heroWordCount <= 90
+        ? `首个 section 约 ${heroWordCount} 词，符合首屏信息预算`
+        : `首个 section 约 ${heroWordCount} 词偏多 — 压到标题 + 一句支撑 + CTA`,
+    'reflex',
   );
 
   if (auditRules.requireSponsoredRel) {
-    const hasSponsored = astroFiles.some((f) => /rel=["'][^"']*sponsored/i.test(readFileSync(f, 'utf8')));
+    const hasSponsored = pageFiles.some((f) => /rel=["'][^"']*sponsored/i.test(readFileSync(f, 'utf8')));
     push(
       'affiliate-sponsored-rel',
       hasSponsored,
@@ -242,16 +444,21 @@ export function auditSiteUiQuality(siteDir, siteKey) {
       hasSponsored
         ? '已检测到规范的 rel="sponsored" 外链属性'
         : '联盟营销站外链 CTA 必须包含 rel="sponsored nofollow noopener"',
+      'floor',
     );
   }
 
-  const passed = checks.filter((c) => c.ok).length;
+  const tiers = summarizeUiTiers(checks);
+  // score：Floor + Reflex（Finish 不拉分）；allPassed 仅 Floor
+  const scored = checks.filter((c) => c.tier === 'floor' || c.tier === 'reflex');
+  const scoredPassed = scored.filter((c) => c.ok).length;
   return {
     siteKey,
-    score: Math.round((passed / checks.length) * 100),
-    passed,
-    total: checks.length,
-    allPassed: passed === checks.length,
+    score: scored.length ? Math.round((scoredPassed / scored.length) * 100) : 100,
+    passed: scoredPassed,
+    total: scored.length,
+    allPassed: tiers.floor.allPassed,
+    tiers,
     checks,
   };
 }
@@ -332,17 +539,109 @@ export async function inspectReferenceSite(rawUrl) {
     if (f && !fonts.includes(f)) fonts.push(f);
   }
 
+  const h1 = extractTags('h1', 3);
+  const h2 = extractTags('h2', 12);
+
+  // 粗分主/辅色：偏深作 primary，偏饱和作 accent（启发式，仅供 Agent 起步）
+  const luminance = (hex) => {
+    const n = parseInt(hex.slice(1), 16);
+    const r = (n >> 16) & 255;
+    const g = (n >> 8) & 255;
+    const b = n & 255;
+    return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  };
+  const nonNearWhite = topColors.filter((c) => luminance(c) < 0.92 && luminance(c) > 0.05);
+  const primaryGuess = nonNearWhite.find((c) => luminance(c) < 0.45) || nonNearWhite[0] || '';
+  const accentGuess =
+    nonNearWhite.find((c) => c !== primaryGuess && Math.abs(luminance(c) - 0.5) < 0.35) ||
+    nonNearWhite.find((c) => c !== primaryGuess) ||
+    '';
+
+  const heroLayoutGuess = (() => {
+    const headChunk = html.slice(0, Math.min(html.length, 80000)).toLowerCase();
+    if (/grid-cols-2|display:\s*grid|two-column|split/i.test(headChunk)) return 'split';
+    if (/full-?screen|min-h-screen|100vh|hero.*cover/i.test(headChunk)) return 'fullscreen';
+    if (/magazine|editorial|col-span/i.test(headChunk)) return 'editorial';
+    return 'centered';
+  })();
+
+  const designBrief = {
+    suggestedPrimary: primaryGuess,
+    suggestedAccent: accentGuess,
+    suggestedFonts: fonts.slice(0, 3),
+    suggestedHeroLayout: heroLayoutGuess,
+    sectionRhythm: h2.slice(0, 8),
+    navOutline: navLinks.slice(0, 10),
+    actionablePrompt: [
+      primaryGuess || accentGuess
+        ? `Palette cue: primary ${primaryGuess || '(infer)'} · accent ${accentGuess || '(infer)'} — map into DaisyUI theme tokens, do not copy brand assets.`
+        : 'Palette cue: few public hexes found — keep blueprint colors and refine contrast.',
+      fonts.length
+        ? `Typography cue: ${fonts.slice(0, 2).join(' / ')} — pick distinct display/body roles in visualContract; avoid Inter/Roboto monopoly.`
+        : 'Typography cue: no public font-family found — set expressive display/body via visualContract.',
+      `Hero posture cue: prefer \`${heroLayoutGuess}\` for first viewport (brand hero-level + one headline + one sentence + CTA).`,
+      h2.length
+        ? `Section rhythm cue: ${h2.slice(0, 6).join(' → ')} — adapt to site-type archetypes; do not clone copyrighted layout wholesale.`
+        : 'Section rhythm cue: sparse headings — follow modern-layout-archetypes for the locked site type.',
+    ].join('\n'),
+  };
+
   return {
     ok: true,
     url: urlStr,
     title,
     description: metaDesc,
     navItems: navLinks,
-    h1: extractTags('h1', 3),
-    h2: extractTags('h2', 12),
+    h1,
+    h2,
     topColors,
     fonts,
-    note: '以上为参考站点公开结构与视觉信号摘要；请借鉴其布局节奏与美学层次，严禁照抄品牌商标与版权图片。',
+    designBrief,
+    note: '以上为参考站点公开结构与视觉信号摘要（含 designBrief 可执行提示）；请借鉴其布局节奏与美学层次，严禁照抄品牌商标与版权图片。',
+  };
+}
+
+/**
+ * Phase C：UI 工艺旁路报告（Reflex + Finish 为主），不替代 Floor 硬门禁。
+ * 供 MCP / Studio 质量体检展示「可改进项」清单。
+ */
+export function buildUiCraftReport(uiQualityResult) {
+  const checks = Array.isArray(uiQualityResult?.checks) ? uiQualityResult.checks : [];
+  const reflexFails = checks.filter((c) => c.tier === 'reflex' && !c.ok);
+  const finishFails = checks.filter((c) => c.tier === 'finish' && !c.ok);
+  const floorFails = checks.filter((c) => (c.tier === 'floor' || !c.tier) && !c.ok);
+  const recommendations = [
+    ...floorFails.map((c) => ({
+      priority: 'P0',
+      id: c.id,
+      title: c.title,
+      detail: c.detail,
+      action: '必须修复后才能宣称 UI Floor 通过',
+    })),
+    ...reflexFails.map((c) => ({
+      priority: 'P1',
+      id: c.id,
+      title: c.title,
+      detail: c.detail,
+      action: '默认应修；若有品牌理由可在报告中声明豁免',
+    })),
+    ...finishFails.map((c) => ({
+      priority: 'P2',
+      id: c.id,
+      title: c.title,
+      detail: c.detail,
+      action: '工艺加分项，建议补齐',
+    })),
+  ];
+  return {
+    siteKey: uiQualityResult?.siteKey || '',
+    floorPassed: Boolean(uiQualityResult?.tiers?.floor?.allPassed ?? uiQualityResult?.allPassed),
+    recommendationCount: recommendations.length,
+    recommendations,
+    summary:
+      recommendations.length === 0
+        ? 'Floor / Reflex / Finish 均无待办'
+        : `待办 ${recommendations.length} 项（P0 ${floorFails.length} · P1 ${reflexFails.length} · P2 ${finishFails.length}）`,
   };
 }
 

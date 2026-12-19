@@ -42,7 +42,7 @@ const [company, industries] = await Promise.all([
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {industries.map((ind) => (
-          <article class="rounded-2xl border border-base-200 bg-base-100 p-6 shadow-xs hover:shadow-md transition-all flex flex-col justify-between">
+          <article class="rounded-2xl border border-base-200 bg-base-100 p-6 shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between">
             <div>
               <h2 class="text-xl font-bold tracking-tight">{ind.title}</h2>
               <p class="mt-3 text-sm text-base-content/75 leading-relaxed">{ind.summary}</p>

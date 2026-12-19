@@ -1,5 +1,29 @@
-import type { CatalogPayload, SiteBlueprint } from '../types/studio';
+import type { CatalogPayload, SiteBlueprint, VisualContract } from '../types/studio';
 import type { SiteSetupDraft } from './setupDraft';
+
+function defaultVisualContractForType(siteType: string): VisualContract {
+  const t = siteType || 'b2b';
+  const byType: Record<string, Partial<VisualContract>> = {
+    b2b: { heroLayout: 'split', imagery: 'product', density: 'balanced', motion: 'subtle' },
+    landing: { heroLayout: 'centered', imagery: 'product', density: 'airy', motion: 'moderate' },
+    news: { heroLayout: 'editorial', imagery: 'photo', density: 'compact', motion: 'none' },
+    blog: { heroLayout: 'centered', imagery: 'photo', density: 'airy', motion: 'subtle' },
+    affiliate: { heroLayout: 'split', imagery: 'product', density: 'balanced', motion: 'subtle' },
+    qa: { heroLayout: 'centered', imagery: 'geometric', density: 'balanced', motion: 'none' },
+    forum: { heroLayout: 'split', imagery: 'geometric', density: 'compact', motion: 'none' },
+    custom: { heroLayout: 'split', imagery: 'mixed', density: 'balanced', motion: 'subtle' },
+  };
+  const d = byType[t] || byType.custom;
+  return {
+    fontDisplay: 'brand-sans',
+    fontBody: 'brand-sans',
+    density: d.density || 'balanced',
+    radius: 'soft',
+    motion: d.motion || 'subtle',
+    heroLayout: d.heroLayout || 'split',
+    imagery: d.imagery || 'mixed',
+  };
+}
 
 /**
  * 未拉取站点模板前的本地临时蓝图，供向导步骤 4–6 编辑。
@@ -39,6 +63,7 @@ export function buildProvisionalBlueprint(
     accentColor: industry?.accentColor || '#F59E0B',
     surfaceMode: industry?.surfaceMode || 'light',
     daisyTheme: industry?.defaultTheme || 'corporate',
+    visualContract: defaultVisualContractForType(siteType?.id || draft.siteType || 'b2b'),
     locales,
     defaultLocale: locales[0],
     routingMode: 'prefix_always',
@@ -83,6 +108,7 @@ export function mergeProvisionalIntoSiteBlueprint(
     accentColor: provisional.accentColor,
     surfaceMode: provisional.surfaceMode,
     daisyTheme: provisional.daisyTheme,
+    visualContract: provisional.visualContract || siteBp.visualContract,
     locales: provisional.locales.length ? provisional.locales : siteBp.locales,
     defaultLocale: provisional.defaultLocale || siteBp.defaultLocale,
     routingMode: provisional.routingMode || siteBp.routingMode,

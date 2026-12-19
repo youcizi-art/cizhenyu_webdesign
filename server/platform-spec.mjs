@@ -170,17 +170,19 @@ export function generateSiteAgentsMd(siteKey, displayName) {
 
 - **禁止**在 \`.astro\` 页面硬编码大段双语营销文案（短 UI 标签除外）。
 - 静态期保持 \`"dataSource": "mock"\`；写齐 seed 后 CMS 部署可一键建表+灌入。
-- 首轮构建结束前必须通过：\`npx astro check\`、\`webdesign_audit_ui_quality\`、\`webdesign_audit_seo_geo\`、\`webdesign_audit_cms_readiness\`。
+- 首轮构建结束前必须通过：\`npx astro check\`、\`webdesign_audit_ui_quality\`（**Floor 全过**）、\`webdesign_audit_seo_geo\`、\`webdesign_audit_cms_readiness\`。
+- UI 门禁分档：**Floor**（不可豁免）/ **Reflex**（可记理由豁免）/ **Finish**（工艺加分，不挡上线）。详见 \`ui-ux-design-system\`。
+- 蓝图 \`visualContract\`（字体角色、密度、圆角、动效、Hero 构图、imagery）驱动 Skin；**Hero-first**；禁止捏造指标/证言/裂图路径。
 
 ## 1. 已注入项目的核心 Skills（动手前必读）
 请在 \`.agents/skills/\`（或 \`.opencode/skill/\`）下按当前任务阶段查阅对应规范：
 1. **\`astro-frontend-design\`**：Tailwind v4 + DaisyUI v5、\`seed/\` 静态期数据与 loader 取数。
-2. **\`ui-ux-design-system\`**：旗舰视觉节奏；**结构在 Astro，文案在 seed**。
+2. **\`ui-ux-design-system\`**：旗舰视觉节奏 + Floor/Reflex/Finish；**结构在 Astro，文案在 seed**。
 3. **\`seo-geo-optimization\`**：SeoHead、唯一 H1、JSON-LD、\`/llms.txt\`、\`GeoAnswer\`、48h 边缘缓存。
 4. **\`cms-crm-deploy-workflow\`**：三层字段铁律、建表、\`deploy_inject_seed\`、边缘部署。
 
 ## 2. 推荐对话协作流
-1. **边聊边改构建全静态站**：保持 \`"dataSource": "mock"\`。先写齐 \`seed/*.json\`（含 \`content_block\`），再改 Skin；用 \`webdesign_audit_cms_readiness\` 自检三元组。
+1. **边聊边改构建全静态站**：保持 \`"dataSource": "mock"\`。先写齐 \`seed/*.json\`（含 \`content_block\`），再按 \`visualContract\` 改 Skin（Hero-first）；用 \`webdesign_audit_cms_readiness\` 与 \`webdesign_audit_ui_quality\` 自检。
 2. **满意后对接 CMS / CRM**：校验契约 → 建表 → 灌 seed（或 Studio「CMS 部署上线」一键完成）→ \`dataSource: cms\`。CRM 挂件可写 \`customHeadScript\`。
 3. **一键部署上线**：\`deploy_publish_site\` / Studio 发布。展示站默认 Pages；社区站默认 Workers Static Assets。产物与 \`deployTarget\` 不符会失败。
 `;

@@ -43,6 +43,7 @@ import { getSiteCheckpointDiff, restoreSiteCheckpoint } from './server/checkpoin
 import {
   auditSiteCmsReadiness,
   auditSiteUiQuality,
+  buildUiCraftReport,
   scanLaunchReadiness,
 } from './server/design-audit.mjs';
 import {
@@ -736,13 +737,14 @@ async function handleRequest(req, res) {
       const detail = getSiteDetail(siteKey, sitesDir);
       const seoGeo = auditSiteSeoGeo(siteKey, sitesDir);
       const uiQuality = auditSiteUiQuality(detail.path, detail.siteKey);
+      const uiCraft = buildUiCraftReport(uiQuality);
       const cmsContract = inspectSiteCmsContract(siteKey, sitesDir);
       const cmsReadiness = auditSiteCmsReadiness(detail.path, detail.siteKey);
       const launchReadiness = scanLaunchReadiness(detail.path, detail.siteKey);
       sendJson(res, 200, {
         ok: true,
         seoGeo,
-        uiQuality,
+        uiQuality: { ...uiQuality, craftReport: uiCraft },
         cmsContract,
         cmsReadiness,
         launchReadiness,

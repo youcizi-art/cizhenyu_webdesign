@@ -24,6 +24,7 @@ import {
 import {
   auditSiteCmsReadiness,
   auditSiteUiQuality,
+  buildUiCraftReport,
   inspectReferenceSite,
 } from './server/design-audit.mjs';
 
@@ -47,11 +48,15 @@ const TOOLS = [
   {
     name: 'webdesign_audit_ui_quality',
     description:
-      '对指定 Astro 站点运行商业级 UI/UX 审美与反“AI 廉价味”静态体检（拦截 Emoji 图标、刺眼紫粉渐变、缺失图片裂图、响应式断点与 global.css 品牌主题变量）。',
+      '对指定 Astro 站点运行商业级 UI/UX 审美体检（Floor/Reflex/Finish）。Floor 失败则 allPassed=false。可选 includeCraft=true 返回 craftReport（P0/P1/P2 工艺旁路建议，自研实现，不依赖外部 Impeccable/Hallmark）。',
     inputSchema: {
       type: 'object',
       properties: {
         siteKey: { type: 'string', description: '站点标识（即 sites/<siteKey> 目录名）' },
+        includeCraft: {
+          type: 'boolean',
+          description: '为 true 时额外返回 craftReport（Reflex/Finish 改进建议）',
+        },
       },
       required: ['siteKey'],
     },
@@ -59,7 +64,7 @@ const TOOLS = [
   {
     name: 'webdesign_inspect_reference_site',
     description:
-      '轻量抓取用户提供的参考网站 URL，提取页面标题、导航菜单结构、H1/H2 章节骨架、高频色值与字体栈摘要，供建站风格与版式对齐。',
+      '轻量抓取参考网站：导航/H1-H2/色值/字体，并返回 designBrief（建议主辅色、Hero 构图、章节节奏与可执行 actionablePrompt），供蓝图与 Skin 对齐。严禁照抄商标与版权资产。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -173,7 +178,11 @@ async function callTool(name, args) {
     case 'webdesign_audit_ui_quality': {
       const ctx = await getBridgeContextSafe();
       const detail = getSiteDetail(args.siteKey, ctx?.sitesDir || '');
-      return auditSiteUiQuality(detail.path, detail.siteKey);
+      const uiQuality = auditSiteUiQuality(detail.path, detail.siteKey);
+      if (args.includeCraft === true) {
+        return { ...uiQuality, craftReport: buildUiCraftReport(uiQuality) };
+      }
+      return uiQuality;
     }
     case 'webdesign_inspect_reference_site': {
       return inspectReferenceSite(args.url);

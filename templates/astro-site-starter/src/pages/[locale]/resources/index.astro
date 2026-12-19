@@ -46,7 +46,7 @@ const [company, resources] = await Promise.all([
             ? res.file_url
             : buildLocalizedPath(locale, res.file_url || '/contact');
           return (
-            <article class="rounded-2xl border border-base-200 bg-base-100 p-6 shadow-xs hover:shadow-md transition-all flex flex-col justify-between">
+            <article class="rounded-2xl border border-base-200 bg-base-100 p-6 shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between">
               <div>
                 <div class="flex items-center justify-between gap-2 mb-3">
                   {res.category_label ? (

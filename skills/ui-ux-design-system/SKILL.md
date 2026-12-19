@@ -1,6 +1,6 @@
 ---
 name: ui-ux-design-system
-description: 商业旗舰级前端 UI/UX 审美与反“AI 廉价味”可执行设计规范（对标 Stripe / Linear / Vercel / 顶级出海品牌官网）。在设计、重构或美化任何 Astro 站点页面、配色与组件前必读。
+description: 商业旗舰级前端 UI/UX 审美与反“AI 廉价味”可执行设计规范（对标 Stripe / Linear / Vercel；门禁分档借鉴 Hallmark Floor/Reflex/Finish）。在设计、重构或美化任何 Astro 站点页面、配色与组件前必读。
 ---
 
 # 商业旗舰级 UI/UX 设计系统与可执行交付标准
@@ -18,30 +18,61 @@ description: 商业旗舰级前端 UI/UX 审美与反“AI 廉价味”可执行
 - 静态期保持 `dataSource: "mock"`；写齐 seed 后即可一键 CMS 灌入。
 - **按站点类型选节奏**：先读 `site-build-blueprint` + 模板 `agentBuildGuide` + `modern-layout-archetypes`；**禁止**把 B2B 产品/案例首页硬套到 news/blog/forum/qa。
 
-## 1. 强制交付红线（违反任一条即不合格）
-1. **严禁保留 starter 默认骨架与演示品牌**：重写视觉 Skin，用本站 seed 驱动首页；清除 PrecisionTech / FlowPulse / PulseWire 等占位品牌。
-2. **导航栏 100% 零 404**：`site.config.json` 与 `seed/nav_menu*.json` 同源；内页内容来自 seed。
-3. **严禁 Emoji 充当 UI 图标**：统一 `@lucide/astro`。
-4. **严禁廉价高饱和紫粉霓虹渐变**；背景遵循 60-30-10。
-5. **严禁裂图与无视觉重心**。
+## 1. 门禁分档（Floor / Reflex / Finish）
 
-## 2. 首页视觉节奏（按站点类型）
+`webdesign_audit_ui_quality` 按三档报告；**仅 Floor 失败会令 `allPassed=false`**（首轮构建与上线硬门禁）。
 
-### 2.1 B2B / Landing（content_block 时 ≥6 段）
+### 1.1 Floor（不可豁免）
+1. **严禁保留 starter 演示品牌**：清零 PrecisionTech / FlowPulse / PulseWire 等；首页章节达到类型最低数量。
+2. **导航零 404** + `seed/nav_menu*.json` 与 `site.config.json` 同源。
+3. **严禁 Emoji 充当 UI 图标**（`@lucide/astro`）。
+4. **严禁紫粉霓虹渐变**；品牌色走 DaisyUI theme / CSS 变量。
+5. **零裂图**；无素材时用几何/参数卡/署名占位，**禁止虚构图片路径**。
+6. **禁止 Eyebrow**（小字 + tracking + uppercase）与 **追踪大写标签**。
+7. 联盟站外链必须 `rel="sponsored …"`（类型要求时）。
+
+### 1.2 Reflex（默认陋习，可记理由豁免）
+- **`transition-all` / `transition: all`**（改用 `transition-colors` / `shadow` / `transform`）。
+- 标题内单彩色强调词（`<span class="text-primary">` 塞进 H1）。
+- 卡片套卡片。
+- 首屏 Hero 文案过载（约 >90 词）；应压缩为：**标题 + 一句支撑 + CTA**。
+
+### 1.3 Finish（工艺加分，不挡上线）
+- `:focus-visible`、`prefers-reduced-motion` 回退。
+- 避免 Inter/Roboto 等默认 AI 字体栈独占；按蓝图 `visualContract` 配置展示/正文字体对。
+
+## 2. 视觉契约（蓝图 `visualContract`）
+
+构建前读取 `site.blueprint.json` → `visualContract`（缺省由编译器按站点类型补齐）：
+
+| 字段 | 含义 |
+| --- | --- |
+| `fontDisplay` / `fontBody` | 展示字体 / 正文字体角色（写入 global.css，勿散落硬编码） |
+| `density` | `airy` \| `balanced` \| `compact` — 章节留白 |
+| `radius` | `sharp` \| `soft` \| `pill` |
+| `motion` | `none` \| `subtle` \| `moderate`（至少 2–3 处有意动效，除非 `none`） |
+| `heroLayout` | `split` \| `centered` \| `fullscreen` \| `editorial` |
+| `imagery` | `photo` \| `product` \| `geometric` \| `mixed` — 无实拍时的素材策略 |
+
+## 3. 构建节奏（Hero-first）
+
+1. 先改 token / Header，再**单独完成首屏 Hero**（品牌名英雄级可见；标题不过压品牌；一句支撑 + 主 CTA）。
+2. 再铺其余章节；章节节奏跟站点类型，不跟 B2B 七段式硬套。
+3. 素材诚实：真实材料优先；缺位按 `imagery` 用几何/产品参数卡；**禁止捏造证言、指标、logo 墙**。
+
+### 3.1 B2B / Landing（content_block 时 ≥6 段）
 顶栏 → Hero(`hero`) → 信任指标 → Bento(`features`) → 产品/案例或证言（实体 loader）→ FAQ → 收口 CTA(`cta`)。
 
-### 2.2 News / Affiliate
-- **News**：头条 + 快讯 + 频道 + 深度列表；栏目标题/订阅 CTA 走 `content_block`，正文走 `article` / `flash_news`。
-- **Affiliate**：方法论 Hero + 对比矩阵 + 单品/榜单 + FAQ；Hero/收口走 `content_block`，单品走 `offer` / `roundup`。
+### 3.2 News / Affiliate
+- **News**：头条 + 快讯 + 频道 + 深度列表。
+- **Affiliate**：方法论 Hero + 对比矩阵 + 单品/榜单 + FAQ。
 
-### 2.3 Blog / QA / Forum
-跟随 `modern-layout-archetypes` 与类型 checklist；实体必须 loader 取数；不强制 B2B 七段式。
-
-## 3. 配色 Token、字体与呼吸感
-- DaisyUI 主题绑定蓝图主辅色；章节 `py-16 sm:py-24`；卡片微质感与细边框。
+### 3.3 Blog / QA / Forum
+跟随 `modern-layout-archetypes` 与类型 checklist；实体必须 loader 取数。
 
 ## 4. 交付前必跑门禁
 1. `npx astro check`
-2. `webdesign_audit_ui_quality`
+2. `webdesign_audit_ui_quality`（Floor 必须全过；建议 `includeCraft=true` 查看 Reflex/Finish 工艺旁路清单）
 3. `webdesign_audit_seo_geo`
 4. `webdesign_audit_cms_readiness`
+5. 有参考站时：`webdesign_inspect_reference_site` → 阅读返回的 `designBrief.actionablePrompt`

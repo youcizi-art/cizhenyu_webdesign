@@ -584,7 +584,7 @@ export function SitePublishWizard({
                           <div className="rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3">
                             <div className="flex items-center gap-1 text-[11px] text-zinc-500">
                               <Palette className="h-3 w-3" />
-                              <span>UI 审美与零裂图</span>
+                              <span>UI Floor / 审美</span>
                             </div>
                             <div
                               className={`mt-1 text-2xl font-semibold tabular-nums ${
@@ -594,23 +594,68 @@ export function SitePublishWizard({
                               {audit.uiQuality.score}
                               <span className="text-sm font-medium text-zinc-400"> / 100</span>
                             </div>
+                            {audit.uiQuality.tiers ? (
+                              <p className="mt-1 text-[10px] leading-relaxed text-zinc-500">
+                                Floor {audit.uiQuality.tiers.floor.passed}/
+                                {audit.uiQuality.tiers.floor.total}
+                                {audit.uiQuality.tiers.floor.allPassed ? ' ✓' : ' ✗'} · Reflex{' '}
+                                {audit.uiQuality.tiers.reflex.passed}/
+                                {audit.uiQuality.tiers.reflex.total} · Finish{' '}
+                                {audit.uiQuality.tiers.finish.passed}/
+                                {audit.uiQuality.tiers.finish.total}
+                              </p>
+                            ) : null}
+                            {audit.uiQuality.craftReport?.summary ? (
+                              <p className="mt-1 text-[10px] leading-relaxed text-zinc-500">
+                                工艺旁路：{audit.uiQuality.craftReport.summary}
+                              </p>
+                            ) : null}
                           </div>
                         </div>
 
                         <div className="max-h-[220px] space-y-2 overflow-y-auto pr-1">
-                          {[...audit.uiQuality.checks, ...audit.seoGeo.checks].map((c) => (
-                            <div key={c.id} className="flex items-start gap-2 text-[13px]">
-                              {c.ok ? (
-                                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                              ) : (
-                                <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
-                              )}
-                              <div>
-                                <div className="font-medium text-zinc-800">{c.title}</div>
-                                {!c.ok && <div className="mt-0.5 text-xs text-zinc-500">{c.detail}</div>}
+                          {[...audit.uiQuality.checks, ...audit.seoGeo.checks].map((c) => {
+                            const tier =
+                              'tier' in c && typeof c.tier === 'string' ? c.tier : undefined;
+                            const tierLabel =
+                              tier === 'floor'
+                                ? 'Floor'
+                                : tier === 'reflex'
+                                  ? 'Reflex'
+                                  : tier === 'finish'
+                                    ? 'Finish'
+                                    : '';
+                            return (
+                              <div key={c.id} className="flex items-start gap-2 text-[13px]">
+                                {c.ok ? (
+                                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                                ) : (
+                                  <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+                                )}
+                                <div>
+                                  <div className="font-medium text-zinc-800">
+                                    {tierLabel ? (
+                                      <span
+                                        className={`mr-1.5 inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                                          tier === 'floor'
+                                            ? 'bg-zinc-900 text-white'
+                                            : tier === 'reflex'
+                                              ? 'bg-amber-100 text-amber-900'
+                                              : 'bg-zinc-100 text-zinc-600'
+                                        }`}
+                                      >
+                                        {tierLabel}
+                                      </span>
+                                    ) : null}
+                                    {c.title}
+                                  </div>
+                                  {!c.ok && (
+                                    <div className="mt-0.5 text-xs text-zinc-500">{c.detail}</div>
+                                  )}
+                                </div>
                               </div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
 
                         {audit.launchReadiness.warnings.length > 0 && (
@@ -1006,7 +1051,7 @@ export function SitePublishWizard({
                     <div className="flex flex-wrap items-center justify-end gap-2">
                       <button
                         type="button"
-                        title="不重新部署，仅同步创建或更新 object/ 运营项目"
+                        title="不重新部署站点，仅同步创建或更新 object/ 运营项目"
                         disabled={busyAction === 'sync-object' || publishBusy}
                         onClick={() => void onSyncToObject(site.siteKey, launchOrigin)}
                         className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-zinc-300/80 bg-white px-4 py-3 text-sm font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-35"
@@ -1016,7 +1061,7 @@ export function SitePublishWizard({
                         ) : (
                           <FolderSync className="h-4 w-4" />
                         )}
-                        <span>仅同步 Object</span>
+                        <span>{busyAction === 'sync-object' ? '更新中…' : '更新部署'}</span>
                       </button>
                       {allowStaticDeploy ? (
                         <button

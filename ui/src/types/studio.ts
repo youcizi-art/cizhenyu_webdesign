@@ -55,6 +55,17 @@ export interface SiteAnalyticsConfig {
   bingSiteVerification: string;
 }
 
+/** 蓝图视觉契约：材质方向（非章节计划），供 Agent Skin 与 UI Floor 对齐 */
+export interface VisualContract {
+  fontDisplay: string;
+  fontBody: string;
+  density: 'airy' | 'balanced' | 'compact';
+  radius: 'sharp' | 'soft' | 'pill';
+  motion: 'none' | 'subtle' | 'moderate';
+  heroLayout: 'split' | 'centered' | 'fullscreen' | 'editorial';
+  imagery: 'photo' | 'product' | 'geometric' | 'mixed';
+}
+
 export interface SiteBlueprint {
   version: number;
   siteKey: string;
@@ -74,6 +85,8 @@ export interface SiteBlueprint {
   accentColor: string;
   surfaceMode: 'light' | 'dark';
   daisyTheme: string;
+  /** 字体/密度/动效/Hero/素材策略 — 缺省由编译器按站点类型补齐 */
+  visualContract?: VisualContract;
   locales: string[];
   defaultLocale: string;
   routingMode?: string;
@@ -313,7 +326,31 @@ export interface SiteAuditResponse {
     passed: number;
     total: number;
     allPassed: boolean;
-    checks: Array<{ id: string; ok: boolean; title: string; detail: string }>;
+    tiers?: {
+      floor: { passed: number; total: number; allPassed: boolean; failed: string[] };
+      reflex: { passed: number; total: number; allPassed: boolean; failed: string[] };
+      finish: { passed: number; total: number; allPassed: boolean; failed: string[] };
+    };
+    craftReport?: {
+      siteKey: string;
+      floorPassed: boolean;
+      recommendationCount: number;
+      summary: string;
+      recommendations: Array<{
+        priority: 'P0' | 'P1' | 'P2' | string;
+        id: string;
+        title: string;
+        detail: string;
+        action: string;
+      }>;
+    };
+    checks: Array<{
+      id: string;
+      ok: boolean;
+      title: string;
+      detail: string;
+      tier?: 'floor' | 'reflex' | 'finish';
+    }>;
   };
   cmsContract: {
     valid: boolean;

@@ -38,6 +38,54 @@ function readJsonSafe(file, fallback = null) {
   }
 }
 
+const VISUAL_DENSITY = new Set(['airy', 'balanced', 'compact']);
+const VISUAL_RADIUS = new Set(['sharp', 'soft', 'pill']);
+const VISUAL_MOTION = new Set(['none', 'subtle', 'moderate']);
+const VISUAL_HERO = new Set(['split', 'centered', 'fullscreen', 'editorial']);
+const VISUAL_IMAGERY = new Set(['photo', 'product', 'geometric', 'mixed']);
+
+/**
+ * 按站点类型补齐视觉契约（材质方向，不规定章节顺序）。
+ * @param {Record<string, unknown>|null|undefined} raw
+ * @param {string} siteType
+ */
+export function normalizeVisualContract(raw, siteType = 'b2b') {
+  const t = String(siteType || 'b2b');
+  const defaultsByType = {
+    b2b: { heroLayout: 'split', imagery: 'product', density: 'balanced', motion: 'subtle' },
+    landing: { heroLayout: 'centered', imagery: 'product', density: 'airy', motion: 'moderate' },
+    news: { heroLayout: 'editorial', imagery: 'photo', density: 'compact', motion: 'none' },
+    blog: { heroLayout: 'centered', imagery: 'photo', density: 'airy', motion: 'subtle' },
+    affiliate: { heroLayout: 'split', imagery: 'product', density: 'balanced', motion: 'subtle' },
+    qa: { heroLayout: 'centered', imagery: 'geometric', density: 'balanced', motion: 'none' },
+    forum: { heroLayout: 'split', imagery: 'geometric', density: 'compact', motion: 'none' },
+    custom: { heroLayout: 'split', imagery: 'mixed', density: 'balanced', motion: 'subtle' },
+  };
+  const d = defaultsByType[t] || defaultsByType.custom;
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const pick = (set, value, fallback) => {
+    const v = String(value || '').trim();
+    return set.has(v) ? v : fallback;
+  };
+  return {
+    fontDisplay: String(src.fontDisplay || 'brand-sans').trim() || 'brand-sans',
+    fontBody: String(src.fontBody || 'brand-sans').trim() || 'brand-sans',
+    density: pick(VISUAL_DENSITY, src.density, d.density),
+    radius: pick(VISUAL_RADIUS, src.radius, 'soft'),
+    motion: pick(VISUAL_MOTION, src.motion, d.motion),
+    heroLayout: pick(VISUAL_HERO, src.heroLayout, d.heroLayout),
+    imagery: pick(VISUAL_IMAGERY, src.imagery, d.imagery),
+  };
+}
+
+function formatVisualContractBlock(vc) {
+  return [
+    `- fontDisplay: \`${vc.fontDisplay}\` · fontBody: \`${vc.fontBody}\``,
+    `- density: \`${vc.density}\` · radius: \`${vc.radius}\` · motion: \`${vc.motion}\``,
+    `- heroLayout: \`${vc.heroLayout}\` · imagery: \`${vc.imagery}\``,
+  ].join('\n');
+}
+
 function writeJsonPretty(file, value) {
   mkdirSync(resolve(file, '..'), { recursive: true });
   writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
@@ -442,6 +490,7 @@ export function defaultBlueprintForSite(siteKey, siteCfg = {}, positioning = {})
     accentColor: siteCfg.brand?.accentColor || preset?.accentColor || tplDefaults.accentColor || '#F59E0B',
     surfaceMode: siteCfg.brand?.surfaceMode || preset?.surfaceMode || tplDefaults.surfaceMode || 'light',
     daisyTheme: siteCfg.theme || preset?.defaultTheme || tplDefaults.daisyTheme || 'corporate',
+    visualContract: normalizeVisualContract(siteCfg.brand?.visualContract || tplDefaults.visualContract, siteType.id),
     locales: defaultLocales,
     defaultLocale: siteCfg.defaultLocale || tplDefaults.defaultLocale || defaultLocales[0] || 'en-US',
     routingMode: siteCfg.routingMode || tplDefaults.routingMode || 'prefix_always',
@@ -495,6 +544,10 @@ export function readSiteBlueprint(siteDir, siteKey) {
     analytics: { ...fallback.analytics, ...(existing.analytics || {}) },
     referenceSites: Array.isArray(existing.referenceSites) ? existing.referenceSites : [],
     selectedModules: normalizeSelectedModules(existing.selectedModules || fallback.selectedModules, siteType),
+    visualContract: normalizeVisualContract(
+      existing.visualContract || fallback.visualContract,
+      siteType,
+    ),
   };
 }
 
@@ -529,6 +582,10 @@ export function saveSiteBlueprint(siteDir, siteKey, patch) {
     ),
     locales:
       Array.isArray(patch.locales) && patch.locales.length > 0 ? patch.locales : current.locales,
+    visualContract: normalizeVisualContract(
+      patch.visualContract !== undefined ? patch.visualContract : current.visualContract,
+      lockedSiteType,
+    ),
     updatedAt: new Date().toISOString(),
   };
   if (!next.locales.includes(next.defaultLocale)) {
@@ -753,6 +810,8 @@ description: Site-specific blueprint for "${bp.displayName || siteKey}" (type: $
 - **Topic**: ${bp.topic || '(see the active build prompt)'}
 - **Industry**: ${industryLabel}
 - **Palette**: primary \`${bp.primaryColor}\` · accent \`${bp.accentColor}\` · surface \`${bp.surfaceMode}\` · DaisyUI \`${bp.daisyTheme}\`
+- **Visual contract** (material direction — apply in Skin/tokens):
+${formatVisualContractBlock(normalizeVisualContract(bp.visualContract, bp.siteType))}
 - **Logo**: ${bp.logoPath ? `uploaded at \`${bp.logoPath}\`` : 'not uploaded — use professional sans typography + `@lucide/astro` marks'}
 - **Locales**: \`${bp.locales.join(', ')}\` (default \`${bp.defaultLocale}\`)
 - **Contact email / WhatsApp**: ${bp.contactEmail || '(empty)'} / ${bp.whatsapp || '(empty)'}
@@ -765,12 +824,14 @@ ${moduleLines}
 
 ## 3. Reference sites
 ${refLines}
-${refSites.length > 0 ? '\n> Before coding, call `webdesign_inspect_reference_site` (or installed `firecrawl` / `crawl4ai` / `scrapling`) to study nav, section rhythm, and palette. Never copy trademarks or copyrighted assets.' : ''}
+${refSites.length > 0 ? '\n> Before coding, call `webdesign_inspect_reference_site` (or installed \`firecrawl\` / \`crawl4ai\` / \`scrapling\`) to study nav, section rhythm, and palette. Never copy trademarks or copyrighted assets.' : ''}
 
 ## 4. Visual recipe & quality bar
 ${template ? template.agentDesignPrompt : 'Use a modern, restrained commercial design system.'}
-- Follow \`.agents/skills/ui-ux-design-system/SKILL.md\` and \`.agents/skills/modern-layout-archetypes/SKILL.md\` (no emoji-as-icons, no purple/neon clichés, zero broken images, intentional whitespace).
-- Before finishing, run \`npx astro check\`, \`webdesign_audit_seo_geo\`, and \`webdesign_audit_ui_quality\`.
+- Follow \`.agents/skills/ui-ux-design-system/SKILL.md\` (**Floor / Reflex / Finish** gates) and \`.agents/skills/modern-layout-archetypes/SKILL.md\`.
+- **Hero-first**: finish the first viewport (brand + headline + one sentence + CTA) before remaining sections.
+- **Material honesty**: never invent metrics, testimonials, or logo walls; missing imagery → follow \`visualContract.imagery\` (geometric / product cards / credited stand-ins), never fake image paths.
+- Before finishing, run \`npx astro check\`, \`webdesign_audit_ui_quality\` (Floor must pass), \`webdesign_audit_seo_geo\`, \`webdesign_audit_cms_readiness\`.
 ${realMaterialsBlock}${objectResearchBlock}`;
 
   for (const rel of SKILL_SYNC_DIRS) {
@@ -827,9 +888,12 @@ function sharedPromptBlocks(bp, siteTypeSpec, activeModules, refSites, tplManife
     ? `\n[Selected visual recipe — apply in code]\n${template.agentDesignPrompt}\n`
     : '';
 
+  const vc = normalizeVisualContract(bp.visualContract, bp.siteType || siteTypeSpec.id);
+  const visualContractBlock = `\n[Visual contract — Skin/tokens; do not invent chapter plans beyond site-type archetypes]\n${formatVisualContractBlock(vc)}\n- Hero-first: brand name hero-level on first viewport; headline must not overpower brand; one supporting sentence + CTA.\n- Imagery strategy \`${vc.imagery}\`: no fabricated photo paths; no invented metrics/testimonials/logo walls.\n- Motion \`${vc.motion}\`: ${vc.motion === 'none' ? 'keep still (respect reduced-motion anyway)' : 'ship 2–3 intentional motions (transform/opacity only; never transition-all)'}.\n`;
+
   const realMaterialsSnippet = bp.realBusinessMaterials?.trim()
     ? `\n[User-provided business materials — prefer for homepage + seed]\n${bp.realBusinessMaterials.trim().slice(0, 2000)}\n`
-    : '';
+    : '\n[Material honesty] No rich user materials — omit inventable proof (metrics, quotes, logos); use geometric/product-card stand-ins per visualContract.imagery.\n';
 
   const objectResearchSnippet = objectContextSummary?.trim()
     ? `\n[Linked Object research summary — weave into positioning & copy]\n${objectContextSummary.trim().slice(0, 2000)}\n`
@@ -838,7 +902,7 @@ function sharedPromptBlocks(bp, siteTypeSpec, activeModules, refSites, tplManife
   const defaultAspects = ['visual palette & typography', 'hero & section rhythm'];
   const refStep =
     refSites.length > 0
-      ? `\n2. **Inspect reference sites**: call \`webdesign_inspect_reference_site\` (or installed \`firecrawl\`) on each URL below; extract palette, nav hierarchy, hero layout, and section rhythm; apply without copying trademarks or copyrighted assets:\n${refSites
+      ? `\n2. **Inspect reference sites**: call \`webdesign_inspect_reference_site\` (or installed \`firecrawl\`) on each URL below; read \`designBrief.actionablePrompt\` + suggested palette/hero/section rhythm; apply without copying trademarks or copyrighted assets:\n${refSites
           .map((r) => `   - ${r.url} (focus: ${(r.aspects || defaultAspects).join(', ')})`)
           .join('\n')}`
       : '';
@@ -852,11 +916,13 @@ function sharedPromptBlocks(bp, siteTypeSpec, activeModules, refSites, tplManife
     seedDirective,
     extraRules,
     visualPromptBlock,
+    visualContractBlock,
     realMaterialsSnippet,
     objectResearchSnippet,
     refStep,
     replyLocaleHint,
     moduleList: navSummary || activeModules.map((m) => m.logical || m.name).join(', '),
+    visualContract: vc,
   };
 }
 
@@ -892,19 +958,20 @@ ${b.replyLocaleHint}
       ? 'community/dynamic SSR → \`npm run build\` must emit \`dist/server/entry.mjs\` (Workers)'
       : 'display site → build for traditional Cloudflare Pages (static Direct Upload; NO \`dist/server/entry.mjs\`). Prefer SSG/prerender for SEO/GEO and edge HTML cache.'
   }
-${b.visualPromptBlock}${b.extraRules}${b.realMaterialsSnippet}${b.objectResearchSnippet}
+${b.visualContractBlock}${b.visualPromptBlock}${b.extraRules}${b.realMaterialsSnippet}${b.objectResearchSnippet}
 [Execution order]
-1. Skim \`.agents/skills/site-build-blueprint/SKILL.md\`, \`.agents/skills/astro-frontend-design/SKILL.md\`, and \`.agents/skills/ui-ux-design-system/SKILL.md\` (≤5 explore steps).${b.refStep}
+1. Skim \`.agents/skills/site-build-blueprint/SKILL.md\`, \`.agents/skills/astro-frontend-design/SKILL.md\`, and \`.agents/skills/ui-ux-design-system/SKILL.md\` (Floor/Reflex/Finish; ≤5 explore steps).${b.refStep}
 ${n ? '3' : '2'}. **Rewrite multilingual seed FIRST (write files)**:
    - ${b.seedDirective}
    - Keep \`seed/nav_menu.json\` + \`seed/nav_menu_item.json\` aligned with \`site.config.json\` navigation (same labels/hrefs).
    - Ensure every enabled public_read module has a non-empty \`seed/{logical}.json\` listed in \`seed.manifest.json\`.
-${n ? '4' : '3'}. **Rewrite visual system + homepage structure (loader-only copy)**:
-   - Update \`src/styles/global.css\` with DaisyUI theme colors (\`${bp.primaryColor}\` / \`${bp.accentColor}\`) and typography;
-   - Customize Header/Footer for brand + full locale switcher;
+${n ? '4' : '3'}. **Skin tokens + Hero-first, then remaining homepage (loader-only copy)**:
+   - Update \`src/styles/global.css\` with DaisyUI theme (\`${bp.primaryColor}\` / \`${bp.accentColor}\`) + visualContract fonts/radius/density;
+   - Customize Header/Footer for brand + locale switcher;
+   - **Ship the hero alone first** (brand hero-level, \`heroLayout: ${b.visualContract.heroLayout}\`, ≤~90 words), then remaining sections;
    - ${b.homepageDirective}
    - Ensure every \`site.config.json\` navigation link has a matching page (zero 404); interior pages read seed via loaders.
-${n ? '5' : '4'}. **Gates + report**: run \`npx astro check\`, \`webdesign_audit_ui_quality\`, \`webdesign_audit_seo_geo\`, \`webdesign_audit_cms_readiness\`. Then list **files you changed**, **reference-site takeaways**, and preview paths.`;
+${n ? '5' : '4'}. **Gates + report**: run \`npx astro check\`, \`webdesign_audit_ui_quality\` (Floor must pass), \`webdesign_audit_seo_geo\`, \`webdesign_audit_cms_readiness\`. Then list **files you changed**, **reference-site takeaways**, and preview paths.`;
 }
 
 function buildUpdateBuildPrompt(
@@ -933,12 +1000,12 @@ ${b.replyLocaleHint}
 - Palette: primary \`${bp.primaryColor}\` · accent \`${bp.accentColor}\` · surface \`${bp.surfaceMode}\` · DaisyUI \`${bp.daisyTheme}\`
 - Locales: ${bp.locales.join(', ')} (default: ${bp.defaultLocale})
 - Modules / nav: ${b.moduleList}
-${b.visualPromptBlock}${b.extraRules}${b.realMaterialsSnippet}${b.objectResearchSnippet}
+${b.visualContractBlock}${b.visualPromptBlock}${b.extraRules}${b.realMaterialsSnippet}${b.objectResearchSnippet}
 [Execution order]
 1. Read \`.agents/skills/site-build-blueprint/SKILL.md\` and identify deltas vs current \`site.config.json\`, styles, pages, and \`seed/*.json\`.${b.refStep}
-${n ? '3' : '2'}. Apply seed/content deltas first (keep modules ↔ contract ↔ seed+manifest in sync); then surgical skin updates. Homepage copy must stay loader-driven (\`content_block\` / entity loaders).
+${n ? '3' : '2'}. Apply seed/content deltas first (keep modules ↔ contract ↔ seed+manifest in sync); then surgical skin updates (respect visualContract). Homepage copy must stay loader-driven (\`content_block\` / entity loaders).
 ${n ? '4' : '3'}. Sync \`collections.contract.ts\` / navigation if modules changed; keep zero 404.
-${n ? '5' : '4'}. Run \`npx astro check\`, \`webdesign_audit_ui_quality\`, \`webdesign_audit_seo_geo\`, \`webdesign_audit_cms_readiness\`. Report **only files you changed** and what blueprint deltas drove each change.`;
+${n ? '5' : '4'}. Run \`npx astro check\`, \`webdesign_audit_ui_quality\` (Floor must pass), \`webdesign_audit_seo_geo\`, \`webdesign_audit_cms_readiness\`. Report **only files you changed** and what blueprint deltas drove each change.`;
 }
 
 /**
