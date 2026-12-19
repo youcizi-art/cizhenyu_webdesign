@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type {
-  AgentCheckpointDiffResult,
-  AgentModelOption,
-  AgentModelSelection,
-  AgentQueuedMessage,
-  AgentUploadedAttachment,
-  AgentWorkspaceFileItem,
+import {
+  useAgentModelCatalog,
+  type AgentCheckpointDiffResult,
+  type AgentModelSelection,
+  type AgentQueuedMessage,
+  type AgentUploadedAttachment,
+  type AgentWorkspaceFileItem,
 } from '@cizhenyu/workbench-embeds/agent-chat';
 import type { WorkspaceViewMode } from '../components/topbar/SitesTopBar';
 import type { PickedElementInfo } from '../types/studio';
@@ -45,54 +45,30 @@ export function useStudioComposer({
   const [queuedMessages, setQueuedMessages] = useState<AgentQueuedMessage[]>([]);
   /** 依赖未就绪时暂存首轮构建指令，安装+预览就绪后自动派发 */
   const [pendingBuildPrompt, setPendingBuildPrompt] = useState<string | null>(null);
-  const [modelOptions, setModelOptions] = useState<AgentModelOption[]>([]);
-  const [modelSelection, setModelSelection] = useState<AgentModelSelection | null>(null);
   const prevRunningRef = useRef<boolean>(false);
   const pendingDispatchRef = useRef(false);
   const modelSelectionRef = useRef<AgentModelSelection | null>(null);
-  modelSelectionRef.current = modelSelection;
 
-  // 与原生 Agent UI 同源加载模型目录；工程默认思考档由 WebDesign 决定（非 Free Token）
-  useEffect(() => {
-    let cancelled = false;
-    const agentId = ws.selectedAgentId || 'dsh_agent';
-    void apiJson<{
+  /** 宿主只负责 HTTP + 工程默认思考档；监听/挂起/回焦由 embeds hook 统一处理 */
+  const fetchCatalog = useCallback(async (agentId: string) => {
+    const catalog = await apiJson<{
       ok?: boolean;
       groups?: Array<{ id?: string; name?: string; models?: Array<{ id?: string; name?: string }> }>;
       default?: { provider?: string; model?: string };
-    }>(`/api/agent-models?agentId=${encodeURIComponent(agentId)}`)
-      .then((catalog) => {
-        if (cancelled) return;
-        const { options, selection } = flattenAgentModelCatalog(catalog);
-        setModelOptions(options);
-        setModelSelection((prev) => {
-          if (!selection) return null;
-          if (
-            prev &&
-            options.some((o) => o.provider === prev.provider && o.model === prev.model)
-          ) {
-            const hit = options.find((o) => o.provider === prev.provider && o.model === prev.model);
-            const efforts = hit?.reasoningEfforts || [];
-            return {
-              ...prev,
-              reasoningEffort: efforts.includes(prev.reasoningEffort)
-                ? prev.reasoningEffort
-                : selection.reasoningEffort,
-            };
-          }
-          return selection;
-        });
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setModelOptions([]);
-          setModelSelection(null);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [ws.selectedAgentId]);
+    }>(`/api/agent-models?agentId=${encodeURIComponent(agentId)}`);
+    return flattenAgentModelCatalog(catalog);
+  }, []);
+
+  const {
+    modelOptions,
+    modelSelection,
+    setModelSelection,
+  } = useAgentModelCatalog({
+    agentId: ws.selectedAgentId || 'dsh_agent',
+    isRunning: stream.live.running,
+    fetchCatalog,
+  });
+  modelSelectionRef.current = modelSelection;
 
   const resetComposerForSiteChange = useCallback(() => {
     setAttachments([]);
@@ -236,11 +212,12 @@ export function useStudioComposer({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- gate on installStatus + pending prompt
   }, [ws.currentSite?.siteKey, ws.currentSite?.installStatus, ws.currentSite?.preview?.running, pendingBuildPrompt]);
 
-  // 当前回合从运行态转为结束态时，自动取出队首排队指令继续执行
+  // 当前回合从运行态转为结束态时：自动取出队首排队指令继续执行（模型目录补刷由 embeds hook 负责）
   useEffect(() => {
     const wasRunning = prevRunningRef.current;
     prevRunningRef.current = stream.live.running;
-    if (wasRunning && !stream.live.running && queuedMessages.length > 0) {
+    if (!(wasRunning && !stream.live.running)) return undefined;
+    if (queuedMessages.length > 0) {
       const [head, ...rest] = queuedMessages;
       setQueuedMessages(rest);
       const timer = window.setTimeout(() => {
