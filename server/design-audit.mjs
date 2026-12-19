@@ -72,7 +72,6 @@ export function auditSiteUiQuality(siteDir, siteKey) {
   const cardInCardHits = [];
   let focusVisibleCount = 0;
   let reducedMotionCount = 0;
-  const inventProofHits = [];
 
   const eyebrowRe =
     /(?:class(?:Name)?=["'][^"']*(?:text-\[10px\]|text-xs)[^"']*(?:tracking-\[?0?\.\d+em\]|tracking-widest|tracking-wider)[^"']*uppercase|class(?:Name)?=["'][^"']*uppercase[^"']*(?:tracking-\[?0?\.\d+em\]|tracking-widest|tracking-wider)[^"']*(?:text-\[10px\]|text-xs))/i;
@@ -80,8 +79,6 @@ export function auditSiteUiQuality(siteDir, siteKey) {
     /class(?:Name)?=["'][^"']*\b(?:tracking-widest|tracking-wider)\b[^"']*\buppercase\b[^"']*["']/i;
   const coloredWordRe =
     /<(?:h1|h2)[^>]*>[\s\S]{0,200}<(?:span|em|strong)[^>]*class(?:Name)?=["'][^"']*(?:text-primary|text-accent|text-secondary|bg-gradient)[^"']*["'][^>]*>[\s\S]{0,80}<\/(?:span|em|strong)>/i;
-  const inventProofRe =
-    /(?:\b(?:10,?000\+|50,?000\+|100,?000\+)\b[^.\n]{0,48}(?:customers?|clients?|users?|companies|brands)|(?:trusted by)\s+\d{2,}\+|服务(?:超|过)\s*\d{4,}\s*(?:家|位)|客户[数突破达至]+\s*\d{4,})/i;
 
   for (const file of scanFiles) {
     const rel = file.slice(siteDir.length + 1).replace(/\\/g, '/');
@@ -106,7 +103,6 @@ export function auditSiteUiQuality(siteDir, siteKey) {
     }
     if (/:focus-visible|focus-visible:/i.test(raw)) focusVisibleCount += 1;
     if (/prefers-reduced-motion/i.test(raw)) reducedMotionCount += 1;
-    if (inventProofRe.test(raw)) inventProofHits.push(rel);
 
     if (!isPage) continue;
     let m;
@@ -120,19 +116,6 @@ export function auditSiteUiQuality(siteDir, siteKey) {
       if (!inPublic && !inSeedMedia) {
         brokenImages.push(`${rel} -> ${imgPath}`);
       }
-    }
-  }
-
-  // 种子里也扫一遍捏造社会证明（Floor）
-  for (const sf of walkFiles(join(siteDir, 'seed'), ['.json'])) {
-    if (sf.endsWith('seed.manifest.json')) continue;
-    try {
-      const sRaw = readFileSync(sf, 'utf8');
-      if (inventProofRe.test(sRaw)) {
-        inventProofHits.push(sf.slice(siteDir.length + 1).replace(/\\/g, '/'));
-      }
-    } catch {
-      // ignore
     }
   }
 
@@ -183,16 +166,6 @@ export function auditSiteUiQuality(siteDir, siteKey) {
     trackedCapsHits.length === 0
       ? '标签未使用追踪大写陋习'
       : `疑似追踪大写标签：${trackedCapsHits.slice(0, 4).join(', ')}`,
-    'floor',
-  );
-
-  push(
-    'no-invented-social-proof',
-    inventProofHits.length === 0,
-    '禁止捏造量化社会证明（客户数/好评率等）',
-    inventProofHits.length === 0
-      ? '未检测到可疑捏造指标话术'
-      : `疑似捏造指标：${inventProofHits.slice(0, 4).join(', ')} — 无真实材料时省略数字，勿编造`,
     'floor',
   );
 

@@ -48,7 +48,7 @@ const TOOLS = [
   {
     name: 'webdesign_audit_ui_quality',
     description:
-      '对指定 Astro 站点运行商业级 UI/UX 审美体检（Floor/Reflex/Finish）。Floor 失败则 allPassed=false。可选 includeCraft=true 返回 craftReport（P0/P1/P2 工艺旁路建议，自研实现，不依赖外部 Impeccable/Hallmark）。',
+      '对指定 Astro 站点运行商业级 UI/UX 视觉体检（Floor/Reflex/Finish）：版式、色板、字体、动效、裂图、AI 廉价样式等。不审业务数据是否真实/准确。Floor 失败则 allPassed=false。可选 includeCraft=true 返回 craftReport。',
     inputSchema: {
       type: 'object',
       properties: {
