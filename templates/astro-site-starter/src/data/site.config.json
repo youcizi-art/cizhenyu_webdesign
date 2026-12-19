@@ -69,5 +69,16 @@
     }
   ],
   "customHeadScript": "",
-  "deployTarget": "pages"
+  "deployTarget": "pages",
+  "siteType": "b2b",
+  "enabledModules": [
+    "company_info",
+    "content_block",
+    "nav_menu",
+    "nav_menu_item",
+    "product",
+    "article",
+    "faq",
+    "inquiry"
+  ]
 }

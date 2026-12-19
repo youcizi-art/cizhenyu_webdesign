@@ -17,10 +17,11 @@
     "defaultModules": ["company_info", "content_block", "nav_menu", "nav_menu_item", "article", "page", "inquiry"]
   },
   "agentBuildGuide": {
-    "homepageArchitecture": "基于纯净底座 `src/pages/[locale]/index.astro` 按用户真实业务需求自由设计页面结构与交互岛屿，严禁照搬无关行业占位文案。",
-    "seedDataGuide": "根据实际规划的集合契约自由扩充 `seed/*.json` 与 `src/data/loaders/site-loader.ts`，确保所有集合严格遵守 `cizhenyu_payload` 三层字段规范。",
+    "homepageArchitecture": "在纯净底座上按业务定制章节结构；启用 `content_block` 时 Hero/CTA 必须 `loadContentBlocks()`，文章/页面走实体 loader；禁止硬编码营销双语长文案。",
+    "seedDataGuide": "写齐 enabledModules 对应的 `seed/*.json`（含 `content_block` hero/cta、`article`、`page`），并同步 `seed.manifest.json` 与 `collections.contract.ts`。",
     "keyChecklist": [
       "保持 `src/core/cms/client.ts` 与 `src/pages/api/revalidate.ts` 完整可用",
+      "跑通 `webdesign_audit_cms_readiness`",
       "保持导航栏零 404 与 `/sitemap.xml`、`/llms.txt` 正常输出"
     ]
   },

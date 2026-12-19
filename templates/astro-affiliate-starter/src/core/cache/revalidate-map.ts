@@ -1,5 +1,6 @@
 export const COLLECTION_PATH_PREFIXES: Record<string, string[]> = {
   company_info: ['/', '/about'],
+  content_block: ['/'],
   offer: ['/', '/reviews', '/roundups'],
   roundup: ['/', '/roundups'],
   article: ['/', '/articles'],

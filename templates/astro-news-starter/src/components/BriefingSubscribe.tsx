@@ -3,9 +3,12 @@ import { Check, Mail } from 'lucide-react';
 
 interface BriefingSubscribeProps {
   locale: string;
+  title?: string;
+  subtitle?: string;
+  ctaLabel?: string;
 }
 
-export function BriefingSubscribe({ locale }: BriefingSubscribeProps) {
+export function BriefingSubscribe({ locale, title, subtitle, ctaLabel }: BriefingSubscribeProps) {
   const isZh = locale.toLowerCase().startsWith('zh');
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
@@ -36,16 +39,17 @@ export function BriefingSubscribe({ locale }: BriefingSubscribeProps) {
         <div className="max-w-lg">
           <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-rose-400">
             <Mail className="size-3.5" />
-            <span>{isZh ? '每日行业早报' : 'Daily Executive Briefing'}</span>
+            <span>{isZh ? '简报' : 'Briefing'}</span>
           </div>
           <h3 className="mt-2 text-2xl font-bold tracking-tight">
-            {isZh ? '5 分钟掌握全球行业关键信号' : 'Get the top industry signals in 5 minutes'}
+            {title || (isZh ? '订阅早报' : 'Subscribe')}
           </h3>
+          {subtitle ? <p className="mt-2 text-sm text-white/70">{subtitle}</p> : null}
         </div>
         {done ? (
           <div className="inline-flex items-center gap-2 rounded-xl bg-emerald-500/20 px-4 py-3 text-sm font-semibold text-emerald-300">
             <Check className="size-4" />
-            <span>{isZh ? '订阅成功，明天早间准时送达' : 'Subscribed! See you in tomorrow’s briefing.'}</span>
+            <span>{isZh ? '已订阅' : 'Subscribed'}</span>
           </div>
         ) : (
           <form onSubmit={onSubmit} className="flex w-full max-w-md flex-col gap-2 sm:flex-row">
@@ -58,7 +62,7 @@ export function BriefingSubscribe({ locale }: BriefingSubscribeProps) {
               className="input input-bordered flex-1 bg-white/10 text-white placeholder:text-white/50 border-white/20"
             />
             <button type="submit" disabled={busy} className="btn btn-primary px-6">
-              {busy ? '…' : isZh ? '免费订阅' : 'Subscribe'}
+              {busy ? '…' : ctaLabel || (isZh ? '订阅' : 'Subscribe')}
             </button>
           </form>
         )}

@@ -1,0 +1,24 @@
+{
+  "collectionSlug": "page",
+  "items": [
+    {
+      "languageGroupKey": "news-page-editorial",
+      "locales": {
+        "en-US": {
+          "slug": "editorial-standards",
+          "title": "Editorial Standards",
+          "summary": "How PulseWire Briefing sources, verifies, and corrects industry reporting.",
+          "content": "<p>Our newsroom prioritizes primary sources, named attribution, and timely corrections. Breaking alerts are labeled clearly and updated as facts are confirmed.</p>",
+          "status": "published"
+        },
+        "zh-CN": {
+          "slug": "editorial-standards",
+          "title": "编辑规范",
+          "summary": "PulseWire 行业脉搏如何采写、核验与更正行业报道。",
+          "content": "<p>编辑部坚持一手信源、具名引用与及时更正。突发快讯会明确标注，并随事实核验持续更新。</p>",
+          "status": "published"
+        }
+      }
+    }
+  ]
+}

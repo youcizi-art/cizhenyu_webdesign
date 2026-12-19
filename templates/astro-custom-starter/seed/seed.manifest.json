@@ -8,6 +8,8 @@
     "company_info.json",
     "nav_menu.json",
     "nav_menu_item.json",
+    "content_block.json",
+    "article.json",
     "page.json"
   ]
 }

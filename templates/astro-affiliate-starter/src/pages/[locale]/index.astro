@@ -7,6 +7,7 @@ import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/
 import {
   loadArticles,
   loadCompanyProfile,
+  loadContentBlocks,
   loadFaqs,
   loadOffers,
   loadRoundups,
@@ -20,13 +21,17 @@ if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getD
 const locale = rawLocale;
 const isZh = locale.toLowerCase().startsWith('zh');
 
-const [company, offers, roundups, articles, faqs] = await Promise.all([
+const [company, blocks, offers, roundups, articles, faqs] = await Promise.all([
   loadCompanyProfile(locale),
+  loadContentBlocks(locale),
   loadOffers(locale),
   loadRoundups(locale),
   loadArticles(locale),
   loadFaqs(locale),
 ]);
+const hero = blocks.hero;
+const cta = blocks.cta;
+const heroExtra = (hero?.extra_json || {}) as { badge?: string };
 ---
 <BaseLayout
   title={`${company.name} — ${company.slogan}`}
@@ -40,16 +45,26 @@ const [company, offers, roundups, articles, faqs] = await Promise.all([
       <div class="max-w-3xl">
         <div class="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
           <ShieldCheck class="size-3.5" />
-          <span>{isZh ? '独立实验室实测 · 透明对比评分' : 'Independent Testing · Transparent Verdicts'}</span>
+          <span>{heroExtra.badge || company.slogan}</span>
         </div>
         <h1 class="mt-4 text-4xl font-extrabold tracking-tight sm:text-5xl leading-tight">
-          {company.slogan || company.name}
+          {hero?.title || company.slogan || company.name}
         </h1>
-        <p class="mt-4 text-lg leading-relaxed text-base-content/75">{company.summary}</p>
+        <p class="mt-4 text-lg leading-relaxed text-base-content/75">
+          {hero?.subtitle || company.summary}
+        </p>
+        {hero?.cta_label ? (
+          <div class="mt-6">
+            <a href={buildLocalizedPath(locale, hero.cta_url || '/roundups')} class="btn btn-primary gap-1.5">
+              <span>{hero.cta_label}</span>
+              <ArrowRight class="size-4" />
+            </a>
+          </div>
+        ) : null}
       </div>
       <div class="mt-8">
         <GeoAnswer
-          label={isZh ? '核心推荐结论' : 'Quick Buying Verdict'}
+          label={isZh ? '选购结论' : 'Buying Verdict'}
           answer={company.short_answer || company.summary}
         />
       </div>
@@ -61,14 +76,14 @@ const [company, offers, roundups, articles, faqs] = await Promise.all([
       <div class="mb-6 flex items-end justify-between gap-4">
         <div>
           <h2 class="text-2xl font-extrabold tracking-tight sm:text-3xl">
-            {isZh ? '横向参数与评分对比矩阵' : 'Side-by-Side Comparison Matrix'}
+            {isZh ? '对比矩阵' : 'Compare'}
           </h2>
           <p class="mt-1 text-sm text-base-content/65">
-            {isZh ? '支持按评分排序与实时筛选，优惠码一键复制。' : 'Filter products, compare specs, and copy verified promo codes.'}
+            {isZh ? '筛选与复制优惠码' : 'Filter and copy codes'}
           </p>
         </div>
         <a href={buildLocalizedPath(locale, '/roundups')} class="hidden text-sm font-semibold text-primary hover:underline sm:inline-flex items-center gap-1">
-          <span>{isZh ? '查看全部榜单' : 'All Top Picks'}</span>
+          <span>{isZh ? '全部榜单' : 'All Top Picks'}</span>
           <ArrowRight class="size-4" />
         </a>
       </div>
@@ -79,7 +94,7 @@ const [company, offers, roundups, articles, faqs] = await Promise.all([
   <section class="border-y border-base-300/70 bg-base-200/25 py-16">
     <div class="mx-auto max-w-6xl px-4 sm:px-6">
       <h2 class="text-2xl font-extrabold tracking-tight sm:text-3xl">
-        {isZh ? '编辑精选深度实测' : 'Top Rated Hands-On Reviews'}
+        {isZh ? '精选评测' : 'Top Reviews'}
       </h2>
       <div class="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
         {offers.map((item) => (
@@ -103,7 +118,7 @@ const [company, offers, roundups, articles, faqs] = await Promise.all([
 
               <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
                 <div class="rounded-xl bg-emerald-500/5 p-3">
-                  <div class="font-semibold text-emerald-700 mb-1.5">{isZh ? '实测亮点' : 'Pros'}</div>
+                  <div class="font-semibold text-emerald-700 mb-1.5">{isZh ? '亮点' : 'Pros'}</div>
                   <ul class="space-y-1">
                     {item.pros.slice(0, 2).map((p) => (
                       <li class="flex items-start gap-1.5"><CheckCircle2 class="size-3.5 shrink-0 text-emerald-600 mt-0.5" /><span>{p}</span></li>
@@ -111,7 +126,7 @@ const [company, offers, roundups, articles, faqs] = await Promise.all([
                   </ul>
                 </div>
                 <div class="rounded-xl bg-rose-500/5 p-3">
-                  <div class="font-semibold text-rose-700 mb-1.5">{isZh ? '需注意不足' : 'Cons'}</div>
+                  <div class="font-semibold text-rose-700 mb-1.5">{isZh ? '不足' : 'Cons'}</div>
                   <ul class="space-y-1">
                     {item.cons.slice(0, 2).map((c) => (
                       <li class="flex items-start gap-1.5"><XCircle class="size-3.5 shrink-0 text-rose-600 mt-0.5" /><span>{c}</span></li>
@@ -151,7 +166,7 @@ const [company, offers, roundups, articles, faqs] = await Promise.all([
     <section class="py-16">
       <div class="mx-auto max-w-6xl px-4 sm:px-6 grid grid-cols-1 gap-8 md:grid-cols-2">
         <div>
-          <h2 class="text-xl font-bold">{isZh ? '专题横评榜单' : 'Featured Roundups'}</h2>
+          <h2 class="text-xl font-bold">{isZh ? '榜单' : 'Roundups'}</h2>
           <div class="mt-4 space-y-4">
             {roundups.map((r) => (
               <a href={buildLocalizedPath(locale, `/roundups/${r.slug}`)} class="block rounded-2xl border border-base-300 bg-base-100 p-5 transition hover:border-primary">
@@ -162,7 +177,7 @@ const [company, offers, roundups, articles, faqs] = await Promise.all([
           </div>
         </div>
         <div>
-          <h2 class="text-xl font-bold">{isZh ? '买手选购指南' : 'Buying Guides'}</h2>
+          <h2 class="text-xl font-bold">{isZh ? '指南' : 'Guides'}</h2>
           <div class="mt-4 space-y-4">
             {articles.map((a) => (
               <a href={buildLocalizedPath(locale, `/articles/${a.slug}`)} class="block rounded-2xl border border-base-300 bg-base-100 p-5 transition hover:border-primary">
@@ -179,7 +194,7 @@ const [company, offers, roundups, articles, faqs] = await Promise.all([
   {faqs.length > 0 && (
     <section class="border-t border-base-300/60 bg-base-200/30 py-14">
       <div class="mx-auto max-w-4xl px-4 sm:px-6">
-        <h2 class="text-2xl font-bold">{isZh ? '常见问题与披露说明' : 'Frequently Asked Questions'}</h2>
+        <h2 class="text-2xl font-bold">{isZh ? '常见问题' : 'FAQ'}</h2>
         <div class="mt-6 space-y-3">
           {faqs.map((f, i) => (
             <div class="collapse collapse-arrow rounded-xl border border-base-300 bg-base-100">
@@ -189,6 +204,23 @@ const [company, offers, roundups, articles, faqs] = await Promise.all([
             </div>
           ))}
         </div>
+      </div>
+    </section>
+  )}
+
+  {cta && (
+    <section class="border-t border-base-300 bg-base-200/40 py-14">
+      <div class="mx-auto max-w-4xl px-4 text-center sm:px-6">
+        <h2 class="text-2xl font-extrabold tracking-tight sm:text-3xl">{cta.title}</h2>
+        {cta.subtitle ? <p class="mx-auto mt-3 max-w-2xl text-base text-base-content/70">{cta.subtitle}</p> : null}
+        {cta.cta_label ? (
+          <div class="mt-6">
+            <a href={buildLocalizedPath(locale, cta.cta_url || '/about')} class="btn btn-primary gap-1.5">
+              <span>{cta.cta_label}</span>
+              <ArrowRight class="size-4" />
+            </a>
+          </div>
+        ) : null}
       </div>
     </section>
   )}

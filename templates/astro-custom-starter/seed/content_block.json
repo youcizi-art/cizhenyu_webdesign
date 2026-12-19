@@ -1,0 +1,53 @@
+{
+  "collectionSlug": "custom_content_block",
+  "items": [
+    {
+      "languageGroupKey": "custom-block-hero",
+      "locales": {
+        "en-US": {
+          "block_key": "hero",
+          "title": "A clean foundation for custom web experiences",
+          "subtitle": "Edge-native Astro with CMS dual-mode data, multi-locale routing, and SEO/GEO primitives — without industry boilerplate.",
+          "cta_label": "Explore Pages",
+          "cta_url": "/p/overview",
+          "extra_json": {
+            "badge": "Custom Studio"
+          },
+          "status": "published"
+        },
+        "zh-CN": {
+          "block_key": "hero",
+          "title": "面向定制站点的纯净建站底座",
+          "subtitle": "边缘直出的 Astro，配套 CMS 双模数据、多语种路由与 SEO/GEO 基建 — 无行业样板包袱。",
+          "cta_label": "浏览专题页",
+          "cta_url": "/p/overview",
+          "extra_json": {
+            "badge": "自定义工作室"
+          },
+          "status": "published"
+        }
+      }
+    },
+    {
+      "languageGroupKey": "custom-block-cta",
+      "locales": {
+        "en-US": {
+          "block_key": "cta",
+          "title": "Start shaping your architecture",
+          "subtitle": "Add collections, pages, and interactive islands on top of a CMS-ready platform core.",
+          "cta_label": "Contact",
+          "cta_url": "/contact",
+          "status": "published"
+        },
+        "zh-CN": {
+          "block_key": "cta",
+          "title": "开始搭建你的站点结构",
+          "subtitle": "在 CMS 就绪的平台核心上扩展集合、页面与交互岛屿。",
+          "cta_label": "联系我们",
+          "cta_url": "/contact",
+          "status": "published"
+        }
+      }
+    }
+  ]
+}

@@ -4,7 +4,7 @@
  * 2. 确定性生成 100% 合规的 collections.contract.ts 与 site.config.json（含转化浮窗与埋点槽位）；
  * 3. 同步生成站点专属构建 Skill（.agents/skills/site-build-blueprint/SKILL.md）与可读可微调的首轮构建提示词，透明展示给用户确认。
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
   getIndustryPreset,
@@ -99,6 +99,292 @@ export function syncNavigationSeeds(siteDir, ns, navItems, locales = ['en-US']) 
   writeJsonPretty(join(seedDir, 'nav_menu_item.json'), {
     collectionSlug: `${ns}_nav_menu_item`,
     items: navSeedItems,
+  });
+}
+
+function buildLocaleFieldMap(locales, fieldBuilder) {
+  const localeList = (Array.isArray(locales) && locales.length ? locales : ['en-US']).map(String);
+  const localesPayload = {};
+  for (const loc of localeList) {
+    localesPayload[loc] = fieldBuilder(loc, loc.toLowerCase().startsWith('zh'));
+  }
+  return localesPayload;
+}
+
+/**
+ * 为启用的 public_read 模块补齐缺失的 seed/{logical}.json（stub，供 Agent 改写）。
+ * content_block 预置 hero / trust / features / cta 四块骨架。
+ */
+function contentBlockStubItems(ns, brand, locales, siteType = 'b2b') {
+  const type = String(siteType || 'b2b');
+  if (type === 'news') {
+    return [
+      {
+        languageGroupKey: `${ns}-block-hero`,
+        locales: buildLocaleFieldMap(locales, (_loc, isZh) => ({
+          block_key: 'hero',
+          title: isZh ? `${brand} 头条与快讯` : `${brand} headlines & briefings`,
+          subtitle: isZh
+            ? '请替换为媒体定位与频道价值主张。'
+            : 'Replace with your newsroom positioning and channel value prop.',
+          cta_label: isZh ? '订阅简报' : 'Subscribe',
+          cta_url: '#subscribe',
+          extra_json: { badge: isZh ? '7×24 资讯' : '24/7 Briefing' },
+          status: 'published',
+        })),
+      },
+      {
+        languageGroupKey: `${ns}-block-cta`,
+        locales: buildLocaleFieldMap(locales, (_loc, isZh) => ({
+          block_key: 'cta',
+          title: isZh ? '每日简报直达邮箱' : 'Get the daily briefing',
+          subtitle: isZh ? '深度报道与快讯精选。' : 'Top stories and flash briefs.',
+          cta_label: isZh ? '立即订阅' : 'Subscribe now',
+          cta_url: '#subscribe',
+          status: 'published',
+        })),
+      },
+    ];
+  }
+  if (type === 'affiliate') {
+    return [
+      {
+        languageGroupKey: `${ns}-block-hero`,
+        locales: buildLocaleFieldMap(locales, (_loc, isZh) => ({
+          block_key: 'hero',
+          title: isZh ? `${brand} 客观评测与对比` : `${brand} honest reviews & comparisons`,
+          subtitle: isZh
+            ? '请替换为测试方法论与选购承诺。'
+            : 'Replace with your testing methodology and buying promise.',
+          cta_label: isZh ? '查看榜单' : 'See rankings',
+          cta_url: '/roundups',
+          extra_json: { badge: isZh ? '独立评测' : 'Independent Tests' },
+          status: 'published',
+        })),
+      },
+      {
+        languageGroupKey: `${ns}-block-cta`,
+        locales: buildLocaleFieldMap(locales, (_loc, isZh) => ({
+          block_key: 'cta',
+          title: isZh ? '不确定怎么选？' : 'Not sure which to pick?',
+          subtitle: isZh ? '先看编辑精选对比。' : 'Start with our editor shortlist.',
+          cta_label: isZh ? '打开对比矩阵' : 'Open comparison',
+          cta_url: '/#compare',
+          status: 'published',
+        })),
+      },
+    ];
+  }
+  if (type === 'landing') {
+    return [
+      {
+        languageGroupKey: `${ns}-block-hero`,
+        locales: buildLocaleFieldMap(locales, (_loc, isZh) => ({
+          block_key: 'hero',
+          title: isZh ? `${brand} — 首屏即转化` : `${brand} — convert on first scroll`,
+          subtitle: isZh
+            ? '请替换为产品首发/投放页的核心承诺。'
+            : 'Replace with your launch-page core promise.',
+          cta_label: isZh ? '立即预约' : 'Get early access',
+          cta_url: '#get-started',
+          extra_json: { badge: isZh ? '产品首发' : 'Launch' },
+          status: 'published',
+        })),
+      },
+      {
+        languageGroupKey: `${ns}-block-cta`,
+        locales: buildLocaleFieldMap(locales, (_loc, isZh) => ({
+          block_key: 'cta',
+          title: isZh ? '开始试用' : 'Start now',
+          subtitle: isZh ? '留下联系方式，我们尽快回复。' : 'Leave your details — we respond quickly.',
+          cta_label: isZh ? '提交意向' : 'Request access',
+          cta_url: '#get-started',
+          status: 'published',
+        })),
+      },
+    ];
+  }
+  // b2b / custom / default
+  return [
+    {
+      languageGroupKey: `${ns}-block-hero`,
+      locales: buildLocaleFieldMap(locales, (_loc, isZh) => ({
+        block_key: 'hero',
+        title: isZh ? `${brand} — 专业解决方案` : `${brand} — Professional Solutions`,
+        subtitle: isZh
+          ? '请将此 stub 替换为贴合业务的首屏价值主张。'
+          : 'Replace this stub with a business-specific hero value proposition.',
+        cta_label: isZh ? '联系我们' : 'Contact Us',
+        cta_url: '/contact',
+        extra_json: {
+          badge: isZh ? '品牌官网' : 'Official Site',
+          secondaryCta: isZh ? '了解更多' : 'Learn More',
+          secondaryUrl: '/about',
+        },
+        status: 'published',
+      })),
+    },
+    {
+      languageGroupKey: `${ns}-block-features`,
+      locales: buildLocaleFieldMap(locales, (_loc, isZh) => ({
+        block_key: 'features',
+        title: isZh ? '核心能力' : 'Core Capabilities',
+        subtitle: isZh ? '按业务主题改写能力矩阵。' : 'Rewrite these capability cards for the offering.',
+        extra_json: {
+          items: [
+            { title: isZh ? '能力一' : 'Capability One', desc: isZh ? '占位描述' : 'Placeholder' },
+            { title: isZh ? '能力二' : 'Capability Two', desc: isZh ? '占位描述' : 'Placeholder' },
+          ],
+        },
+        status: 'published',
+      })),
+    },
+    {
+      languageGroupKey: `${ns}-block-cta`,
+      locales: buildLocaleFieldMap(locales, (_loc, isZh) => ({
+        block_key: 'cta',
+        title: isZh ? '准备好开始合作了吗？' : 'Ready to get started?',
+        subtitle: isZh ? '告诉我们您的需求。' : 'Tell us your requirements.',
+        cta_label: isZh ? '立即询盘' : 'Get a Quote',
+        cta_url: '/contact',
+        status: 'published',
+      })),
+    },
+  ];
+}
+
+export function scaffoldMissingModuleSeeds(
+  siteDir,
+  ns,
+  activeModules,
+  locales = ['en-US'],
+  displayName = '',
+  siteType = 'b2b',
+) {
+  const seedDir = join(siteDir, 'seed');
+  mkdirSync(seedDir, { recursive: true });
+  const brand = String(displayName || ns || 'Site').trim() || 'Site';
+  const modules = Array.isArray(activeModules) ? activeModules : [];
+
+  for (const m of modules) {
+    if (!m || m.isFeatureOnly || m.apiMode === 'submit_only') continue;
+    const logical = String(m.logical || m.id || '').trim();
+    if (!logical || logical === 'nav_menu' || logical === 'nav_menu_item') continue;
+    const file = join(seedDir, `${logical}.json`);
+    if (existsSync(file)) continue;
+
+    if (logical === 'content_block') {
+      writeJsonPretty(file, {
+        collectionSlug: `${ns}_content_block`,
+        items: contentBlockStubItems(ns, brand, locales, siteType),
+      });
+      continue;
+    }
+
+    if (logical === 'company_info') {
+      writeJsonPretty(file, {
+        collectionSlug: `${ns}_company_info`,
+        items: [
+          {
+            languageGroupKey: `${ns}-company`,
+            locales: buildLocaleFieldMap(locales, (_loc, isZh) => ({
+              company_name: brand,
+              slogan: isZh ? `${brand} 专业服务` : `${brand} Professional Services`,
+              summary: isZh
+                ? `${brand} 的企业简介占位文案，请替换为真实业务描述。`
+                : `${brand} company summary placeholder — replace with real business copy.`,
+              short_answer: isZh
+                ? `${brand} 提供专业的行业解决方案。`
+                : `${brand} provides professional industry solutions.`,
+              email: '',
+              phone: '',
+              address: '',
+              status: 'published',
+            })),
+          },
+        ],
+      });
+      continue;
+    }
+
+    // 通用实体 stub：至少 1 条，带 slug/title/summary/status，便于 Agent 与 inject
+    writeJsonPretty(file, {
+      collectionSlug: `${ns}_${logical}`,
+      items: [
+        {
+          languageGroupKey: `${ns}-${logical}-stub-1`,
+          locales: buildLocaleFieldMap(locales, (_loc, isZh) => ({
+            ...(logical === 'faq'
+              ? {
+                  question: isZh ? '示例问题（请替换）' : 'Sample question (replace)',
+                  answer: isZh ? '示例回答（请替换）。' : 'Sample answer (replace).',
+                }
+              : {
+                  slug: `${logical}-stub-1`,
+                  title: isZh ? `${brand} ${logical} 示例` : `${brand} ${logical} sample`,
+                  summary: isZh
+                    ? `请将此 ${logical} stub 替换为真实业务内容。`
+                    : `Replace this ${logical} stub with real business content.`,
+                }),
+            status: 'published',
+            sort_order: 0,
+          })),
+        },
+      ],
+    });
+  }
+}
+
+/**
+ * seed.manifest seedOrder 按模块列表生成（不再只收录碰巧存在的文件）。
+ */
+export function syncSeedManifestFromModules(siteDir, activeModules, locales = ['en-US']) {
+  const seedDir = join(siteDir, 'seed');
+  mkdirSync(seedDir, { recursive: true });
+  const manifestPath = join(seedDir, 'seed.manifest.json');
+  const existingManifest = readJsonSafe(manifestPath, { version: 1, locales: [], seedOrder: [] }) || {
+    version: 1,
+    locales: [],
+    seedOrder: [],
+  };
+
+  const withNav = [];
+  const seen = new Set();
+  const pushSeed = (name) => {
+    if (!name || seen.has(name)) return;
+    seen.add(name);
+    withNav.push(name);
+  };
+
+  pushSeed('company_info.json');
+  pushSeed('nav_menu.json');
+  pushSeed('nav_menu_item.json');
+
+  const modules = Array.isArray(activeModules) ? activeModules : [];
+  for (const m of modules) {
+    if (!m || m.isFeatureOnly || m.apiMode === 'submit_only') continue;
+    const logical = String(m.logical || m.id || '').trim();
+    if (!logical || logical === 'nav_menu' || logical === 'nav_menu_item' || logical === 'company_info') {
+      continue;
+    }
+    pushSeed(`${logical}.json`);
+  }
+
+  // 磁盘上额外存在的 seed 文件追加到末尾，避免丢失 Agent 自定义文件
+  try {
+    for (const name of readdirSync(seedDir)) {
+      if (!name.endsWith('.json') || name === 'seed.manifest.json') continue;
+      pushSeed(name);
+    }
+  } catch {
+    // ignore
+  }
+
+  writeJsonPretty(manifestPath, {
+    ...existingManifest,
+    version: existingManifest.version || 1,
+    locales: Array.isArray(locales) && locales.length ? locales : existingManifest.locales || ['en-US'],
+    seedOrder: withNav,
   });
 }
 
@@ -395,35 +681,16 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
   // 2.5 导航 seed 与 site.config.navigation 同源
   syncNavigationSeeds(siteDir, ns, navItems, bp.locales || ['en-US']);
 
-  // 3. 同步 seed/seed.manifest.json 语种与实际存在的 seedOrder
-  const manifestPath = join(siteDir, 'seed', 'seed.manifest.json');
-  const existingManifest = readJsonSafe(manifestPath, null);
-  if (existingManifest) {
-    const candidateSeeds = activeModules
-      .filter((m) => !m.isFeatureOnly && m.apiMode !== 'submit_only')
-      .map((m) => `${m.logical}.json`)
-      .filter((f) => existsSync(join(siteDir, 'seed', f)));
-    // 导航 seed 固定插在 company_info 之后
-    const withNav = [];
-    const seen = new Set();
-    const pushSeed = (name) => {
-      if (!name || seen.has(name)) return;
-      if (!existsSync(join(siteDir, 'seed', name))) return;
-      seen.add(name);
-      withNav.push(name);
-    };
-    pushSeed('company_info.json');
-    pushSeed('nav_menu.json');
-    pushSeed('nav_menu_item.json');
-    for (const f of candidateSeeds) pushSeed(f);
-    const nextSeedOrder =
-      withNav.length > 0 ? withNav : existingManifest.seedOrder || ['company_info.json'];
-    writeJsonPretty(manifestPath, {
-      ...existingManifest,
-      locales: bp.locales,
-      seedOrder: nextSeedOrder,
-    });
-  }
+  // 2.6 按启用模块脚手架缺失的 public_read seed（含 content_block），并写完整 manifest
+  scaffoldMissingModuleSeeds(
+    siteDir,
+    ns,
+    activeModules,
+    bp.locales || ['en-US'],
+    bp.displayName || siteKey,
+    bp.siteType || 'b2b',
+  );
+  syncSeedManifestFromModules(siteDir, activeModules, bp.locales || ['en-US']);
 
   // 4. Generate site-specific SKILL.md (English; user-entered topic/materials kept as-is)
   const industry = getIndustryPreset(bp.industryId);
@@ -543,10 +810,14 @@ function sharedPromptBlocks(bp, siteTypeSpec, activeModules, refSites, tplManife
   const customGuide = tplManifest?.agentBuildGuide;
   const homepageDirective =
     customGuide?.homepageArchitecture ||
-    '**Fully rewrite** `src/pages/[locale]/index.astro`. Remove all demo brand copy. Deliver at least 6 alternating sections: high-contrast Hero → trust metrics → capability bento → featured products/solutions → case studies → FAQ → conversion CTA banner.';
+    `Compose \`src/pages/[locale]/index.astro\` for site type \`${bp.siteType || siteTypeSpec.id}\` using \`modern-layout-archetypes\` + seed/loaders. If \`content_block\` is enabled, drive Hero/CTA chrome via \`loadContentBlocks()\`; otherwise use entity loaders only. Do NOT hardcode bilingual marketing paragraphs.`;
   const seedDirective =
     customGuide?.seedDataGuide ||
-    `Rewrite multilingual seed data (\`${bp.locales.join(', ')}\`) into \`seed/*.json\` for this site topic; purge every demo brand, product, and article.`;
+    `Rewrite multilingual seed data (\`${bp.locales.join(', ')}\`) into \`seed/*.json\` for every enabled public_read module${
+      (bp.selectedModules || []).includes('content_block')
+        ? ' (incl. `content_block` with at least hero + cta keys)'
+        : ''
+    }. Purge every demo brand. Keep \`seed.manifest.json\` seedOrder aligned with modules.`;
   const extraRules =
     Array.isArray(customGuide?.keyChecklist) && customGuide.keyChecklist.length > 0
       ? `\n[Site-type checklist — ${tplManifest?.name || siteTypeSpec.id}]\n${customGuide.keyChecklist.map((line) => `- ${line}`).join('\n')}\n`
@@ -605,8 +876,10 @@ function buildInitialBuildPrompt(
 ${b.replyLocaleHint}
 [CRITICAL] This repo is still an unmodified demo starter — not a finished site.
 - Do NOT treat existing demo pages/data as done.
-- Substantively edit source files and all \`seed/*.json\`: replace demo brands (PrecisionTech / FlowPulse / Signal & Craft / BenchMark Pick / PulseWire / ClearDocs / CraftCircle / Custom Studio Site, etc.) with the blueprint below.
-- If code/data are unchanged, \`webdesign_audit_ui_quality\` will fail the "demo data cleared" gate.
+- **Content vs Skin**: all business copy lives in \`seed/*.json\` (narrative → \`content_block\`); pages only compose via \`site-loader\`. Do NOT hardcode marketing bilingual blobs in \`.astro\`.
+- Substantively rewrite all \`seed/*.json\` and visual skin: replace demo brands (PrecisionTech / FlowPulse / Signal & Craft / BenchMark Pick / PulseWire / ClearDocs / CraftCircle / Custom Studio Site, etc.).
+- Keep triad in sync: \`enabledModules\` ↔ \`collections.contract.ts\` ↔ \`seed/*.json\` + \`seed.manifest.json\`.
+- If seeds/pages violate CMS readiness, \`webdesign_audit_cms_readiness\` will fail.
 
 [Blueprint]
 - Brand / site name: ${bp.displayName || siteKey}${bp.slogan ? ` (slogan: ${bp.slogan})` : ''}
@@ -621,16 +894,17 @@ ${b.replyLocaleHint}
   }
 ${b.visualPromptBlock}${b.extraRules}${b.realMaterialsSnippet}${b.objectResearchSnippet}
 [Execution order]
-1. Skim \`.agents/skills/site-build-blueprint/SKILL.md\` and \`.agents/skills/ui-ux-design-system/SKILL.md\` (≤5 explore steps).${b.refStep}
-${n ? '3' : '2'}. **Rewrite visual system + homepage (write files)**:
+1. Skim \`.agents/skills/site-build-blueprint/SKILL.md\`, \`.agents/skills/astro-frontend-design/SKILL.md\`, and \`.agents/skills/ui-ux-design-system/SKILL.md\` (≤5 explore steps).${b.refStep}
+${n ? '3' : '2'}. **Rewrite multilingual seed FIRST (write files)**:
+   - ${b.seedDirective}
+   - Keep \`seed/nav_menu.json\` + \`seed/nav_menu_item.json\` aligned with \`site.config.json\` navigation (same labels/hrefs).
+   - Ensure every enabled public_read module has a non-empty \`seed/{logical}.json\` listed in \`seed.manifest.json\`.
+${n ? '4' : '3'}. **Rewrite visual system + homepage structure (loader-only copy)**:
    - Update \`src/styles/global.css\` with DaisyUI theme colors (\`${bp.primaryColor}\` / \`${bp.accentColor}\`) and typography;
    - Customize Header/Footer for brand + full locale switcher;
    - ${b.homepageDirective}
-${n ? '4' : '3'}. **Rewrite multilingual data + interior pages**:
-   - ${b.seedDirective}
-   - Keep \`seed/nav_menu.json\` + \`seed/nav_menu_item.json\` aligned with \`site.config.json\` navigation (same labels/hrefs).
-   - Ensure every \`site.config.json\` navigation link has a matching page (zero 404).
-${n ? '5' : '4'}. **Gates + report**: run \`npx astro check\`, \`webdesign_audit_ui_quality\` (demo-data + 404 gates), \`webdesign_audit_seo_geo\`. Then list **files you changed**, **reference-site takeaways**, and preview paths.`;
+   - Ensure every \`site.config.json\` navigation link has a matching page (zero 404); interior pages read seed via loaders.
+${n ? '5' : '4'}. **Gates + report**: run \`npx astro check\`, \`webdesign_audit_ui_quality\`, \`webdesign_audit_seo_geo\`, \`webdesign_audit_cms_readiness\`. Then list **files you changed**, **reference-site takeaways**, and preview paths.`;
 }
 
 function buildUpdateBuildPrompt(
@@ -662,9 +936,9 @@ ${b.replyLocaleHint}
 ${b.visualPromptBlock}${b.extraRules}${b.realMaterialsSnippet}${b.objectResearchSnippet}
 [Execution order]
 1. Read \`.agents/skills/site-build-blueprint/SKILL.md\` and identify deltas vs current \`site.config.json\`, styles, pages, and \`seed/*.json\`.${b.refStep}
-${n ? '3' : '2'}. Apply targeted updates (theme tokens, Header/Footer, homepage sections, new/removed routes, seed content) matching the blueprint.
+${n ? '3' : '2'}. Apply seed/content deltas first (keep modules ↔ contract ↔ seed+manifest in sync); then surgical skin updates. Homepage copy must stay loader-driven (\`content_block\` / entity loaders).
 ${n ? '4' : '3'}. Sync \`collections.contract.ts\` / navigation if modules changed; keep zero 404.
-${n ? '5' : '4'}. Run \`npx astro check\`, \`webdesign_audit_ui_quality\`, \`webdesign_audit_seo_geo\`. Report **only files you changed** and what blueprint deltas drove each change.`;
+${n ? '5' : '4'}. Run \`npx astro check\`, \`webdesign_audit_ui_quality\`, \`webdesign_audit_seo_geo\`, \`webdesign_audit_cms_readiness\`. Report **only files you changed** and what blueprint deltas drove each change.`;
 }
 
 /**
@@ -701,7 +975,7 @@ export function wrapUserTurnPrompt({
   }
 
   parts.push(
-    `\n[Headless studio rules]\n- Do not call tools that wait for human confirmation; implement as a senior web designer/architect.\n- No emoji-as-UI-icons; no references to missing local image paths.\n- After edits, ensure \`npx astro check\` is clean.\n- Reply to the user in ${locale || "the user's UI language"}; keep code/paths in English.`,
+    `\n[Headless studio rules]\n- Do not call tools that wait for human confirmation; implement as a senior web designer/architect.\n- No emoji-as-UI-icons; no references to missing local image paths.\n- Business copy belongs in \`seed/*.json\` (prefer editing seed/CMS fields for marketing text); Astro pages are skin/structure only.\n- Keep enabledModules ↔ collections.contract.ts ↔ seed+manifest in sync.\n- After edits, ensure \`npx astro check\` is clean.\n- Reply to the user in ${locale || "the user's UI language"}; keep code/paths in English.`,
   );
 
   return parts.join('\n');

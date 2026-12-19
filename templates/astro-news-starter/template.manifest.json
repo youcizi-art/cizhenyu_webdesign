@@ -69,8 +69,8 @@
     }
   ],
   "agentBuildGuide": {
-    "homepageArchitecture": "围绕高频资讯分发重构 `src/pages/[locale]/index.astro`：头条焦点 + 7×24 快讯时间线双栏矩阵 → 频道分类快筛（复用 `NewsChannelExplorer.tsx`）→ 深度报道列表 → 每日简报邮件订阅横幅。",
-    "seedDataGuide": "在 `seed/article.json` 填充 5~6 篇分属不同频道的多语种深度报道，在 `seed/flash_news.json` 填充 4~6 条 7×24 行业快讯，在 `seed/content_category.json` 定义 3~5 个核心新闻频道。",
+    "homepageArchitecture": "围绕资讯分发重组 `index.astro` 章节结构（头条 + 快讯 + 频道 + 深度报道）；列表/正文数据来自 `loadArticles` / `loadFlashNews` 等 loader，叙事 chrome 优先走 `content_block`，禁止页面内硬编码长篇营销文案。",
+    "seedDataGuide": "写入 `seed/content_block.json`（至少 hero/cta：栏目标题与订阅文案）、`seed/article.json`（5~6 篇多频道深度报道）、`seed/flash_news.json`（4~6 条快讯）、`seed/content_category.json`（3~5 个频道）；保持 seed.manifest 与 enabledModules 对齐。",
     "keyChecklist": [
       "保留 `/rss.xml` 标准订阅源与 `NewsArticle` JSON-LD 结构化数据",
       "保持 `/articles`、`/articles/[slug]`、`/flash`、`/about` 全链路零 404",

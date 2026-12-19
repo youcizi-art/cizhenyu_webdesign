@@ -1,0 +1,53 @@
+{
+  "collectionSlug": "news_content_block",
+  "items": [
+    {
+      "languageGroupKey": "news-block-hero",
+      "locales": {
+        "en-US": {
+          "block_key": "hero",
+          "title": "Masthead briefing for technology and supply-chain leaders",
+          "subtitle": "Verified newsflashes, channel desks, and executive takeaways — refreshed around the clock.",
+          "cta_label": "Read In-Depth",
+          "cta_url": "/articles",
+          "extra_json": {
+            "badge": "Masthead · Live Desk"
+          },
+          "status": "published"
+        },
+        "zh-CN": {
+          "block_key": "hero",
+          "title": "面向科技与供应链决策者的编辑部简报",
+          "subtitle": "核验快讯、频道追踪与高管摘要，全天候持续更新。",
+          "cta_label": "阅读深度报道",
+          "cta_url": "/articles",
+          "extra_json": {
+            "badge": "报头 · 编辑部实时台"
+          },
+          "status": "published"
+        }
+      }
+    },
+    {
+      "languageGroupKey": "news-block-cta",
+      "locales": {
+        "en-US": {
+          "block_key": "cta",
+          "title": "Get the top industry signals in 5 minutes",
+          "subtitle": "Daily executive briefing delivered to your inbox — primary sources, concise takeaways.",
+          "cta_label": "Subscribe Free",
+          "cta_url": "#briefing",
+          "status": "published"
+        },
+        "zh-CN": {
+          "block_key": "cta",
+          "title": "5 分钟掌握全球行业关键信号",
+          "subtitle": "每日行业早报直达邮箱 — 一手信源，克制摘要。",
+          "cta_label": "免费订阅",
+          "cta_url": "#briefing",
+          "status": "published"
+        }
+      }
+    }
+  ]
+}

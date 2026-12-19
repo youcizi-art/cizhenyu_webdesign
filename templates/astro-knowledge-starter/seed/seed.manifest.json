@@ -11,6 +11,7 @@
     "doc_page.json",
     "question.json",
     "answer.json",
-    "entity.json"
+    "entity.json",
+    "faq.json"
   ]
 }

@@ -1,0 +1,135 @@
+{
+  "collectionSlug": "b2b_content_block",
+  "items": [
+    {
+      "languageGroupKey": "b2b-block-hero",
+      "locales": {
+        "en-US": {
+          "block_key": "hero",
+          "title": "Industrial OEM solutions engineered for global buyers",
+          "subtitle": "Direct-from-factory precision equipment with OEM/ODM customization, rapid sampling, and export-ready documentation.",
+          "cta_label": "Request Technical Quote",
+          "cta_url": "/contact",
+          "extra_json": {
+            "badge": "Direct Manufacturer · OEM / ODM",
+            "secondaryCta": "Explore Products",
+            "secondaryUrl": "/products",
+            "metrics": [
+              { "value": "15+ Years", "label": "Precision Manufacturing" },
+              { "value": "ISO 9001", "label": "Certified Quality System" },
+              { "value": "48 Hours", "label": "Rapid Sample Turnaround" },
+              { "value": "30+ Countries", "label": "Global Export Network" }
+            ]
+          },
+          "status": "published"
+        },
+        "zh-CN": {
+          "block_key": "hero",
+          "title": "面向全球采购商的工业 OEM 精密制造方案",
+          "subtitle": "源头工厂直供，支持 OEM / ODM 定制、快速打样与出口合规文件齐备的交付体系。",
+          "cta_label": "获取技术方案与报价",
+          "cta_url": "/contact",
+          "extra_json": {
+            "badge": "源头工厂直供 · OEM / ODM 工程定制",
+            "secondaryCta": "浏览产品中心",
+            "secondaryUrl": "/products",
+            "metrics": [
+              { "value": "15+ Years", "label": "精密制造经验" },
+              { "value": "ISO 9001", "label": "国际质量体系" },
+              { "value": "48 Hours", "label": "快速工程打样" },
+              { "value": "30+ Countries", "label": "全球交付覆盖" }
+            ]
+          },
+          "status": "published"
+        }
+      }
+    },
+    {
+      "languageGroupKey": "b2b-block-trust",
+      "locales": {
+        "en-US": {
+          "block_key": "trust",
+          "title": "Trusted delivery metrics",
+          "subtitle": "Quantified proof points that help buyers evaluate capability quickly.",
+          "status": "published"
+        },
+        "zh-CN": {
+          "block_key": "trust",
+          "title": "可信赖的交付实力",
+          "subtitle": "用可量化指标帮助采购方快速评估交付能力。",
+          "status": "published"
+        }
+      }
+    },
+    {
+      "languageGroupKey": "b2b-block-features",
+      "locales": {
+        "en-US": {
+          "block_key": "features",
+          "title": "Featured products & equipment",
+          "subtitle": "Engineered for reliability with full technical specifications and OEM customization.",
+          "extra_json": {
+            "items": [
+              {
+                "title": "OEM customization",
+                "desc": "Spec-driven engineering for private-label and system integration programs."
+              },
+              {
+                "title": "Export documentation",
+                "desc": "Inspection reports, packing lists, and compliance packs ready for overseas buyers."
+              },
+              {
+                "title": "Stable volume supply",
+                "desc": "Production planning and QC gates designed for repeatable batch delivery."
+              }
+            ]
+          },
+          "status": "published"
+        },
+        "zh-CN": {
+          "block_key": "features",
+          "title": "核心产品与设备矩阵",
+          "subtitle": "支持规格参数定制、免费样品评估与全球批量稳定供货。",
+          "extra_json": {
+            "items": [
+              {
+                "title": "OEM 工程定制",
+                "desc": "按规格与系统集成需求提供贴牌与定制化工程支持。"
+              },
+              {
+                "title": "出口文件齐备",
+                "desc": "检验报告、装箱单与合规资料可按海外采购节奏交付。"
+              },
+              {
+                "title": "批量稳定供货",
+                "desc": "生产排程与质量门禁支撑可重复的批量交付。"
+              }
+            ]
+          },
+          "status": "published"
+        }
+      }
+    },
+    {
+      "languageGroupKey": "b2b-block-cta",
+      "locales": {
+        "en-US": {
+          "block_key": "cta",
+          "title": "Ready to discuss your specifications?",
+          "subtitle": "24h engineering response for custom specs and volume sourcing.",
+          "cta_label": "Get a Quote",
+          "cta_url": "/contact",
+          "status": "published"
+        },
+        "zh-CN": {
+          "block_key": "cta",
+          "title": "有定制规格或批量采购需求？",
+          "subtitle": "24 小时工程师快速响应，支持定制规格与批量采购评估。",
+          "cta_label": "立即提交询盘",
+          "cta_url": "/contact",
+          "status": "published"
+        }
+      }
+    }
+  ]
+}

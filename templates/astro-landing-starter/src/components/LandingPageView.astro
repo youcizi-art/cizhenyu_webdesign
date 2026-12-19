@@ -22,12 +22,19 @@ const { locale, company, blocks, testimonials, faqs } = Astro.props;
 const isZh = locale.toLowerCase().startsWith('zh');
 const hero = blocks.hero;
 const featuresBlock = blocks.features;
+const testimonialsBlock = blocks.testimonials;
+const pricingBlock = blocks.pricing;
+const ctaBlock = blocks.cta;
 const heroExtra = (hero?.extra_json || {}) as Record<string, any>;
 const metrics = Array.isArray(heroExtra.metrics) ? heroExtra.metrics : [];
 const featureItems = Array.isArray(featuresBlock?.extra_json?.items)
   ? (featuresBlock?.extra_json?.items as Array<{ title: string; desc: string }>)
   : [];
 const icons = [Zap, Layers, ShieldCheck, Sparkles];
+const ui = {
+  aboutLabel: isZh ? `关于 ${company.name}` : `What is ${company.name}?`,
+  faqTitle: isZh ? '常见问题' : 'FAQ',
+};
 ---
 
 <section class="relative overflow-hidden border-b border-base-300/60 bg-base-100 py-20 sm:py-28">
@@ -74,7 +81,7 @@ const icons = [Zap, Layers, ShieldCheck, Sparkles];
 <section class="bg-base-100 pt-10">
   <div class="mx-auto max-w-4xl px-4 sm:px-6">
     <GeoAnswer
-      label={isZh ? `关于 ${company.name}` : `What is ${company.name}?`}
+      label={ui.aboutLabel}
       answer={company.short_answer || company.summary}
     />
   </div>
@@ -84,7 +91,7 @@ const icons = [Zap, Layers, ShieldCheck, Sparkles];
   <div class="mx-auto max-w-6xl px-4 sm:px-6">
     <div class="mx-auto max-w-2xl text-center">
       <h2 class="text-3xl font-bold tracking-tight sm:text-4xl">
-        {featuresBlock?.title || (isZh ? '核心优势与能力' : 'Built for high-converting launches')}
+        {featuresBlock?.title || company.slogan}
       </h2>
       <p class="mt-3 text-base text-base-content/70">
         {featuresBlock?.subtitle || ''}
@@ -113,7 +120,7 @@ const icons = [Zap, Layers, ShieldCheck, Sparkles];
     <div class="mx-auto max-w-6xl px-4 sm:px-6">
       <div class="mx-auto max-w-2xl text-center">
         <h2 class="text-3xl font-bold tracking-tight sm:text-4xl">
-          {isZh ? '真实增长团队的转化成果' : 'Proven results from launch teams'}
+          {testimonialsBlock?.title || company.slogan}
         </h2>
       </div>
       <div class="mt-12 grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -139,10 +146,10 @@ const icons = [Zap, Layers, ShieldCheck, Sparkles];
   <div class="mx-auto max-w-6xl px-4 sm:px-6">
     <div class="mx-auto mb-10 max-w-2xl text-center">
       <h2 class="text-3xl font-bold tracking-tight sm:text-4xl">
-        {isZh ? '清晰透明的方案价格' : 'Simple, transparent pricing'}
+        {pricingBlock?.title || 'Pricing'}
       </h2>
       <p class="mt-3 text-base text-base-content/70">
-        {isZh ? '按需选择月付或年付，随时可无损升级。' : 'Switch between monthly and annual billing anytime.'}
+        {pricingBlock?.subtitle || ''}
       </p>
     </div>
     <PricingToggle client:only="react" locale={locale} />
@@ -153,7 +160,7 @@ const icons = [Zap, Layers, ShieldCheck, Sparkles];
   <section id="faq" class="border-t border-base-300/60 bg-base-200/30 py-20 sm:py-24">
     <div class="mx-auto max-w-3xl px-4 sm:px-6">
       <h2 class="text-center text-3xl font-bold tracking-tight sm:text-4xl">
-        {isZh ? '常见问题解答' : 'Frequently Asked Questions'}
+        {ui.faqTitle}
       </h2>
       <div class="mt-10 space-y-3">
         {faqs.map((f, i) => (
@@ -173,12 +180,10 @@ const icons = [Zap, Layers, ShieldCheck, Sparkles];
 <section id="get-started" class="bg-slate-950 py-20 text-white sm:py-24">
   <div class="mx-auto max-w-2xl px-4 text-center sm:px-6">
     <h2 class="text-3xl font-bold tracking-tight sm:text-4xl">
-      {isZh ? '准备好启动你的高转化首发页了吗？' : 'Ready to launch your next campaign?'}
+      {ctaBlock?.title || company.slogan}
     </h2>
     <p class="mt-3 text-base text-slate-300">
-      {isZh
-        ? '留下你的联系信息，我们将同步记录你的来源渠道并尽快安排专属对接。'
-        : 'Drop your details below. UTM campaign parameters are captured automatically.'}
+      {ctaBlock?.subtitle || company.summary}
     </p>
     <div class="mt-8 rounded-3xl border border-white/10 bg-white/5 p-6 sm:p-8">
       <LeadCaptureForm client:only="react" locale={locale} />

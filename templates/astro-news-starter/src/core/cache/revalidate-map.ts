@@ -1,8 +1,10 @@
 export const COLLECTION_PATH_PREFIXES: Record<string, string[]> = {
   company_info: ['/', '/about'],
+  content_block: ['/'],
   article: ['/', '/articles'],
   flash_news: ['/', '/flash'],
   content_category: ['/', '/articles'],
+  page: ['/', '/about'],
   subscriber: [],
 };
 export const CHROME_EXTRA_PREFIXES = ['/', '/flash', '/articles', '/about'] as const;

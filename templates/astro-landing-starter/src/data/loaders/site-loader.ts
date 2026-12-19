@@ -5,6 +5,7 @@ import companySeed from '@seed/company_info.json';
 import blockSeed from '@seed/content_block.json';
 import caseSeed from '@seed/case_study.json';
 import faqSeed from '@seed/faq.json';
+import navMenuItemSeed from '@seed/nav_menu_item.json';
 import {
   cmsFetchData,
   cmsSubmitForm,
@@ -164,7 +165,7 @@ export async function loadFaqs(locale: string): Promise<FaqItem[]> {
   }));
 }
 
-export function loadAnchorNavItems(locale: string): Array<{ key: string; label: string; href: string }> {
+function anchorNavFromConfig(locale: string): Array<{ key: string; label: string; href: string }> {
   const cfg = getSiteConfig();
   const loc = normalizeLocaleCode(locale);
   return (cfg.navigation || []).map((item) => {
@@ -175,6 +176,27 @@ export function loadAnchorNavItems(locale: string): Array<{ key: string; label: 
       href: item.href,
     };
   });
+}
+
+function loadAnchorNavFromSeed(locale: string): Array<{ key: string; label: string; href: string }> {
+  const loc = normalizeLocaleCode(locale);
+  const rows = extractSeedRows(navMenuItemSeed as unknown as SeedDocument, loc)
+    .map((row) => ({
+      key: String(row.menu_key || row.href || row.label || '').trim() || 'nav',
+      label: String(row.label || '').trim(),
+      href: String(row.href || '#').trim() || '#',
+      sort: Number(row.sort_order ?? 0),
+    }))
+    .filter((row) => row.label)
+    .sort((a, b) => a.sort - b.sort);
+  return rows.map(({ key, label, href }) => ({ key, label, href }));
+}
+
+/** 落地页锚点导航：优先 seed/nav_menu_item（保留 #hash），空则回退 config。 */
+export function loadAnchorNavItems(locale: string): Array<{ key: string; label: string; href: string }> {
+  const fromSeed = loadAnchorNavFromSeed(locale);
+  if (fromSeed.length) return fromSeed;
+  return anchorNavFromConfig(locale);
 }
 
 export async function submitSiteInquiry(payload: {

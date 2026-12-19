@@ -3,6 +3,7 @@
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { extractCollectionsFromContractTs } from './site-manager.mjs';
 import { readTemplateManifest } from './template-registry.mjs';
 
 function walkFiles(dir, exts, out = []) {
@@ -345,6 +346,269 @@ export async function inspectReferenceSite(rawUrl) {
   };
 }
 
+/** UI chrome 短标签白名单（不计入硬编码营销密度） */
+const UI_CHROME_ALLOW_RE =
+  /Home|About|Contact|Products|Articles|Cases|FAQ|More|All |View |Read |Back |Submit|Get a Quote|Learn More|首页|关于|联系|产品|文章|案例|更多|查看|阅读|返回|提交|询盘|了解更多/i;
+
+/**
+ * CMS / seed 就绪审计：modules ↔ contract ↔ seed+manifest，content_block 接线，首页硬编码营销密度。
+ * 供 MCP `webdesign_audit_cms_readiness` 与上线预检调用。
+ */
+export function auditSiteCmsReadiness(siteDir, siteKey) {
+  const checks = [];
+  const push = (id, ok, title, detail) => checks.push({ id, ok: Boolean(ok), title, detail });
+
+  const cfgPath = join(siteDir, 'src', 'data', 'site.config.json');
+  let cfg = {};
+  try {
+    cfg = existsSync(cfgPath) ? JSON.parse(readFileSync(cfgPath, 'utf8')) : {};
+  } catch {
+    cfg = {};
+  }
+  const enabledModules = Array.isArray(cfg.enabledModules) ? cfg.enabledModules.map(String) : [];
+
+  let collections = [];
+  try {
+    collections = extractCollectionsFromContractTs(siteDir) || [];
+  } catch (err) {
+    push(
+      'contract-parse',
+      false,
+      '可解析 collections.contract.ts',
+      err instanceof Error ? err.message : String(err),
+    );
+  }
+
+  const publicLogicals = new Set();
+  for (const col of collections) {
+    const logical = String(col.logical || '').trim();
+    const apiMode = String(col.apiMode || 'public_read');
+    if (!logical || apiMode === 'submit_only') continue;
+    publicLogicals.add(logical);
+  }
+  if (publicLogicals.size === 0 && enabledModules.length) {
+    for (const id of enabledModules) {
+      if (id === 'member_auth' || id === 'inquiry' || id === 'online_message') continue;
+      publicLogicals.add(id);
+    }
+  }
+
+  const manifestPath = join(siteDir, 'seed', 'seed.manifest.json');
+  let seedOrder = [];
+  if (existsSync(manifestPath)) {
+    try {
+      const man = JSON.parse(readFileSync(manifestPath, 'utf8'));
+      seedOrder = Array.isArray(man.seedOrder) ? man.seedOrder.map(String) : [];
+    } catch {
+      seedOrder = [];
+    }
+  }
+  push(
+    'seed-manifest-exists',
+    existsSync(manifestPath) && seedOrder.length > 0,
+    'seed.manifest.json 存在且含 seedOrder',
+    existsSync(manifestPath) ? `seedOrder ${seedOrder.length} 项` : '缺少 seed/seed.manifest.json',
+  );
+
+  const missingSeedFiles = [];
+  const missingManifest = [];
+  const emptySeeds = [];
+  for (const logical of publicLogicals) {
+    if (logical === 'nav_menu' || logical === 'nav_menu_item') continue;
+    const fileName = `${logical}.json`;
+    const seedPath = join(siteDir, 'seed', fileName);
+    if (!existsSync(seedPath)) {
+      missingSeedFiles.push(fileName);
+      continue;
+    }
+    if (!seedOrder.includes(fileName)) missingManifest.push(fileName);
+    try {
+      const doc = JSON.parse(readFileSync(seedPath, 'utf8'));
+      const items = Array.isArray(doc?.items) ? doc.items : [];
+      if (items.length === 0) emptySeeds.push(fileName);
+    } catch {
+      emptySeeds.push(fileName);
+    }
+  }
+
+  for (const navFile of ['nav_menu.json', 'nav_menu_item.json']) {
+    if (!existsSync(join(siteDir, 'seed', navFile))) missingSeedFiles.push(navFile);
+    else if (!seedOrder.includes(navFile)) missingManifest.push(navFile);
+  }
+
+  push(
+    'seed-files-for-modules',
+    missingSeedFiles.length === 0,
+    '每个 public_read 模块均有 seed/{logical}.json',
+    missingSeedFiles.length
+      ? `缺失：${missingSeedFiles.slice(0, 8).join(', ')}`
+      : `已覆盖 ${publicLogicals.size} 个集合 seed`,
+  );
+  push(
+    'seed-manifest-membership',
+    missingManifest.length === 0,
+    'seed.manifest seedOrder 覆盖全部模块 seed',
+    missingManifest.length
+      ? `未列入 manifest：${missingManifest.slice(0, 8).join(', ')}`
+      : 'manifest 与模块 seed 对齐',
+  );
+  push(
+    'seed-non-empty',
+    emptySeeds.length === 0,
+    '关键 seed 条目非空',
+    emptySeeds.length ? `空 seed：${emptySeeds.slice(0, 8).join(', ')}` : '关键 seed 均含条目',
+  );
+
+  const contentBlockEnabled =
+    publicLogicals.has('content_block') || enabledModules.includes('content_block');
+  if (contentBlockEnabled) {
+    const blockPath = join(siteDir, 'seed', 'content_block.json');
+    let hasHero = false;
+    let hasCta = false;
+    if (existsSync(blockPath)) {
+      try {
+        const doc = JSON.parse(readFileSync(blockPath, 'utf8'));
+        const items = Array.isArray(doc?.items) ? doc.items : [];
+        for (const item of items) {
+          const locales = item?.locales && typeof item.locales === 'object' ? item.locales : {};
+          for (const loc of Object.values(locales)) {
+            const key = String(loc?.block_key || '').trim();
+            if (key === 'hero') hasHero = true;
+            if (key === 'cta') hasCta = true;
+          }
+        }
+      } catch {
+        // ignore
+      }
+    }
+    push(
+      'content-block-keys',
+      hasHero && hasCta,
+      'content_block 含 hero 与 cta 块',
+      hasHero && hasCta
+        ? '已检测到 hero / cta'
+        : `缺少 ${[!hasHero && 'hero', !hasCta && 'cta'].filter(Boolean).join(' / ')}`,
+    );
+
+    const localeHomePath = join(siteDir, 'src', 'pages', '[locale]', 'index.astro');
+    const rootHomePath = join(siteDir, 'src', 'pages', 'index.astro');
+    const landingView = join(siteDir, 'src', 'components', 'LandingPageView.astro');
+    const homeCandidates = [localeHomePath, rootHomePath, landingView].filter((p) => existsSync(p));
+    const homeJoined = homeCandidates.map((p) => readFileSync(p, 'utf8')).join('\n');
+    const usesContentBlockLoader =
+      /loadContentBlocks\s*\(/.test(homeJoined) || /blocks\.hero|blocks\[.hero/.test(homeJoined);
+    push(
+      'homepage-uses-content-block',
+      usesContentBlockLoader,
+      '首页调用 content_block loader',
+      usesContentBlockLoader
+        ? '首页已引用 loadContentBlocks'
+        : '启用了 content_block 但首页未调用 loadContentBlocks',
+    );
+  } else {
+    push('content-block-keys', true, 'content_block 未启用（跳过）', '模块未启用 content_block');
+    push(
+      'homepage-uses-content-block',
+      true,
+      'content_block 未启用（跳过）',
+      '模块未启用 content_block',
+    );
+  }
+
+  const pagePaths = [
+    join(siteDir, 'src', 'pages', '[locale]', 'index.astro'),
+    join(siteDir, 'src', 'pages', 'index.astro'),
+    join(siteDir, 'src', 'pages', '[locale]', 'about.astro'),
+    join(siteDir, 'src', 'components', 'LandingPageView.astro'),
+  ].filter((p) => existsSync(p));
+
+  let denseHits = 0;
+  const denseExamples = [];
+  const bilingualRe = /isZh\s*\?\s*(['"`])([\s\S]*?)\1\s*:\s*(['"`])([\s\S]*?)\3/g;
+  for (const pagePath of pagePaths) {
+    const raw = readFileSync(pagePath, 'utf8');
+    let m;
+    while ((m = bilingualRe.exec(raw)) !== null) {
+      const a = String(m[2] || '').trim();
+      const b = String(m[4] || '').trim();
+      if (a.length < 24 && b.length < 24) continue;
+      if (UI_CHROME_ALLOW_RE.test(a) && UI_CHROME_ALLOW_RE.test(b) && a.length < 40 && b.length < 40) {
+        continue;
+      }
+      if (a.includes('${') || b.includes('${')) continue;
+      denseHits += 1;
+      if (denseExamples.length < 3) denseExamples.push(a.slice(0, 48));
+    }
+  }
+  push(
+    'no-hardcoded-marketing-density',
+    denseHits <= 2,
+    '首页/关于页无高密度硬编码营销双语文案',
+    denseHits <= 2
+      ? `检测到 ${denseHits} 处长双语串（允许少量 UI chrome）`
+      : `检测到 ${denseHits} 处疑似硬编码营销文案（例：${denseExamples.join(' / ')}），请迁入 seed/content_block`,
+  );
+
+  const contractLogicals = new Set(
+    collections.map((c) => String(c.logical || '').trim()).filter(Boolean),
+  );
+  const missingInContract = enabledModules.filter((id) => {
+    // 导航集合由 syncNavigationSeeds 维护；功能开关 / 提交型可不在 public_read 契约里
+    if (
+      id === 'member_auth' ||
+      id === 'inquiry' ||
+      id === 'online_message' ||
+      id === 'nav_menu' ||
+      id === 'nav_menu_item'
+    ) {
+      return false;
+    }
+    if (contractLogicals.size === 0) return false;
+    return !contractLogicals.has(id);
+  });
+
+  const productSeedExists = existsSync(join(siteDir, 'seed', 'product.json'));
+  const productInModules = enabledModules.includes('product');
+  const productInContract = contractLogicals.has('product');
+  if (productSeedExists || productInModules || productInContract) {
+    push(
+      'product-triad-aligned',
+      productSeedExists &&
+        productInModules &&
+        productInContract &&
+        seedOrder.includes('product.json'),
+      'product 模块三元组对齐（modules/contract/seed+manifest）',
+      productSeedExists &&
+        productInModules &&
+        productInContract &&
+        seedOrder.includes('product.json')
+        ? 'product 已对齐'
+        : `缺口：${!productInModules ? 'enabledModules ' : ''}${!productInContract ? 'contract ' : ''}${!productSeedExists ? 'seed ' : ''}${productSeedExists && !seedOrder.includes('product.json') ? 'manifest' : ''}`.trim(),
+    );
+  } else {
+    push('product-triad-aligned', true, '未使用 product（跳过）', '站点未启用 product');
+  }
+
+  push(
+    'modules-in-contract',
+    missingInContract.length === 0 || contractLogicals.size === 0,
+    'enabledModules 均可在契约中找到对应集合',
+    missingInContract.length
+      ? `契约缺失：${missingInContract.slice(0, 8).join(', ')}`
+      : 'enabledModules 与契约对齐',
+  );
+
+  const passed = checks.filter((c) => c.ok).length;
+  return {
+    siteKey,
+    score: checks.length ? Math.round((passed / checks.length) * 100) : 0,
+    passed,
+    total: checks.length,
+    allPassed: passed === checks.length,
+    checks,
+  };
+}
+
 /**
  * 3. 上线前运营真伪排雷扫描器（检测残留的 example.com、测试电话、占位文案等，避免带着假数据上线）。
  */
@@ -433,6 +697,27 @@ export function scanLaunchReadiness(siteDir, siteKey) {
         // ignore
       }
     }
+  }
+
+  // CMS seed 就绪硬门禁：失败项记为 warning，阻塞 ready
+  try {
+    const cmsReady = auditSiteCmsReadiness(siteDir, siteKey);
+    for (const c of cmsReady.checks || []) {
+      if (c.ok) continue;
+      warnings.push({
+        level: 'warning',
+        file: 'cms-readiness',
+        title: c.title || c.id,
+        suggestion: c.detail || '请按 webdesign_audit_cms_readiness 修复后再上线。',
+      });
+    }
+  } catch (err) {
+    warnings.push({
+      level: 'warning',
+      file: 'cms-readiness',
+      title: 'CMS 就绪审计执行失败',
+      suggestion: err instanceof Error ? err.message : String(err),
+    });
   }
 
   return {

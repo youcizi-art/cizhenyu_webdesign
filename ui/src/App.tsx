@@ -212,10 +212,12 @@ export function App() {
             onBootstrapCms={(k, opts) => ws.bootstrapCms(k, opts)}
             onLoadHandoff={ws.loadDeployHandoff}
             onPublishSite={async (k, domain, proj, syncObj, extra) => {
-              await ws.publishSite(k, domain, proj, syncObj, extra);
+              const res = await ws.publishSite(k, domain, proj, syncObj, extra);
+              if (res) setPublishOpen(false);
             }}
             onSyncToObject={async (k, origin) => {
-              await ws.syncToObjectProject(k, origin);
+              const res = await ws.syncToObjectProject(k, origin);
+              if (res) setPublishOpen(false);
             }}
             onOpenHostedDomains={() => ws.openHostedDomains()}
           />

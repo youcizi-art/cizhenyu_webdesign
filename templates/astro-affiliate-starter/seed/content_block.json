@@ -1,0 +1,53 @@
+{
+  "collectionSlug": "affiliate_content_block",
+  "items": [
+    {
+      "languageGroupKey": "affiliate-block-hero",
+      "locales": {
+        "en-US": {
+          "block_key": "hero",
+          "title": "Lab-tested picks ranked by repeatable scoring",
+          "subtitle": "Side-by-side matrices, transparent pros and cons, and verified deals — never pay-for-placement ratings.",
+          "cta_label": "Browse Top Picks",
+          "cta_url": "/roundups",
+          "extra_json": {
+            "badge": "Independent Testing · Transparent Verdicts"
+          },
+          "status": "published"
+        },
+        "zh-CN": {
+          "block_key": "hero",
+          "title": "以可复现评分排序的实验室实测精选",
+          "subtitle": "横向参数矩阵、透明优缺点与核验优惠 — 从不接受付费改分。",
+          "cta_label": "查看对比榜单",
+          "cta_url": "/roundups",
+          "extra_json": {
+            "badge": "独立实验室实测 · 透明对比评分"
+          },
+          "status": "published"
+        }
+      }
+    },
+    {
+      "languageGroupKey": "affiliate-block-cta",
+      "locales": {
+        "en-US": {
+          "block_key": "cta",
+          "title": "Ready to compare before you buy?",
+          "subtitle": "Open the full methodology and jump into ranked roundups with verified affiliate links.",
+          "cta_label": "See Methodology",
+          "cta_url": "/about",
+          "status": "published"
+        },
+        "zh-CN": {
+          "block_key": "cta",
+          "title": "下单前先看清对比结论？",
+          "subtitle": "了解完整评测方法论，并进入带核验联盟链接的横评榜单。",
+          "cta_label": "查看评测标准",
+          "cta_url": "/about",
+          "status": "published"
+        }
+      }
+    }
+  ]
+}

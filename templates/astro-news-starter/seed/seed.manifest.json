@@ -8,8 +8,10 @@
     "company_info.json",
     "nav_menu.json",
     "nav_menu_item.json",
+    "content_block.json",
     "content_category.json",
     "article.json",
-    "flash_news.json"
+    "flash_news.json",
+    "page.json"
   ]
 }

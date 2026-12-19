@@ -1,8 +1,9 @@
 ---
+import { ArrowRight } from '@lucide/astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import GeoAnswer from '@/core/geo/GeoAnswer.astro';
 import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
-import { loadCompanyProfile, loadPages } from '@/data/loaders/site-loader';
+import { loadCompanyProfile, loadContentBlocks, loadPages } from '@/data/loaders/site-loader';
 import { localeStaticPaths } from '@/core/i18n/static-paths';
 
 export const getStaticPaths = localeStaticPaths;
@@ -11,12 +12,34 @@ const rawLocale = Astro.params.locale || getDefaultLocale();
 if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/'), 302);
 const locale = rawLocale;
 const isZh = locale.toLowerCase().startsWith('zh');
-const [company, pages] = await Promise.all([loadCompanyProfile(locale), loadPages(locale)]);
+const [company, blocks, pages] = await Promise.all([
+  loadCompanyProfile(locale),
+  loadContentBlocks(locale),
+  loadPages(locale),
+]);
+const hero = blocks.hero;
+const cta = blocks.cta;
+const heroExtra = (hero?.extra_json || {}) as { badge?: string };
 ---
 <BaseLayout title={`${company.name} — ${company.slogan}`} description={company.summary} locale={locale} restPath="/" company={company}>
   <section class="mx-auto max-w-5xl px-4 py-20 text-center sm:px-6">
-    <h1 class="text-4xl font-extrabold tracking-tight sm:text-5xl">{company.name}</h1>
-    <p class="mx-auto mt-4 max-w-2xl text-lg text-base-content/75">{company.slogan}</p>
+    {heroExtra.badge ? (
+      <span class="badge badge-primary badge-outline mb-4 font-semibold">{heroExtra.badge}</span>
+    ) : null}
+    <h1 class="text-4xl font-extrabold tracking-tight sm:text-5xl">
+      {hero?.title || company.name}
+    </h1>
+    <p class="mx-auto mt-4 max-w-2xl text-lg text-base-content/75">
+      {hero?.subtitle || company.slogan}
+    </p>
+    {hero?.cta_label ? (
+      <div class="mt-8">
+        <a href={buildLocalizedPath(locale, hero.cta_url || '/')} class="btn btn-primary gap-1.5">
+          <span>{hero.cta_label}</span>
+          <ArrowRight class="size-4" />
+        </a>
+      </div>
+    ) : null}
   </section>
 
   <section class="mx-auto max-w-4xl px-4 pb-10 sm:px-6">
@@ -33,4 +56,21 @@ const [company, pages] = await Promise.all([loadCompanyProfile(locale), loadPage
       ))}
     </div>
   </section>
+
+  {cta && (
+    <section class="border-t border-base-300 bg-base-200/40 py-14">
+      <div class="mx-auto max-w-3xl px-4 text-center sm:px-6">
+        <h2 class="text-2xl font-extrabold tracking-tight">{cta.title}</h2>
+        {cta.subtitle ? <p class="mx-auto mt-3 max-w-xl text-base text-base-content/70">{cta.subtitle}</p> : null}
+        {cta.cta_label ? (
+          <div class="mt-6">
+            <a href={buildLocalizedPath(locale, cta.cta_url || '/contact')} class="btn btn-primary gap-1.5">
+              <span>{cta.cta_label}</span>
+              <ArrowRight class="size-4" />
+            </a>
+          </div>
+        ) : null}
+      </div>
+    </section>
+  )}
 </BaseLayout>

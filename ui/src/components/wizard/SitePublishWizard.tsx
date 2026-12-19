@@ -388,7 +388,11 @@ export function SitePublishWizard({
       {
         label: '质量体检',
         value: audit
-          ? `SEO ${audit.seoGeo.score} · UI ${audit.uiQuality.score} · CMS ${audit.cmsContract.valid ? '通过' : '待修'}`
+          ? `SEO ${audit.seoGeo.score} · UI ${audit.uiQuality.score} · CMS ${audit.cmsContract.valid ? '通过' : '待修'}${
+              audit.cmsReadiness
+                ? ` · Seed ${audit.cmsReadiness.allPassed ? '就绪' : '待修'}`
+                : ''
+            }`
           : loadingAudit
             ? '扫描中…'
             : '未完成',
@@ -641,6 +645,22 @@ export function SitePublishWizard({
                               : `${audit.cmsContract.errors.length} 项错误`}
                           </span>
                         </div>
+                        {audit.cmsReadiness ? (
+                          <div className="flex items-center justify-between border-t border-zinc-100 pt-3 text-sm">
+                            <span className="font-medium text-zinc-700">CMS / seed 就绪</span>
+                            <span
+                              className={
+                                audit.cmsReadiness.allPassed
+                                  ? 'font-semibold text-emerald-600'
+                                  : 'font-semibold text-amber-700'
+                              }
+                            >
+                              {audit.cmsReadiness.allPassed
+                                ? `通过（${audit.cmsReadiness.score}）`
+                                : `${audit.cmsReadiness.passed}/${audit.cmsReadiness.total} · ${audit.cmsReadiness.score}`}
+                            </span>
+                          </div>
+                        ) : null}
                       </div>
                     ) : (
                       <p className="py-6 text-sm text-zinc-500">体检暂不可用，可稍后刷新或继续下一步。</p>
@@ -686,9 +706,10 @@ export function SitePublishWizard({
                       </div>
                     </div>
                     <p className="text-[15px] leading-relaxed text-zinc-600">
-                      推荐先按 <code className="text-zinc-800">collections.contract.ts</code>{' '}
-                      确定性建表，再灌入 <code className="text-zinc-800">seed/</code>
-                      。复杂场景仍可用 Agent + cmsmcp 兜底。当前数据源：
+                      可先按 <code className="text-zinc-800">collections.contract.ts</code>{' '}
+                      预建表并灌入 <code className="text-zinc-800">seed/</code>
+                      ；若跳过，点「CMS 部署上线」时也会自动幂等建表并切换 dataSource。复杂场景可用
+                      Agent + cmsmcp 兜底。当前数据源：
                       <strong className="ml-1 text-zinc-900">
                         {site.dataSource === 'cms' ? 'cms' : 'mock'}
                       </strong>
@@ -940,72 +961,13 @@ export function SitePublishWizard({
                       <p className="rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3 text-xs leading-relaxed text-zinc-600">
                         展示站可走<strong className="text-zinc-900">纯静态部署</strong>
                         ：不连 CMS、不灌模型；后续改 seed 后由 Agent 再静态上线即可。询盘 / CRM
-                        部件仍可在站点配置中自行开关。需要内容后台时请用右侧 CMS 部署。
+                        部件仍可在站点配置中自行开关。需要内容后台时请用下方 CMS 部署。
                       </p>
                     ) : (
                       <p className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs leading-relaxed text-amber-900">
                         当前站点类型（问答 / 轻论坛 / 会员登录）依赖动态运行时，不支持纯静态部署。
                       </p>
                     )}
-
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      {allowStaticDeploy ? (
-                        <button
-                          type="button"
-                          disabled={
-                            !cfAuthorized ||
-                            publishBusy ||
-                            !projectName.trim() ||
-                            Boolean(audit && !audit.launchReadiness.ready)
-                          }
-                          onClick={() => runPublish('static')}
-                          className="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-full border border-zinc-300/90 bg-white px-5 py-3 text-sm font-semibold text-zinc-800 shadow-sm transition hover:border-zinc-400 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-45"
-                        >
-                          {busyAction === 'publish-static' ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <CloudUpload className="h-4 w-4" />
-                          )}
-                          <span>
-                            {busyAction === 'publish-static' ? '静态部署中…' : '静态部署上线'}
-                          </span>
-                        </button>
-                      ) : null}
-                      <button
-                        type="button"
-                        disabled={
-                          !cfAuthorized ||
-                          publishBusy ||
-                          !projectName.trim() ||
-                          Boolean(audit && !audit.launchReadiness.ready)
-                        }
-                        onClick={() => runPublish('cms')}
-                        className="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-zinc-900 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-zinc-900/20 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-45"
-                      >
-                        {busyAction === 'publish' ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <CloudUpload className="h-4 w-4" />
-                        )}
-                        <span>
-                          {busyAction === 'publish' ? '正在构建部署…' : 'CMS 部署上线'}
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        title="不重新部署，仅同步创建或更新 object/ 运营项目"
-                        disabled={busyAction === 'sync-object'}
-                        onClick={() => void onSyncToObject(site.siteKey, launchOrigin)}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-zinc-300/80 bg-white/80 px-4 py-3 text-sm font-medium text-zinc-700 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-45"
-                      >
-                        {busyAction === 'sync-object' ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <FolderSync className="h-4 w-4" />
-                        )}
-                        <span>仅同步 Object</span>
-                      </button>
-                    </div>
                   </div>
                 )}
               </div>
@@ -1040,35 +1002,77 @@ export function SitePublishWizard({
                     <ArrowRight className="h-4 w-4" />
                   </button>
                 ) : (
-                  <div className="flex flex-wrap items-center gap-2">
-                    {allowStaticDeploy ? (
+                  <div className="flex flex-col items-end gap-2">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
                       <button
                         type="button"
-                        disabled={!cfAuthorized || publishBusy || !projectName.trim()}
-                        onClick={() => runPublish('static')}
-                        className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-zinc-300/90 bg-white px-5 py-3 text-sm font-semibold text-zinc-800 transition hover:border-zinc-400 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-35"
+                        title="不重新部署，仅同步创建或更新 object/ 运营项目"
+                        disabled={busyAction === 'sync-object' || publishBusy}
+                        onClick={() => void onSyncToObject(site.siteKey, launchOrigin)}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-zinc-300/80 bg-white px-4 py-3 text-sm font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-35"
                       >
-                        {busyAction === 'publish-static' ? (
+                        {busyAction === 'sync-object' ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <FolderSync className="h-4 w-4" />
+                        )}
+                        <span>仅同步 Object</span>
+                      </button>
+                      {allowStaticDeploy ? (
+                        <button
+                          type="button"
+                          disabled={
+                            !cfAuthorized ||
+                            publishBusy ||
+                            !projectName.trim() ||
+                            Boolean(audit && !audit.launchReadiness.ready)
+                          }
+                          onClick={() => runPublish('static')}
+                          className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-zinc-300/90 bg-white px-5 py-3 text-sm font-semibold text-zinc-800 transition hover:border-zinc-400 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-35"
+                        >
+                          {busyAction === 'publish-static' ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <CloudUpload className="h-4 w-4" />
+                          )}
+                          {busyAction === 'publish-static' ? '静态部署中…' : '静态部署上线'}
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        title={
+                          !cmsLoggedIn
+                            ? '请先在顶栏完成 CMS 登录'
+                            : '将幂等创建 CMS 模型/集合、切换 dataSource，并登记 FrontendSite 后部署'
+                        }
+                        disabled={
+                          !cfAuthorized ||
+                          !cmsLoggedIn ||
+                          publishBusy ||
+                          !projectName.trim() ||
+                          Boolean(audit && !audit.launchReadiness.ready)
+                        }
+                        onClick={() => runPublish('cms')}
+                        className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-zinc-900 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-zinc-900/20 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-35"
+                      >
+                        {busyAction === 'publish' ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
                         ) : (
                           <CloudUpload className="h-4 w-4" />
                         )}
-                        {busyAction === 'publish-static' ? '静态部署中…' : '静态部署上线'}
+                        {busyAction === 'publish' ? '建表并部署中…' : 'CMS 部署上线'}
                       </button>
-                    ) : null}
-                    <button
-                      type="button"
-                      disabled={!cfAuthorized || publishBusy || !projectName.trim()}
-                      onClick={() => runPublish('cms')}
-                      className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-zinc-900 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-zinc-900/20 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-35"
-                    >
-                      {busyAction === 'publish' ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <CloudUpload className="h-4 w-4" />
-                      )}
-                      {busyAction === 'publish' ? '部署中…' : 'CMS 部署上线'}
-                    </button>
+                    </div>
+                    {!cmsLoggedIn ? (
+                      <p className="max-w-md text-right text-[11px] leading-relaxed text-amber-800">
+                        CMS 部署需先登录 CMS；上线时会自动建表、灌入 seed 并对接前端站点。
+                      </p>
+                    ) : (
+                      <p className="max-w-md text-right text-[11px] leading-relaxed text-zinc-500">
+                        CMS 上线会自动幂等建表、灌入 seed/ 并登记 FrontendSite；第 02
+                        步可提前预建表或补灌。
+                      </p>
+                    )}
                   </div>
                 )}
               </div>

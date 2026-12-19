@@ -10,6 +10,7 @@
     "nav_menu_item.json",
     "content_category.json",
     "thread.json",
-    "reply.json"
+    "reply.json",
+    "page.json"
   ]
 }

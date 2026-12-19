@@ -440,7 +440,7 @@ export function useSitesWorkspace() {
         if (!opts?.silent) {
           setNotice({
             kind: 'success',
-            text: '已按集合契约幂等创建模型/集合并登记 FrontendSite，可继续灌入 seed。',
+            text: '已按集合契约幂等创建模型/集合，并将 dataSource 切换为 cms，可继续灌入 seed。',
           });
         }
         await loadBootstrap(true);
@@ -490,7 +490,8 @@ export function useSitesWorkspace() {
         const objTip = res.objectSync?.objectProjectId
           ? `，并已同步孵化运营项目 object/${res.objectSync.objectProjectId}`
           : '';
-        const modeTip = mode === 'static' ? '（纯静态）' : '';
+        const modeTip =
+          mode === 'static' ? '（纯静态）' : '（已建表、灌入 seed 并对接 CMS FrontendSite）';
         setNotice({
           kind: 'success',
           text: `${url ? `站点已上线${modeTip}：${url}` : `站点已部署至 Cloudflare${modeTip}`}${objTip}`,

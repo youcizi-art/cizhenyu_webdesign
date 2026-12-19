@@ -160,15 +160,28 @@ export function generateSiteAgentsMd(siteKey, displayName) {
 
 本工作区是由 **磁帧鱼 WebDesign Studio** 初始化的独立 **Astro v7 (\`^7.4.12\`) + Tailwind CSS v4 + DaisyUI v5 + Lucide 图标 + \`@astrojs/cloudflare\` v14** 前端站点工程（站点目录标识：\`${siteKey}\`，CMS 集合命名空间：\`${ns}_*\`）。
 
-## 1. 已注入项目的三大核心 Skills（动手前必读）
+## 0. Content vs Skin（强制红线）
+
+| 层 | 路径 | 规则 |
+| --- | --- | --- |
+| **Content** | \`seed/**\`、\`seed/media/**\` | 全部业务文案、产品、文章、FAQ、首页叙事（\`content_block\`）只写这里 |
+| **Skin** | \`src/pages/**\`、\`src/components/**\`、\`src/styles/**\` | 只负责结构/视觉/交互；经 \`src/data/loaders/site-loader.ts\` 取数 |
+| **Contract** | \`src/data/contracts/collections.contract.ts\` + \`site.config.json\` \`enabledModules\` | 与 seed / \`seed.manifest.json\` **三元组必须同步** |
+
+- **禁止**在 \`.astro\` 页面硬编码大段双语营销文案（短 UI 标签除外）。
+- 静态期保持 \`"dataSource": "mock"\`；写齐 seed 后 CMS 部署可一键建表+灌入。
+- 首轮构建结束前必须通过：\`npx astro check\`、\`webdesign_audit_ui_quality\`、\`webdesign_audit_seo_geo\`、\`webdesign_audit_cms_readiness\`。
+
+## 1. 已注入项目的核心 Skills（动手前必读）
 请在 \`.agents/skills/\`（或 \`.opencode/skill/\`）下按当前任务阶段查阅对应规范：
-1. **\`astro-frontend-design\`**：Tailwind v4 + DaisyUI v5 主题色板定制、\`prose\` 富文本排版、\`@lucide/astro\` 矢量图标规范与 \`seed/\` 静态期数据规范。
-2. **\`seo-geo-optimization\`**：预置 \`SeoHead\`、唯一 \`<h1>\`、Schema.org JSON-LD、\`/llms.txt\`、\`<GeoAnswer />\` 与 48h 边缘缓存标准。
-3. **\`cms-crm-deploy-workflow\`**：\`cizhenyu_payload\` 三层字段铁律、\`cmsmcp\` 幂等建表、\`crmmcp\` / CRM 挂件接入、\`deploy_inject_seed\` 数据上云与 \`deploy_publish_site\` 边缘部署流程。
+1. **\`astro-frontend-design\`**：Tailwind v4 + DaisyUI v5、\`seed/\` 静态期数据与 loader 取数。
+2. **\`ui-ux-design-system\`**：旗舰视觉节奏；**结构在 Astro，文案在 seed**。
+3. **\`seo-geo-optimization\`**：SeoHead、唯一 H1、JSON-LD、\`/llms.txt\`、\`GeoAnswer\`、48h 边缘缓存。
+4. **\`cms-crm-deploy-workflow\`**：三层字段铁律、建表、\`deploy_inject_seed\`、边缘部署。
 
 ## 2. 推荐对话协作流
-1. **边聊边改构建全静态站**：保持 \`src/data/site.config.json\` 中 \`"dataSource": "mock"\`。将多语种演示数据写入 \`seed/*.json\`（配图放 \`seed/media/\`），修改 \`src/styles/tokens.css\`、\`src/components/*\` 与 \`src/pages/[locale]/*\`，可启动 \`npm run dev\` 供用户实时预览，并用 \`webdesign_audit_seo_geo\` 自检。
-2. **满意后对接 CMS / CRM**：先运行 \`webdesign_validate_cms_contract\` 校验 \`src/data/contracts/collections.contract.ts\`，再调用 \`cmsmcp\` 创建 \`${ns}_*\` 集合，接着调用 \`deploy_inject_seed\` 一键将 \`seed/\` 数据与图片灌入 CMS，并将 \`dataSource\` 切换为 \`"cms"\`。如需挂载 CRM，可通过 \`deploy_get_context\` / \`crmmcp\` 读取 CRM 地址并写入 \`customHeadScript\`。
-3. **一键部署上线**：调用 \`deploy_publish_site\`。按 \`site.config.json\` 的 \`deployTarget\` 构建：展示站（b2b/news/blog/landing/affiliate/custom）默认 **Pages** 静态 Direct Upload；社区站（forum/qa）默认 **Workers Static Assets**（\`dist/server/entry.mjs\`）。产物与目标不符会失败，不会静默改道。随后绑定自定义域名、48h 边缘 HTML 缓存与 CMS \`FrontendSite\` 注册。
+1. **边聊边改构建全静态站**：保持 \`"dataSource": "mock"\`。先写齐 \`seed/*.json\`（含 \`content_block\`），再改 Skin；用 \`webdesign_audit_cms_readiness\` 自检三元组。
+2. **满意后对接 CMS / CRM**：校验契约 → 建表 → 灌 seed（或 Studio「CMS 部署上线」一键完成）→ \`dataSource: cms\`。CRM 挂件可写 \`customHeadScript\`。
+3. **一键部署上线**：\`deploy_publish_site\` / Studio 发布。展示站默认 Pages；社区站默认 Workers Static Assets。产物与 \`deployTarget\` 不符会失败。
 `;
 }

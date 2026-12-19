@@ -8,6 +8,7 @@
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import {
+  bootstrapSiteViaBridge,
   deployStandaloneSiteViaBridge,
   getBridgeContextSafe,
   injectSeedViaBridge,
@@ -15,10 +16,16 @@ import {
 import {
   auditSiteSeoGeo,
   buildSiteForProduction,
+  extractCollectionsFromContractTs,
   getSiteDetail,
   inspectSiteCmsContract,
+  setSiteDataSource,
 } from './server/site-manager.mjs';
-import { auditSiteUiQuality, inspectReferenceSite } from './server/design-audit.mjs';
+import {
+  auditSiteCmsReadiness,
+  auditSiteUiQuality,
+  inspectReferenceSite,
+} from './server/design-audit.mjs';
 
 const SERVER_NAME = 'cizhenyu-webdesign';
 const SERVER_VERSION = '0.2.0';
@@ -69,6 +76,18 @@ const TOOLS = [
       type: 'object',
       properties: {
         siteKey: { type: 'string', description: '站点标识' },
+      },
+      required: ['siteKey'],
+    },
+  },
+  {
+    name: 'webdesign_audit_cms_readiness',
+    description:
+      '审计站点是否具备一键 CMS 注入条件：enabledModules ↔ collections.contract ↔ seed/*.json + seed.manifest 对齐、content_block 接线、首页无高密度硬编码营销文案。首轮构建完成前必须通过。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        siteKey: { type: 'string', description: '站点标识（即 sites/<siteKey> 目录名）' },
       },
       required: ['siteKey'],
     },
@@ -163,6 +182,11 @@ async function callTool(name, args) {
       const ctx = await getBridgeContextSafe();
       return inspectSiteCmsContract(args.siteKey, ctx?.sitesDir || '');
     }
+    case 'webdesign_audit_cms_readiness': {
+      const ctx = await getBridgeContextSafe();
+      const detail = getSiteDetail(args.siteKey, ctx?.sitesDir || '');
+      return auditSiteCmsReadiness(detail.path, detail.siteKey);
+    }
     case 'deploy_get_context': {
       return getBridgeContextSafe();
     }
@@ -172,13 +196,15 @@ async function callTool(name, args) {
       }
       const ctx = await getBridgeContextSafe();
       const detail = getSiteDetail(args.siteKey, ctx?.sitesDir || '');
-      return injectSeedViaBridge({
+      const result = await injectSeedViaBridge({
         siteKey: detail.namespace,
         seedDir: join(detail.path, 'seed'),
         cmsOrigin: args.cmsOrigin || ctx?.cms?.origin || '',
         skipExisting: Boolean(args.skipExisting),
         locales: Array.isArray(args.locales) ? args.locales : undefined,
       });
+      const site = setSiteDataSource(args.siteKey, 'cms', ctx?.sitesDir || '');
+      return { ok: true, result, site };
     }
     case 'deploy_publish_site': {
       if (args.confirm !== true) {
@@ -186,7 +212,43 @@ async function callTool(name, args) {
       }
       const ctx = await getBridgeContextSafe();
       const sitesDir = ctx?.sitesDir || '';
-      const detail = getSiteDetail(args.siteKey, sitesDir);
+      let detail = getSiteDetail(args.siteKey, sitesDir);
+      const cmsOrigin = String(args.cmsOrigin || ctx?.cms?.origin || '').trim();
+      const publishMode =
+        String(args.publishMode || '').trim() === 'static'
+          ? 'static'
+          : cmsOrigin
+            ? 'cms'
+            : 'static';
+      let cmsBootstrap = null;
+      let cmsSeedInject = null;
+      if (publishMode === 'cms') {
+        if (!cmsOrigin) {
+          throw new Error('CMS 部署需要已登录的 CMS 地址，请先在 Deploy 完成 CMS 登录');
+        }
+        const collections = extractCollectionsFromContractTs(detail.path);
+        if (!collections.length) {
+          throw new Error('未找到 collections.contract.ts 或契约为空，请先完成蓝图生成');
+        }
+        cmsBootstrap = await bootstrapSiteViaBridge({
+          siteKey: detail.namespace,
+          displayName: detail.displayName,
+          cmsOrigin,
+          siteOrigin: args.domain ? `https://${String(args.domain).trim()}` : '',
+          skipExisting: true,
+          locales: detail.locales || [],
+          defaultLocale: detail.defaultLocale || '',
+          collections,
+        });
+        cmsSeedInject = await injectSeedViaBridge({
+          siteKey: detail.namespace,
+          seedDir: join(detail.path, 'seed'),
+          cmsOrigin,
+          skipExisting: Boolean(args.skipExisting),
+          locales: Array.isArray(args.locales) ? args.locales : undefined,
+        });
+        detail = setSiteDataSource(args.siteKey, 'cms', sitesDir);
+      }
       const built = await buildSiteForProduction(args.siteKey, sitesDir);
       const deployed = await deployStandaloneSiteViaBridge({
         siteKey: detail.namespace,
@@ -194,10 +256,17 @@ async function callTool(name, args) {
         distDir: built.distDir,
         domain: String(args.domain || '').trim(),
         projectName: String(args.projectName || '').trim(),
-        cmsOrigin: String(args.cmsOrigin || ctx?.cms?.origin || '').trim(),
-        syncCmsFrontendSite: detail.dataSource === 'cms',
+        cmsOrigin: publishMode === 'cms' ? cmsOrigin : '',
+        syncCmsFrontendSite: publishMode === 'cms' && Boolean(cmsOrigin),
       });
-      return { ok: true, build: built, deploy: deployed };
+      return {
+        ok: true,
+        build: built,
+        deploy: deployed,
+        cmsBootstrap,
+        cmsSeedInject,
+        site: detail,
+      };
     }
     default:
       throw new Error(`未知工具: ${name}`);

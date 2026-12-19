@@ -1,0 +1,30 @@
+{
+  "collectionSlug": "article",
+  "items": [
+    {
+      "languageGroupKey": "custom-article-getting-started",
+      "locales": {
+        "en-US": {
+          "slug": "getting-started",
+          "title": "Getting Started with This Custom Starter",
+          "author": "Studio Team",
+          "published_at": "2026-04-01",
+          "summary": "How to extend seed data, collections, and pages on this unopinionated Astro foundation.",
+          "short_answer": "Start by editing seed/*.json and collections.contract.ts, then wire loaders for any new public_read modules you enable.",
+          "content": "<p>This starter ships with company info, pages, and content blocks. Add articles, products, or custom models as your architecture grows.</p>",
+          "status": "published"
+        },
+        "zh-CN": {
+          "slug": "getting-started",
+          "title": "自定义底座快速上手",
+          "author": "工作室团队",
+          "published_at": "2026-04-01",
+          "summary": "如何在本纯净 Astro 底座上扩展 seed、集合契约与页面。",
+          "short_answer": "先改 seed/*.json 与 collections.contract.ts，再为新增的 public_read 模块接线 loader。",
+          "content": "<p>本底座默认提供站点信息、专题页与内容区块。可按架构需要继续添加文章、产品或自定义模型。</p>",
+          "status": "published"
+        }
+      }
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 ---
-import { ArrowRight, Award, Building2, CheckCircle2, Factory, ShieldCheck } from '@lucide/astro';
+import { ArrowRight, Factory, ShieldCheck } from '@lucide/astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import GeoAnswer from '@/core/geo/GeoAnswer.astro';
 import { getSiteOrigin } from '@/core/cms/runtime-env';
@@ -9,6 +9,7 @@ import {
   loadArticles,
   loadCaseStudies,
   loadCompanyProfile,
+  loadContentBlocks,
   loadFaqs,
   loadProducts,
 } from '@/data/loaders/site-loader';
@@ -20,13 +21,34 @@ const locale = normalizeLocaleCode(Astro.params.locale);
 const origin = getSiteOrigin(Astro.url.origin);
 const isZh = locale.toLowerCase().startsWith('zh');
 
-const [company, products, cases, articles, faqs] = await Promise.all([
+const [company, blocks, products, cases, articles, faqs] = await Promise.all([
   loadCompanyProfile(locale),
+  loadContentBlocks(locale),
   loadProducts(locale),
   loadCaseStudies(locale),
   loadArticles(locale),
   loadFaqs(locale),
 ]);
+
+const hero = blocks.hero;
+const features = blocks.features;
+const cta = blocks.cta;
+const heroExtra = (hero?.extra_json || {}) as {
+  badge?: string;
+  secondaryCta?: string;
+  secondaryUrl?: string;
+  metrics?: Array<{ value: string; label: string }>;
+};
+const featureItems = Array.isArray(features?.extra_json?.items)
+  ? (features.extra_json.items as Array<{ title?: string; desc?: string }>)
+  : [];
+
+const highlights =
+  (Array.isArray(heroExtra.metrics) && heroExtra.metrics.length
+    ? heroExtra.metrics.map((m) => ({ metric: m.value, label: m.label }))
+    : null) ||
+  company.highlights ||
+  [];
 
 const jsonLdNodes: Array<Record<string, unknown>> = [
   buildOrganizationJsonLd(company, origin),
@@ -34,12 +56,18 @@ const jsonLdNodes: Array<Record<string, unknown>> = [
 if (faqs.length > 0) {
   jsonLdNodes.push(buildFaqJsonLd(faqs));
 }
-const highlights = company.highlights || [
-  { metric: '15+ Years', label: isZh ? '精密制造经验' : 'Precision Manufacturing' },
-  { metric: 'ISO 9001', label: isZh ? '国际质量体系' : 'Certified Quality System' },
-  { metric: '48 Hours', label: isZh ? '快速工程打样' : 'Rapid Sample Turnaround' },
-  { metric: '30+ Countries', label: isZh ? '全球交付覆盖' : 'Global Export Network' },
-];
+
+const ui = {
+  viewSpecs: isZh ? '查看技术参数' : 'View Specifications',
+  allProducts: isZh ? '查看全部产品' : 'All Products',
+  allCases: isZh ? '更多案例' : 'All Cases',
+  allArticles: isZh ? '全部资讯' : 'All Insights',
+  casesTitle: isZh ? '标杆客户落地案例' : 'Customer Case Studies',
+  articlesTitle: isZh ? '技术洞察与选型指南' : 'Engineering Insights',
+  faqTitle: isZh ? '常见采购与技术问答' : 'Frequently Asked Questions',
+  clientFallback: isZh ? '合作客户' : 'Enterprise Client',
+  aboutLabel: isZh ? `关于 ${company.name}` : `About ${company.name}`,
+};
 ---
 <BaseLayout
   title={`${company.name} | ${company.slogan}`}
@@ -54,21 +82,27 @@ const highlights = company.highlights || [
       <div class="lg:col-span-7 space-y-6">
         <div class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1 text-xs font-semibold text-sky-300">
           <Factory class="size-3.5" />
-          <span>{isZh ? '源头工厂直供 · OEM / ODM 工程定制' : 'Direct Manufacturer · OEM / ODM Solutions'}</span>
+          <span>{heroExtra.badge || company.slogan || company.name}</span>
         </div>
         <h1 class="text-4xl font-extrabold tracking-tight sm:text-5xl leading-[1.12]">
-          {company.slogan || company.name}
+          {hero?.title || company.slogan || company.name}
         </h1>
         <p class="max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
-          {company.summary}
+          {hero?.subtitle || company.summary}
         </p>
         <div class="flex flex-wrap items-center gap-3 pt-2">
-          <a href={buildLocalizedPath(locale, '/contact')} class="btn btn-primary btn-lg rounded-xl gap-2">
-            <span>{isZh ? '获取技术方案与报价' : 'Request Technical Quote'}</span>
+          <a
+            href={buildLocalizedPath(locale, hero?.cta_url || '/contact')}
+            class="btn btn-primary btn-lg rounded-xl gap-2"
+          >
+            <span>{hero?.cta_label || (isZh ? '联系我们' : 'Contact Us')}</span>
             <ArrowRight class="size-4" />
           </a>
-          <a href={buildLocalizedPath(locale, '/products')} class="btn btn-outline btn-lg rounded-xl border-white/25 text-white hover:bg-white hover:text-slate-900">
-            {isZh ? '浏览产品中心' : 'Explore Products'}
+          <a
+            href={buildLocalizedPath(locale, heroExtra.secondaryUrl || '/products')}
+            class="btn btn-outline btn-lg rounded-xl border-white/25 text-white hover:bg-white hover:text-slate-900"
+          >
+            {heroExtra.secondaryCta || ui.allProducts}
           </a>
         </div>
       </div>
@@ -89,7 +123,7 @@ const highlights = company.highlights || [
   <section class="bg-base-100 pt-10">
     <div class="mx-auto max-w-6xl px-4 sm:px-6">
       <GeoAnswer
-        label={isZh ? `关于 ${company.name}` : `About ${company.name}`}
+        label={ui.aboutLabel}
         answer={company.short_answer || company.summary}
       />
     </div>
@@ -99,16 +133,29 @@ const highlights = company.highlights || [
     <div class="mx-auto max-w-6xl px-4 sm:px-6">
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 class="text-3xl font-extrabold tracking-tight">{isZh ? '核心产品与设备矩阵' : 'Featured Products'}</h2>
+          <h2 class="text-3xl font-extrabold tracking-tight">
+            {features?.title || (isZh ? '核心产品与设备矩阵' : 'Featured Products')}
+          </h2>
           <p class="mt-2 text-sm text-base-content/70">
-            {isZh ? '支持规格参数定制、免费样品评估与全球批量稳定供货。' : 'Engineered for reliability with full technical specifications and OEM customization.'}
+            {features?.subtitle || ''}
           </p>
         </div>
         <a href={buildLocalizedPath(locale, '/products')} class="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
-          <span>{isZh ? '查看全部产品' : 'All Products'}</span>
+          <span>{ui.allProducts}</span>
           <ArrowRight class="size-4" />
         </a>
       </div>
+
+      {featureItems.length > 0 ? (
+        <div class="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
+          {featureItems.slice(0, 6).map((item) => (
+            <div class="rounded-2xl border border-base-300 bg-base-100 p-6">
+              <h3 class="text-lg font-bold">{item.title}</h3>
+              <p class="mt-2 text-sm leading-relaxed text-base-content/70">{item.desc}</p>
+            </div>
+          ))}
+        </div>
+      ) : null}
 
       <div class="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
         {products.slice(0, 6).map((p) => (
@@ -119,7 +166,7 @@ const highlights = company.highlights || [
               <p class="mt-2 text-sm leading-relaxed text-base-content/70 line-clamp-3">{p.summary}</p>
             </div>
             <div class="mt-5 inline-flex items-center gap-1 text-xs font-semibold text-primary">
-              <span>{isZh ? '查看技术参数' : 'View Specifications'}</span>
+              <span>{ui.viewSpecs}</span>
               <ArrowRight class="size-3.5" />
             </div>
           </a>
@@ -132,9 +179,9 @@ const highlights = company.highlights || [
     <section class="border-y border-base-300/70 bg-base-200/35 py-16 sm:py-20">
       <div class="mx-auto max-w-6xl px-4 sm:px-6">
         <div class="flex flex-wrap items-end justify-between gap-4">
-          <h2 class="text-3xl font-extrabold tracking-tight">{isZh ? '标杆客户落地案例' : 'Customer Case Studies'}</h2>
+          <h2 class="text-3xl font-extrabold tracking-tight">{ui.casesTitle}</h2>
           <a href={buildLocalizedPath(locale, '/cases')} class="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
-            <span>{isZh ? '更多案例' : 'All Cases'}</span>
+            <span>{ui.allCases}</span>
             <ArrowRight class="size-4" />
           </a>
         </div>
@@ -142,8 +189,7 @@ const highlights = company.highlights || [
           {cases.slice(0, 4).map((c) => (
             <a href={buildLocalizedPath(locale, `/cases/${c.slug}`)} class="rounded-2xl border border-base-300 bg-base-100 p-6 transition hover:border-primary">
               <div class="flex items-center gap-2 text-xs text-base-content/60">
-                <Building2 class="size-3.5 text-primary" />
-                <span>{c.client_name || (isZh ? '合作客户' : 'Enterprise Client')}</span>
+                <span>{c.client_name || ui.clientFallback}</span>
               </div>
               <h3 class="mt-2.5 text-lg font-bold">{c.title}</h3>
               <p class="mt-2 text-sm leading-relaxed text-base-content/75">{c.summary}</p>
@@ -158,9 +204,9 @@ const highlights = company.highlights || [
     <section class="py-16 sm:py-20">
       <div class="mx-auto max-w-6xl px-4 sm:px-6">
         <div class="flex flex-wrap items-end justify-between gap-4">
-          <h2 class="text-3xl font-extrabold tracking-tight">{isZh ? '技术洞察与选型指南' : 'Engineering Insights'}</h2>
+          <h2 class="text-3xl font-extrabold tracking-tight">{ui.articlesTitle}</h2>
           <a href={buildLocalizedPath(locale, '/articles')} class="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
-            <span>{isZh ? '全部资讯' : 'All Insights'}</span>
+            <span>{ui.allArticles}</span>
             <ArrowRight class="size-4" />
           </a>
         </div>
@@ -179,7 +225,7 @@ const highlights = company.highlights || [
   {faqs.length > 0 && (
     <section class="border-t border-base-300/70 bg-base-200/30 py-16">
       <div class="mx-auto max-w-4xl px-4 sm:px-6">
-        <h2 class="text-center text-3xl font-extrabold tracking-tight">{isZh ? '常见采购与技术问答' : 'Frequently Asked Questions'}</h2>
+        <h2 class="text-center text-3xl font-extrabold tracking-tight">{ui.faqTitle}</h2>
         <div class="mt-8 space-y-3">
           {faqs.slice(0, 6).map((f, i) => (
             <div class="collapse collapse-arrow rounded-xl border border-base-300 bg-base-100">
@@ -200,14 +246,17 @@ const highlights = company.highlights || [
       <div class="space-y-2">
         <div class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-sky-400">
           <ShieldCheck class="size-4" />
-          <span>{isZh ? '24 小时工程师快速响应' : '24h Engineering Response'}</span>
+          <span>{cta?.subtitle || ''}</span>
         </div>
         <h2 class="text-2xl font-extrabold sm:text-3xl">
-          {isZh ? '有定制规格或批量采购需求？' : 'Ready to Discuss Your Specifications?'}
+          {cta?.title || (isZh ? '联系我们' : 'Contact Us')}
         </h2>
       </div>
-      <a href={buildLocalizedPath(locale, '/contact')} class="btn btn-primary btn-lg rounded-xl gap-2 shrink-0">
-        <span>{isZh ? '立即提交询盘' : 'Get a Quote'}</span>
+      <a
+        href={buildLocalizedPath(locale, cta?.cta_url || '/contact')}
+        class="btn btn-primary btn-lg rounded-xl gap-2 shrink-0"
+      >
+        <span>{cta?.cta_label || (isZh ? '立即询盘' : 'Get a Quote')}</span>
         <ArrowRight class="size-4" />
       </a>
     </div>

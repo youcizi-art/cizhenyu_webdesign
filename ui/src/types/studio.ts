@@ -322,6 +322,14 @@ export interface SiteAuditResponse {
     warnings: string[];
     collections: Array<{ slug: string; name: string; modelSlug: string; apiMode: string }>;
   };
+  cmsReadiness?: {
+    siteKey: string;
+    score: number;
+    passed: number;
+    total: number;
+    allPassed: boolean;
+    checks: Array<{ id: string; ok: boolean; title: string; detail: string }>;
+  };
   launchReadiness: {
     ok: boolean;
     ready: boolean;

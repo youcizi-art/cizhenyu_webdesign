@@ -3,6 +3,7 @@
  */
 import companySeed from '@seed/company_info.json';
 import articleSeed from '@seed/article.json';
+import navMenuItemSeed from '@seed/nav_menu_item.json';
 import {
   cmsFetchData,
   cmsSubmitForm,
@@ -169,18 +170,53 @@ export async function loadAllTags(locale: string): Promise<Array<{ tag: string; 
     .sort((a, b) => b.count - a.count);
 }
 
-export function loadNavItems(locale: string): Array<{ key: string; label: string; href: string }> {
+function navItemsFromConfig(locale: string): Array<{ key: string; label: string; href: string }> {
   const cfg = getSiteConfig();
   const loc = normalizeLocaleCode(locale);
   return (cfg.navigation || []).map((item) => {
     const labels = item.labels as Record<string, string>;
+    const label = labels[loc] || labels['en-US'] || Object.values(labels)[0] || item.key;
     const sub = item.href === '/' ? '' : item.href;
     return {
       key: item.key,
-      label: labels[loc] || labels['en-US'] || Object.values(labels)[0] || item.key,
+      label,
       href: `/${loc}${sub}`,
     };
   });
+}
+
+function navItemsFromSeed(locale: string): Array<{ key: string; label: string; href: string }> {
+  const loc = normalizeLocaleCode(locale);
+  const rows = extractSeedRows(navMenuItemSeed as unknown as SeedDocument, loc)
+    .map((row) => ({
+      key: String(row.menu_key || row.href || row.label || '').trim() || 'nav',
+      label: String(row.label || '').trim(),
+      hrefRaw: String(row.href || '/').trim() || '/',
+      sort: Number(row.sort_order ?? 0),
+    }))
+    .filter((row) => row.label)
+    .sort((a, b) => a.sort - b.sort);
+  return rows.map((row) => {
+    const sub = row.hrefRaw === '/' ? '' : row.hrefRaw.startsWith('/') ? row.hrefRaw : `/${row.hrefRaw}`;
+    return {
+      key: row.key,
+      label: row.label,
+      href: `/${loc}${sub}`,
+    };
+  });
+}
+
+/**
+ * 导航单源：mock 优先读 seed/nav_menu_item；空则回退 site.config.navigation。
+ * CMS 同步模式下仍同步可读 seed/config。
+ */
+export function loadNavItems(locale: string): Array<{ key: string; label: string; href: string }> {
+  if (getDataSourceMode() === 'mock') {
+    const fromSeed = navItemsFromSeed(locale);
+    return fromSeed.length ? fromSeed : navItemsFromConfig(locale);
+  }
+  const fromSeed = navItemsFromSeed(locale);
+  return fromSeed.length ? fromSeed : navItemsFromConfig(locale);
 }
 
 export async function submitNewsletterSubscriber(payload: {

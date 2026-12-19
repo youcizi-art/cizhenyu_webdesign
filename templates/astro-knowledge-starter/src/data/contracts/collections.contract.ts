@@ -109,4 +109,19 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = [
       { name: 'status', label: '状态', type: 'select', options: ['draft', 'published'], defaultValue: 'published' },
     ],
   },
+  {
+    logical: 'faq',
+    name: '常见问题',
+    modelSlug: 'faq',
+    reuseGlobalModel: true,
+    groupSubPath: 'content',
+    presentationMode: 'list',
+    apiMode: 'public_read',
+    fields: [
+      { name: 'question', label: '问题', type: 'text', required: true, isListDisplay: true },
+      { name: 'answer', label: '回答', type: 'richtext', required: true },
+      { name: 'sort_order', label: '排序', type: 'number', defaultValue: 0 },
+      { name: 'status', label: '状态', type: 'select', options: ['draft', 'published'], defaultValue: 'published' },
+    ],
+  },
 ];

@@ -1,0 +1,24 @@
+{
+  "collectionSlug": "forum_page",
+  "items": [
+    {
+      "languageGroupKey": "forum-page-guidelines",
+      "locales": {
+        "en-US": {
+          "title": "Community guidelines",
+          "slug": "guidelines",
+          "summary": "Be respectful, stay on-topic, and credit sources when sharing.",
+          "content": "<p>Replace this stub with your community rules.</p>",
+          "status": "published"
+        },
+        "zh-CN": {
+          "title": "社区公约",
+          "slug": "guidelines",
+          "summary": "尊重讨论、保持主题相关，转载请注明来源。",
+          "content": "<p>请将此 stub 替换为真实社区规范。</p>",
+          "status": "published"
+        }
+      }
+    }
+  ]
+}

@@ -59,7 +59,7 @@
     }
   ],
   "agentBuildGuide": {
-    "homepageArchitecture": "彻底重构 `src/components/LandingPageView.astro`（由 `/` 根路径与 `/[locale]/` 共用），保持单页高转化叙事节奏：高对比首屏 Hero → 核心能力 Bento 网格 (`#features`) → 客户量化成果与证言 (`#testimonials`) → 动态定价方案 (`#pricing`，复用 `PricingToggle.tsx`) → 常见问答 (`#faq`) → 极速留资转化表单 (`#get-started`，复用 `LeadCaptureForm.tsx`)。",
+    "homepageArchitecture": "重构 `LandingPageView.astro` 的章节结构（Hero → features → testimonials → pricing → FAQ → lead form），**文案全部来自 `loadContentBlocks` / 实体 loader**；禁止在组件内硬编码营销双语长文案。",
     "seedDataGuide": "将贴合产品首发/活动主题的多语种高质量内容写入 `seed/company_info.json`、`seed/content_block.json`、`seed/case_study.json` 与 `seed/faq.json`，严禁添加多余多层级内页。",
     "keyChecklist": [
       "保留根路径 `/` 免重定向直出能力，确保广告投放 UTM 参数不丢失",

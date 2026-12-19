@@ -23,7 +23,6 @@
       "offer",
       "roundup",
       "article",
-      "content_category",
       "faq"
     ]
   },
@@ -70,8 +69,8 @@
     }
   ],
   "agentBuildGuide": {
-    "homepageArchitecture": "围绕高信任导购转化重构 `src/pages/[locale]/index.astro`：客观测试方法论 Hero（含 `<GeoAnswer />`）→ 交互式 Top 对比矩阵（复用 `ComparisonMatrix.tsx`）→ 编辑精选单品评测卡 → 热门对比榜单 (`roundup`) → 选购指南 (`article`) → 常见问答 (`faq`)。",
-    "seedDataGuide": "在 `seed/offer.json` 写入 4~6 款真实领域评测单品（含 `rating`、`price_text`、`badge_label`、`pros`、`cons`、`specs_json`、`coupon_code`、`affiliate_url`），并在 `seed/roundup.json` 与 `seed/article.json` 补齐对比榜单与买手指南。",
+    "homepageArchitecture": "导购首页结构：方法论 Hero + 对比矩阵 + 单品/榜单 + FAQ；Hero/收口文案走 `loadContentBlocks()`，单品与榜单走 `offer`/`roundup` loader；禁止硬编码营销长文案。",
+    "seedDataGuide": "写入 `seed/content_block.json`（hero/cta）、`seed/offer.json`（4~6 款评测单品含 rating/pros/cons/affiliate_url）、`seed/roundup.json` 与 `seed/article.json`、`seed/faq.json`；三元组与 manifest 对齐。",
     "keyChecklist": [
       "保留顶部 FTC 联盟免责声明条（AffiliateDisclosure）与 /about 评测透明度说明",
       "所有联盟跳转按钮必须指向 `/go/${offer.slug}` 且包含 `rel=\"sponsored nofollow noopener\"`",

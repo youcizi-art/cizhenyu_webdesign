@@ -40,7 +40,11 @@ import {
   navigateDeployUi,
 } from './server/bridge-client.mjs';
 import { getSiteCheckpointDiff, restoreSiteCheckpoint } from './server/checkpoint-manager.mjs';
-import { auditSiteUiQuality, scanLaunchReadiness } from './server/design-audit.mjs';
+import {
+  auditSiteCmsReadiness,
+  auditSiteUiQuality,
+  scanLaunchReadiness,
+} from './server/design-audit.mjs';
 import {
   listObjectProjectsSafe,
   readObjectProjectResearchSummary,
@@ -77,6 +81,7 @@ import {
   removeSiteLogo,
   resolveStagedLogoAbsPath,
   saveUploadedSiteAsset,
+  setSiteDataSource,
   startSitePreview,
   stopAllPreviews,
   stopSitePreview,
@@ -732,8 +737,16 @@ async function handleRequest(req, res) {
       const seoGeo = auditSiteSeoGeo(siteKey, sitesDir);
       const uiQuality = auditSiteUiQuality(detail.path, detail.siteKey);
       const cmsContract = inspectSiteCmsContract(siteKey, sitesDir);
+      const cmsReadiness = auditSiteCmsReadiness(detail.path, detail.siteKey);
       const launchReadiness = scanLaunchReadiness(detail.path, detail.siteKey);
-      sendJson(res, 200, { ok: true, seoGeo, uiQuality, cmsContract, launchReadiness });
+      sendJson(res, 200, {
+        ok: true,
+        seoGeo,
+        uiQuality,
+        cmsContract,
+        cmsReadiness,
+        launchReadiness,
+      });
       return;
     }
 
@@ -779,7 +792,8 @@ async function handleRequest(req, res) {
         cmsOrigin: body.cmsOrigin || ctx?.cms?.origin || '',
         skipExisting: Boolean(body.skipExisting),
       });
-      sendJson(res, 200, { ok: true, result });
+      const site = setSiteDataSource(siteKey, 'cms', sitesDir);
+      sendJson(res, 200, { ok: true, result, site });
       return;
     }
 
@@ -818,10 +832,20 @@ async function handleRequest(req, res) {
           handoff = null;
         }
       }
+      const cmsOrigin = String(
+        body.cmsOrigin || handoff?.cmsOrigin || ctx?.cms?.origin || '',
+      ).trim();
+      if (!cmsOrigin) {
+        sendJson(res, 400, {
+          ok: false,
+          error: '未检测到 CMS 地址，请先在顶栏完成 CMS 登录后再建表',
+        });
+        return;
+      }
       const result = await bootstrapSiteViaBridge({
         siteKey: detail.namespace,
         displayName: detail.displayName,
-        cmsOrigin: body.cmsOrigin || handoff?.cmsOrigin || ctx?.cms?.origin || '',
+        cmsOrigin,
         siteOrigin: body.siteOrigin || (handoff?.primaryHost ? `https://${handoff.primaryHost}` : ''),
         skipExisting: body.skipExisting !== false,
         clearRebuild: Boolean(body.clearRebuild ?? handoff?.clearRebuild),
@@ -829,7 +853,8 @@ async function handleRequest(req, res) {
         defaultLocale: detail.defaultLocale || '',
         collections,
       });
-      sendJson(res, 200, { ok: true, result });
+      const site = setSiteDataSource(siteKey, 'cms', sitesDir);
+      sendJson(res, 200, { ok: true, result, site });
       return;
     }
 
@@ -852,7 +877,7 @@ async function handleRequest(req, res) {
 
     if (subAction === 'publish' && method === 'POST') {
       const body = await readJsonBody(req);
-      const detail = getSiteDetail(siteKey, sitesDir);
+      let detail = getSiteDetail(siteKey, sitesDir);
       const handoffPath = join(detail.path, '.webdesign', 'deploy-handoff.json');
       let handoff = null;
       if (existsSync(handoffPath)) {
@@ -873,6 +898,52 @@ async function handleRequest(req, res) {
       const projectName = String(
         body.projectName || handoff?.projectName || `site-${detail.siteKey}`,
       ).trim();
+      const publishMode = String(body.publishMode || '').trim() === 'static' ? 'static' : 'cms';
+      const cmsOrigin =
+        publishMode === 'static'
+          ? ''
+          : String(body.cmsOrigin || handoff?.cmsOrigin || ctx?.cms?.origin || '').trim();
+
+      let cmsBootstrap = null;
+      let cmsSeedInject = null;
+      if (publishMode === 'cms') {
+        if (!cmsOrigin) {
+          sendJson(res, 400, {
+            ok: false,
+            error: 'CMS 部署需要已登录的 CMS 地址，请先在顶栏完成 CMS 登录后再上线',
+          });
+          return;
+        }
+        const collections = extractCollectionsFromContractTs(detail.path);
+        if (!collections.length) {
+          sendJson(res, 400, {
+            ok: false,
+            error: '未找到 collections.contract.ts 或契约为空，请先完成蓝图生成后再 CMS 上线',
+          });
+          return;
+        }
+        cmsBootstrap = await bootstrapSiteViaBridge({
+          siteKey: detail.namespace,
+          displayName: detail.displayName,
+          cmsOrigin,
+          siteOrigin: domain ? `https://${domain}` : '',
+          skipExisting: true,
+          clearRebuild: Boolean(body.clearRebuild ?? handoff?.clearRebuild),
+          locales: detail.locales || [],
+          defaultLocale: detail.defaultLocale || '',
+          collections,
+        });
+        // 一键灌入 seed（幂等；skipExisting 避免误覆盖运营已改数据时可传 true）
+        cmsSeedInject = await injectSeedViaBridge({
+          siteKey: detail.namespace,
+          seedDir: join(detail.path, 'seed'),
+          cmsOrigin,
+          skipExisting: body.skipExistingSeed === true,
+        });
+        detail = setSiteDataSource(siteKey, 'cms', sitesDir);
+      }
+
+      // CMS 模式先建表+灌 seed 并切 dataSource，再构建，保证前端以 cms 数据源打包
       const built = await buildSiteForProduction(siteKey, sitesDir);
       const deployTarget =
         body.deployTarget ||
@@ -880,11 +951,6 @@ async function handleRequest(req, res) {
         detail.deployTarget ||
         handoff?.deployTarget ||
         '';
-      const publishMode = String(body.publishMode || '').trim() === 'static' ? 'static' : 'cms';
-      const cmsOrigin =
-        publishMode === 'static'
-          ? ''
-          : String(body.cmsOrigin || handoff?.cmsOrigin || ctx?.cms?.origin || '').trim();
       const deployed = await deployStandaloneSiteViaBridge({
         siteKey: detail.namespace,
         displayName: detail.displayName || handoff?.displayName || detail.siteKey,
@@ -902,11 +968,8 @@ async function handleRequest(req, res) {
           body.overwriteDomainBindings != null
             ? Boolean(body.overwriteDomainBindings)
             : handoff?.mode !== 'update',
-        // 静态部署：不登记 CMS FrontendSite；CMS 部署仍按数据源/交接决定
-        syncCmsFrontendSite:
-          publishMode === 'static'
-            ? false
-            : detail.dataSource === 'cms' || Boolean(handoff?.cmsOrigin),
+        // 静态：不登记 FrontendSite；CMS：有 cmsOrigin 即强制对接
+        syncCmsFrontendSite: publishMode === 'cms' && Boolean(cmsOrigin),
       });
       let objectSync = null;
       if (body.syncObject !== false) {
@@ -917,7 +980,7 @@ async function handleRequest(req, res) {
               displayName: detail.displayName,
               siteOrigin:
                 deployed?.siteUrl || deployed?.url || (domain ? `https://${domain}` : ''),
-              cmsLinked: publishMode === 'static' ? false : detail.dataSource === 'cms',
+              cmsLinked: publishMode === 'cms',
             },
             objectDir,
             sitesDir,
@@ -937,7 +1000,16 @@ async function handleRequest(req, res) {
           // ignore
         }
       }
-      sendJson(res, 200, { ok: true, build: built, deploy: deployed, objectSync, handoff });
+      sendJson(res, 200, {
+        ok: true,
+        build: built,
+        deploy: deployed,
+        objectSync,
+        handoff,
+        cmsBootstrap,
+        cmsSeedInject,
+        site: detail,
+      });
       return;
     }
 

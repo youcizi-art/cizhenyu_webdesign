@@ -88,4 +88,20 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = [
       { name: 'status', label: '状态', type: 'select', options: ['draft', 'published'], defaultValue: 'published' },
     ],
   },
+  {
+    logical: 'page',
+    name: '静态页面',
+    modelSlug: 'page',
+    reuseGlobalModel: true,
+    groupSubPath: 'content',
+    presentationMode: 'list',
+    apiMode: 'public_read',
+    fields: [
+      { name: 'title', label: '页面标题', type: 'text', required: true, isListDisplay: true },
+      { name: 'slug', label: 'URL Slug', type: 'text', isListDisplay: true },
+      { name: 'summary', label: '摘要', type: 'textarea' },
+      { name: 'content', label: '正文', type: 'richtext' },
+      { name: 'status', label: '状态', type: 'select', options: ['draft', 'published'], defaultValue: 'published' },
+    ],
+  },
 ];

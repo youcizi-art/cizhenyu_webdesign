@@ -74,6 +74,116 @@
           "status": "published"
         }
       }
+    },
+    {
+      "languageGroupKey": "testimonials-heading",
+      "locales": {
+        "en-US": {
+          "block_key": "testimonials",
+          "title": "Proven results from launch teams",
+          "subtitle": "",
+          "status": "published"
+        },
+        "zh-CN": {
+          "block_key": "testimonials",
+          "title": "真实增长团队的转化成果",
+          "subtitle": "",
+          "status": "published"
+        }
+      }
+    },
+    {
+      "languageGroupKey": "pricing-heading",
+      "locales": {
+        "en-US": {
+          "block_key": "pricing",
+          "title": "Simple, transparent pricing",
+          "subtitle": "Switch between monthly and annual billing anytime.",
+          "status": "published"
+        },
+        "zh-CN": {
+          "block_key": "pricing",
+          "title": "清晰透明的方案价格",
+          "subtitle": "按需选择月付或年付，随时可无损升级。",
+          "status": "published"
+        }
+      }
+    },
+    {
+      "languageGroupKey": "cta-closing",
+      "locales": {
+        "en-US": {
+          "block_key": "cta",
+          "title": "Ready to launch your next campaign?",
+          "subtitle": "Drop your details below. UTM campaign parameters are captured automatically.",
+          "cta_label": "Get Started",
+          "cta_url": "#get-started",
+          "status": "published"
+        },
+        "zh-CN": {
+          "block_key": "cta",
+          "title": "准备好启动你的高转化首发页了吗？",
+          "subtitle": "留下你的联系信息，我们将同步记录你的来源渠道并尽快安排专属对接。",
+          "cta_label": "立即预约体验",
+          "cta_url": "#get-started",
+          "status": "published"
+        }
+      }
+    },
+    {
+      "languageGroupKey": "testimonials-heading",
+      "locales": {
+        "en-US": {
+          "block_key": "testimonials",
+          "title": "Proven results from launch teams",
+          "subtitle": "",
+          "status": "published"
+        },
+        "zh-CN": {
+          "block_key": "testimonials",
+          "title": "真实增长团队的转化成果",
+          "subtitle": "",
+          "status": "published"
+        }
+      }
+    },
+    {
+      "languageGroupKey": "pricing-heading",
+      "locales": {
+        "en-US": {
+          "block_key": "pricing",
+          "title": "Simple, transparent pricing",
+          "subtitle": "Switch between monthly and annual billing anytime.",
+          "status": "published"
+        },
+        "zh-CN": {
+          "block_key": "pricing",
+          "title": "清晰透明的方案价格",
+          "subtitle": "按需选择月付或年付，随时可无损升级。",
+          "status": "published"
+        }
+      }
+    },
+    {
+      "languageGroupKey": "cta-closing",
+      "locales": {
+        "en-US": {
+          "block_key": "cta",
+          "title": "Ready to launch your next campaign?",
+          "subtitle": "Drop your details below. UTM campaign parameters are captured automatically.",
+          "cta_label": "Get Started",
+          "cta_url": "#get-started",
+          "status": "published"
+        },
+        "zh-CN": {
+          "block_key": "cta",
+          "title": "准备好启动你的高转化首发页了吗？",
+          "subtitle": "留下你的联系信息，我们将同步记录你的来源渠道并尽快安排专属对接。",
+          "cta_label": "立即预约体验",
+          "cta_url": "#get-started",
+          "status": "published"
+        }
+      }
     }
   ]
 }

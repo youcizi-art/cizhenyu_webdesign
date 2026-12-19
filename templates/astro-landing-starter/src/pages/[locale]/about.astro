@@ -13,20 +13,21 @@ if (!isSupportedLocale(rawLocale)) {
 const locale = rawLocale;
 const isZh = locale.toLowerCase().startsWith('zh');
 const company = await loadCompanyProfile(locale);
+const aboutTitle = isZh ? '关于我们' : 'About Us';
 ---
 <BaseLayout
-  title={`${isZh ? '关于我们' : 'About Us'} | ${company.name}`}
-  description={isZh ? '品牌理念、产品背景与团队介绍。' : 'Background, product philosophy, and team story.'}
+  title={`${aboutTitle} | ${company.name}`}
+  description={company.summary}
   locale={locale}
   restPath="/about"
   company={company}
 >
   <section class="mx-auto max-w-5xl px-4 py-14 sm:px-6 space-y-6">
     <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">
-      {isZh ? '关于我们' : 'About Us'}
+      {aboutTitle}
     </h1>
     <p class="max-w-3xl text-base leading-relaxed text-base-content/75">
-      {isZh ? '品牌理念、产品背景与团队介绍。' : 'Background, product philosophy, and team story.'}
+      {company.short_answer || company.summary}
     </p>
     <div class="rounded-2xl border border-base-300 bg-base-100 p-8 text-sm text-base-content/75">
       {company.summary}

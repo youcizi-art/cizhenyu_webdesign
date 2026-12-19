@@ -703,16 +703,58 @@ export function extractCollectionsFromContractTs(siteDir) {
   try {
     const fn = new Function(`"use strict"; return (${literal});`);
     const parsed = fn();
-    return Array.isArray(parsed) ? parsed : [];
+    if (Array.isArray(parsed) && parsed.length) return parsed;
   } catch {
-    return [];
+    // starter 模板常含 SEO_SCHEMA_GEO_FIELDS.map / 展开，无法直接 eval
   }
+
+  // 回退：扫描 logical / 邻近 apiMode（starter 含 .map 展开时无法 eval）
+  const submitOnly = new Set(['inquiry', 'online_message', 'subscriber', 'b2b_inquiry']);
+  const blocks = [];
+  const logicalRe = /logical:\s*['"]([\w-]+)['"]/g;
+  let m;
+  while ((m = logicalRe.exec(literal)) !== null) {
+    const logical = m[1];
+    const window = literal.slice(m.index, m.index + 400);
+    const apiModeMatch = window.match(/apiMode:\s*['"]([\w-]+)['"]/);
+    const modelMatch = window.match(/modelSlug:\s*['"]([\w-]+)['"]/);
+    const nameMatch = window.match(/name:\s*['"]([^'"]+)['"]/);
+    const apiMode = apiModeMatch
+      ? apiModeMatch[1]
+      : submitOnly.has(logical)
+        ? 'submit_only'
+        : 'public_read';
+    blocks.push({
+      logical,
+      name: nameMatch ? nameMatch[1] : logical,
+      modelSlug: modelMatch ? modelMatch[1] : logical,
+      apiMode,
+      reuseGlobalModel: /reuseGlobalModel:\s*true/.test(window),
+    });
+  }
+  return blocks;
 }
 
 export function inspectSiteCmsContract(siteKeyRaw, sitesDirOverride = '') {
   const detail = getSiteDetail(siteKeyRaw, sitesDirOverride);
   const collections = extractCollectionsFromContractTs(detail.path);
   return validateCmsContract(detail.siteKey, collections);
+}
+
+/**
+ * 写入 site.config.json 的 dataSource（mock | cms），供建表/灌 seed/CMS 上线闭环使用。
+ */
+export function setSiteDataSource(siteKeyRaw, dataSourceRaw, sitesDirOverride = '') {
+  const detail = getSiteDetail(siteKeyRaw, sitesDirOverride);
+  const next = String(dataSourceRaw || '').trim() === 'cms' ? 'cms' : 'mock';
+  const siteCfgFile = join(detail.path, 'src', 'data', 'site.config.json');
+  const siteCfg = readJsonSafe(siteCfgFile, {});
+  const prev = siteCfg.dataSource || 'mock';
+  if (prev === next) {
+    return getSiteDetail(siteKeyRaw, sitesDirOverride);
+  }
+  writeJsonPretty(siteCfgFile, { ...siteCfg, dataSource: next });
+  return getSiteDetail(siteKeyRaw, sitesDirOverride);
 }
 
 /**

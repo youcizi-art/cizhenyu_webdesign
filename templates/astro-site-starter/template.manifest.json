@@ -1,0 +1,18 @@
+{
+  "id": "astro-site-starter",
+  "name": "B2B 展示站",
+  "siteType": "b2b",
+  "agentBuildGuide": {
+    "homepageArchitecture": "Compose `src/pages/[locale]/index.astro` with ≥6 sections (Hero → trust → features → products/cases → insights/FAQ → CTA). Section copy from `loadContentBlocks()` / entity loaders — no hardcoded bilingual marketing blobs.",
+    "seedDataGuide": "Rewrite `seed/content_block.json` (hero/features/cta), `company_info`, `product`, `case_study`, `article`, `faq` for all locales; keep seed.manifest aligned with enabledModules.",
+    "keyChecklist": [
+      "Keep inquiry form + conversion dock working",
+      "Zero 404 on navigation routes",
+      "Pass webdesign_audit_cms_readiness before finish"
+    ]
+  },
+  "auditRules": {
+    "minHomepageSections": 5,
+    "minGeoAnswerPages": 2
+  }
+}
