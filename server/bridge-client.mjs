@@ -303,6 +303,11 @@ export async function deployStandaloneSiteViaBridge(payload) {
   return bridgeRequest('POST', '/v1/pages/deploy-site', payload, 240000);
 }
 
+/** 通知 Deploy 主窗切换导航（如资源 · 托管域名） */
+export async function navigateDeployUi(payload) {
+  return bridgeRequest('POST', '/v1/context/navigate', payload, 8000);
+}
+
 export async function callMcpTool(toolId, mcpTool, args = {}, timeoutMs = 45000) {
   return bridgeRequest(
     'POST',

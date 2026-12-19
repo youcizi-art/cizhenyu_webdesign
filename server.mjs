@@ -37,6 +37,7 @@ import {
   listDeployAgents,
   listDeployTools,
   listSiteAgentModels,
+  navigateDeployUi,
 } from './server/bridge-client.mjs';
 import { getSiteCheckpointDiff, restoreSiteCheckpoint } from './server/checkpoint-manager.mjs';
 import { auditSiteUiQuality, scanLaunchReadiness } from './server/design-audit.mjs';
@@ -367,6 +368,23 @@ async function handleRequest(req, res) {
     const body = await readJsonBody(req);
     if (body?.url) openExternalUrl(String(body.url));
     sendJson(res, 200, { ok: true });
+    return;
+  }
+
+  if (pathname === '/api/navigate-deploy' && method === 'POST') {
+    const body = await readJsonBody(req);
+    try {
+      const result = await navigateDeployUi({
+        nav: String(body?.nav || 'resources').trim() || 'resources',
+        tab: String(body?.tab || '').trim() || undefined,
+      });
+      sendJson(res, 200, { ok: true, ...(result && typeof result === 'object' ? result : {}) });
+    } catch (err) {
+      sendJson(res, 502, {
+        ok: false,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
     return;
   }
 
@@ -862,6 +880,11 @@ async function handleRequest(req, res) {
         detail.deployTarget ||
         handoff?.deployTarget ||
         '';
+      const publishMode = String(body.publishMode || '').trim() === 'static' ? 'static' : 'cms';
+      const cmsOrigin =
+        publishMode === 'static'
+          ? ''
+          : String(body.cmsOrigin || handoff?.cmsOrigin || ctx?.cms?.origin || '').trim();
       const deployed = await deployStandaloneSiteViaBridge({
         siteKey: detail.namespace,
         displayName: detail.displayName || handoff?.displayName || detail.siteKey,
@@ -870,13 +893,20 @@ async function handleRequest(req, res) {
         hostnames,
         projectName,
         deployTarget: deployTarget || undefined,
-        cmsOrigin: String(body.cmsOrigin || handoff?.cmsOrigin || ctx?.cms?.origin || '').trim(),
-        cmsWorkerName: String(body.cmsWorkerName || handoff?.cmsWorkerName || '').trim() || undefined,
+        cmsOrigin,
+        cmsWorkerName:
+          publishMode === 'static'
+            ? undefined
+            : String(body.cmsWorkerName || handoff?.cmsWorkerName || '').trim() || undefined,
         overwriteDomainBindings:
           body.overwriteDomainBindings != null
             ? Boolean(body.overwriteDomainBindings)
             : handoff?.mode !== 'update',
-        syncCmsFrontendSite: detail.dataSource === 'cms' || Boolean(handoff?.cmsOrigin),
+        // 静态部署：不登记 CMS FrontendSite；CMS 部署仍按数据源/交接决定
+        syncCmsFrontendSite:
+          publishMode === 'static'
+            ? false
+            : detail.dataSource === 'cms' || Boolean(handoff?.cmsOrigin),
       });
       let objectSync = null;
       if (body.syncObject !== false) {
@@ -887,7 +917,7 @@ async function handleRequest(req, res) {
               displayName: detail.displayName,
               siteOrigin:
                 deployed?.siteUrl || deployed?.url || (domain ? `https://${domain}` : ''),
-              cmsLinked: detail.dataSource === 'cms',
+              cmsLinked: publishMode === 'static' ? false : detail.dataSource === 'cms',
             },
             objectDir,
             sitesDir,

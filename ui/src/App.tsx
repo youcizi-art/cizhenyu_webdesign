@@ -217,6 +217,7 @@ export function App() {
             onSyncToObject={async (k, origin) => {
               await ws.syncToObjectProject(k, origin);
             }}
+            onOpenHostedDomains={() => ws.openHostedDomains()}
           />
         ) : !ws.currentSite ? (
           <EmptySitesState

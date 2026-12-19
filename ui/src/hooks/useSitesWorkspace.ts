@@ -325,6 +325,27 @@ export function useSitesWorkspace() {
     await apiJson('/api/open-url', { method: 'POST', body: JSON.stringify({ url }) }).catch(() => {});
   }, []);
 
+  const openHostedDomains = useCallback(async () => {
+    try {
+      await apiJson('/api/navigate-deploy', {
+        method: 'POST',
+        body: JSON.stringify({ nav: 'resources', tab: 'zones' }),
+      });
+      setNotice({
+        kind: 'info',
+        text: '已请求打开 Deploy「资源 · 托管域名」。添加完成后请回到本向导并刷新状态。',
+      });
+    } catch (err) {
+      setNotice({
+        kind: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : '无法打开托管域名页，请手动在 Deploy 打开「资源 → 托管域名」',
+      });
+    }
+  }, []);
+
   const openNativeAgentUi = useCallback(
     async (siteKey: string, options?: { sessionId?: string | null }) => {
       setBusyAction('open-agent');
@@ -441,9 +462,14 @@ export function useSitesWorkspace() {
       domain: string,
       projectName: string,
       syncObject = true,
-      extra?: { hostnames?: string[]; cmsWorkerName?: string },
+      extra?: {
+        hostnames?: string[];
+        cmsWorkerName?: string;
+        publishMode?: 'static' | 'cms';
+      },
     ) => {
-      setBusyAction('publish');
+      const mode = extra?.publishMode === 'static' ? 'static' : 'cms';
+      setBusyAction(mode === 'static' ? 'publish-static' : 'publish');
       try {
         const res = await apiJson<{
           ok: boolean;
@@ -456,16 +482,18 @@ export function useSitesWorkspace() {
             projectName,
             syncObject,
             hostnames: extra?.hostnames,
-            cmsWorkerName: extra?.cmsWorkerName,
+            cmsWorkerName: mode === 'static' ? undefined : extra?.cmsWorkerName,
+            publishMode: mode,
           }),
         });
         const url = res.deploy?.siteUrl || res.deploy?.url || res.deploy?.pagesDevUrl;
         const objTip = res.objectSync?.objectProjectId
           ? `，并已同步孵化运营项目 object/${res.objectSync.objectProjectId}`
           : '';
+        const modeTip = mode === 'static' ? '（纯静态）' : '';
         setNotice({
           kind: 'success',
-          text: `${url ? `站点已上线：${url}` : '站点已部署至 Cloudflare'}${objTip}`,
+          text: `${url ? `站点已上线${modeTip}：${url}` : `站点已部署至 Cloudflare${modeTip}`}${objTip}`,
         });
         await loadBootstrap(true);
         return res;
@@ -552,6 +580,7 @@ export function useSitesWorkspace() {
     fetchInstallLog,
     openFolder,
     openExternalUrl,
+    openHostedDomains,
     openNativeAgentUi,
     runAudit,
     injectSeed,

@@ -335,6 +335,7 @@ export function getSiteDetail(siteKeyRaw, sitesDirOverride = '') {
       (['forum', 'qa'].includes(blueprint.siteType || siteCfg.siteType || '')
         ? 'workers_static_assets'
         : 'pages'),
+    selectedModules: Array.isArray(blueprint.selectedModules) ? blueprint.selectedModules : [],
     installedTemplateDir:
       siteCfg.installedTemplateDir || blueprint.installedTemplateDir || DEFAULT_FALLBACK_TEMPLATE,
     hasDedicatedTemplate: resolvedTpl.hasDedicatedTemplate,

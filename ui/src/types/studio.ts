@@ -27,6 +27,7 @@ export interface SiteProject {
   hasBuiltOnce: boolean;
   siteType: string;
   deployTarget?: 'pages' | 'workers_static_assets' | string;
+  selectedModules?: string[];
   installedTemplateDir?: string;
   hasDedicatedTemplate?: boolean;
   topic: string;

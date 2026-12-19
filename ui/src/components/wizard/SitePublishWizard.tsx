@@ -27,6 +27,13 @@ import {
   type CmsJobKind,
   type CmsJobOverlayState,
 } from './CmsJobOverlay';
+import {
+  matchZoneForHost,
+  pagesProjectNameFromHost,
+  resolveHostname,
+  subdomainFromHost,
+  supportsStaticDeploy,
+} from './hostnameUtils';
 
 const STEPS = [
   { id: 'audit', index: '01', title: '质量体检', subtitle: 'SEO·GEO、UI 审美与 CMS 契约' },
@@ -48,6 +55,7 @@ export type DeployHandoff = {
   displayName?: string;
   clearRebuild?: boolean;
   deployTarget?: string;
+  zoneName?: string;
   consumedAt?: string;
 };
 
@@ -73,9 +81,14 @@ export interface SitePublishWizardProps {
     domain: string,
     projectName: string,
     syncObject: boolean,
-    extra?: { hostnames?: string[]; cmsWorkerName?: string },
+    extra?: {
+      hostnames?: string[];
+      cmsWorkerName?: string;
+      publishMode?: 'static' | 'cms';
+    },
   ) => Promise<void>;
   onSyncToObject: (siteKey: string, siteOrigin: string) => Promise<void>;
+  onOpenHostedDomains?: () => void | Promise<void>;
 }
 
 function resolveInitialStep(site: SiteProject, context?: BridgeContext): StepIndex {
@@ -102,14 +115,16 @@ export function SitePublishWizard({
   onLoadHandoff,
   onPublishSite,
   onSyncToObject,
+  onOpenHostedDomains,
 }: SitePublishWizardProps) {
   const [step, setStep] = useState<StepIndex>(() => resolveInitialStep(site, context));
   const [audit, setAudit] = useState<SiteAuditResponse | null>(null);
   const [loadingAudit, setLoadingAudit] = useState(false);
   const [refreshingContext, setRefreshingContext] = useState(false);
-  const [domain, setDomain] = useState('');
+  const [zoneName, setZoneName] = useState('');
+  const [subdomain, setSubdomain] = useState('');
   const [projectName, setProjectName] = useState(`site-${site.siteKey}`);
-  const [hostnames, setHostnames] = useState<string[]>([]);
+  const [projectNameTouched, setProjectNameTouched] = useState(false);
   const [cmsWorkerName, setCmsWorkerName] = useState('');
   const [handoff, setHandoff] = useState<DeployHandoff | null>(null);
   const [syncObject, setSyncObject] = useState(true);
@@ -123,19 +138,34 @@ export function SitePublishWizard({
   onLoadHandoffRef.current = onLoadHandoff;
   onRunAuditRef.current = onRunAudit;
   const busy = Boolean(busyAction) || Boolean(cmsJob?.running);
+  const publishBusy = busyAction === 'publish' || busyAction === 'publish-static';
   const deployTarget =
     handoff?.deployTarget ||
     site.deployTarget ||
     (site.siteType === 'forum' || site.siteType === 'qa' ? 'workers_static_assets' : 'pages');
+  const cfZones = useMemo(
+    () =>
+      (context?.cf?.zones || [])
+        .map((z) => ({ id: z.id, name: String(z.name || '').trim() }))
+        .filter((z) => z.name),
+    [context?.cf?.zones],
+  );
+  const allowStaticDeploy = supportsStaticDeploy(site);
+  const resolvedDomain = zoneName ? resolveHostname(zoneName, subdomain) : '';
+  const effectiveHostnames = useMemo(
+    () => (resolvedDomain ? [resolvedDomain] : []),
+    [resolvedDomain],
+  );
 
   // 仅在切换站点时重置向导；勿依赖回调引用，否则 busy/notice 重渲染会把步骤打回第一步
   useEffect(() => {
     handoffAppliedRef.current = false;
     userSteppedRef.current = false;
     setProjectName(`site-${site.siteKey}`);
+    setProjectNameTouched(false);
     setStep(resolveInitialStep(site, context));
-    setDomain('');
-    setHostnames([]);
+    setZoneName('');
+    setSubdomain('');
     setCmsWorkerName('');
     setHandoff(null);
     setSyncObject(true);
@@ -147,10 +177,22 @@ export function SitePublishWizard({
         if (cancelled || !h || h.consumedAt || handoffAppliedRef.current) return;
         handoffAppliedRef.current = true;
         setHandoff(h);
-        if (h.primaryHost) setDomain(h.primaryHost);
-        else if (h.hostnames?.[0]) setDomain(h.hostnames[0]);
-        if (h.projectName) setProjectName(h.projectName);
-        if (Array.isArray(h.hostnames) && h.hostnames.length) setHostnames(h.hostnames);
+        const primary = h.primaryHost || h.hostnames?.[0] || '';
+        if (primary) {
+          const zones = (context?.cf?.zones || []).map((z) => ({
+            id: z.id,
+            name: String(z.name || ''),
+          }));
+          const zone = matchZoneForHost(primary, zones) || String(h.zoneName || '');
+          if (zone) {
+            setZoneName(zone);
+            setSubdomain(subdomainFromHost(primary, zone));
+          }
+        }
+        if (h.projectName) {
+          setProjectName(h.projectName);
+          setProjectNameTouched(true);
+        }
         if (h.cmsWorkerName) setCmsWorkerName(h.cmsWorkerName);
         if (!userSteppedRef.current && (h.cmsOrigin || h.primaryHost)) {
           setStep((prev) => (prev < 1 ? 1 : prev));
@@ -164,6 +206,12 @@ export function SitePublishWizard({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only reset on site switch
   }, [site.siteKey]);
+
+  // 选域后若用户未改过项目名，按主机名自动生成 Pages/Worker 名
+  useEffect(() => {
+    if (projectNameTouched || !resolvedDomain) return;
+    setProjectName(pagesProjectNameFromHost(resolvedDomain));
+  }, [resolvedDomain, projectNameTouched]);
 
   useEffect(() => {
     let cancelled = false;
@@ -317,16 +365,22 @@ export function SitePublishWizard({
       .finally(() => setLoadingAudit(false));
   };
 
-  const launchOrigin = domain.trim() ? `https://${domain.trim()}` : '';
+  const launchOrigin = resolvedDomain ? `https://${resolvedDomain}` : '';
 
-  const effectiveHostnames = useMemo(() => {
-    const list = hostnames.length
-      ? hostnames
-      : domain.trim()
-        ? [domain.trim()]
-        : [];
-    return [...new Set(list.map((h) => h.trim().toLowerCase()).filter(Boolean))];
-  }, [hostnames, domain]);
+  const runPublish = (mode: 'static' | 'cms') => {
+    userSteppedRef.current = true;
+    void onPublishSite(
+      site.siteKey,
+      resolvedDomain,
+      projectName.trim() || `site-${site.siteKey}`,
+      syncObject,
+      {
+        hostnames: effectiveHostnames,
+        cmsWorkerName: mode === 'cms' ? cmsWorkerName || undefined : undefined,
+        publishMode: mode,
+      },
+    );
+  };
 
   const summaryLines = useMemo(
     () => [
@@ -758,28 +812,68 @@ export function SitePublishWizard({
                       </span>
                     </div>
 
-                    <div>
-                      <label className="mb-1.5 block text-xs font-medium text-zinc-600">
-                        自定义域名（选填，留空使用默认{' '}
-                        {deployTarget === 'workers_static_assets' ? '*.workers.dev' : '*.pages.dev'}）
-                      </label>
-                      <input
-                        value={domain}
-                        onChange={(e) => {
-                          setDomain(e.target.value);
-                          if (!hostnames.length) return;
-                        }}
-                        placeholder="例如：www.example.com"
-                        className="w-full rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3.5 text-[15px] text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-zinc-400 focus:bg-white focus:ring-4 focus:ring-zinc-900/5"
-                      />
-                    </div>
-
-                    {effectiveHostnames.length > 1 ? (
-                      <div className="rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3 text-xs text-zinc-600">
-                        <span className="font-medium text-zinc-800">全部主机名：</span>
-                        {effectiveHostnames.join(' · ')}
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-end justify-between gap-2">
+                        <label className="block text-xs font-medium text-zinc-600">
+                          主域名（选填，留空使用默认{' '}
+                          {deployTarget === 'workers_static_assets'
+                            ? '*.workers.dev'
+                            : '*.pages.dev'}
+                          ）
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => void onOpenHostedDomains?.()}
+                          className="cursor-pointer text-[11px] font-medium text-sky-700 underline-offset-2 transition hover:text-sky-900 hover:underline"
+                        >
+                          添加新主域名（资源 · 托管域名）
+                        </button>
                       </div>
-                    ) : null}
+                      <select
+                        value={zoneName}
+                        onChange={(e) => {
+                          setZoneName(e.target.value);
+                          if (!e.target.value) setSubdomain('');
+                        }}
+                        className="w-full rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3.5 text-[15px] text-zinc-900 outline-none transition focus:border-zinc-400 focus:bg-white focus:ring-4 focus:ring-zinc-900/5"
+                      >
+                        <option value="">不绑定自定义域名</option>
+                        {cfZones.map((z) => (
+                          <option key={z.id || z.name} value={z.name}>
+                            {z.name}
+                          </option>
+                        ))}
+                      </select>
+                      {!cfZones.length ? (
+                        <p className="text-xs leading-relaxed text-amber-800">
+                          暂无已连接的 Cloudflare 托管域名。请先在 Deploy「资源 · 托管域名」添加，再回来刷新状态。
+                        </p>
+                      ) : null}
+                      {zoneName ? (
+                        <div>
+                          <label className="mb-1.5 block text-xs font-medium text-zinc-600">
+                            子域名（空 = www，@ = 根域）
+                          </label>
+                          <div className="flex overflow-hidden rounded-2xl border border-zinc-200 bg-[#fafaf8] focus-within:border-zinc-400 focus-within:bg-white focus-within:ring-4 focus-within:ring-zinc-900/5">
+                            <input
+                              value={subdomain}
+                              onChange={(e) => setSubdomain(e.target.value)}
+                              placeholder="www 或 blog 或 @"
+                              className="min-w-0 flex-1 bg-transparent px-4 py-3.5 text-[15px] text-zinc-900 outline-none placeholder:text-zinc-400"
+                            />
+                            <span className="flex shrink-0 items-center border-l border-zinc-200 bg-zinc-100/80 px-3 text-sm text-zinc-600">
+                              .{zoneName}
+                            </span>
+                          </div>
+                          {resolvedDomain ? (
+                            <p className="mt-2 text-xs text-zinc-500">
+                              将绑定：
+                              <code className="ml-1 text-zinc-800">{resolvedDomain}</code>
+                            </p>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
 
                     <div>
                       <label className="mb-1.5 block text-xs font-medium text-zinc-600">
@@ -788,7 +882,10 @@ export function SitePublishWizard({
                       </label>
                       <input
                         value={projectName}
-                        onChange={(e) => setProjectName(e.target.value)}
+                        onChange={(e) => {
+                          setProjectNameTouched(true);
+                          setProjectName(e.target.value);
+                        }}
                         className="w-full rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3.5 text-[15px] text-zinc-900 outline-none transition focus:border-zinc-400 focus:bg-white focus:ring-4 focus:ring-zinc-900/5"
                       />
                     </div>
@@ -839,27 +936,50 @@ export function SitePublishWizard({
                       </p>
                     )}
 
+                    {allowStaticDeploy ? (
+                      <p className="rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3 text-xs leading-relaxed text-zinc-600">
+                        展示站可走<strong className="text-zinc-900">纯静态部署</strong>
+                        ：不连 CMS、不灌模型；后续改 seed 后由 Agent 再静态上线即可。询盘 / CRM
+                        部件仍可在站点配置中自行开关。需要内容后台时请用右侧 CMS 部署。
+                      </p>
+                    ) : (
+                      <p className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs leading-relaxed text-amber-900">
+                        当前站点类型（问答 / 轻论坛 / 会员登录）依赖动态运行时，不支持纯静态部署。
+                      </p>
+                    )}
+
                     <div className="flex flex-wrap gap-2 pt-1">
+                      {allowStaticDeploy ? (
+                        <button
+                          type="button"
+                          disabled={
+                            !cfAuthorized ||
+                            publishBusy ||
+                            !projectName.trim() ||
+                            Boolean(audit && !audit.launchReadiness.ready)
+                          }
+                          onClick={() => runPublish('static')}
+                          className="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-full border border-zinc-300/90 bg-white px-5 py-3 text-sm font-semibold text-zinc-800 shadow-sm transition hover:border-zinc-400 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-45"
+                        >
+                          {busyAction === 'publish-static' ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <CloudUpload className="h-4 w-4" />
+                          )}
+                          <span>
+                            {busyAction === 'publish-static' ? '静态部署中…' : '静态部署上线'}
+                          </span>
+                        </button>
+                      ) : null}
                       <button
                         type="button"
                         disabled={
                           !cfAuthorized ||
-                          busyAction === 'publish' ||
+                          publishBusy ||
                           !projectName.trim() ||
                           Boolean(audit && !audit.launchReadiness.ready)
                         }
-                        onClick={() =>
-                          void onPublishSite(
-                            site.siteKey,
-                            domain.trim(),
-                            projectName.trim() || `site-${site.siteKey}`,
-                            syncObject,
-                            {
-                              hostnames: effectiveHostnames,
-                              cmsWorkerName: cmsWorkerName || undefined,
-                            },
-                          )
-                        }
+                        onClick={() => runPublish('cms')}
                         className="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-zinc-900 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-zinc-900/20 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-45"
                       >
                         {busyAction === 'publish' ? (
@@ -868,7 +988,7 @@ export function SitePublishWizard({
                           <CloudUpload className="h-4 w-4" />
                         )}
                         <span>
-                          {busyAction === 'publish' ? '正在构建部署…' : '一键构建并部署上线'}
+                          {busyAction === 'publish' ? '正在构建部署…' : 'CMS 部署上线'}
                         </span>
                       </button>
                       <button
@@ -920,30 +1040,36 @@ export function SitePublishWizard({
                     <ArrowRight className="h-4 w-4" />
                   </button>
                 ) : (
-                  <button
-                    type="button"
-                    disabled={!cfAuthorized || busyAction === 'publish' || !projectName.trim()}
-                    onClick={() =>
-                      void onPublishSite(
-                        site.siteKey,
-                        domain.trim(),
-                        projectName.trim() || `site-${site.siteKey}`,
-                        syncObject,
-                        {
-                          hostnames: effectiveHostnames,
-                          cmsWorkerName: cmsWorkerName || undefined,
-                        },
-                      )
-                    }
-                    className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-zinc-900 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-zinc-900/20 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-35"
-                  >
-                    {busyAction === 'publish' ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <CloudUpload className="h-4 w-4" />
-                    )}
-                    {busyAction === 'publish' ? '部署中…' : '确认部署上线'}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {allowStaticDeploy ? (
+                      <button
+                        type="button"
+                        disabled={!cfAuthorized || publishBusy || !projectName.trim()}
+                        onClick={() => runPublish('static')}
+                        className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-zinc-300/90 bg-white px-5 py-3 text-sm font-semibold text-zinc-800 transition hover:border-zinc-400 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-35"
+                      >
+                        {busyAction === 'publish-static' ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <CloudUpload className="h-4 w-4" />
+                        )}
+                        {busyAction === 'publish-static' ? '静态部署中…' : '静态部署上线'}
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      disabled={!cfAuthorized || publishBusy || !projectName.trim()}
+                      onClick={() => runPublish('cms')}
+                      className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-zinc-900 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-zinc-900/20 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-35"
+                    >
+                      {busyAction === 'publish' ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <CloudUpload className="h-4 w-4" />
+                      )}
+                      {busyAction === 'publish' ? '部署中…' : 'CMS 部署上线'}
+                    </button>
+                  </div>
                 )}
               </div>
             </div>
