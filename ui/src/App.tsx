@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { BlueprintConfirmModal } from './components/blueprint/BlueprintConfirmModal';
@@ -113,6 +113,15 @@ export function App() {
     ? ws.busyAction.slice('delete:'.length)
     : null;
 
+  // 历史会话按当前 Agent 隔离：侧栏只展示本引擎对话，避免误点串话
+  const agentScopedSessions = useMemo(
+    () =>
+      (stream.sessions || []).filter(
+        (s) => !s.agentId || s.agentId === ws.selectedAgentId,
+      ),
+    [stream.sessions, ws.selectedAgentId],
+  );
+
   return (
     <ConfigProvider locale={zhCN} theme={{ token: { colorPrimary: '#18181b', borderRadius: 12 } }}>
       <div className="relative flex h-screen flex-col overflow-hidden bg-[#f3f1ec] text-zinc-900">
@@ -217,7 +226,7 @@ export function App() {
             site={ws.currentSite}
             blueprint={stream.blueprint}
             widgetsBusy={ws.busyAction === 'widgets'}
-            sessions={stream.sessions}
+            sessions={agentScopedSessions}
             activeSessionId={stream.activeSessionId}
             messages={stream.messages}
             live={stream.live}

@@ -281,14 +281,14 @@ export function useStudioComposer({
   const handleSelectAgentEngine = useCallback(
     (nextAgentId: string) => {
       if (nextAgentId === ws.selectedAgentId) return;
+      // 不同 Agent 会话上下文不互通：切换引擎时强制进入本引擎下的空白新对话，
+      // 避免继续挂在另一引擎的会话上发消息造成串话。
       ws.setSelectedAgentId(nextAgentId);
-      if (stream.activeSessionId) {
-        stream.startNewChat();
-        ws.setNotice({
-          kind: 'info',
-          text: `已切换至 ${nextAgentId === 'opencode_agent' ? 'OpenCode (CLI)' : 'DSH Agent (RPC)'}。由于不同 Agent 的会话上下文不互通，已为您切换到新对话（站点代码文件共享）。`,
-        });
-      }
+      stream.startNewChat();
+      ws.setNotice({
+        kind: 'info',
+        text: `已切换至 ${nextAgentId === 'opencode_agent' ? 'OpenCode (CLI)' : 'DSH Agent (RPC)'}。已为您打开该引擎的新对话（历史会话按引擎隔离，站点代码仍共享）。`,
+      });
     },
     [ws, stream],
   );
@@ -296,8 +296,14 @@ export function useStudioComposer({
   const handleSelectHistorySession = useCallback(
     (sessionId: string) => {
       const target = stream.sessions.find((s) => s.id === sessionId);
-      if (target?.agentId && target.agentId !== ws.selectedAgentId) {
-        ws.setSelectedAgentId(target.agentId);
+      if (!target) return;
+      // 禁止在当前 Agent 下点开另一引擎的会话（也不自动切引擎）
+      if (target.agentId && target.agentId !== ws.selectedAgentId) {
+        ws.setNotice({
+          kind: 'info',
+          text: `该对话属于 ${target.agentId === 'opencode_agent' ? 'OpenCode' : 'DSH'}，请先切换到对应 Agent 后再打开。`,
+        });
+        return;
       }
       void stream.selectSession(sessionId);
     },

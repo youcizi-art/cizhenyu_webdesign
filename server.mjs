@@ -888,7 +888,8 @@ async function handleRequest(req, res) {
     if (subAction === 'open-agent' && method === 'POST') {
       const body = await readJsonBody(req);
       const detail = refreshSiteInjectedAssets(siteKey, sitesDir);
-      const toolIds = await resolveInjectableToolIds();
+      // 开原生 UI 不阻塞等 listDeployTools：Deploy 注入会自行合并已启用工具；核心三件套够用
+      const toolIds = ['webdesign', 'cmsmcp', 'crmmcp'];
       const agentId = body.agentId || 'dsh_agent';
       // 优先续开当前 Studio 对话绑定的引擎会话，使原生 UI 与 WebDesign 项目对话相通
       let engineSessionId = String(body.engineSessionId || '').trim();

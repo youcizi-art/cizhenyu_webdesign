@@ -387,6 +387,7 @@ export async function startHeadlessBuildTurn({
         id: `chat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         title: autoTitle,
         agentId,
+        origin: 'webdesign',
         agentSessionByEngine: {},
         messages: [],
         createdAt: new Date().toISOString(),
@@ -583,7 +584,7 @@ async function pollTurnLoop({
           toolCalls.length === 0 &&
           noFileMutated &&
           looksLikePseudoToolCall(rawAnswer);
-        // 廉价/flash 模型常见：中途 truncated、空 finalAnswer、只读探索未改 src/seed，却被桥接标为成功
+        // 程序竞态/半安装工程下常见：空 finalAnswer、只读探索未改业务文件，却被桥接标为成功
         const emptyNoopBuild =
           Boolean(status.runOk) &&
           !pseudoToolNoOp &&

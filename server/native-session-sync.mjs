@@ -1,12 +1,21 @@
 /**
  * 将原生 DSH / OpenCode Agent UI 中同一站点工作区的对话同步进
  * `{site}/.webdesign/sessions.json`，使 WebDesign 项目对话与原生 UI 相通。
+ *
+ * 重要约束：
+ * - WebDesign 自建会话（chat-* / origin=webdesign）拥有完整消息正文与工具链，
+ *   绝不能被 DSH turnOutline 的截断摘要覆盖；
+ * - 仅对纯原生会话做导入/刷新；绑定 engineSessionId 始终允许。
  */
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { peekSiteBuildPrompt } from './blueprint-compiler.mjs';
 import { resolveSystemRoot } from './paths.mjs';
 import { readSessionsStore, writeSessionsStore } from './session-store.mjs';
+
+const NATIVE_PLACEHOLDER_RE =
+  /该轮次在原生 Agent UI|该对话来自原生 OpenCode UI|详情请在原生窗口查看/;
 
 function normPath(p) {
   return resolve(String(p || ''))
@@ -60,6 +69,40 @@ function readJsonSafe(file) {
   }
 }
 
+function isWebDesignOwnedSession(sess) {
+  if (!sess) return false;
+  const id = String(sess.id || '');
+  const origin = String(sess.origin || '');
+  if (id.startsWith('chat-')) return true;
+  if (origin === 'webdesign') return true;
+  // 已写入完整工具链的会话视为 WebDesign 权威源，禁止 outline 覆盖
+  const msgs = Array.isArray(sess.messages) ? sess.messages : [];
+  return msgs.some(
+    (m) =>
+      m?.role === 'assistant' &&
+      ((Array.isArray(m.steps) && m.steps.length > 0) ||
+        (Array.isArray(m.toolCalls) && m.toolCalls.length > 0) ||
+        Boolean(m.checkpointHash)),
+  );
+}
+
+function messageRichness(messages) {
+  return (messages || []).reduce((sum, m) => {
+    const contentLen = String(m?.content || '').length;
+    const steps = Array.isArray(m?.steps) ? m.steps.length * 120 : 0;
+    const tools = Array.isArray(m?.toolCalls) ? m.toolCalls.length * 40 : 0;
+    const placeholderPenalty = NATIVE_PLACEHOLDER_RE.test(String(m?.content || '')) ? 5000 : 0;
+    return sum + contentLen + steps + tools - placeholderPenalty;
+  }, 0);
+}
+
+function looksTruncatedOutlineText(text) {
+  const s = String(text || '').trim();
+  if (!s) return false;
+  if (s.length > 480) return false;
+  return /…\s*$|\.\.\.\s*$/.test(s);
+}
+
 function messagesFromDshOutline(engineSessionId, agentId, outline, updatedAtIso) {
   const turns = Array.isArray(outline?.turns) ? outline.turns : [];
   const messages = [];
@@ -76,11 +119,12 @@ function messagesFromDshOutline(engineSessionId, agentId, outline, updatedAtIso)
         createdAt,
       });
     }
-    if (response || prompt) {
+    // 无正文时不要插入「请去原生窗口看」的误导占位：无头/Studio 回合同样会出现空 response
+    if (response) {
       messages.push({
         id: `native-dsh-${engineSessionId}-a-${turn}`,
         role: 'assistant',
-        content: response || '（该轮次在原生 Agent UI 中完成，详情请在原生窗口查看完整工具链）',
+        content: response,
         agentId,
         ok: true,
         createdAt,
@@ -245,17 +289,8 @@ function discoverOpencodeSessions(siteDir) {
         const updatedAt = isoFromMs(row.time_updated);
         const createdAt = isoFromMs(row.time_created);
         const messages = messagesFromOpencodeDb(db, row.id, 'opencode_agent', updatedAt);
-        if (messages.length === 0) {
-          // 无消息体时至少用标题占位，便于列表可见
-          messages.push({
-            id: `native-oc-${row.id}-placeholder`,
-            role: 'assistant',
-            content: '（该对话来自原生 OpenCode UI，可在此继续或打开原生窗口查看完整记录）',
-            agentId: 'opencode_agent',
-            ok: true,
-            createdAt: updatedAt,
-          });
-        }
+        // 无真实消息体的空会话不导入，避免侧栏出现误导性占位对话
+        if (messages.length === 0) continue;
         out.push({
           engineSessionId: row.id,
           agentId: 'opencode_agent',
@@ -289,16 +324,181 @@ function findByStableNativeId(store, chatId) {
   return store.sessions.find((s) => s.id === chatId);
 }
 
+function mergePreferRicher(localMessages, nativeMessages) {
+  const local = Array.isArray(localMessages) ? localMessages : [];
+  const native = Array.isArray(nativeMessages) ? nativeMessages : [];
+  if (local.length === 0) return native;
+  if (native.length === 0) return local;
+  if (messageRichness(local) >= messageRichness(native)) {
+    return local;
+  }
+
+  // 原生更丰富时：按序合并，单条仍取更长正文，并保留本地 steps / checkpoint
+  const localAssistants = local.filter((m) => m?.role === 'assistant');
+  let aIdx = 0;
+  return native.map((m) => {
+    if (m.role !== 'assistant') {
+      const localUser = local.find(
+        (lm) =>
+          lm?.role === 'user' &&
+          String(lm.content || '').length > String(m.content || '').length &&
+          String(lm.content || '').startsWith(String(m.content || '').replace(/(…|\.\.\.)$/, '').slice(0, 24)),
+      );
+      if (localUser) return localUser;
+      return m;
+    }
+    const byPos = localAssistants[aIdx];
+    aIdx += 1;
+    if (!byPos) return m;
+    const preferLocalContent =
+      String(byPos.content || '').length > String(m.content || '').length ||
+      NATIVE_PLACEHOLDER_RE.test(String(m.content || ''));
+    return {
+      ...m,
+      content: preferLocalContent ? byPos.content : m.content,
+      checkpointHash: m.checkpointHash || byPos.checkpointHash || undefined,
+      steps:
+        Array.isArray(m.steps) && m.steps.length > 0
+          ? m.steps
+          : Array.isArray(byPos.steps) && byPos.steps.length > 0
+            ? byPos.steps
+            : undefined,
+      toolCalls:
+        Array.isArray(m.toolCalls) && m.toolCalls.length > 0
+          ? m.toolCalls
+          : Array.isArray(byPos.toolCalls) && byPos.toolCalls.length > 0
+            ? byPos.toolCalls
+            : undefined,
+      ok: byPos.ok !== undefined ? byPos.ok : m.ok,
+    };
+  });
+}
+
+/**
+ * 修复已被 outline 截断/占位污染的会话：去掉误导提示，尽量从蓝图还原首轮构建全文。
+ */
+function healCorruptedSessionMessages(siteDir, store) {
+  const siteKey = basename(String(siteDir || '').replace(/[\\/]+$/, '')) || '';
+  let healed = false;
+  let cachedInitialPrompt = null;
+
+  const getInitialPrompt = () => {
+    if (cachedInitialPrompt !== null) return cachedInitialPrompt;
+    if (!siteKey) {
+      cachedInitialPrompt = '';
+      return cachedInitialPrompt;
+    }
+    try {
+      cachedInitialPrompt = peekSiteBuildPrompt(siteDir, siteKey, { mode: 'initial' }) || '';
+    } catch {
+      cachedInitialPrompt = '';
+    }
+    return cachedInitialPrompt;
+  };
+
+  // 去掉仅含占位、无任何用户消息的空洞原生会话
+  const kept = [];
+  for (const sess of store.sessions) {
+    const msgs = Array.isArray(sess.messages) ? sess.messages : [];
+    const hasUser = msgs.some((m) => m?.role === 'user' && String(m.content || '').trim());
+    const onlyPlaceholders =
+      msgs.length > 0 &&
+      msgs.every(
+        (m) =>
+          m?.role === 'assistant' &&
+          (NATIVE_PLACEHOLDER_RE.test(String(m.content || '')) ||
+            /本轮助手摘要暂不可用/.test(String(m.content || ''))),
+      );
+    if (!hasUser && onlyPlaceholders) {
+      healed = true;
+      continue;
+    }
+    kept.push(sess);
+  }
+  if (kept.length !== store.sessions.length) {
+    store.sessions = kept;
+  }
+
+  for (const sess of store.sessions) {
+    if (!Array.isArray(sess.messages) || sess.messages.length === 0) continue;
+    const before = JSON.stringify(sess.messages);
+    const id = String(sess.id || '');
+
+    if (id.startsWith('chat-') && String(sess.origin || '').startsWith('native')) {
+      sess.origin = 'webdesign';
+      healed = true;
+    }
+
+    const hasRichAssistant = sess.messages.some(
+      (m) =>
+        m?.role === 'assistant' &&
+        !NATIVE_PLACEHOLDER_RE.test(String(m.content || '')) &&
+        ((Array.isArray(m.steps) && m.steps.length > 0) ||
+          (Array.isArray(m.toolCalls) && m.toolCalls.length > 0) ||
+          String(m.content || '').trim().length > 40 ||
+          Boolean(m.checkpointHash)),
+    );
+
+    if (hasRichAssistant) {
+      const next = sess.messages.filter(
+        (m) => !(m?.role === 'assistant' && NATIVE_PLACEHOLDER_RE.test(String(m.content || ''))),
+      );
+      if (next.length !== sess.messages.length) {
+        sess.messages = next;
+        healed = true;
+      }
+    } else {
+      // 仅占位、无实质内容：改成中性说明，避免「请去原生窗口」误判
+      for (const m of sess.messages) {
+        if (m?.role === 'assistant' && NATIVE_PLACEHOLDER_RE.test(String(m.content || ''))) {
+          m.content = '（本轮助手摘要暂不可用；若当时在 Studio 完成，请展开上方工具过程或查看检查点。）';
+          healed = true;
+        }
+      }
+    }
+
+    for (const m of sess.messages) {
+      if (m?.role !== 'user' || !looksTruncatedOutlineText(m.content)) continue;
+      const truncated = String(m.content || '').trim();
+      const stem = truncated.replace(/(…|\.\.\.)\s*$/, '').trim();
+      if (!stem || stem.length < 16) continue;
+      if (!/^Build the first commercial site|^INCREMENTAL UPDATE for site/i.test(stem)) continue;
+      const mode = /^INCREMENTAL UPDATE/i.test(stem) ? 'update' : 'initial';
+      let full = '';
+      try {
+        full =
+          mode === 'initial'
+            ? getInitialPrompt()
+            : peekSiteBuildPrompt(siteDir, siteKey, { mode: 'update' }) || '';
+      } catch {
+        full = '';
+      }
+      if (!full) continue;
+      const fullOneLine = full.replace(/\s+/g, ' ').trim();
+      const stemOneLine = stem.replace(/\s+/g, ' ').trim();
+      if (fullOneLine.startsWith(stemOneLine.slice(0, Math.min(48, stemOneLine.length)))) {
+        m.content = full;
+        healed = true;
+        if ((!sess.title || looksTruncatedOutlineText(sess.title) || sess.title.length <= 26) && mode === 'initial') {
+          sess.title = fullOneLine.slice(0, 48);
+        }
+      }
+    }
+
+    if (JSON.stringify(sess.messages) !== before) healed = true;
+  }
+
+  return healed;
+}
+
 /**
  * 同步原生 Agent 会话进站点 sessions.json。
- * @returns {{ imported: number, updated: number }}
+ * @returns {{ imported: number, updated: number, healed: number }}
  */
 export function syncNativeSessionsIntoStore(siteDir) {
-  if (!siteDir || !existsSync(siteDir)) return { imported: 0, updated: 0 };
+  if (!siteDir || !existsSync(siteDir)) return { imported: 0, updated: 0, healed: 0 };
 
   const discovered = [...discoverDshSessions(siteDir), ...discoverOpencodeSessions(siteDir)];
-  if (discovered.length === 0) return { imported: 0, updated: 0 };
-
   const store = readSessionsStore(siteDir);
   let imported = 0;
   let updated = 0;
@@ -325,63 +525,47 @@ export function syncNativeSessionsIntoStore(siteDir) {
       continue;
     }
 
-    // 已存在：绑定引擎 ID，并在原生侧更新时刷新消息（保留本地 checkpoint）
+    // 已存在：始终绑定引擎 ID
     target.agentSessionByEngine = target.agentSessionByEngine || {};
     target.agentSessionByEngine[item.agentId] = item.engineSessionId;
     if (!target.agentId) target.agentId = item.agentId;
 
-    const localUpdated = Date.parse(target.updatedAt || 0) || 0;
-    const nativeUpdated = Date.parse(item.updatedAt || 0) || 0;
+    // WebDesign 权威会话：只绑定，绝不覆盖消息正文 / 工具链
+    if (isWebDesignOwnedSession(target)) {
+      if (!target.origin || String(target.origin).startsWith('native')) {
+        target.origin = 'webdesign';
+      }
+      continue;
+    }
+
     const localCount = Array.isArray(target.messages) ? target.messages.length : 0;
     const nativeCount = item.messages.length;
-    const shouldRefresh =
-      nativeUpdated > localUpdated + 1000 ||
-      (nativeCount > localCount && (target.origin?.startsWith('native') || localCount === 0));
+    const localUpdated = Date.parse(target.updatedAt || 0) || 0;
+    const nativeUpdated = Date.parse(item.updatedAt || 0) || 0;
+    const localRich = messageRichness(target.messages);
+    const nativeRich = messageRichness(item.messages);
 
-    if (shouldRefresh) {
-      // 保留本地已采集的 checkpointHash、steps 与 toolCalls，避免原生纯文本摘要覆盖工具链详情
-      const localMetaBySnippet = new Map();
-      const localAssistantList = (target.messages || []).filter((m) => m?.role === 'assistant');
-      for (const m of localAssistantList) {
-        localMetaBySnippet.set(String(m.content || '').slice(0, 80), {
-          checkpointHash: m.checkpointHash || null,
-          steps: Array.isArray(m.steps) && m.steps.length > 0 ? m.steps : undefined,
-          toolCalls: Array.isArray(m.toolCalls) && m.toolCalls.length > 0 ? m.toolCalls : undefined,
-        });
-      }
-      let assistantIdx = 0;
-      target.messages = item.messages.map((m) => {
-        if (m.role !== 'assistant') return m;
-        const snippet = String(m.content || '').slice(0, 80);
-        const bySnippet = localMetaBySnippet.get(snippet);
-        const byPos = localAssistantList[assistantIdx];
-        assistantIdx += 1;
-        const meta = bySnippet || (byPos ? {
-          checkpointHash: byPos.checkpointHash || null,
-          steps: Array.isArray(byPos.steps) && byPos.steps.length > 0 ? byPos.steps : undefined,
-          toolCalls: Array.isArray(byPos.toolCalls) && byPos.toolCalls.length > 0 ? byPos.toolCalls : undefined,
-        } : null);
-        if (!meta) return m;
-        return {
-          ...m,
-          checkpointHash: m.checkpointHash || meta.checkpointHash || undefined,
-          steps: Array.isArray(m.steps) && m.steps.length > 0 ? m.steps : meta.steps,
-          toolCalls: Array.isArray(m.toolCalls) && m.toolCalls.length > 0 ? m.toolCalls : meta.toolCalls,
-        };
-      });
-      if (!target.title || target.origin?.startsWith('native')) {
-        target.title = item.title;
-      }
-      target.updatedAt = item.updatedAt;
-      if (!target.origin) target.origin = item.origin;
-      updated += 1;
+    const shouldRefresh =
+      (nativeRich > localRich + 40 && nativeUpdated >= localUpdated - 5000) ||
+      (nativeCount > localCount && localRich === 0);
+
+    if (!shouldRefresh) continue;
+
+    target.messages = mergePreferRicher(target.messages, item.messages);
+    if (!target.title || target.origin?.startsWith('native')) {
+      target.title = item.title;
     }
+    if (nativeUpdated > localUpdated) target.updatedAt = item.updatedAt;
+    if (!target.origin) target.origin = item.origin;
+    updated += 1;
   }
 
-  if (imported > 0 || updated > 0) {
+  const healed = healCorruptedSessionMessages(siteDir, store) ? 1 : 0;
+
+  if (imported > 0 || updated > 0 || healed > 0) {
     writeSessionsStore(siteDir, store);
   }
-  return { imported, updated };
+  return { imported, updated, healed };
 }
 
 /** 供 open-agent：取出当前站点下某引擎最近绑定的原生 sessionId */

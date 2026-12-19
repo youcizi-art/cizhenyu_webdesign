@@ -706,3 +706,25 @@ export function wrapUserTurnPrompt({
 
   return parts.join('\n');
 }
+
+/**
+ * 只读编译当前蓝图对应的构建提示词（不写盘），用于会话记录自愈等场景。
+ * @param {'initial'|'update'|'auto'} [mode='auto']
+ */
+export function peekSiteBuildPrompt(siteDir, siteKey, { mode = 'auto' } = {}) {
+  const bp = readSiteBlueprint(siteDir, siteKey);
+  const siteTypeSpec = getSiteTypeSpec(bp.siteType);
+  const allowedModules = getModulesForSiteType(bp.siteType);
+  const selectedSet = new Set(bp.selectedModules);
+  const activeModules = allowedModules.filter((m) => selectedSet.has(m.id));
+  const refSites = (bp.referenceSites || []).filter((r) => r && String(r.url || '').trim());
+  const template = findVisualRecipeById(bp.templateId);
+  // 与 materializeBlueprintIntoSite 一致：优先读站点内已安装模板 manifest
+  const tplManifest = readTemplateManifest(siteDir);
+  const isUpdate =
+    mode === 'update' ? true : mode === 'initial' ? false : Boolean(bp.hasBuiltOnce);
+  const extra = { template, objectContextSummary: '' };
+  return isUpdate
+    ? buildUpdateBuildPrompt(siteKey, bp, siteTypeSpec, activeModules, refSites, tplManifest, extra)
+    : buildInitialBuildPrompt(siteKey, bp, siteTypeSpec, activeModules, refSites, tplManifest, extra);
+}
