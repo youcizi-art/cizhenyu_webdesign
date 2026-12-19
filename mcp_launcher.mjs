@@ -23,10 +23,11 @@ import {
 } from './server/site-manager.mjs';
 import {
   auditSiteCmsReadiness,
-  auditSiteUiQuality,
+  auditSiteUiQualityWithRender,
   buildUiCraftReport,
   inspectReferenceSite,
 } from './server/design-audit.mjs';
+import { searchOpenPhotos } from './server/photo-library.mjs';
 
 const SERVER_NAME = 'cizhenyu-webdesign';
 const SERVER_VERSION = '0.2.0';
@@ -48,7 +49,7 @@ const TOOLS = [
   {
     name: 'webdesign_audit_ui_quality',
     description:
-      '对指定 Astro 站点运行商业级 UI/UX 审美体检（Floor/Reflex/Finish）：版式、色板、字体、动效、裂图、AI 廉价样式等。Floor 失败则 allPassed=false。可选 includeCraft=true 返回 craftReport。',
+      '对指定 Astro 站点运行商业级 UI/UX 审美体检（Floor/Reflex/Finish）：版式、色板、字体、动效、裂图、AI 廉价样式等。Floor 失败则 allPassed=false。可选 includeCraft=true 返回 craftReport，includeRender=true 时对本地预览执行真浏览器像素与首屏折叠线体检。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -57,8 +58,30 @@ const TOOLS = [
           type: 'boolean',
           description: '为 true 时额外返回 craftReport（Reflex/Finish 改进建议）',
         },
+        includeRender: {
+          type: 'boolean',
+          description: '为 true 时尝试对运行中的预览 URL 执行真浏览器（1280×800 & 390×844）渲染门禁',
+        },
+        previewUrl: {
+          type: 'string',
+          description: '可选：覆盖待测预览地址；留空时自动读取当前站点的运行预览 URL',
+        },
       },
       required: ['siteKey'],
+    },
+  },
+  {
+    name: 'webdesign_search_open_photos',
+    description:
+      '检索开源合规（Wikimedia Commons CC0 / CC BY / Public Domain）高清行业摄影素材索引，供无实拍图站点在 <div data-wd-slot> 中使用并署名，避免裂图与版权风险。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        industryId: { type: 'string', description: '可选：行业 ID（如 industrial-machinery、medical-lifescience）' },
+        siteType: { type: 'string', description: '可选：站点类型（b2b / landing / blog / news / affiliate 等）' },
+        query: { type: 'string', description: '可选：英文或中文关键词（如 cnc, solar, interior, lab）' },
+        limit: { type: 'number', description: '返回数量上限（默认 4，最大 10）' },
+      },
     },
   },
   {
@@ -178,11 +201,28 @@ async function callTool(name, args) {
     case 'webdesign_audit_ui_quality': {
       const ctx = await getBridgeContextSafe();
       const detail = getSiteDetail(args.siteKey, ctx?.sitesDir || '');
-      const uiQuality = auditSiteUiQuality(detail.path, detail.siteKey);
+      const fallbackUrl = detail.preview?.url
+        ? `${detail.preview.url.replace(/\/$/, '')}/${detail.defaultLocale || 'en-US'}/`
+        : '';
+      const uiQuality = await auditSiteUiQualityWithRender(detail.path, detail.siteKey, {
+        includeRender: args.includeRender === true,
+        previewUrl: String(args.previewUrl || fallbackUrl).trim(),
+      });
       if (args.includeCraft === true) {
         return { ...uiQuality, craftReport: buildUiCraftReport(uiQuality) };
       }
       return uiQuality;
+    }
+    case 'webdesign_search_open_photos': {
+      return {
+        ok: true,
+        photos: searchOpenPhotos({
+          industryId: args.industryId || '',
+          siteType: args.siteType || 'b2b',
+          query: args.query || '',
+          limit: Math.min(10, Math.max(1, Number(args.limit || 4))),
+        }),
+      };
     }
     case 'webdesign_inspect_reference_site': {
       return inspectReferenceSite(args.url);

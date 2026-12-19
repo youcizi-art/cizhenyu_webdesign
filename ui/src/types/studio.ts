@@ -55,8 +55,9 @@ export interface SiteAnalyticsConfig {
   bingSiteVerification: string;
 }
 
-/** 蓝图视觉契约：材质方向（非章节计划），供 Agent Skin 与 UI Floor 对齐 */
+/** 蓝图视觉契约：材质方向（非章节计划），由编译器确定性生成 brand-tokens.css */
 export interface VisualContract {
+  fontPairing?: string;
   fontDisplay: string;
   fontBody: string;
   density: 'airy' | 'balanced' | 'compact';
@@ -64,7 +65,12 @@ export interface VisualContract {
   motion: 'none' | 'subtle' | 'moderate';
   heroLayout: 'split' | 'centered' | 'fullscreen' | 'editorial';
   imagery: 'photo' | 'product' | 'geometric' | 'mixed';
+  surfaceTexture?: 'clean' | 'hairline-grid' | 'technical-dot' | 'editorial-grain';
+  layoutVariance?: 'structured' | 'balanced' | 'editorial';
+  photoTreatment?: 'natural' | 'tinted-subtle' | 'duotone';
 }
+
+export type SurfaceMode = 'light' | 'dark' | 'contrast-hero';
 
 export interface SiteBlueprint {
   version: number;
@@ -83,7 +89,7 @@ export interface SiteBlueprint {
   logoPath: string;
   primaryColor: string;
   accentColor: string;
-  surfaceMode: 'light' | 'dark';
+  surfaceMode: SurfaceMode;
   daisyTheme: string;
   /** 字体/密度/动效/Hero/素材策略 — 缺省由编译器按站点类型补齐 */
   visualContract?: VisualContract;
@@ -151,7 +157,7 @@ export interface B2bIndustryPreset {
   defaultTheme: string;
   primaryColor: string;
   accentColor: string;
-  surfaceMode: 'light' | 'dark';
+  surfaceMode: SurfaceMode;
   defaultModules: string[];
   toneGuide: string;
 }
@@ -162,6 +168,28 @@ export interface ColorPalettePreset {
   primary: string;
   accent: string;
   daisyTheme: string;
+  surfaceMode?: SurfaceMode;
+  fontPairing?: string;
+}
+
+export interface FontPairingPreset {
+  id: string;
+  name: string;
+  tagline: string;
+  displayFamily: string;
+  bodyFamily: string;
+  monoFamily: string;
+  googleFontsUrl: string;
+  displayWeight: number;
+  displayTracking: string;
+  sampleHeading: string;
+  sampleSub: string;
+}
+
+export interface VisualOptionPreset {
+  id: string;
+  label: string;
+  desc: string;
 }
 
 export interface LocaleOption {
@@ -193,6 +221,11 @@ export interface CatalogPayload {
   industries: B2bIndustryPreset[];
   palettes: ColorPalettePreset[];
   locales: LocaleOption[];
+  fontPairings?: FontPairingPreset[];
+  surfaceTextures?: VisualOptionPreset[];
+  surfaceModes?: VisualOptionPreset[];
+  layoutVariances?: VisualOptionPreset[];
+  photoTreatments?: VisualOptionPreset[];
   templates: TemplateRecipeCard[];
 }
 

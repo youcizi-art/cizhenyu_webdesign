@@ -12,6 +12,8 @@ export interface TemplateGalleryCardProps {
 function TemplateWireframePreview({ tpl }: { tpl: TemplateRecipeCard }) {
   const { bg, surface, primary, accent, heroStyle } = tpl.previewTheme;
   const isDarkHero = heroStyle === 'dark-split';
+  const ink = isDarkHero ? '#f8fafc' : '#0f172a';
+  const muted = isDarkHero ? 'rgba(226,232,240,0.35)' : 'rgba(100,116,139,0.35)';
 
   return (
     <div
@@ -21,38 +23,104 @@ function TemplateWireframePreview({ tpl }: { tpl: TemplateRecipeCard }) {
       <div className="mb-2 flex items-center justify-between">
         <div className="flex items-center gap-1">
           <span className="h-2 w-2 rounded-xs" style={{ backgroundColor: primary }} />
-          <span
-            className="h-1.5 w-10 rounded-full opacity-70"
-            style={{ backgroundColor: isDarkHero ? '#e2e8f0' : '#334155' }}
-          />
+          <span className="h-1.5 w-9 rounded-full opacity-70" style={{ backgroundColor: ink }} />
         </div>
         <span className="h-2.5 w-7 rounded-full" style={{ backgroundColor: primary }} />
       </div>
 
-      {heroStyle === 'dark-split' || heroStyle === 'catalog-grid' ? (
+      {heroStyle === 'dark-split' ? (
         <div className="grid grid-cols-12 gap-2">
-          <div className="col-span-7 space-y-1.5 pt-1">
-            <div
-              className="h-2.5 w-4/5 rounded-sm"
-              style={{ backgroundColor: isDarkHero ? '#f8fafc' : '#0f172a' }}
-            />
-            <div className="h-1.5 w-full rounded-sm bg-zinc-400/40" />
+          <div className="col-span-7 space-y-1.5 pt-0.5">
+            <div className="h-2.5 w-4/5 rounded-sm" style={{ backgroundColor: ink }} />
+            <div className="h-1.5 w-full rounded-sm" style={{ backgroundColor: muted }} />
             <div className="flex gap-1 pt-1">
               <span className="h-3 w-10 rounded-xs" style={{ backgroundColor: primary }} />
-              <span className="h-3 w-8 rounded-xs" style={{ backgroundColor: accent }} />
+              <span className="h-3 w-7 rounded-xs" style={{ backgroundColor: accent }} />
             </div>
           </div>
           <div
-            className="col-span-5 h-12 rounded-md border border-white/10 p-1.5"
+            className="col-span-5 flex h-14 flex-col justify-between rounded-md border border-white/10 p-1.5"
             style={{ backgroundColor: surface }}
           >
-            <div className="h-full w-full rounded-xs opacity-20" style={{ backgroundColor: primary }} />
+            <div className="h-5 w-full rounded-xs opacity-25" style={{ backgroundColor: primary }} />
+            <div className="grid grid-cols-2 gap-1">
+              <span className="h-2 rounded-xs" style={{ backgroundColor: accent, opacity: 0.7 }} />
+              <span className="h-2 rounded-xs bg-white/20" />
+            </div>
+          </div>
+        </div>
+      ) : heroStyle === 'catalog-grid' ? (
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between rounded-md px-2 py-1" style={{ backgroundColor: surface }}>
+            <div className="h-2 w-1/2 rounded-sm" style={{ backgroundColor: ink }} />
+            <span className="h-2.5 w-8 rounded-xs" style={{ backgroundColor: accent }} />
+          </div>
+          <div className="grid grid-cols-4 gap-1.5">
+            {[0, 1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="h-10 rounded-md border border-black/5 p-1"
+                style={{ backgroundColor: surface }}
+              >
+                <div
+                  className="h-4 w-full rounded-xs"
+                  style={{ backgroundColor: i === 0 ? primary : muted, opacity: i === 0 ? 0.3 : 0.7 }}
+                />
+                <div className="mt-1 h-1 w-3/4 rounded-full" style={{ backgroundColor: muted }} />
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : heroStyle === 'bento-modern' ? (
+        <div className="grid h-16 grid-cols-12 gap-1.5">
+          <div
+            className="col-span-7 flex flex-col justify-between rounded-lg border border-black/5 p-1.5"
+            style={{ backgroundColor: surface }}
+          >
+            <div className="h-2 w-3/4 rounded-sm" style={{ backgroundColor: ink }} />
+            <div className="h-1.5 w-full rounded-sm" style={{ backgroundColor: muted }} />
+            <span className="h-2.5 w-10 rounded-xs" style={{ backgroundColor: primary }} />
+          </div>
+          <div className="col-span-5 grid grid-rows-2 gap-1.5">
+            <div className="rounded-lg border border-black/5 p-1" style={{ backgroundColor: surface }}>
+              <span className="block h-1.5 w-1/2 rounded-full" style={{ backgroundColor: accent }} />
+            </div>
+            <div className="rounded-lg border border-black/5 p-1" style={{ backgroundColor: primary, opacity: 0.16 }} />
+          </div>
+        </div>
+      ) : heroStyle === 'editorial-grid' ? (
+        <div className="space-y-1.5">
+          <div className="h-3 w-3/4 rounded-xs" style={{ backgroundColor: ink }} />
+          <div className="grid grid-cols-12 gap-1.5 pt-0.5">
+            <div className="col-span-8 h-11 rounded-sm" style={{ backgroundColor: primary, opacity: 0.16 }} />
+            <div className="col-span-4 space-y-1 border-l border-black/10 pl-1.5">
+              <div className="h-1.5 w-full rounded-xs" style={{ backgroundColor: ink, opacity: 0.6 }} />
+              <div className="h-1 w-4/5 rounded-xs" style={{ backgroundColor: muted }} />
+              <div className="h-2 w-6 rounded-xs" style={{ backgroundColor: accent }} />
+            </div>
+          </div>
+        </div>
+      ) : heroStyle === 'eco-banner' ? (
+        <div className="space-y-1.5">
+          <div
+            className="flex h-11 items-end justify-between rounded-lg p-1.5"
+            style={{ backgroundColor: primary, opacity: 0.14 }}
+          >
+            <div className="h-2 w-1/2 rounded-sm" style={{ backgroundColor: ink }} />
+            <span className="h-2.5 w-8 rounded-full" style={{ backgroundColor: primary }} />
+          </div>
+          <div className="grid grid-cols-3 gap-1.5">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="h-3.5 rounded-sm border border-black/5" style={{ backgroundColor: surface }} />
+            ))}
           </div>
         </div>
       ) : (
+        /* clean-center */
         <div className="flex flex-col items-center space-y-1.5 py-1 text-center">
-          <div className="h-2.5 w-3/5 rounded-sm bg-zinc-800/85" />
-          <div className="h-1.5 w-4/5 rounded-sm bg-zinc-400/45" />
+          <span className="h-1.5 w-10 rounded-full" style={{ backgroundColor: accent, opacity: 0.6 }} />
+          <div className="h-2.5 w-3/5 rounded-sm" style={{ backgroundColor: ink }} />
+          <div className="h-1.5 w-4/5 rounded-sm" style={{ backgroundColor: muted }} />
           <span className="mt-0.5 h-3 w-12 rounded-full" style={{ backgroundColor: primary }} />
         </div>
       )}

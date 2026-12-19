@@ -41,24 +41,23 @@ description: 商业旗舰级前端 UI/UX 审美与反“AI 廉价味”可执行
 - `:focus-visible`、`prefers-reduced-motion` 回退。
 - 避免 Inter/Roboto 等默认 AI 字体栈独占；按蓝图 `visualContract` 配置展示/正文字体对。
 
-## 2. 视觉契约（蓝图 `visualContract`）
+## 2. 视觉契约与确定性样式系统（`brand-tokens.css`）
 
-构建前读取 `site.blueprint.json` → `visualContract`（缺省由编译器按站点类型补齐）：
+蓝图编译器已在构建前确定性生成 `src/styles/brand-tokens.css`（挂载于 `global.css`）与 `src/data/design-tokens.json`，并将 `<html data-theme="brand">` 绑定为基于 OKLCH 推导的完整色阶与字体系统。**严禁散落硬编码十六进制色值覆盖主题。**
 
-| 字段 | 含义 |
-| --- | --- |
-| `fontDisplay` / `fontBody` | 展示字体 / 正文字体角色（写入 global.css，勿散落硬编码） |
-| `density` | `airy` \| `balanced` \| `compact` — 章节留白 |
-| `radius` | `sharp` \| `soft` \| `pill` |
-| `motion` | `none` \| `subtle` \| `moderate`（至少 2–3 处有意动效，除非 `none`） |
-| `heroLayout` | `split` \| `centered` \| `fullscreen` \| `editorial` |
-| `imagery` | `photo` \| `product` \| `geometric` \| `mixed` — 缺图时的视觉占位策略 |
+| 维度 | 预编译资产 / 实用类 | 工程使用规范 |
+| --- | --- | --- |
+| 色彩与画布 | `@plugin "daisyui/theme" { name: "brand" }` · `.wd-hero-surface` | `surfaceMode: contrast-hero` 时首屏使用 `.wd-hero-surface` 深色锚点，正文区使用 `bg-base-100`；`dark` 为全站暗黑旗舰 |
+| 字体配对 | `--font-display` / `--font-body` / `--font-mono` + `BaseLayout` 自动 CDN 外链 | 标题自动应用 `font-display` 与紧字距；数字指标与参数表必加 `tabular-nums` |
+| 表面肌理 | `.wd-surface-texture` | 按蓝图自动切换纯净留白 / 瑞士 1px 细线 / 工程点阵 / 纸张噪点 |
+| 物理缓动 | `--wd-ease-out` · `--wd-dur-micro/short/long` · `.wd-card-interactive` | 借鉴 Emil Kowalski 动效法则：仅动画 `transform` / `opacity` / `colors`，严禁 `transition-all` |
+| 摄影材质槽 | `[data-wd-slot]` / `WdVisualSlot.astro` / `WdSignatureFrame.astro` | 缺实拍图时可调 `webdesign_search_open_photos` 选用 Wikimedia 开源合规摄影（页脚署名），套 `[data-wd-slot]` 施加主题色调滤镜；或用 `WdSignatureFrame` 呈现精密指标展台 |
 
 ## 3. 构建节奏（Hero-first）
 
-1. 先改 token / Header，再**单独完成首屏 Hero**（品牌名英雄级可见；标题不过压品牌；一句支撑 + 主 CTA）。
-2. 再铺其余章节；章节节奏跟站点类型，不跟 B2B 七段式硬套。
-3. 缺图时按 `imagery` 用几何/产品参数卡等占位，禁止裂图路径。
+1. 先检查预编译的 `brand-tokens.css` 与 Header，再**单独完成首屏 Hero**（品牌名英雄级可见；标题不过压品牌；一句支撑 + 主 CTA；**必须完整落入 1280×800 首屏折叠线内**）。
+2. 再铺其余章节；章节节奏跟站点类型与蓝图防趋同变体签，不把 B2B 七段式硬套到所有站点。
+3. 缺实拍图时严禁编造本地图片路径或盗链商业图库；优先使用 `webdesign_search_open_photos` 合规摄影 + `[data-wd-slot]` 或 `WdSignatureFrame`。
 
 ### 3.1 B2B / Landing（content_block 时 ≥6 段）
 顶栏 → Hero(`hero`) → 信任指标 → Bento(`features`) → 产品/案例或证言（实体 loader）→ FAQ → 收口 CTA(`cta`)。
@@ -72,7 +71,7 @@ description: 商业旗舰级前端 UI/UX 审美与反“AI 廉价味”可执行
 
 ## 4. 交付前必跑门禁
 1. `npx astro check`
-2. `webdesign_audit_ui_quality`（Floor 必须全过；建议 `includeCraft=true`）
+2. `webdesign_audit_ui_quality`（Floor 必须全过；预览运行中时建议传 `includeRender=true` 与 `includeCraft=true` 执行真机首屏折叠线、对比度与溢出体检）
 3. `webdesign_audit_seo_geo`
 4. `webdesign_audit_cms_readiness`
 5. 有参考站时：`webdesign_inspect_reference_site` → 阅读 `designBrief.actionablePrompt`

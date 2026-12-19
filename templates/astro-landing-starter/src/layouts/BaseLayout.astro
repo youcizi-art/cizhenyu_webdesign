@@ -37,6 +37,7 @@ const daisyTheme = String(siteCfg.theme || 'corporate');
 const customHeadScript = String(siteCfg.customHeadScript || '').trim();
 const siteName = company.name || getDisplayName();
 const brandColor = String(siteCfg.brand?.primaryColor || '').trim();
+const googleFontsUrl = String(siteCfg.brand?.googleFontsUrl || '').trim();
 const analytics = (siteCfg.analytics || {}) as Record<string, string>;
 const ga4Id = String(analytics.ga4Id || '').trim();
 const googleVerify = String(analytics.googleSiteVerification || '').trim();
@@ -50,12 +51,19 @@ if (noStore) {
 }
 ---
 <!DOCTYPE html>
-<html lang={locale} data-theme={daisyTheme} class="scroll-smooth" style={brandColor ? `--color-primary: ${brandColor}` : undefined}>
+<html lang={locale} data-theme={daisyTheme} class="scroll-smooth" style={brandColor && daisyTheme !== 'brand' ? `--color-primary: ${brandColor}` : undefined}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <meta name="theme-color" content={brandColor || '#2563eb'} />
+    {googleFontsUrl ? (
+      <>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link rel="stylesheet" href={googleFontsUrl} />
+      </>
+    ) : null}
     {googleVerify ? <meta name="google-site-verification" content={googleVerify} /> : null}
     {bingVerify ? <meta name="msvalidate.01" content={bingVerify} /> : null}
     <SeoHead

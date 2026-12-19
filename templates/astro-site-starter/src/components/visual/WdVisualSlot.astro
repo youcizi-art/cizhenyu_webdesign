@@ -1,0 +1,52 @@
+---
+/**
+ * 视觉摄影与图像材质槽（借鉴 Hallmark [data-slot]）：
+ * - 自动应用 brand-tokens.css 中由蓝图编译的 photoTreatment（natural / tinted-subtle / duotone）；
+ * - 统一 1px 内描边、安全宽高比与可选署名角标，杜绝杂乱网图割裂感。
+ */
+interface Props {
+  src: string;
+  alt: string;
+  aspect?: '16/10' | '16/9' | '4/3' | '3/2' | '1/1';
+  credit?: string;
+  class?: string;
+  loading?: 'eager' | 'lazy';
+}
+
+const {
+  src,
+  alt,
+  aspect = '16/10',
+  credit = '',
+  class: className = '',
+  loading = 'lazy',
+} = Astro.props;
+
+const aspectClass =
+  aspect === '16/9'
+    ? 'aspect-video'
+    : aspect === '4/3'
+      ? 'aspect-[4/3]'
+      : aspect === '3/2'
+        ? 'aspect-[3/2]'
+        : aspect === '1/1'
+          ? 'aspect-square'
+          : 'aspect-[16/10]';
+---
+
+<figure class={`group relative m-0 ${className}`}>
+  <div data-wd-slot class={`w-full ${aspectClass}`}>
+    <img
+      src={src}
+      alt={alt}
+      loading={loading}
+      decoding="async"
+      class="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.02]"
+    />
+  </div>
+  {credit ? (
+    <figcaption class="mt-2 text-right text-[11px] text-base-content/50">
+      {credit}
+    </figcaption>
+  ) : null}
+</figure>

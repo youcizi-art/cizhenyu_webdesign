@@ -563,6 +563,7 @@ export function SiteSetupWizard({
                   <StepVisualAndRefs
                     blueprint={blueprint}
                     palettes={catalog.palettes}
+                    fontPairings={catalog.fontPairings}
                     templates={catalog.templates}
                     uploadingLogo={uploadingLogo}
                     onChangeBlueprint={onChangeBlueprint}

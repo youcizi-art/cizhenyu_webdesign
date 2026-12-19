@@ -79,20 +79,41 @@ export interface StudioSplitWorkspaceProps {
 }
 
 const QUICK_ITERATION_PROMPTS = [
-  'Upgrade the homepage hero visual quality and whitespace rhythm per ui-ux-design-system',
-  'Run webdesign_audit_ui_quality and SEO/GEO checks; fix all failing items',
-  'Improve mobile responsive navigation and card grid layout',
-  'Replace thin copy with more realistic industry content and FAQ',
+  '【视觉精修 · Polish】统一全站 1px 细线边框、卡片对齐与间距节奏，消费 brand-tokens.css 的 OKLCH 与缓动变量（严禁丢失现有导航、表单与 loader 绑定）',
+  '【强化首屏 · Bolder Hero】提升首屏视觉张力与 H1/正文尺寸对比，确保标题+一句副标+主 CTA 完整落入 1280×800 首屏，搭配 [data-wd-slot] 开源摄影或旗舰展台框',
+  '【留白降噪 · Quieter】减少多余装饰卡片与文案密度，增大章节呼吸留白，强化出版级排版层次',
+  '【全站体检 · Audit】运行 npx astro check、webdesign_audit_ui_quality（含 includeRender=true 真机渲染体检）与 SEO/GEO 审计并修复所有不达标项',
 ];
 
 const WEBDESIGN_SLASH_COMMANDS: AgentSlashCommand[] = [
   ...DEFAULT_SLASH_COMMANDS,
   {
-    command: '/audit',
-    label: '全站质量与 SEO/GEO 体检',
-    description: '运行 astro check、UI 质量审计与 SEO/GEO 审计并自动修复不达标项',
+    command: '/polish',
+    label: '视觉精修 (Polish)',
+    description: '统一边框、间距、字体层级与 Emil 级微交互质感，保持内容与路由零丢失',
     promptTemplate:
-      '请运行 npx astro check、webdesign_audit_ui_quality 和 webdesign_audit_seo_geo，并自动修复所有报错和警告项。',
+      '执行视觉精修（Polish）：检查并统一全站 1px 细线边框、卡片内边距、字号层级与 --wd-ease-out 微交互过渡；确保严格消费 src/styles/brand-tokens.css 中的 OKLCH 变量，严禁删除或破坏任何现有导航链接、表单与 seed/loader 绑定。完成后运行 webdesign_audit_ui_quality(includeRender=true) 验证。',
+  },
+  {
+    command: '/bolder',
+    label: '强化首屏张力 (Bolder)',
+    description: '拉开 H1/正文对比、强化首屏视觉焦点与深浅层次（1280×800 首屏完整可见）',
+    promptTemplate:
+      '执行首屏视觉强化（Bolder）：放大首屏核心标题与视觉记忆锚点（可使用 webdesign_search_open_photos 检索合规摄影并套用 [data-wd-slot]，或使用 WdSignatureFrame 规格展台），确保 H1 + 一句支撑文案 + 主 CTA 完整落入 1280×800 折叠线内，同时保留所有既有路由与 CMS loader 接线。',
+  },
+  {
+    command: '/quieter',
+    label: '呼吸留白与降噪 (Quieter)',
+    description: '剔除冗余视觉噪音、卡片套卡片与过密文案，提升克制高级感',
+    promptTemplate:
+      '执行视觉降噪（Quieter）：合并或精简过密卡片与重复徽章，消除 card-in-card 与 eyebrow 陋习，增大章节留白呼吸感，保持现有页面结构与所有业务数据绑定完整无损。',
+  },
+  {
+    command: '/audit',
+    label: '全站渲染与 SEO/GEO 体检',
+    description: '运行 astro check、真浏览器 UI 渲染门禁与 SEO/GEO 审计并自动修复',
+    promptTemplate:
+      '请运行 npx astro check、webdesign_audit_ui_quality（传入 includeRender=true 与 includeCraft=true）和 webdesign_audit_seo_geo，并自动修复所有报错、对比度不足或首屏溢出问题。',
   },
 ];
 

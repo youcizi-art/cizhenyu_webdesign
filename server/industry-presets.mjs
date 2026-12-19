@@ -150,12 +150,16 @@ export const B2B_INDUSTRY_PRESETS_RAW = [
 ];
 
 export const COLOR_PALETTE_PRESETS = [
-  { id: 'cobalt-pro', name: '钴蓝商务', primary: '#2563eb', accent: '#0ea5e9', daisyTheme: 'corporate' },
-  { id: 'industrial-steel', name: '精密深蓝', primary: '#1d4ed8', accent: '#f97316', daisyTheme: 'business' },
-  { id: 'emerald-eco', name: '生态科技绿', primary: '#059669', accent: '#14b8a6', daisyTheme: 'emerald' },
-  { id: 'indigo-saas', name: '靛青现代', primary: '#4f46e5', accent: '#06b6d4', daisyTheme: 'corporate' },
-  { id: 'navy-gold', name: '典雅藏青金', primary: '#1e3a8a', accent: '#d97706', daisyTheme: 'luxury' },
-  { id: 'slate-minimal', name: '极简石墨', primary: '#0f172a', accent: '#3b82f6', daisyTheme: 'lofi' },
+  { id: 'cobalt-pro', name: '钴蓝商务', primary: '#2563eb', accent: '#0ea5e9', daisyTheme: 'brand', surfaceMode: 'light', fontPairing: 'modern-flagship' },
+  { id: 'industrial-steel', name: '精密深蓝 · 工程橙', primary: '#1d4ed8', accent: '#f97316', daisyTheme: 'brand', surfaceMode: 'contrast-hero', fontPairing: 'swiss-technical' },
+  { id: 'obsidian-amber', name: '暗曜石 · 暖金光影', primary: '#f59e0b', accent: '#38bdf8', daisyTheme: 'brand', surfaceMode: 'dark', fontPairing: 'swiss-technical' },
+  { id: 'warm-atelier', name: '暖石墨黑 · 焦糖金', primary: '#1c1917', accent: '#b45309', daisyTheme: 'brand', surfaceMode: 'light', fontPairing: 'editorial-serif' },
+  { id: 'emerald-eco', name: '生态科技绿', primary: '#059669', accent: '#0ea5e9', daisyTheme: 'brand', surfaceMode: 'light', fontPairing: 'warm-organic' },
+  { id: 'clinical-nord', name: '洁净临床冰蓝', primary: '#0369a1', accent: '#10b981', daisyTheme: 'brand', surfaceMode: 'light', fontPairing: 'clean-clinical' },
+  { id: 'crimson-moto', name: '石墨红岩 · 性能风', primary: '#dc2626', accent: '#f59e0b', daisyTheme: 'brand', surfaceMode: 'contrast-hero', fontPairing: 'industrial-condensed' },
+  { id: 'indigo-saas', name: '靛青现代 SaaS', primary: '#4f46e5', accent: '#06b6d4', daisyTheme: 'brand', surfaceMode: 'light', fontPairing: 'modern-flagship' },
+  { id: 'forest-harvest', name: '森林有机 · 麦芽金', primary: '#15803d', accent: '#d97706', daisyTheme: 'brand', surfaceMode: 'light', fontPairing: 'warm-organic' },
+  { id: 'monochrome-editorial', name: '瑞士极简黑白', primary: '#18181b', accent: '#52525b', daisyTheme: 'brand', surfaceMode: 'light', fontPairing: 'luxury-atelier' },
 ];
 
 export const SUPPORTED_LOCALE_OPTIONS = [

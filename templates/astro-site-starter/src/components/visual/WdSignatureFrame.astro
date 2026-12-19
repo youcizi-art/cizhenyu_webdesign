@@ -1,0 +1,62 @@
+---
+/**
+ * 旗舰视觉展台容器（Signature Frame）：
+ * - 当缺少产品实拍图或需要突出核心参数/能力时，提供瑞士 1px 细线 + 工程点阵 + 等宽指标条的零裂图视觉锚点；
+ * - 完全消费 brand-tokens.css 中的 OKLCH 语义色与圆角变量，杜绝粗糙手绘 SVG。
+ */
+interface MetricItem {
+  label: string;
+  value: string;
+}
+
+interface Props {
+  title: string;
+  subtitle?: string;
+  codeLabel?: string;
+  metrics?: MetricItem[];
+  class?: string;
+}
+
+const {
+  title,
+  subtitle = '',
+  codeLabel = 'SPEC · 01',
+  metrics = [],
+  class: className = '',
+} = Astro.props;
+---
+
+<div
+  class={`wd-surface-texture wd-card-interactive relative overflow-hidden border border-base-300 bg-base-200/70 p-6 sm:p-7 ${className}`}
+  style="border-radius: var(--wd-radius-card);"
+>
+  <div class="flex items-center justify-between gap-3 border-b border-base-300/80 pb-4">
+    <div class="min-w-0">
+      <p class="truncate font-display text-base font-semibold text-base-content">{title}</p>
+      {subtitle ? <p class="mt-1 text-xs text-base-content/65">{subtitle}</p> : null}
+    </div>
+    <span
+      class="shrink-0 border border-base-300 bg-base-100 px-2.5 py-1 text-[11px] font-medium text-base-content/75"
+      style="font-family: var(--font-mono); border-radius: var(--wd-radius-pill);"
+    >
+      {codeLabel}
+    </span>
+  </div>
+
+  <div class="mt-5">
+    <slot />
+  </div>
+
+  {metrics.length > 0 ? (
+    <dl class="mt-5 grid grid-cols-2 gap-3 border-t border-base-300/80 pt-4 sm:grid-cols-3">
+      {metrics.map((m) => (
+        <div class="min-w-0">
+          <dt class="truncate text-xs text-base-content/60">{m.label}</dt>
+          <dd class="tabular-nums mt-0.5 font-display text-lg font-semibold text-base-content">
+            {m.value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  ) : null}
+</div>

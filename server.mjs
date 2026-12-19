@@ -89,6 +89,14 @@ import {
   triggerSiteNpmInstall,
 } from './server/site-manager.mjs';
 import { getAllVisualRecipes, resolveTemplateForSiteType } from './server/template-registry.mjs';
+import {
+  FONT_PAIRING_PRESETS,
+  LAYOUT_VARIANCE_PRESETS,
+  PHOTO_TREATMENT_PRESETS,
+  SURFACE_MODE_PRESETS,
+  SURFACE_TEXTURE_PRESETS,
+} from './server/visual-system.mjs';
+import { searchOpenPhotos } from './server/photo-library.mjs';
 
 ensureHome();
 writeFileSync(pidPath(), String(process.pid), 'utf8');
@@ -297,6 +305,11 @@ function getCatalogPayload() {
     industries: B2B_INDUSTRY_PRESETS,
     palettes: COLOR_PALETTE_PRESETS,
     locales: SUPPORTED_LOCALE_OPTIONS,
+    fontPairings: FONT_PAIRING_PRESETS,
+    surfaceTextures: SURFACE_TEXTURE_PRESETS,
+    surfaceModes: SURFACE_MODE_PRESETS,
+    layoutVariances: LAYOUT_VARIANCE_PRESETS,
+    photoTreatments: PHOTO_TREATMENT_PRESETS,
     templates: getAllVisualRecipes().map(({ agentDesignPrompt: _omit, ...pub }) => pub),
   };
 }
@@ -358,6 +371,18 @@ async function handleRequest(req, res) {
         default: null,
       });
     }
+    return;
+  }
+
+  if (pathname === '/api/visual/photos' && method === 'GET') {
+    const industryId = String(parsedUrl.searchParams.get('industryId') || '').trim();
+    const siteType = String(parsedUrl.searchParams.get('siteType') || 'b2b').trim();
+    const query = String(parsedUrl.searchParams.get('q') || '').trim();
+    const limit = Math.min(12, Math.max(1, Number(parsedUrl.searchParams.get('limit') || 6)));
+    sendJson(res, 200, {
+      ok: true,
+      photos: searchOpenPhotos({ industryId, siteType, query, limit }),
+    });
     return;
   }
 

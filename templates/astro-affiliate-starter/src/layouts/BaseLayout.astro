@@ -39,6 +39,7 @@ const daisyTheme = String(siteCfg.theme || 'emerald');
 const customHeadScript = String(siteCfg.customHeadScript || '').trim();
 const siteName = company.name || getDisplayName();
 const brandColor = String(siteCfg.brand?.primaryColor || '').trim();
+const googleFontsUrl = String(siteCfg.brand?.googleFontsUrl || '').trim();
 const canonicalPath = restPath === '/' ? `/${locale}` : `/${locale}${restPath}`;
 
 if (noStore) {
@@ -49,7 +50,7 @@ if (noStore) {
 }
 ---
 <!DOCTYPE html>
-<html lang={locale} data-theme={daisyTheme} style={brandColor ? `--color-primary: ${brandColor}` : undefined}>
+<html lang={locale} data-theme={daisyTheme} style={brandColor && daisyTheme !== 'brand' ? `--color-primary: ${brandColor}` : undefined}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />

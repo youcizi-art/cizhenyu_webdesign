@@ -5,6 +5,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { extractCollectionsFromContractTs } from './site-manager.mjs';
 import { readTemplateManifest } from './template-registry.mjs';
+import { runBrowserRenderAudit } from './render-audit.mjs';
 
 function walkFiles(dir, exts, out = []) {
   if (!existsSync(dir)) return out;
@@ -188,15 +189,18 @@ export function auditSiteUiQuality(siteDir, siteKey) {
   );
 
   const cssPath = join(siteDir, 'src', 'styles', 'global.css');
+  const brandTokensCssPath = join(siteDir, 'src', 'styles', 'brand-tokens.css');
   const cssRaw = existsSync(cssPath) ? readFileSync(cssPath, 'utf8') : '';
-  const hasThemeBlock = /@plugin\s+["']daisyui\/theme["']|--color-primary/.test(cssRaw);
+  const brandCssRaw = existsSync(brandTokensCssPath) ? readFileSync(brandTokensCssPath, 'utf8') : '';
+  const mergedThemeCss = `${cssRaw}\n${brandCssRaw}`;
+  const hasThemeBlock = /@plugin\s+["']daisyui\/theme["']|--color-primary/.test(mergedThemeCss);
   push(
     'brand-theme-tokens',
     hasThemeBlock,
-    '全局品牌主题 Token 定制 (global.css)',
+    '全局品牌主题 Token 定制 (brand-tokens.css / global.css)',
     hasThemeBlock
-      ? '已在 global.css 中配置品牌主题变量，避免散落硬编码色值'
-      : '建议在 src/styles/global.css 中通过 @plugin "daisyui/theme" 声明统一品牌主辅色',
+      ? '已配置确定性品牌主题变量（OKLCH / DaisyUI theme），避免散落硬编码色值'
+      : '建议在 src/styles/brand-tokens.css 或 global.css 中通过 @plugin "daisyui/theme" 声明统一品牌主辅色',
     'floor',
   );
 
@@ -433,6 +437,46 @@ export function auditSiteUiQuality(siteDir, siteKey) {
     allPassed: tiers.floor.allPassed,
     tiers,
     checks,
+  };
+}
+
+/**
+ * 1.5 静态 + 真浏览器渲染双层 UI 视觉体检（可选 includeRender=true 时合并 Playwright/Puppeteer 实测）。
+ */
+export async function auditSiteUiQualityWithRender(
+  siteDir,
+  siteKey,
+  { previewUrl = '', includeRender = false } = {},
+) {
+  const base = auditSiteUiQuality(siteDir, siteKey);
+  if (!includeRender) return base;
+  const render = await runBrowserRenderAudit(previewUrl);
+  if (!render.available || render.checks.length === 0) {
+    return {
+      ...base,
+      renderAudit: {
+        available: false,
+        reason: render.reason || '未运行真浏览器渲染体检',
+      },
+    };
+  }
+  const mergedChecks = [...base.checks, ...render.checks];
+  const tiers = summarizeUiTiers(mergedChecks);
+  const scored = mergedChecks.filter((c) => c.tier === 'floor' || c.tier === 'reflex');
+  const scoredPassed = scored.filter((c) => c.ok).length;
+  return {
+    siteKey,
+    score: scored.length ? Math.round((scoredPassed / scored.length) * 100) : 100,
+    passed: scoredPassed,
+    total: scored.length,
+    allPassed: tiers.floor.allPassed,
+    tiers,
+    checks: mergedChecks,
+    renderAudit: {
+      available: true,
+      driver: render.driver,
+      url: render.url,
+    },
   };
 }
 

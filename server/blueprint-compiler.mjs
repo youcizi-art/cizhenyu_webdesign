@@ -19,6 +19,11 @@ import {
   readTemplateManifest,
   resolveTemplateForSiteType,
 } from './template-registry.mjs';
+import {
+  compileVisualSystemIntoSite,
+  resolveFontPairing,
+} from './visual-system.mjs';
+import { searchOpenPhotos } from './photo-library.mjs';
 
 const SKILL_SYNC_DIRS = [
   join('.dsh', 'skills', 'site-build-blueprint'),
@@ -43,6 +48,9 @@ const VISUAL_RADIUS = new Set(['sharp', 'soft', 'pill']);
 const VISUAL_MOTION = new Set(['none', 'subtle', 'moderate']);
 const VISUAL_HERO = new Set(['split', 'centered', 'fullscreen', 'editorial']);
 const VISUAL_IMAGERY = new Set(['photo', 'product', 'geometric', 'mixed']);
+const VISUAL_TEXTURE = new Set(['clean', 'hairline-grid', 'technical-dot', 'editorial-grain']);
+const VISUAL_VARIANCE = new Set(['structured', 'balanced', 'editorial']);
+const VISUAL_PHOTO_TREATMENT = new Set(['natural', 'tinted-subtle', 'duotone']);
 
 /**
  * 按站点类型补齐视觉契约（材质方向，不规定章节顺序）。
@@ -52,14 +60,14 @@ const VISUAL_IMAGERY = new Set(['photo', 'product', 'geometric', 'mixed']);
 export function normalizeVisualContract(raw, siteType = 'b2b') {
   const t = String(siteType || 'b2b');
   const defaultsByType = {
-    b2b: { heroLayout: 'split', imagery: 'product', density: 'balanced', motion: 'subtle' },
-    landing: { heroLayout: 'centered', imagery: 'product', density: 'airy', motion: 'moderate' },
-    news: { heroLayout: 'editorial', imagery: 'photo', density: 'compact', motion: 'none' },
-    blog: { heroLayout: 'centered', imagery: 'photo', density: 'airy', motion: 'subtle' },
-    affiliate: { heroLayout: 'split', imagery: 'product', density: 'balanced', motion: 'subtle' },
-    qa: { heroLayout: 'centered', imagery: 'geometric', density: 'balanced', motion: 'none' },
-    forum: { heroLayout: 'split', imagery: 'geometric', density: 'compact', motion: 'none' },
-    custom: { heroLayout: 'split', imagery: 'mixed', density: 'balanced', motion: 'subtle' },
+    b2b: { heroLayout: 'split', imagery: 'photo', density: 'balanced', motion: 'subtle', fontPairing: 'swiss-technical', surfaceTexture: 'hairline-grid', layoutVariance: 'balanced', photoTreatment: 'tinted-subtle' },
+    landing: { heroLayout: 'centered', imagery: 'photo', density: 'airy', motion: 'moderate', fontPairing: 'modern-flagship', surfaceTexture: 'technical-dot', layoutVariance: 'editorial', photoTreatment: 'tinted-subtle' },
+    news: { heroLayout: 'editorial', imagery: 'photo', density: 'compact', motion: 'none', fontPairing: 'editorial-serif', surfaceTexture: 'hairline-grid', layoutVariance: 'structured', photoTreatment: 'natural' },
+    blog: { heroLayout: 'centered', imagery: 'photo', density: 'airy', motion: 'subtle', fontPairing: 'editorial-serif', surfaceTexture: 'editorial-grain', layoutVariance: 'editorial', photoTreatment: 'tinted-subtle' },
+    affiliate: { heroLayout: 'split', imagery: 'product', density: 'balanced', motion: 'subtle', fontPairing: 'clean-clinical', surfaceTexture: 'clean', layoutVariance: 'structured', photoTreatment: 'natural' },
+    qa: { heroLayout: 'centered', imagery: 'geometric', density: 'balanced', motion: 'none', fontPairing: 'clean-clinical', surfaceTexture: 'clean', layoutVariance: 'structured', photoTreatment: 'natural' },
+    forum: { heroLayout: 'split', imagery: 'geometric', density: 'compact', motion: 'none', fontPairing: 'modern-flagship', surfaceTexture: 'clean', layoutVariance: 'structured', photoTreatment: 'natural' },
+    custom: { heroLayout: 'split', imagery: 'mixed', density: 'balanced', motion: 'subtle', fontPairing: 'modern-flagship', surfaceTexture: 'hairline-grid', layoutVariance: 'balanced', photoTreatment: 'tinted-subtle' },
   };
   const d = defaultsByType[t] || defaultsByType.custom;
   const src = raw && typeof raw === 'object' ? raw : {};
@@ -67,23 +75,35 @@ export function normalizeVisualContract(raw, siteType = 'b2b') {
     const v = String(value || '').trim();
     return set.has(v) ? v : fallback;
   };
+  const pairing = resolveFontPairing(src.fontPairing || d.fontPairing, src.fontDisplay, src.fontBody);
   return {
-    fontDisplay: String(src.fontDisplay || 'brand-sans').trim() || 'brand-sans',
-    fontBody: String(src.fontBody || 'brand-sans').trim() || 'brand-sans',
+    fontPairing: pairing.id,
+    fontDisplay: String(src.fontDisplay || pairing.displayFamily).trim() || pairing.displayFamily,
+    fontBody: String(src.fontBody || pairing.bodyFamily).trim() || pairing.bodyFamily,
     density: pick(VISUAL_DENSITY, src.density, d.density),
     radius: pick(VISUAL_RADIUS, src.radius, 'soft'),
     motion: pick(VISUAL_MOTION, src.motion, d.motion),
     heroLayout: pick(VISUAL_HERO, src.heroLayout, d.heroLayout),
     imagery: pick(VISUAL_IMAGERY, src.imagery, d.imagery),
+    surfaceTexture: pick(VISUAL_TEXTURE, src.surfaceTexture, d.surfaceTexture),
+    layoutVariance: pick(VISUAL_VARIANCE, src.layoutVariance, d.layoutVariance),
+    photoTreatment: pick(VISUAL_PHOTO_TREATMENT, src.photoTreatment, d.photoTreatment),
   };
 }
 
-function formatVisualContractBlock(vc) {
-  return [
-    `- fontDisplay: \`${vc.fontDisplay}\` · fontBody: \`${vc.fontBody}\``,
-    `- density: \`${vc.density}\` · radius: \`${vc.radius}\` · motion: \`${vc.motion}\``,
+function formatVisualContractBlock(vc, surfaceMode = 'light', variation = null) {
+  const lines = [
+    `- fontPairing: \`${vc.fontPairing}\` (display: \`${vc.fontDisplay}\` · body: \`${vc.fontBody}\`)`,
+    `- surfaceMode: \`${surfaceMode}\` · surfaceTexture: \`${vc.surfaceTexture}\` · photoTreatment: \`${vc.photoTreatment}\``,
+    `- density: \`${vc.density}\` · radius: \`${vc.radius}\` · motion: \`${vc.motion}\` · layoutVariance: \`${vc.layoutVariance}\``,
     `- heroLayout: \`${vc.heroLayout}\` · imagery: \`${vc.imagery}\``,
-  ].join('\n');
+  ];
+  if (variation) {
+    lines.push(
+      `- anti-convergence draw (\`${variation.seedHex}\`): nav \`${variation.navStyle}\` · feature rhythm \`${variation.featureRhythm}\` · footer \`${variation.footerStyle}\``,
+    );
+  }
+  return lines.join('\n');
 }
 
 function writeJsonPretty(file, value) {
@@ -690,6 +710,10 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
     }
   }
   const deployTarget = resolveDefaultDeployTarget(bp.siteType, bp.deployTarget);
+  const vc = normalizeVisualContract(bp.visualContract, bp.siteType);
+  // 2.0 确定性编译 OKLCH 视觉系统（brand-tokens.css + design-tokens.json + global.css 挂载）
+  const visualCompiled = compileVisualSystemIntoSite(siteDir, bp, vc);
+
   writeJsonPretty(siteCfgPath, {
     ...existingCfg,
     siteKey: ns,
@@ -698,7 +722,7 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
     ...(bp.deployTargetReason ? { deployTargetReason: bp.deployTargetReason } : {}),
     installedTemplateDir: bp.installedTemplateDir || existingCfg.installedTemplateDir || 'astro-site-starter',
     displayName: bp.displayName || existingCfg.displayName || siteKey,
-    theme: bp.daisyTheme || existingCfg.theme || 'corporate',
+    theme: 'brand',
     defaultLocale: bp.defaultLocale,
     locales: bp.locales,
     routingMode: bp.routingMode || existingCfg.routingMode || 'prefix_always',
@@ -707,9 +731,11 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
       ...(existingCfg.brand || {}),
       primaryColor: bp.primaryColor,
       accentColor: bp.accentColor,
-      surfaceMode: bp.surfaceMode,
+      surfaceMode: visualCompiled.surfaceMode,
       tagline: bp.slogan || existingCfg.brand?.tagline || '',
       logo: bp.logoPath || existingCfg.brand?.logo || '',
+      googleFontsUrl: visualCompiled.fontPairing.googleFontsUrl || '',
+      visualContract: vc,
     },
     analytics: bp.analytics,
     crmWidget: {
@@ -809,9 +835,9 @@ description: Site-specific blueprint for "${bp.displayName || siteKey}" (type: $
 - **Site type**: **${siteTypeSpec.id}** (\`${bp.siteType}\`) — ${siteTypeSpec.description}
 - **Topic**: ${bp.topic || '(see the active build prompt)'}
 - **Industry**: ${industryLabel}
-- **Palette**: primary \`${bp.primaryColor}\` · accent \`${bp.accentColor}\` · surface \`${bp.surfaceMode}\` · DaisyUI \`${bp.daisyTheme}\`
-- **Visual contract** (material direction — apply in Skin/tokens):
-${formatVisualContractBlock(normalizeVisualContract(bp.visualContract, bp.siteType))}
+- **Palette**: primary \`${bp.primaryColor}\` · accent \`${bp.accentColor}\` · surface \`${visualCompiled.surfaceMode}\` · DaisyUI \`brand\` (pre-compiled OKLCH in \`src/styles/brand-tokens.css\` & \`src/data/design-tokens.json\`)
+- **Visual contract** (material direction — pre-compiled in \`brand-tokens.css\`; takes precedence over generic recipe colors/hero defaults):
+${formatVisualContractBlock(vc, visualCompiled.surfaceMode, visualCompiled.variation)}
 - **Logo**: ${bp.logoPath ? `uploaded at \`${bp.logoPath}\`` : 'not uploaded — use professional sans typography + `@lucide/astro` marks'}
 - **Locales**: \`${bp.locales.join(', ')}\` (default \`${bp.defaultLocale}\`)
 - **Contact email / WhatsApp**: ${bp.contactEmail || '(empty)'} / ${bp.whatsapp || '(empty)'}
@@ -827,11 +853,16 @@ ${refLines}
 ${refSites.length > 0 ? '\n> Before coding, call `webdesign_inspect_reference_site` (or installed \`firecrawl\` / \`crawl4ai\` / \`scrapling\`) to study nav, section rhythm, and palette. Never copy trademarks or copyrighted assets.' : ''}
 
 ## 4. Visual recipe & quality bar
+> **Priority rule**: \`src/styles/brand-tokens.css\` (OKLCH theme \`brand\`) and \`visualContract\` above override any hardcoded colors or hero-split assumptions inside the recipe text below. Use the recipe for industry trust elements and conversion flow.
+
 ${template ? template.agentDesignPrompt : 'Use a modern, restrained commercial design system.'}
 - Follow \`.agents/skills/ui-ux-design-system/SKILL.md\` (**Floor / Reflex / Finish** gates) and \`.agents/skills/modern-layout-archetypes/SKILL.md\`.
-- **Hero-first**: finish the first viewport (brand + headline + one sentence + CTA) before remaining sections.
-- Missing photos → follow \`visualContract.imagery\` (geometric / product cards / stand-ins); never fake image paths.
-- Before finishing, run \`npx astro check\`, \`webdesign_audit_ui_quality\` (Floor must pass), \`webdesign_audit_seo_geo\`, \`webdesign_audit_cms_readiness\`.
+- **Hero-first**: finish the first viewport (brand + headline + one sentence + CTA; fits cleanly inside 1280×800) before remaining sections.
+- **Imagery & Open-License Photos**: prefer real uploaded media; when missing photos and \`visualContract.imagery\` allows photography, use curated open-license Wikimedia Commons photos below inside \`<div data-wd-slot>\` (apply \`photoTreatment: ${vc.photoTreatment}\`) and credit them in the footer; or use built-in visual frames/spec cards. Never fabricate broken local image paths or hotlink stock sites.
+${searchOpenPhotos({ industryId: bp.industryId, siteType: bp.siteType, query: bp.topic, limit: 3 })
+  .map((p) => `  - \`${p.title}\` (${p.aspect}, ${p.license}): ${p.url} — credit: \`${p.credit}\``)
+  .join('\n')}
+- Before finishing, run \`npx astro check\`, \`webdesign_audit_ui_quality\` (with \`includeRender=true\` when preview is running; Floor must pass), \`webdesign_audit_seo_geo\`, \`webdesign_audit_cms_readiness\`.
 ${realMaterialsBlock}${objectResearchBlock}`;
 
   for (const rel of SKILL_SYNC_DIRS) {
@@ -889,7 +920,13 @@ function sharedPromptBlocks(bp, siteTypeSpec, activeModules, refSites, tplManife
     : '';
 
   const vc = normalizeVisualContract(bp.visualContract, bp.siteType || siteTypeSpec.id);
-  const visualContractBlock = `\n[Visual contract]\n${formatVisualContractBlock(vc)}\n- Hero-first: brand name hero-level on first viewport; headline must not overpower brand; one supporting sentence + CTA.\n- Imagery \`${vc.imagery}\`: no fabricated photo paths; use geometric or product-card stand-ins when needed.\n- Motion \`${vc.motion}\`: ${vc.motion === 'none' ? 'keep still (respect reduced-motion anyway)' : 'ship 2–3 intentional motions (transform/opacity only; never transition-all)'}.\n`;
+  const openPhotos = searchOpenPhotos({
+    industryId: bp.industryId,
+    siteType: bp.siteType || siteTypeSpec.id,
+    query: bp.topic,
+    limit: 3,
+  });
+  const visualContractBlock = `\n[Visual contract — pre-compiled into src/styles/brand-tokens.css & src/data/design-tokens.json]\n${formatVisualContractBlock(vc, bp.surfaceMode || 'light')}\n- **Compiled tokens first**: \`data-theme="brand"\` and \`src/styles/brand-tokens.css\` are already compiled with OKLCH palette, font pairing, radius, density, surface texture (\`.wd-surface-texture\`), and contrast hero tokens (\`.wd-hero-surface\`). Reuse these tokens instead of scattering hex colors.\n- **Hero-first**: brand name hero-level on first viewport; headline + one supporting sentence + primary CTA must fit cleanly inside 1280×800 without scrolling.\n- **Imagery \`${vc.imagery}\` (${vc.photoTreatment})**: no fabricated local photo paths; use uploaded assets, or wrap curated open-license photos below in \`<div data-wd-slot>\` (with footer credit), or use structured spec/visual frame stand-ins:\n${openPhotos.map((p) => `  - ${p.title} (${p.license}): ${p.url}`).join('\n')}\n- **Motion \`${vc.motion}\`**: ${vc.motion === 'none' ? 'keep still (respect reduced-motion anyway)' : 'use pre-compiled --wd-ease-out & --wd-dur-* tokens (transform/opacity/colors only; never transition-all)'}.\n`;
 
   const realMaterialsSnippet = bp.realBusinessMaterials?.trim()
     ? `\n[User-provided business materials — prefer for homepage + seed]\n${bp.realBusinessMaterials.trim().slice(0, 2000)}\n`
