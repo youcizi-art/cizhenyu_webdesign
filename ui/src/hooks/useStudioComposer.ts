@@ -11,7 +11,11 @@ import type { WorkspaceViewMode } from '../components/topbar/SitesTopBar';
 import type { PickedElementInfo } from '../types/studio';
 import type { useSiteAgentStream } from './useSiteAgentStream';
 import { apiJson, type useSitesWorkspace } from './useSitesWorkspace';
-import { CMS_CRM_DEPLOY_AGENT_PROMPT } from '../lib/agentPrompts';
+import {
+  CMS_CRM_DEPLOY_AGENT_PROMPT,
+  SITE_PUBLISH_AGENT_PROMPT,
+  type SitePublishAgentBrief,
+} from '../lib/agentPrompts';
 import { flattenAgentModelCatalog } from '../lib/agentModelDefaults';
 
 type SitesWorkspace = ReturnType<typeof useSitesWorkspace>;
@@ -347,6 +351,26 @@ export function useStudioComposer({
     void handleSendChatPrompt(CMS_CRM_DEPLOY_AGENT_PROMPT(ws.currentSite.siteKey));
   }, [ws.currentSite, handleSendChatPrompt, clearSetupMode, setViewMode]);
 
+  const handleTriggerPublishByAgent = useCallback(
+    (brief: SitePublishAgentBrief) => {
+      if (!ws.currentSite) return;
+      clearSetupMode();
+      setViewMode('studio');
+      void handleSendChatPrompt(
+        SITE_PUBLISH_AGENT_PROMPT({
+          ...brief,
+          siteKey: brief.siteKey || ws.currentSite.siteKey,
+          displayName: brief.displayName || ws.currentSite.displayName,
+        }),
+      );
+      ws.setNotice({
+        kind: 'info',
+        text: '已关闭上线向导，部署说明已交给 Agent，请在对话中查看执行进度。',
+      });
+    },
+    [ws, handleSendChatPrompt, clearSetupMode, setViewMode],
+  );
+
   const handleElementPicked = useCallback(
     (info: PickedElementInfo) => {
       setPickedElement(info);
@@ -448,6 +472,7 @@ export function useStudioComposer({
     handleSelectAgentEngine,
     handleSelectHistorySession,
     handleTriggerCmsSetupByAgent,
+    handleTriggerPublishByAgent,
     handleElementPicked,
     handleDeleteSession,
   };

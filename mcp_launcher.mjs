@@ -161,7 +161,7 @@ const TOOLS = [
   {
     name: 'deploy_publish_site',
     description:
-      '构建并部署：publishMode=static|cms；deployMode=create|update。静态→Pages；CMS→Workers Static Assets + 建表灌 seed。更新时 CMS 增量数据（skipExisting）；新建可 clearRebuild 清空重构或覆盖写入（需 confirm=true）。',
+      '构建并部署：publishMode=static|cms；deployMode=create|update。deployTarget 按站点类型（展示站 pages，论坛/问答 workers）；CMS 只决定建表灌 seed 与构建期 PUBLIC_CMS_API_BASE。更新时 CMS 增量数据；新建可 clearRebuild（需 confirm=true）。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -181,7 +181,7 @@ const TOOLS = [
         publishMode: {
           type: 'string',
           enum: ['static', 'cms'],
-          description: 'static=纯静态 Pages；cms=边缘缓存站 + CMS（默认有 cmsOrigin 时走 cms）',
+          description: 'static=按 seed 构建；cms=建表灌 seed 并在构建期拉 CMS（展示站仍 pages）',
         },
         deployMode: {
           type: 'string',
@@ -324,9 +324,15 @@ async function callTool(name, args) {
         });
         detail = setSiteDataSource(args.siteKey, 'cms', sitesDir);
       }
+      const { resolveDefaultDeployTarget } = await import('./server/site-types.mjs');
+      const deployTarget = resolveDefaultDeployTarget(
+        detail.siteType || '',
+        args.deployTarget || detail.deployTarget || '',
+      );
       const built = await buildSiteForProduction(args.siteKey, sitesDir, {
+        publishMode,
         cmsOrigin: publishMode === 'cms' ? cmsOrigin : '',
-        deployTarget: publishMode === 'cms' ? 'workers_static_assets' : 'pages',
+        deployTarget,
       });
       const deployed = await deployStandaloneSiteViaBridge({
         siteKey: detail.namespace,
@@ -334,7 +340,7 @@ async function callTool(name, args) {
         distDir: built.distDir,
         domain: String(args.domain || '').trim(),
         projectName: String(args.projectName || '').trim(),
-        deployTarget: publishMode === 'cms' ? 'workers_static_assets' : 'pages',
+        deployTarget: built.deployTarget || deployTarget,
         cmsOrigin: publishMode === 'cms' ? cmsOrigin : '',
         overwriteDomainBindings: deployMode !== 'update',
         syncCmsFrontendSite: publishMode === 'cms' && Boolean(cmsOrigin),

@@ -2,9 +2,9 @@
  * 8 大站点类型定义：每种站点类型对应 templates/ 下独立完整的 Astro 模板目录。
  * 现有 B2B 模板 (astro-site-starter) 保持不变，其余站点类型逐一独立演进、互不牵连。
  *
- * deployTarget:
- * - pages — 纯静态 Direct Upload（无 CMS 运行时；Agent/seed 改完再整站部署）
- * - workers_static_assets — 带 entry 的边缘站：社区高动态，或 CMS 展示站（48h HTML 缓存 + MISS 按 URL 再生成）
+ * deployTarget（与 dataSource 正交，互不强制改写）：
+ * - pages — 展示类站（B2B/落地页/博客等）：CMS 或 seed 均在构建期拉数，产物直传 Pages
+ * - workers_static_assets — 仅社交/论坛/问答等需要边缘运行时的站点
  */
 
 export const DEPLOY_TARGET_PAGES = 'pages';

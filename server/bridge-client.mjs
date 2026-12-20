@@ -115,8 +115,45 @@ function resolveBridgeCandidates() {
   });
 }
 
+function netErrorCode(err) {
+  return String(err?.cause?.code || err?.code || err?.cause?.cause?.code || '');
+}
+
+function isConnectFailure(err) {
+  const code = netErrorCode(err);
+  if (/ECONNREFUSED|ENOTFOUND|ECONNRESET|EHOSTUNREACH|EPIPE|UND_ERR_CONNECT/i.test(code)) {
+    return true;
+  }
+  const msg = String(err?.message || '');
+  return /磁帧鱼客户端未运行|fetch failed|network/i.test(msg);
+}
+
+function isAbortTimeout(err) {
+  return (
+    err?.name === 'AbortError' ||
+    err?.cause?.name === 'AbortError' ||
+    /This operation was aborted/i.test(String(err?.message || ''))
+  );
+}
+
+function timeoutError(method, path, timeoutMs, waitedMs) {
+  const waitedSec = Math.max(1, Math.round(waitedMs / 1000));
+  const budgetSec = Math.round(timeoutMs / 1000);
+  // 长耗时写操作超时 ≠ 连不上客户端；避免把「任务仍在跑」误报成连接失败
+  if (timeoutMs >= 60000) {
+    return new Error(
+      `Deploy 操作超时（${method} ${path}，已等待 ${waitedSec}s / 上限 ${budgetSec}s）。` +
+        `能力桥多半仍在执行建表/灌数/上传，并非客户端掉线；请先在磁帧鱼客户端确认任务是否已完成，再决定是否重试。`,
+    );
+  }
+  return new Error(
+    `连接磁帧鱼客户端超时（已等待 ${waitedSec}s），请确认客户端已打开后重试`,
+  );
+}
+
 async function sendOnce(auth, method, path, body, timeoutMs) {
   const controller = new AbortController();
+  const started = Date.now();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const headers = { Accept: 'application/json' };
@@ -141,10 +178,10 @@ async function sendOnce(auth, method, path, body, timeoutMs) {
     }
     return { status: res.status, data };
   } catch (err) {
-    if (err?.name === 'AbortError') {
-      throw new Error('连接磁帧鱼客户端超时，请稍后重试');
+    if (isAbortTimeout(err)) {
+      throw timeoutError(method, path, timeoutMs, Date.now() - started);
     }
-    if (String(err?.cause?.code || err?.code || '').includes('ECONNREFUSED')) {
+    if (String(netErrorCode(err)).includes('ECONNREFUSED')) {
       throw new Error('磁帧鱼客户端未运行，请先打开磁帧鱼客户端');
     }
     throw err;
@@ -161,19 +198,32 @@ async function bridgeRequest(method, path, body = undefined, timeoutMs = 45000) 
     throw new Error('未找到磁帧鱼客户端连接凭据，请先打开磁帧鱼客户端');
   }
 
-  for (const auth of candidates) {
-    const { status, data } = await sendOnce(auth, method, path, body, timeoutMs);
-    if (status === 401) {
-      if (lastGoodAuth?.token === auth.token) lastGoodAuth = null;
-      continue;
+  let lastErr = null;
+  for (let i = 0; i < candidates.length; i += 1) {
+    const auth = candidates[i];
+    try {
+      const { status, data } = await sendOnce(auth, method, path, body, timeoutMs);
+      if (status === 401) {
+        if (lastGoodAuth?.token === auth.token) lastGoodAuth = null;
+        lastErr = new Error('Deploy 能力桥凭据已过期，请重启磁帧鱼客户端后再试');
+        continue;
+      }
+      if (status >= 400 || (data && data.ok === false)) {
+        throw new Error(data?.message || data?.error || `Deploy 能力桥请求失败 (${status})`);
+      }
+      lastGoodAuth = auth;
+      return data;
+    } catch (err) {
+      lastErr = err instanceof Error ? err : new Error(String(err));
+      // 仅「连不上」时换下一组凭据；操作超时不重试，避免建表/部署被跑两遍
+      if (isConnectFailure(lastErr) && i < candidates.length - 1) {
+        if (lastGoodAuth?.token === auth.token) lastGoodAuth = null;
+        continue;
+      }
+      throw lastErr;
     }
-    if (status >= 400 || (data && data.ok === false)) {
-      throw new Error(data?.message || data?.error || `Deploy 能力桥请求失败 (${status})`);
-    }
-    lastGoodAuth = auth;
-    return data;
   }
-  throw new Error('Deploy 能力桥凭据已过期，请重启磁帧鱼客户端后再试');
+  throw lastErr || new Error('Deploy 能力桥凭据已过期，请重启磁帧鱼客户端后再试');
 }
 
 function offlineContext(message = '') {
@@ -291,16 +341,19 @@ export async function deleteSiteAgentSession(agentId, sessionId, extra = {}) {
   );
 }
 
+/** CMS 灌数（含媒体上传）常见 >3min；过短会把仍在执行的任务误报成「连接超时」 */
 export async function injectSeedViaBridge(payload) {
-  return bridgeRequest('POST', '/v1/cms/inject-seed', payload, 180000);
+  return bridgeRequest('POST', '/v1/cms/inject-seed', payload, 600000);
 }
 
+/** 建表 / 清空重构在集合多时同样偏慢 */
 export async function bootstrapSiteViaBridge(payload) {
-  return bridgeRequest('POST', '/v1/cms/bootstrap-site', payload, 180000);
+  return bridgeRequest('POST', '/v1/cms/bootstrap-site', payload, 600000);
 }
 
+/** CF Pages/Workers 上传与绑定域名，大站常超过 4min */
 export async function deployStandaloneSiteViaBridge(payload) {
-  return bridgeRequest('POST', '/v1/pages/deploy-site', payload, 240000);
+  return bridgeRequest('POST', '/v1/pages/deploy-site', payload, 900000);
 }
 
 /** 通知 Deploy 主窗切换导航（如资源 · 托管域名） */

@@ -106,16 +106,21 @@ function syncSkillsIntoSite(siteDir) {
   }
 }
 
-function runNpmCommand(cwd, args, timeoutMs = 900000, onSpawnOrEnv = undefined, onLog = undefined) {
+function runProcessCommand(cwd, command, args, timeoutMs = 900000, onSpawnOrEnv = undefined, onLog = undefined, label = '') {
   return new Promise((resolveCmd, reject) => {
     const isWin = process.platform === 'win32';
-    const cmd = isWin ? 'cmd.exe' : 'npm';
-    const fullArgs = isWin ? ['/d', '/s', '/c', `npm ${args.join(' ')}`] : args;
     const onSpawn = typeof onSpawnOrEnv === 'function' ? onSpawnOrEnv : undefined;
     const extraEnv =
       onSpawnOrEnv && typeof onSpawnOrEnv === 'object' && !Array.isArray(onSpawnOrEnv)
         ? onSpawnOrEnv
         : undefined;
+    const pretty = label || `${command} ${args.join(' ')}`.trim();
+    let cmd = command;
+    let fullArgs = args;
+    if (isWin && command === 'npm') {
+      cmd = 'cmd.exe';
+      fullArgs = ['/d', '/s', '/c', `npm ${args.join(' ')}`];
+    }
     const child = spawn(cmd, fullArgs, {
       cwd,
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -131,7 +136,7 @@ function runNpmCommand(cwd, args, timeoutMs = 900000, onSpawnOrEnv = undefined, 
       } catch {
         // ignore
       }
-      reject(new Error(`执行 npm ${args.join(' ')} 超时`));
+      reject(new Error(`执行 ${pretty} 超时`));
     }, timeoutMs);
 
     const push = (chunk, isErr = false) => {
@@ -147,12 +152,16 @@ function runNpmCommand(cwd, args, timeoutMs = 900000, onSpawnOrEnv = undefined, 
       if (code === 0) {
         resolveCmd({ stdout: out, stderr: err, code });
       } else {
-        const e = new Error(`npm ${args.join(' ')} 退出码 ${code}:\n${(err || out).slice(-800)}`);
+        const e = new Error(`${pretty} 退出码 ${code}:\n${(err || out).slice(-800)}`);
         e.exitCode = code;
         reject(e);
       }
     });
   });
+}
+
+function runNpmCommand(cwd, args, timeoutMs = 900000, onSpawnOrEnv = undefined, onLog = undefined) {
+  return runProcessCommand(cwd, 'npm', args, timeoutMs, onSpawnOrEnv, onLog, `npm ${args.join(' ')}`);
 }
 
 export function triggerSiteNpmInstall(siteKeyRaw, sitesDirOverride = '') {
@@ -742,9 +751,8 @@ export function inspectSiteCmsContract(siteKeyRaw, sitesDirOverride = '') {
 }
 
 /**
- * 写入 site.config.json 的 dataSource（mock | cms），供建表/灌 seed/CMS 上线闭环使用。
- * 切到 cms 时同步 deployTarget=workers_static_assets（边缘长缓存 + MISS 按 URL 再生成）；
- * 切回 mock 时若仍是 workers 则改回 pages（纯静态路径）。
+ * 写入 site.config.json 的 dataSource（mock | cms）。
+ * 不改 deployTarget：展示站 CMS 仍走 pages；仅 forum/qa 等类型默认 workers。
  */
 export function setSiteDataSource(siteKeyRaw, dataSourceRaw, sitesDirOverride = '') {
   const detail = getSiteDetail(siteKeyRaw, sitesDirOverride);
@@ -752,20 +760,10 @@ export function setSiteDataSource(siteKeyRaw, dataSourceRaw, sitesDirOverride = 
   const siteCfgFile = join(detail.path, 'src', 'data', 'site.config.json');
   const siteCfg = readJsonSafe(siteCfgFile, {});
   const prev = siteCfg.dataSource || 'mock';
-  const patch = { ...siteCfg, dataSource: next };
-  if (next === 'cms') {
-    patch.deployTarget = 'workers_static_assets';
-  } else if (next === 'mock' && siteCfg.deployTarget === 'workers_static_assets') {
-    // 非社区站从 CMS 退回 mock 时恢复纯静态目标
-    const st = String(siteCfg.siteType || detail.siteType || '').toLowerCase();
-    if (st !== 'forum' && st !== 'qa') {
-      patch.deployTarget = 'pages';
-    }
-  }
-  if (prev === next && siteCfg.deployTarget === patch.deployTarget) {
+  if (prev === next) {
     return getSiteDetail(siteKeyRaw, sitesDirOverride);
   }
-  writeJsonPretty(siteCfgFile, patch);
+  writeJsonPretty(siteCfgFile, { ...siteCfg, dataSource: next });
   return getSiteDetail(siteKeyRaw, sitesDirOverride);
 }
 
@@ -935,36 +933,79 @@ export async function buildSiteForProduction(siteKeyRaw, sitesDirOverride = '', 
   const bp = readJsonSafe(join(detail.path, 'src', 'data', 'site.blueprint.json'), {});
   const { resolveDefaultDeployTarget, DEPLOY_TARGET_WORKERS, DEPLOY_TARGET_PAGES } =
     await import('./site-types.mjs');
-  const cmsOrigin = String(buildOptions.cmsOrigin || '').trim().replace(/\/$/, '');
-  // CMS 对接站必须带 entry.mjs（MISS 调 CMS 再生成 HTML）；纯静态才用 pages
+  let cmsOrigin = String(buildOptions.cmsOrigin || '').trim().replace(/\/$/, '');
+  const publishMode = String(buildOptions.publishMode || '').trim(); // static | cms | ''
+
+  // deployTarget 只跟站点类型走（展示站 pages / 论坛问答 workers），与是否接 CMS 无关
   let deployTarget = String(buildOptions.deployTarget || '').trim();
-  if (cmsOrigin || siteCfg.dataSource === 'cms') {
-    deployTarget = DEPLOY_TARGET_WORKERS;
-  } else if (!deployTarget) {
+  if (deployTarget !== DEPLOY_TARGET_PAGES && deployTarget !== DEPLOY_TARGET_WORKERS) {
     deployTarget = resolveDefaultDeployTarget(
       detail.siteType || bp.siteType || siteCfg.siteType || 'b2b',
-      bp.deployTarget || siteCfg.deployTarget || '',
+      bp.deployTarget || siteCfg.deployTarget || detail.deployTarget || '',
     );
   }
-  if (deployTarget !== DEPLOY_TARGET_PAGES && deployTarget !== DEPLOY_TARGET_WORKERS) {
-    deployTarget = cmsOrigin ? DEPLOY_TARGET_WORKERS : DEPLOY_TARGET_PAGES;
+
+  // 数据源与产物目标正交：CMS 展示站 = pages 构建 + 构建期注入 PUBLIC_CMS_API_BASE（与原 Deploy 一致）
+  let useCmsData =
+    publishMode === 'static'
+      ? false
+      : publishMode === 'cms' ||
+        Boolean(cmsOrigin) ||
+        siteCfg.dataSource === 'cms';
+
+  if (useCmsData && !cmsOrigin) {
+    try {
+      const { getBridgeContextSafe } = await import('./bridge-client.mjs');
+      const ctx = await getBridgeContextSafe();
+      cmsOrigin = String(ctx?.cms?.origin || '').trim().replace(/\/$/, '');
+    } catch {
+      // ignore
+    }
   }
+
   const buildEnv = {
     CIZHENYU_DEPLOY_TARGET: deployTarget,
     SITE_KEY: detail.siteKey || detail.namespace || '',
   };
-  if (cmsOrigin || siteCfg.dataSource === 'cms') {
-    if (cmsOrigin) {
-      buildEnv.PUBLIC_CMS_API_BASE = cmsOrigin;
+  if (useCmsData) {
+    if (!cmsOrigin) {
+      throw new Error(
+        'CMS 构建缺少 PUBLIC_CMS_API_BASE：请先在顶栏登录 CMS，或改用「纯静态部署」（按 seed 构建）',
+      );
     }
+    buildEnv.PUBLIC_CMS_API_BASE = cmsOrigin;
     buildEnv.PUBLIC_CMS_API_PREFIX = String(buildOptions.cmsApiPrefix || '/api/p').trim() || '/api/p';
     buildEnv.PUBLIC_DATA_SOURCE = 'cms';
     buildEnv.CMS_TRANSPORT = 'http';
     if (buildOptions.mediaBase) {
       buildEnv.PUBLIC_MEDIA_BASE = String(buildOptions.mediaBase).trim().replace(/\/$/, '');
     }
+  } else {
+    // 纯静态：强制 mock，避免 config 残留 dataSource=cms 却未注入 API Base
+    buildEnv.PUBLIC_DATA_SOURCE = 'mock';
   }
-  const res = await runNpmCommand(detail.path, ['run', 'build'], 300000, buildEnv);
+
+  // 按目标选脚本，避免 package.json 默认 "build" 写死 pages 盖掉 workers 站
+  const pkg = readJsonSafe(join(detail.path, 'package.json'), {});
+  const scripts = pkg.scripts && typeof pkg.scripts === 'object' ? pkg.scripts : {};
+  const preferredScript =
+    deployTarget === DEPLOY_TARGET_WORKERS ? 'build:workers' : 'build:pages';
+  const targetRunner = join(detail.path, 'scripts', 'build-with-target.mjs');
+  let res;
+  if (scripts[preferredScript]) {
+    res = await runNpmCommand(detail.path, ['run', preferredScript], 600000, buildEnv);
+  } else if (existsSync(targetRunner)) {
+    res = await runProcessCommand(
+      detail.path,
+      process.execPath,
+      [targetRunner, deployTarget],
+      600000,
+      buildEnv,
+      `node scripts/build-with-target.mjs ${deployTarget}`,
+    );
+  } else {
+    res = await runNpmCommand(detail.path, ['run', 'build'], 600000, buildEnv);
+  }
   const distDir = join(detail.path, 'dist').replace(/\\/g, '/');
   const hasEntry = existsSync(join(detail.path, 'dist', 'server', 'entry.mjs'));
   if (deployTarget === 'pages' && hasEntry) {

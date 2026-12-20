@@ -12,10 +12,12 @@ import {
   Palette,
   RefreshCw,
   ShieldCheck,
+  Bot,
   Sparkles,
   X,
   XCircle,
 } from 'lucide-react';
+import type { SitePublishAgentBrief } from '../../lib/agentPrompts';
 import type { BridgeContext, SiteAuditResponse, SiteProject } from '../../types/studio';
 import {
   CmsJobOverlay,
@@ -67,6 +69,8 @@ export interface SitePublishWizardProps {
   onRefreshContext?: () => Promise<unknown>;
   onRunAudit: (siteKey: string) => Promise<SiteAuditResponse>;
   onTriggerCmsSetupByAgent: () => void;
+  /** 关闭向导并把当前部署选项交给 Agent 执行 */
+  onTriggerPublishByAgent: (brief: SitePublishAgentBrief) => void;
   onInjectSeed: (
     siteKey: string,
     opts?: { silent?: boolean },
@@ -109,6 +113,7 @@ export function SitePublishWizard({
   onRefreshContext,
   onRunAudit,
   onTriggerCmsSetupByAgent,
+  onTriggerPublishByAgent,
   onInjectSeed,
   onBootstrapCms,
   onLoadHandoff,
@@ -397,6 +402,22 @@ export function SitePublishWizard({
     );
   };
 
+  const handoffToAgent = () => {
+    userSteppedRef.current = true;
+    const mode = effectivePublishMode;
+    onTriggerPublishByAgent({
+      siteKey: site.siteKey,
+      displayName: site.displayName,
+      publishMode: mode,
+      deployMode,
+      clearRebuild: mode === 'cms' && deployMode === 'create' && cmsCreatePolicy === 'clear',
+      deployTarget: site.deployTarget || 'pages',
+      domain: resolvedDomain || undefined,
+      projectName: projectName.trim() || `site-${site.siteKey}`,
+      syncObject,
+    });
+  };
+
   const summaryLines = useMemo(
     () => [
       { label: '站点', value: `${site.displayName} (${site.siteKey})` },
@@ -428,9 +449,11 @@ export function SitePublishWizard({
       {
         label: '产物形态',
         value:
-          effectivePublishMode === 'cms'
-            ? 'Workers Static Assets（边缘长缓存 + MISS 再生成）'
-            : 'Cloudflare Pages（纯静态）',
+          site.deployTarget === 'workers_static_assets'
+            ? 'Workers Static Assets（论坛/问答等）'
+            : effectivePublishMode === 'cms'
+              ? 'Cloudflare Pages（展示站 · 构建期拉 CMS）'
+              : 'Cloudflare Pages（展示站 · seed 静态）',
       },
       {
         label: '项目名',
@@ -440,7 +463,7 @@ export function SitePublishWizard({
         label: '域名',
         value: effectiveHostnames.length
           ? effectiveHostnames.join(', ')
-          : effectivePublishMode === 'cms'
+          : site.deployTarget === 'workers_static_assets'
             ? '默认 *.workers.dev'
             : '默认 *.pages.dev',
       },
@@ -459,6 +482,7 @@ export function SitePublishWizard({
       effectivePublishMode,
       deployMode,
       cmsCreatePolicy,
+      site.deployTarget,
     ],
   );
 
@@ -798,7 +822,7 @@ export function SitePublishWizard({
                                 : 'text-zinc-500'
                             }`}
                           >
-                            Workers 边缘缓存站；后台改内容后按 URL revalidate 再生成。
+                            建表灌 seed；展示站仍走 Pages（构建期拉 CMS），论坛/问答才用 Workers。
                           </p>
                         </button>
                       </div>
@@ -956,16 +980,21 @@ export function SitePublishWizard({
 
                     <div className="rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3 text-xs text-zinc-600">
                       <span className="font-medium text-zinc-800">产物形态：</span>
-                      {effectivePublishMode === 'cms'
-                        ? 'Workers Static Assets（边缘长缓存 + MISS 再生成）'
-                        : 'Cloudflare Pages（纯静态）'}
+                      {site.deployTarget === 'workers_static_assets'
+                        ? 'Workers Static Assets（论坛/问答等）'
+                        : effectivePublishMode === 'cms'
+                          ? 'Cloudflare Pages（展示站 · 构建期拉 CMS）'
+                          : 'Cloudflare Pages（展示站 · seed 静态）'}
                     </div>
 
                     <div className="space-y-3">
                       <div className="flex flex-wrap items-end justify-between gap-2">
                         <label className="block text-xs font-medium text-zinc-600">
                           主域名（选填，留空使用默认{' '}
-                          {effectivePublishMode === 'cms' ? '*.workers.dev' : '*.pages.dev'}）
+                          {site.deployTarget === 'workers_static_assets'
+                            ? '*.workers.dev'
+                            : '*.pages.dev'}
+                          ）
                         </label>
                         {!configLocked ? (
                           <button
@@ -1028,7 +1057,7 @@ export function SitePublishWizard({
                     <div>
                       <label className="mb-1.5 block text-xs font-medium text-zinc-600">
                         Cloudflare 项目名
-                        {effectivePublishMode === 'cms' ? '（Worker）' : '（Pages）'}
+                        {site.deployTarget === 'workers_static_assets' ? '（Worker）' : '（Pages）'}
                       </label>
                       <input
                         value={projectName}
@@ -1185,6 +1214,16 @@ export function SitePublishWizard({
               </button>
 
               <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  title="关闭向导，把当前部署选项交给 Agent 执行（比一键部署更稳）"
+                  disabled={busy}
+                  onClick={handoffToAgent}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-zinc-300/80 bg-white px-4 py-3 text-sm font-semibold text-zinc-800 transition hover:border-zinc-400 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-35"
+                >
+                  <Bot className="h-4 w-4" />
+                  Agent 部署
+                </button>
                 {step < 3 ? (
                   <button
                     type="button"
@@ -1248,13 +1287,14 @@ export function SitePublishWizard({
                       </button>
                     </div>
                     <p className="max-w-md text-right text-[11px] leading-relaxed text-zinc-500">
+                      一键部署不稳定时可点「Agent 部署」。
                       {effectivePublishMode === 'static'
-                        ? '纯静态：不连 CMS；后续改 seed / 皮肤后再次更新即可。'
+                        ? ' 纯静态：不连 CMS。'
                         : deployMode === 'update'
-                          ? 'CMS 更新：推送代码 + 增量 seed（不覆盖线上已有数据）。'
+                          ? ' CMS 更新：代码 + 增量 seed。'
                           : cmsCreatePolicy === 'clear'
-                            ? '清空重构：删除本站 CMS 资源后全量重建并部署。'
-                            : '覆盖写入：保留线上资源，模型/集合/seed 改动以本地覆盖。'}
+                            ? ' 清空重构后全量重建。'
+                            : ' 覆盖写入模型/集合/seed。'}
                     </p>
                   </div>
                 )}

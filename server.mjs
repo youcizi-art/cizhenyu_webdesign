@@ -988,19 +988,20 @@ async function handleRequest(req, res) {
         detail = setSiteDataSource(siteKey, 'cms', sitesDir);
       }
 
-      // CMS：灌库 + dataSource=cms + workers 产物；静态：纯 pages SSG
+      // deployTarget 按站点类型（展示 pages / 论坛问答 workers）；CMS 只决定构建期是否注入 PUBLIC_CMS_API_BASE
+      const { resolveDefaultDeployTarget } = await import('./server/site-types.mjs');
+      const deployTarget = resolveDefaultDeployTarget(
+        detail.siteType || '',
+        body.deployTarget ||
+          handoff?.deployTarget ||
+          detail.deployTarget ||
+          '',
+      );
       const built = await buildSiteForProduction(siteKey, sitesDir, {
+        publishMode,
         cmsOrigin: publishMode === 'cms' ? cmsOrigin : '',
-        deployTarget: publishMode === 'cms' ? 'workers_static_assets' : 'pages',
+        deployTarget,
       });
-      const deployTarget =
-        publishMode === 'cms'
-          ? 'workers_static_assets'
-          : body.deployTarget ||
-            built.deployTarget ||
-            detail.deployTarget ||
-            handoff?.deployTarget ||
-            'pages';
       const deployed = await deployStandaloneSiteViaBridge({
         siteKey: detail.namespace,
         displayName: detail.displayName || handoff?.displayName || detail.siteKey,
@@ -1008,8 +1009,8 @@ async function handleRequest(req, res) {
         domain,
         hostnames,
         projectName,
-        deployTarget: deployTarget || undefined,
-        cmsOrigin,
+        deployTarget: built.deployTarget || deployTarget || undefined,
+        cmsOrigin: publishMode === 'cms' ? cmsOrigin : '',
         cmsWorkerName:
           publishMode === 'static'
             ? undefined

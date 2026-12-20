@@ -208,6 +208,10 @@ export function App() {
               setPublishOpen(false);
               studio.handleTriggerCmsSetupByAgent();
             }}
+            onTriggerPublishByAgent={(brief) => {
+              setPublishOpen(false);
+              studio.handleTriggerPublishByAgent(brief);
+            }}
             onInjectSeed={(k, opts) => ws.injectSeed(k, false, opts)}
             onBootstrapCms={(k, opts) => ws.bootstrapCms(k, opts)}
             onLoadHandoff={ws.loadDeployHandoff}
