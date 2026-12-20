@@ -122,7 +122,7 @@ if (noStore) {
       locale={locale}
       restPath={restPath}
       companyName={company.name}
-      companyLogo={company.logo || company.footer_logo || ''}
+      companyLogo={siteCfg.brand?.logo || company.logo || company.footer_logo || ''}
     />
     <main class="flex-1">
       <slot />

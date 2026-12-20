@@ -63,14 +63,14 @@ export interface VisualContract {
   density: 'airy' | 'balanced' | 'compact';
   radius: 'sharp' | 'soft' | 'pill';
   motion: 'none' | 'subtle' | 'moderate';
-  heroLayout: 'split' | 'centered' | 'fullscreen' | 'editorial';
+  heroLayout: 'auto' | 'split' | 'centered' | 'media-stage' | 'fullscreen' | 'editorial';
   imagery: 'photo' | 'product' | 'geometric' | 'mixed';
   surfaceTexture?: 'clean' | 'hairline-grid' | 'technical-dot' | 'editorial-grain';
   layoutVariance?: 'structured' | 'balanced' | 'editorial';
   photoTreatment?: 'natural' | 'tinted-subtle' | 'duotone';
 }
 
-export type SurfaceMode = 'light' | 'dark' | 'contrast-hero';
+export type SurfaceMode = 'light' | 'dark' | 'adaptive' | 'contrast-hero';
 
 export interface SiteBlueprint {
   version: number;
@@ -165,6 +165,8 @@ export interface B2bIndustryPreset {
 export interface ColorPalettePreset {
   id: string;
   name: string;
+  category?: 'industrial' | 'saas' | 'editorial' | 'organic' | string;
+  canvas?: string;
   primary: string;
   accent: string;
   daisyTheme: string;

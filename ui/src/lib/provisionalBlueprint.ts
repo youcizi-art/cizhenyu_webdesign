@@ -4,14 +4,14 @@ import type { SiteSetupDraft } from './setupDraft';
 function defaultVisualContractForType(siteType: string): VisualContract {
   const t = siteType || 'b2b';
   const byType: Record<string, Partial<VisualContract>> = {
-    b2b: { heroLayout: 'split', imagery: 'photo', density: 'balanced', motion: 'subtle', fontPairing: 'swiss-technical', surfaceTexture: 'hairline-grid', layoutVariance: 'balanced', photoTreatment: 'tinted-subtle' },
-    landing: { heroLayout: 'centered', imagery: 'photo', density: 'airy', motion: 'moderate', fontPairing: 'modern-flagship', surfaceTexture: 'technical-dot', layoutVariance: 'editorial', photoTreatment: 'tinted-subtle' },
+    b2b: { heroLayout: 'auto', imagery: 'photo', density: 'balanced', motion: 'subtle', fontPairing: 'swiss-technical', surfaceTexture: 'hairline-grid', layoutVariance: 'balanced', photoTreatment: 'tinted-subtle' },
+    landing: { heroLayout: 'auto', imagery: 'photo', density: 'airy', motion: 'moderate', fontPairing: 'modern-flagship', surfaceTexture: 'technical-dot', layoutVariance: 'editorial', photoTreatment: 'tinted-subtle' },
     news: { heroLayout: 'editorial', imagery: 'photo', density: 'compact', motion: 'none', fontPairing: 'editorial-serif', surfaceTexture: 'hairline-grid', layoutVariance: 'structured', photoTreatment: 'natural' },
-    blog: { heroLayout: 'centered', imagery: 'photo', density: 'airy', motion: 'subtle', fontPairing: 'editorial-serif', surfaceTexture: 'editorial-grain', layoutVariance: 'editorial', photoTreatment: 'tinted-subtle' },
-    affiliate: { heroLayout: 'split', imagery: 'product', density: 'balanced', motion: 'subtle', fontPairing: 'clean-clinical', surfaceTexture: 'clean', layoutVariance: 'structured', photoTreatment: 'natural' },
+    blog: { heroLayout: 'auto', imagery: 'photo', density: 'airy', motion: 'subtle', fontPairing: 'editorial-serif', surfaceTexture: 'editorial-grain', layoutVariance: 'editorial', photoTreatment: 'tinted-subtle' },
+    affiliate: { heroLayout: 'auto', imagery: 'product', density: 'balanced', motion: 'subtle', fontPairing: 'clean-clinical', surfaceTexture: 'clean', layoutVariance: 'structured', photoTreatment: 'natural' },
     qa: { heroLayout: 'centered', imagery: 'geometric', density: 'balanced', motion: 'none', fontPairing: 'clean-clinical', surfaceTexture: 'clean', layoutVariance: 'structured', photoTreatment: 'natural' },
-    forum: { heroLayout: 'split', imagery: 'geometric', density: 'compact', motion: 'none', fontPairing: 'modern-flagship', surfaceTexture: 'clean', layoutVariance: 'structured', photoTreatment: 'natural' },
-    custom: { heroLayout: 'split', imagery: 'mixed', density: 'balanced', motion: 'subtle', fontPairing: 'modern-flagship', surfaceTexture: 'hairline-grid', layoutVariance: 'balanced', photoTreatment: 'tinted-subtle' },
+    forum: { heroLayout: 'auto', imagery: 'geometric', density: 'compact', motion: 'none', fontPairing: 'modern-flagship', surfaceTexture: 'clean', layoutVariance: 'structured', photoTreatment: 'natural' },
+    custom: { heroLayout: 'auto', imagery: 'mixed', density: 'balanced', motion: 'subtle', fontPairing: 'modern-flagship', surfaceTexture: 'hairline-grid', layoutVariance: 'balanced', photoTreatment: 'tinted-subtle' },
   };
   const d = byType[t] || byType.custom;
   return {
@@ -21,7 +21,7 @@ function defaultVisualContractForType(siteType: string): VisualContract {
     density: d.density || 'balanced',
     radius: 'soft',
     motion: d.motion || 'subtle',
-    heroLayout: d.heroLayout || 'split',
+    heroLayout: d.heroLayout || 'auto',
     imagery: d.imagery || 'photo',
     surfaceTexture: d.surfaceTexture || 'hairline-grid',
     layoutVariance: d.layoutVariance || 'balanced',

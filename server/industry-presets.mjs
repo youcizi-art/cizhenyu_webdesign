@@ -150,16 +150,37 @@ export const B2B_INDUSTRY_PRESETS_RAW = [
 ];
 
 export const COLOR_PALETTE_PRESETS = [
-  { id: 'cobalt-pro', name: '钴蓝商务', primary: '#2563eb', accent: '#0ea5e9', daisyTheme: 'brand', surfaceMode: 'light', fontPairing: 'modern-flagship' },
-  { id: 'industrial-steel', name: '精密深蓝 · 工程橙', primary: '#1d4ed8', accent: '#f97316', daisyTheme: 'brand', surfaceMode: 'contrast-hero', fontPairing: 'swiss-technical' },
-  { id: 'obsidian-amber', name: '暗曜石 · 暖金光影', primary: '#f59e0b', accent: '#38bdf8', daisyTheme: 'brand', surfaceMode: 'dark', fontPairing: 'swiss-technical' },
-  { id: 'warm-atelier', name: '暖石墨黑 · 焦糖金', primary: '#1c1917', accent: '#b45309', daisyTheme: 'brand', surfaceMode: 'light', fontPairing: 'editorial-serif' },
-  { id: 'emerald-eco', name: '生态科技绿', primary: '#059669', accent: '#0ea5e9', daisyTheme: 'brand', surfaceMode: 'light', fontPairing: 'warm-organic' },
-  { id: 'clinical-nord', name: '洁净临床冰蓝', primary: '#0369a1', accent: '#10b981', daisyTheme: 'brand', surfaceMode: 'light', fontPairing: 'clean-clinical' },
-  { id: 'crimson-moto', name: '石墨红岩 · 性能风', primary: '#dc2626', accent: '#f59e0b', daisyTheme: 'brand', surfaceMode: 'contrast-hero', fontPairing: 'industrial-condensed' },
-  { id: 'indigo-saas', name: '靛青现代 SaaS', primary: '#4f46e5', accent: '#06b6d4', daisyTheme: 'brand', surfaceMode: 'light', fontPairing: 'modern-flagship' },
-  { id: 'forest-harvest', name: '森林有机 · 麦芽金', primary: '#15803d', accent: '#d97706', daisyTheme: 'brand', surfaceMode: 'light', fontPairing: 'warm-organic' },
-  { id: 'monochrome-editorial', name: '瑞士极简黑白', primary: '#18181b', accent: '#52525b', daisyTheme: 'brand', surfaceMode: 'light', fontPairing: 'luxury-atelier' },
+  // 工业与精密科技 (industrial)
+  { id: 'cobalt-pro', name: '钴蓝商务', category: 'industrial', canvas: '#fafbfd', primary: '#2563eb', accent: '#0ea5e9', daisyTheme: 'brand', surfaceMode: 'light', fontPairing: 'swiss-technical' },
+  { id: 'industrial-steel', name: '精密深蓝 · 工程橙', category: 'industrial', canvas: '#f8fafc', primary: '#1d4ed8', accent: '#f97316', daisyTheme: 'brand', surfaceMode: 'adaptive', fontPairing: 'swiss-technical' },
+  { id: 'titanium-cyan', name: '钛灰青电', category: 'industrial', canvas: '#f8fafc', primary: '#0f172a', accent: '#06b6d4', daisyTheme: 'brand', surfaceMode: 'light', fontPairing: 'swiss-technical' },
+  { id: 'crimson-moto', name: '石墨红岩 · 性能', category: 'industrial', canvas: '#14171f', primary: '#dc2626', accent: '#f59e0b', daisyTheme: 'brand', surfaceMode: 'adaptive', fontPairing: 'industrial-condensed' },
+  { id: 'obsidian-amber', name: '暗曜石 · 暖金光影', category: 'industrial', canvas: '#111622', primary: '#f59e0b', accent: '#38bdf8', daisyTheme: 'brand', surfaceMode: 'dark', fontPairing: 'swiss-technical' },
+  { id: 'blueprint-navy', name: '工程蓝图 · 藏青', category: 'industrial', canvas: '#f7f9fc', primary: '#1e3a8a', accent: '#ea580c', daisyTheme: 'brand', surfaceMode: 'light', fontPairing: 'industrial-condensed' },
+
+  // 现代旗舰 SaaS (saas)
+  { id: 'indigo-saas', name: '靛青现代 SaaS', category: 'saas', canvas: '#fafaff', primary: '#4f46e5', accent: '#06b6d4', daisyTheme: 'brand', surfaceMode: 'light', fontPairing: 'modern-flagship' },
+  { id: 'linear-obsidian', name: '极夜黑曜 · 冰蓝', category: 'saas', canvas: '#0d1017', primary: '#6366f1', accent: '#22d3ee', daisyTheme: 'brand', surfaceMode: 'dark', fontPairing: 'modern-flagship' },
+  { id: 'vercel-mono', name: '极简黑白 · 锐蓝', category: 'saas', canvas: '#ffffff', primary: '#111827', accent: '#2563eb', daisyTheme: 'brand', surfaceMode: 'light', fontPairing: 'modern-flagship' },
+  { id: 'nordic-slate', name: '北欧石板 · 冰青', category: 'saas', canvas: '#f8fafc', primary: '#334155', accent: '#0284c7', daisyTheme: 'brand', surfaceMode: 'light', fontPairing: 'swiss-technical' },
+  { id: 'electric-cobalt', name: '电光钴蓝 · 暗灰', category: 'saas', canvas: '#11141c', primary: '#3b82f6', accent: '#10b981', daisyTheme: 'brand', surfaceMode: 'dark', fontPairing: 'modern-flagship' },
+  { id: 'graphite-signal', name: '石墨信号 · 珊瑚橙', category: 'saas', canvas: '#fafaf9', primary: '#18181b', accent: '#f97316', daisyTheme: 'brand', surfaceMode: 'light', fontPairing: 'modern-flagship' },
+
+  // 人文编辑与高定 (editorial)
+  { id: 'warm-atelier', name: '暖石墨黑 · 焦糖金', category: 'editorial', canvas: '#faf8f5', primary: '#1c1917', accent: '#b45309', daisyTheme: 'brand', surfaceMode: 'light', fontPairing: 'editorial-serif' },
+  { id: 'monochrome-editorial', name: '瑞士极简黑白', category: 'editorial', canvas: '#fcfcfb', primary: '#18181b', accent: '#52525b', daisyTheme: 'brand', surfaceMode: 'light', fontPairing: 'luxury-atelier' },
+  { id: 'terracotta-paper', name: '陶土暖纸 · 橄榄', category: 'editorial', canvas: '#faf7f2', primary: '#9a3412', accent: '#4d7c0f', daisyTheme: 'brand', surfaceMode: 'light', fontPairing: 'editorial-serif' },
+  { id: 'burgundy-maison', name: '酒红高定 · 香槟', category: 'editorial', canvas: '#fcfaf8', primary: '#7f1d1d', accent: '#d97706', daisyTheme: 'brand', surfaceMode: 'light', fontPairing: 'luxury-atelier' },
+  { id: 'midnight-champagne', name: '午夜墨黑 · 香槟金', category: 'editorial', canvas: '#121110', primary: '#d4a373', accent: '#e5e5e5', daisyTheme: 'brand', surfaceMode: 'dark', fontPairing: 'luxury-atelier' },
+  { id: 'ink-cobalt', name: '书刊墨蓝 · 朱砂', category: 'editorial', canvas: '#f9f8f4', primary: '#1e293b', accent: '#dc2626', daisyTheme: 'brand', surfaceMode: 'light', fontPairing: 'editorial-serif' },
+
+  // 自然有机与医疗 (organic)
+  { id: 'clinical-nord', name: '洁净临床 · 冰蓝绿', category: 'organic', canvas: '#f8fbfd', primary: '#0369a1', accent: '#10b981', daisyTheme: 'brand', surfaceMode: 'light', fontPairing: 'clean-clinical' },
+  { id: 'emerald-eco', name: '生态科技 · 祖母绿', category: 'organic', canvas: '#f7fbf9', primary: '#059669', accent: '#0ea5e9', daisyTheme: 'brand', surfaceMode: 'light', fontPairing: 'warm-organic' },
+  { id: 'forest-harvest', name: '森林有机 · 麦芽金', category: 'organic', canvas: '#fafaf7', primary: '#15803d', accent: '#d97706', daisyTheme: 'brand', surfaceMode: 'light', fontPairing: 'warm-organic' },
+  { id: 'teal-living', name: '青瓷生活 · 琥珀', category: 'organic', canvas: '#fcfcfb', primary: '#0f766e', accent: '#d97706', daisyTheme: 'brand', surfaceMode: 'light', fontPairing: 'warm-organic' },
+  { id: 'sage-botanical', name: '鼠尾草绿 · 暖棕', category: 'organic', canvas: '#f7f8f5', primary: '#3f6212', accent: '#a16207', daisyTheme: 'brand', surfaceMode: 'light', fontPairing: 'editorial-serif' },
+  { id: 'deep-pine-dark', name: '深松暗绿 · 暖金', category: 'organic', canvas: '#0f1915', primary: '#10b981', accent: '#f59e0b', daisyTheme: 'brand', surfaceMode: 'dark', fontPairing: 'warm-organic' },
 ];
 
 export const SUPPORTED_LOCALE_OPTIONS = [

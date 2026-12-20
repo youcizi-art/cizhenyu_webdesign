@@ -204,6 +204,39 @@ export function auditSiteUiQuality(siteDir, siteKey) {
     'floor',
   );
 
+  // 4.5) 已上传品牌 Logo 强制保留门禁（防止构建过程中 Agent 覆盖或丢失 Logo）
+  const bpFile = join(siteDir, 'src', 'data', 'site.blueprint.json');
+  let expectedLogo = '';
+  try {
+    const bpDoc = existsSync(bpFile) ? JSON.parse(readFileSync(bpFile, 'utf8')) : null;
+    const rawLogo = String(bpDoc?.logoPath || '').trim();
+    if (rawLogo) {
+      const base = rawLogo.replace(/\\/g, '/').split('/').pop() || '';
+      if (/^logo\.[a-z0-9]+$/i.test(base)) expectedLogo = `/${base}`;
+    }
+  } catch {
+    // ignore
+  }
+  if (expectedLogo) {
+    const pubExists = existsSync(join(siteDir, 'public', expectedLogo.replace(/^\/+/, '')));
+    const headerFooterFiles = pageFiles.filter((f) => /Header|Footer|BaseLayout/i.test(f));
+    const joinedLayout = headerFooterFiles.map((f) => readFileSync(f, 'utf8')).join('\n');
+    const rendersLogo =
+      joinedLayout.includes(expectedLogo) ||
+      /brand\??\.logo|companyLogo|company\.logo/i.test(joinedLayout);
+    push(
+      'uploaded-logo-preserved',
+      pubExists && rendersLogo,
+      '已上传品牌 Logo 保留与渲染校验',
+      pubExists && rendersLogo
+        ? `已上传 Logo (${expectedLogo}) 物理存在且在页眉/布局中保留渲染`
+        : !pubExists
+          ? `蓝图已上传 Logo (${expectedLogo})，但 public${expectedLogo} 缺失`
+          : `蓝图已上传 Logo (${expectedLogo})，但 Header/Footer/Layout 未检测到 Logo 渲染逻辑，禁止丢弃已上传 Logo`,
+      'floor',
+    );
+  }
+
   // Reflex：模型默认陋习（不计 allPassed，但降分）
   push(
     'no-colored-word-headline',

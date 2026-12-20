@@ -131,9 +131,9 @@ export const SURFACE_TEXTURE_PRESETS = [
 ];
 
 export const SURFACE_MODE_PRESETS = [
-  { id: 'light', label: '明亮纸张', desc: '全站通透明亮，高可读性' },
-  { id: 'contrast-hero', label: '深首屏 · 亮正文', desc: '首屏深邃强冲击，正文清爽易读' },
-  { id: 'dark', label: '暗黑旗舰', desc: '全站深邃石墨暗色，高对比质感' },
+  { id: 'light', label: '明亮纸张', desc: '全站通透明亮；首屏可自由承载图集、视频或图文' },
+  { id: 'adaptive', label: '明暗自由混排', desc: '不限制首屏形态，按内容自由组合深浅区块、满幅图集或视频' },
+  { id: 'dark', label: '暗黑旗舰', desc: '全站深邃石墨暗色底，高对比质感' },
 ];
 
 export const LAYOUT_VARIANCE_PRESETS = [
@@ -441,9 +441,9 @@ export function computeVisualVariationCue(siteKey, siteType, vc) {
  */
 export function compileVisualSystemIntoSite(siteDir, bp, vc) {
   const fontPairing = resolveFontPairing(vc.fontPairing, vc.fontDisplay, vc.fontBody);
-  const surfaceMode = ['light', 'dark', 'contrast-hero'].includes(String(bp.surfaceMode))
-    ? String(bp.surfaceMode)
-    : 'light';
+  const rawMode = String(bp.surfaceMode || 'light');
+  const surfaceMode =
+    rawMode === 'dark' ? 'dark' : rawMode === 'adaptive' || rawMode === 'contrast-hero' ? 'adaptive' : 'light';
   const surfaceTexture = String(vc.surfaceTexture || 'clean');
   const photoTreatment = String(vc.photoTreatment || 'tinted-subtle');
   const palette = deriveOklchPalette(bp.primaryColor, bp.accentColor, surfaceMode);

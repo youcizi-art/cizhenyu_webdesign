@@ -310,7 +310,7 @@ function getCatalogPayload() {
     surfaceModes: SURFACE_MODE_PRESETS,
     layoutVariances: LAYOUT_VARIANCE_PRESETS,
     photoTreatments: PHOTO_TREATMENT_PRESETS,
-    templates: getAllVisualRecipes().map(({ agentDesignPrompt: _omit, ...pub }) => pub),
+    templates: getAllVisualRecipes().map(({ agentDesignPrompt: _omit1, agentPromptEn: _omit2, ...pub }) => pub),
   };
 }
 

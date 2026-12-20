@@ -23,6 +23,13 @@ export function LiveVisualSpecimen({ blueprint, fontPairing }: LiveVisualSpecime
   const isDarkCanvas = surfaceMode === 'dark';
   const isDarkHero = surfaceMode === 'dark' || surfaceMode === 'contrast-hero';
 
+  const modeLabel =
+    surfaceMode === 'dark'
+      ? '暗黑旗舰'
+      : surfaceMode === 'adaptive' || surfaceMode === 'contrast-hero'
+        ? '明暗自由混排'
+        : '明亮纸张';
+
   const heroBg = isDarkHero ? '#111622' : '#fcfcfb';
   const heroInk = isDarkHero ? '#f8fafc' : '#111827';
   const heroMuted = isDarkHero ? 'rgba(226,232,240,0.68)' : 'rgba(55,65,81,0.72)';
@@ -89,7 +96,7 @@ export function LiveVisualSpecimen({ blueprint, fontPairing }: LiveVisualSpecime
       <div className="flex items-center justify-between border-b border-zinc-100 bg-[#fafaf8] px-3.5 py-2">
         <span className="text-[11px] font-medium text-zinc-600">实时视觉样张预览</span>
         <span className="text-[10px] text-zinc-400">
-          {surfaceMode === 'dark' ? '暗黑旗舰' : surfaceMode === 'contrast-hero' ? '深首屏·亮正文' : '明亮纸张'}
+          {modeLabel}
           {' · '}
           {fontPairing?.name.split('·')[0].trim() || '精密工程'}
         </span>
@@ -209,28 +216,40 @@ export function LiveVisualSpecimen({ blueprint, fontPairing }: LiveVisualSpecime
               </div>
             </div>
           </div>
-        ) : heroLayout === 'fullscreen' ? (
+        ) : heroLayout === 'fullscreen' || heroLayout === 'media-stage' ? (
           <div
-            className="relative flex h-24 flex-col justify-end overflow-hidden p-3"
+            className="relative flex h-24 flex-col justify-between overflow-hidden p-3"
             style={{
               borderRadius: cardRadius,
               border: `1px solid ${heroRule}`,
               ...photoSurfaceStyle,
             }}
           >
-            <p className="text-[14px] font-semibold leading-tight" style={displayFontStyle}>
-              {fontPairing?.sampleHeading || 'Full-Bleed Brand Stage'}
-            </p>
-            <div className="mt-1.5 flex items-center justify-between">
-              <span className="text-[9px]" style={{ color: heroMuted }}>
-                {fontPairing?.sampleSub || '满幅视觉焦点 · 高辨识首屏'}
+            <div className="flex items-center justify-between">
+              <span className="rounded-full bg-black/25 px-2 py-0.5 text-[8px] font-medium text-white backdrop-blur-xs">
+                Gallery / Video Stage
               </span>
-              <span
-                className="px-2 py-0.5 text-[9px] font-semibold text-white"
-                style={{ backgroundColor: blueprint.primaryColor, borderRadius: btnRadius }}
-              >
-                开始合作
+              <span className="flex gap-1">
+                <span className="h-1.5 w-3 rounded-full bg-white" />
+                <span className="h-1.5 w-1.5 rounded-full bg-white/45" />
+                <span className="h-1.5 w-1.5 rounded-full bg-white/45" />
               </span>
+            </div>
+            <div>
+              <p className="text-[14px] font-semibold leading-tight" style={displayFontStyle}>
+                {fontPairing?.sampleHeading || 'Full-Bleed Brand Stage'}
+              </p>
+              <div className="mt-1 flex items-center justify-between">
+                <span className="text-[9px]" style={{ color: heroMuted }}>
+                  {fontPairing?.sampleSub || '自由承载图集轮播、视频或满幅展台'}
+                </span>
+                <span
+                  className="px-2 py-0.5 text-[9px] font-semibold text-white"
+                  style={{ backgroundColor: blueprint.primaryColor, borderRadius: btnRadius }}
+                >
+                  开始合作
+                </span>
+              </div>
             </div>
           </div>
         ) : (
