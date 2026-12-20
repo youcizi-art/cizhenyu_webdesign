@@ -1,14 +1,16 @@
 # 边缘 HTML 缓存策略（对齐 cizhenyu_astro）
 
 > 目标：Cloudflare 免费架构下支撑 **日 UV ≥ 15000**。  
-> 原则：**公开页长缓存落在 Pages 边缘；CMS 变更时精准失效；MISS 时 SSR，不把 UV 压力堆在 Workers。**
+> 原则：**公开页长缓存落在边缘；CMS 变更时精准失效；MISS 时按 URL SSR（调 CMS），不把 UV 压力堆在算力上。**
+>
+> **双路径：** 纯静态（`deployTarget=pages`）无运行时、不接 CMS；**CMS 对接**必须用带 `entry.mjs` 的 `workers_static_assets` 产物（展示站长缓存策略，不是论坛全动态）。「按页更新」= purge 对应 URL 后 MISS 再生成，不是往静态桶补单个 html 文件。
 
-## 正确链路
+## 正确链路（CMS 对接站）
 
 ```text
 访客 → Cloudflare 边缘
   ├─ HIT（默认 48h）→ 直接返回 HTML（不进 Function）
-  └─ MISS → Pages Function SSR → 写回边缘长缓存
+  └─ MISS → 运行时 SSR（调 CMS API）→ 写回边缘长缓存
        └─ Worker Cache API 仅作同 colo 回落
 
 编辑保存 → POST /api/revalidate（no-store）

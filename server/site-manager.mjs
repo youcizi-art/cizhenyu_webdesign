@@ -743,6 +743,8 @@ export function inspectSiteCmsContract(siteKeyRaw, sitesDirOverride = '') {
 
 /**
  * 写入 site.config.json 的 dataSource（mock | cms），供建表/灌 seed/CMS 上线闭环使用。
+ * 切到 cms 时同步 deployTarget=workers_static_assets（边缘长缓存 + MISS 按 URL 再生成）；
+ * 切回 mock 时若仍是 workers 则改回 pages（纯静态路径）。
  */
 export function setSiteDataSource(siteKeyRaw, dataSourceRaw, sitesDirOverride = '') {
   const detail = getSiteDetail(siteKeyRaw, sitesDirOverride);
@@ -750,10 +752,20 @@ export function setSiteDataSource(siteKeyRaw, dataSourceRaw, sitesDirOverride = 
   const siteCfgFile = join(detail.path, 'src', 'data', 'site.config.json');
   const siteCfg = readJsonSafe(siteCfgFile, {});
   const prev = siteCfg.dataSource || 'mock';
-  if (prev === next) {
+  const patch = { ...siteCfg, dataSource: next };
+  if (next === 'cms') {
+    patch.deployTarget = 'workers_static_assets';
+  } else if (next === 'mock' && siteCfg.deployTarget === 'workers_static_assets') {
+    // 非社区站从 CMS 退回 mock 时恢复纯静态目标
+    const st = String(siteCfg.siteType || detail.siteType || '').toLowerCase();
+    if (st !== 'forum' && st !== 'qa') {
+      patch.deployTarget = 'pages';
+    }
+  }
+  if (prev === next && siteCfg.deployTarget === patch.deployTarget) {
     return getSiteDetail(siteKeyRaw, sitesDirOverride);
   }
-  writeJsonPretty(siteCfgFile, { ...siteCfg, dataSource: next });
+  writeJsonPretty(siteCfgFile, patch);
   return getSiteDetail(siteKeyRaw, sitesDirOverride);
 }
 
@@ -910,7 +922,7 @@ export async function startSitePreview(siteKeyRaw, sitesDirOverride = '') {
   return startPreviewForSite(detail.siteKey, detail.path);
 }
 
-export async function buildSiteForProduction(siteKeyRaw, sitesDirOverride = '') {
+export async function buildSiteForProduction(siteKeyRaw, sitesDirOverride = '', buildOptions = {}) {
   const detail = getSiteDetail(siteKeyRaw, sitesDirOverride);
   if (!existsSync(join(detail.path, 'node_modules', 'astro'))) {
     await runNpmCommand(
@@ -921,14 +933,38 @@ export async function buildSiteForProduction(siteKeyRaw, sitesDirOverride = '') 
   }
   const siteCfg = readJsonSafe(join(detail.path, 'src', 'data', 'site.config.json'), {});
   const bp = readJsonSafe(join(detail.path, 'src', 'data', 'site.blueprint.json'), {});
-  const { resolveDefaultDeployTarget } = await import('./site-types.mjs');
-  const deployTarget = resolveDefaultDeployTarget(
-    detail.siteType || bp.siteType || siteCfg.siteType || 'b2b',
-    bp.deployTarget || siteCfg.deployTarget || '',
-  );
-  const res = await runNpmCommand(detail.path, ['run', 'build'], 300000, {
+  const { resolveDefaultDeployTarget, DEPLOY_TARGET_WORKERS, DEPLOY_TARGET_PAGES } =
+    await import('./site-types.mjs');
+  const cmsOrigin = String(buildOptions.cmsOrigin || '').trim().replace(/\/$/, '');
+  // CMS 对接站必须带 entry.mjs（MISS 调 CMS 再生成 HTML）；纯静态才用 pages
+  let deployTarget = String(buildOptions.deployTarget || '').trim();
+  if (cmsOrigin || siteCfg.dataSource === 'cms') {
+    deployTarget = DEPLOY_TARGET_WORKERS;
+  } else if (!deployTarget) {
+    deployTarget = resolveDefaultDeployTarget(
+      detail.siteType || bp.siteType || siteCfg.siteType || 'b2b',
+      bp.deployTarget || siteCfg.deployTarget || '',
+    );
+  }
+  if (deployTarget !== DEPLOY_TARGET_PAGES && deployTarget !== DEPLOY_TARGET_WORKERS) {
+    deployTarget = cmsOrigin ? DEPLOY_TARGET_WORKERS : DEPLOY_TARGET_PAGES;
+  }
+  const buildEnv = {
     CIZHENYU_DEPLOY_TARGET: deployTarget,
-  });
+    SITE_KEY: detail.siteKey || detail.namespace || '',
+  };
+  if (cmsOrigin || siteCfg.dataSource === 'cms') {
+    if (cmsOrigin) {
+      buildEnv.PUBLIC_CMS_API_BASE = cmsOrigin;
+    }
+    buildEnv.PUBLIC_CMS_API_PREFIX = String(buildOptions.cmsApiPrefix || '/api/p').trim() || '/api/p';
+    buildEnv.PUBLIC_DATA_SOURCE = 'cms';
+    buildEnv.CMS_TRANSPORT = 'http';
+    if (buildOptions.mediaBase) {
+      buildEnv.PUBLIC_MEDIA_BASE = String(buildOptions.mediaBase).trim().replace(/\/$/, '');
+    }
+  }
+  const res = await runNpmCommand(detail.path, ['run', 'build'], 300000, buildEnv);
   const distDir = join(detail.path, 'dist').replace(/\\/g, '/');
   const hasEntry = existsSync(join(detail.path, 'dist', 'server', 'entry.mjs'));
   if (deployTarget === 'pages' && hasEntry) {

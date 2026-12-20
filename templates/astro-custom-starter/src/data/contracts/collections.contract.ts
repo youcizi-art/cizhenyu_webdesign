@@ -1,9 +1,8 @@
-export interface CmsFieldSpec {
+﻿export interface CmsFieldSpec {
   name: string;
   label: string;
   type:
-    | 'text' | 'textarea' | 'number' | 'select' | 'multi_select' | 'boolean' | 'date'
-    | 'image' | 'multi_image' | 'file' | 'richtext' | 'json'
+    | 'text' | 'textarea' | 'number' | 'select' | 'multi_select' | 'checkbox'     | 'image' | 'multi_image' | 'multi_file' | 'richtext' | 'json'
     | 'relation' | 'relation_single' | 'relation_multi' | 'reference';
   required?: boolean;
   options?: Array<string | { label: string; value: string }>;

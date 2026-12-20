@@ -20,7 +20,7 @@ description: 前后台数据对接、CMS 集合字段约束、CRM 挂载、Deplo
 - **三层字段禁忌**：
   1. **严禁定义系统表列名**：`id`, `locale`, `language_group_key`, `created_at`, `updated_at`, `created_by`, `updated_by`。
   2. **保留能力字段锁定**：公开读取列表集合（`apiMode: "public_read"`）使用 `status`（`select`: `draft`/`published`）与 `sort_order`（`number`）；匿名提交表单集合（`apiMode: "submit_only"`，如 `{ns}_inquiry`）**严禁包含 `status` 字段**。
-  3. **合法字段类型**：仅限 `text`, `textarea`, `number`, `select`, `multi_select`, `boolean`, `date`, `image`, `file`, `richtext`, `json`, `relation`, `relation_multi`, `reference`。
+  3. **合法字段类型**（与 CMS `MODEL_FIELD_TYPES` 一致）：仅限 `text`, `textarea`, `number`, `richtext`, `image`, `media`, `json`, `relation_single`, `relation_multi`, `reference`, `multi_image`, `multi_file`, `radio`, `select`, `multi_select`, `checkbox`。勿使用已废弃别名 `file` / `boolean` / `date` / `relation`。
 
 ### 调用 `cmsmcp` 幂等建表顺序（向用户确认后传 `confirm: true`）
 1. `cms_nav_group_ensure`：创建 `{ns}` 及其子分组（`settings`、`products`、`content`、`business`）。
@@ -40,4 +40,4 @@ description: 前后台数据对接、CMS 集合字段约束、CRM 挂载、Deplo
 ## 5. 一键构建并发布到 Cloudflare 边缘网络
 1. 先本地执行 `npx astro check` 与 `webdesign_audit_seo_geo` 确保零错误。
 2. 向用户确认目标域名（可留空使用默认 `*.workers.dev`，或选用 `cf.zones` 下的自定义子域名如 `www.example.com`）。
-3. 调用 **`deploy_publish_site`**（传 `siteKey`、`domain`、`confirm: true`）：工具会自动执行 `npm run build` 并通过 Deploy 将 Astro v7 产物上传至 Cloudflare Workers Static Assets，自动配置 `SITE_KEY` / `PUBLIC_CMS_API_BASE` / `REVALIDATE_SECRET`、绑定自定义域名、开启 48h 边缘 HTML 缓存规则，并在 CMS 自动注册 `FrontendSite` 刷新回调。
+3. 调用 **`deploy_publish_site`**（传 `siteKey`、`domain`、`confirm: true`，CMS 模式）：构建目标为 **`workers_static_assets`**（带 `entry.mjs`，非纯静态 Pages）。Deploy 上传后配置 `SITE_KEY` / `PUBLIC_CMS_API_BASE` / `REVALIDATE_SECRET`、绑定域名、48h 边缘 HTML 缓存，并登记 `FrontendSite`。CMS 改内容 → `/api/revalidate` 按 URL purge → 下一请求 MISS 再调 CMS 生成该页 HTML。纯静态上线走另一按钮（`pages` + seed/Agent），不接 CMS。

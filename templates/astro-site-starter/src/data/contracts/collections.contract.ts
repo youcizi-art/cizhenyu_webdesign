@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 站点数据集合与字段契约（真源：cizhenyu_payload sites/b2b/b2b-models.json）。
  *
  * 规则：
@@ -16,11 +16,10 @@ export interface CmsFieldSpec {
     | 'number'
     | 'select'
     | 'multi_select'
-    | 'boolean'
-    | 'date'
-    | 'image'
+    | 'checkbox'
+        | 'image'
     | 'multi_image'
-    | 'file'
+    | 'multi_file'
     | 'richtext'
     | 'json'
     | 'relation'

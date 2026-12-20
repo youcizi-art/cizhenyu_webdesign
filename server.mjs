@@ -926,10 +926,29 @@ async function handleRequest(req, res) {
         body.projectName || handoff?.projectName || `site-${detail.siteKey}`,
       ).trim();
       const publishMode = String(body.publishMode || '').trim() === 'static' ? 'static' : 'cms';
+      // create=新建（可改配置）；update=更新（沿用域名/项目，CMS 数据只增不覆盖）
+      const deployMode =
+        String(body.deployMode || body.mode || handoff?.mode || '').trim() === 'update'
+          ? 'update'
+          : 'create';
       const cmsOrigin =
         publishMode === 'static'
           ? ''
           : String(body.cmsOrigin || handoff?.cmsOrigin || ctx?.cms?.origin || '').trim();
+      // 新建+清空重构：purge 本站 ns 后重建；新建+覆盖：不清空但 seed/策略可覆盖；更新：跳过已有行
+      const clearRebuild =
+        publishMode === 'cms' &&
+        deployMode === 'create' &&
+        Boolean(
+          body.clearRebuild != null ? body.clearRebuild : handoff?.clearRebuild,
+        );
+      const skipExistingSeed =
+        publishMode === 'cms' &&
+        (deployMode === 'update' ||
+          body.skipExistingSeed === true ||
+          (body.skipExistingSeed !== false && deployMode === 'update'));
+      // 更新：策略/种子跳过已有；新建覆盖或清空后：允许写入
+      const bootstrapSkipExisting = publishMode === 'cms' && deployMode === 'update';
 
       let cmsBootstrap = null;
       let cmsSeedInject = null;
@@ -954,30 +973,34 @@ async function handleRequest(req, res) {
           displayName: detail.displayName,
           cmsOrigin,
           siteOrigin: domain ? `https://${domain}` : '',
-          skipExisting: true,
-          clearRebuild: Boolean(body.clearRebuild ?? handoff?.clearRebuild),
+          skipExisting: bootstrapSkipExisting,
+          clearRebuild,
           locales: detail.locales || [],
           defaultLocale: detail.defaultLocale || '',
           collections,
         });
-        // 一键灌入 seed（幂等；skipExisting 避免误覆盖运营已改数据时可传 true）
         cmsSeedInject = await injectSeedViaBridge({
           siteKey: detail.namespace,
           seedDir: join(detail.path, 'seed'),
           cmsOrigin,
-          skipExisting: body.skipExistingSeed === true,
+          skipExisting: skipExistingSeed || deployMode === 'update',
         });
         detail = setSiteDataSource(siteKey, 'cms', sitesDir);
       }
 
-      // CMS 模式先建表+灌 seed 并切 dataSource，再构建，保证前端以 cms 数据源打包
-      const built = await buildSiteForProduction(siteKey, sitesDir);
+      // CMS：灌库 + dataSource=cms + workers 产物；静态：纯 pages SSG
+      const built = await buildSiteForProduction(siteKey, sitesDir, {
+        cmsOrigin: publishMode === 'cms' ? cmsOrigin : '',
+        deployTarget: publishMode === 'cms' ? 'workers_static_assets' : 'pages',
+      });
       const deployTarget =
-        body.deployTarget ||
-        built.deployTarget ||
-        detail.deployTarget ||
-        handoff?.deployTarget ||
-        '';
+        publishMode === 'cms'
+          ? 'workers_static_assets'
+          : body.deployTarget ||
+            built.deployTarget ||
+            detail.deployTarget ||
+            handoff?.deployTarget ||
+            'pages';
       const deployed = await deployStandaloneSiteViaBridge({
         siteKey: detail.namespace,
         displayName: detail.displayName || handoff?.displayName || detail.siteKey,
@@ -994,7 +1017,7 @@ async function handleRequest(req, res) {
         overwriteDomainBindings:
           body.overwriteDomainBindings != null
             ? Boolean(body.overwriteDomainBindings)
-            : handoff?.mode !== 'update',
+            : deployMode !== 'update',
         // 静态：不登记 FrontendSite；CMS：有 cmsOrigin 即强制对接
         syncCmsFrontendSite: publishMode === 'cms' && Boolean(cmsOrigin),
       });

@@ -1,4 +1,4 @@
----
+﻿---
 import { ArrowRight, Factory, ShieldCheck } from '@lucide/astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import GeoAnswer from '@/core/geo/GeoAnswer.astro';
@@ -13,7 +13,8 @@ import {
   loadFaqs,
   loadProducts,
 } from '@/data/loaders/site-loader';
-import { localeStaticPaths } from '@/core/i18n/static-paths';
+import { localeStaticPaths, PRERENDER_STATIC } from '@/core/i18n/static-paths';
+export const prerender = PRERENDER_STATIC;
 
 export const getStaticPaths = localeStaticPaths;
 

@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 单页落地页站点数据集合契约（仅包含高转化单页所需的 5 个精简集合）。
  */
 export interface CmsFieldSpec {
@@ -10,11 +10,10 @@ export interface CmsFieldSpec {
     | 'number'
     | 'select'
     | 'multi_select'
-    | 'boolean'
-    | 'date'
-    | 'image'
+    | 'checkbox'
+        | 'image'
     | 'multi_image'
-    | 'file'
+    | 'multi_file'
     | 'richtext'
     | 'json'
     | 'relation'

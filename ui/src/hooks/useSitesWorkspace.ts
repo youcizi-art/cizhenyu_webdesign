@@ -466,9 +466,13 @@ export function useSitesWorkspace() {
         hostnames?: string[];
         cmsWorkerName?: string;
         publishMode?: 'static' | 'cms';
+        deployMode?: 'create' | 'update';
+        clearRebuild?: boolean;
+        skipExistingSeed?: boolean;
       },
     ) => {
       const mode = extra?.publishMode === 'static' ? 'static' : 'cms';
+      const deployMode = extra?.deployMode === 'update' ? 'update' : 'create';
       setBusyAction(mode === 'static' ? 'publish-static' : 'publish');
       try {
         const res = await apiJson<{
@@ -484,6 +488,12 @@ export function useSitesWorkspace() {
             hostnames: extra?.hostnames,
             cmsWorkerName: mode === 'static' ? undefined : extra?.cmsWorkerName,
             publishMode: mode,
+            deployMode,
+            clearRebuild: mode === 'cms' && deployMode === 'create' ? Boolean(extra?.clearRebuild) : false,
+            skipExistingSeed:
+              mode === 'cms'
+                ? deployMode === 'update' || extra?.skipExistingSeed === true
+                : undefined,
           }),
         });
         const url = res.deploy?.siteUrl || res.deploy?.url || res.deploy?.pagesDevUrl;
@@ -491,7 +501,15 @@ export function useSitesWorkspace() {
           ? `，并已同步孵化运营项目 object/${res.objectSync.objectProjectId}`
           : '';
         const modeTip =
-          mode === 'static' ? '（纯静态）' : '（已建表、灌入 seed 并对接 CMS FrontendSite）';
+          mode === 'static'
+            ? deployMode === 'update'
+              ? '（纯静态 · 更新）'
+              : '（纯静态 · 新建）'
+            : deployMode === 'update'
+              ? '（CMS · 更新：代码+增量数据）'
+              : extra?.clearRebuild
+                ? '（CMS · 新建 · 清空重构）'
+                : '（CMS · 新建 · 覆盖）';
         setNotice({
           kind: 'success',
           text: `${url ? `站点已上线${modeTip}：${url}` : `站点已部署至 Cloudflare${modeTip}`}${objTip}`,

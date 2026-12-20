@@ -1,9 +1,10 @@
----
+﻿---
 import { ArrowLeft } from '@lucide/astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
 import { loadCompanyProfile } from '@/data/loaders/site-loader';
-import { localeSlugStaticPaths } from '@/core/i18n/static-paths';
+import { localeSlugStaticPaths, PRERENDER_STATIC } from '@/core/i18n/static-paths';
+export const prerender = PRERENDER_STATIC;
 
 export async function getStaticPaths() {
   return localeSlugStaticPaths(async () => []);

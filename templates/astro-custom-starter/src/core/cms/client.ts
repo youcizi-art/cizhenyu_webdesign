@@ -26,9 +26,33 @@ type CmsFetcher = {
 };
 
 const inflightCache = new Map<string, Promise<unknown>>();
+const DEFAULT_TIMEOUT_MS = 15000;
 
 export function clearInflightCache(): void {
   inflightCache.clear();
+}
+
+/**
+ * 不用 AbortSignal.timeout：Windows 上 Astro 并行预渲染大量 abort 会触发
+ * `UV_HANDLE_CLOSING` 断言硬崩（退出码 3221226505）。
+ */
+async function fetchNoAbort(
+  fetcher: CmsFetcher,
+  input: RequestInfo | URL,
+  init: RequestInit | undefined,
+  timeoutMs: number,
+): Promise<Response> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      fetcher.fetch(input, init),
+      new Promise<Response>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`CMS 请求超时 (${timeoutMs}ms)`)), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 async function resolveTransport(): Promise<'http' | 'service'> {
@@ -122,10 +146,12 @@ export async function cmsFetchData<T>(
   if (existing) return existing;
 
   const task = (async () => {
-    const res = await fetcher.fetch(url, {
-      headers: { Accept: 'application/json', 'X-Cizhenyu-SSR': '1' },
-      signal: AbortSignal.timeout(15000),
-    });
+    const res = await fetchNoAbort(
+      fetcher,
+      url,
+      { headers: { Accept: 'application/json', 'X-Cizhenyu-SSR': '1' } },
+      DEFAULT_TIMEOUT_MS,
+    );
     const body = (await res.json().catch(() => null)) as PublicEnvelope<T> | null;
     if (!body || typeof body !== 'object') {
       throw new Error(`CMS 响应格式无效 (HTTP ${res.status})`);
@@ -154,16 +180,20 @@ export async function cmsSubmitForm(
   const fullPath = collectionFullPath(groupSubPath, logical);
   const url = new URL(`${prefix}/submit/${fullPath}`, `${base}/`);
 
-  const res = await fetcher.fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      'X-Cizhenyu-SSR': '1',
+  const res = await fetchNoAbort(
+    fetcher,
+    url,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'X-Cizhenyu-SSR': '1',
+      },
+      body: JSON.stringify(payload),
     },
-    body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(15000),
-  });
+    DEFAULT_TIMEOUT_MS,
+  );
   const body = (await res.json().catch(() => null)) as PublicEnvelope<unknown> | null;
   if (!res.ok || (body && body.status >= 400)) {
     return {

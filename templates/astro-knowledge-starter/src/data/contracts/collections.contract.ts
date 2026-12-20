@@ -1,9 +1,8 @@
-export interface CmsFieldSpec {
+﻿export interface CmsFieldSpec {
   name: string;
   label: string;
   type:
-    | 'text' | 'textarea' | 'number' | 'select' | 'multi_select' | 'boolean' | 'date'
-    | 'image' | 'multi_image' | 'file' | 'richtext' | 'json'
+    | 'text' | 'textarea' | 'number' | 'select' | 'multi_select' | 'checkbox'     | 'image' | 'multi_image' | 'multi_file' | 'richtext' | 'json'
     | 'relation' | 'relation_single' | 'relation_multi' | 'reference';
   required?: boolean;
   options?: Array<string | { label: string; value: string }>;
@@ -73,7 +72,7 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = [
       { name: 'topic', label: '话题', type: 'text', isListDisplay: true },
       { name: 'author_name', label: '提问者', type: 'text', isListDisplay: true },
       { name: 'content', label: '问题详情', type: 'richtext' },
-      { name: 'solved', label: '已解决', type: 'boolean', defaultValue: false },
+      { name: 'solved', label: '已解决', type: 'checkbox', defaultValue: false },
       { name: 'status', label: '状态', type: 'select', options: ['draft', 'published'], defaultValue: 'published' },
     ],
   },
@@ -89,7 +88,7 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = [
       { name: 'question_slug', label: '关联问题 Slug', type: 'text', required: true, isListDisplay: true },
       { name: 'author_name', label: '回答者', type: 'text', required: true, isListDisplay: true },
       { name: 'content', label: '回答正文', type: 'richtext', required: true },
-      { name: 'is_accepted', label: '最佳答案', type: 'boolean', defaultValue: false },
+      { name: 'is_accepted', label: '最佳答案', type: 'checkbox', defaultValue: false },
       { name: 'upvotes', label: '赞同数', type: 'number', defaultValue: 0 },
       { name: 'status', label: '状态', type: 'select', options: ['draft', 'published'], defaultValue: 'published' },
     ],

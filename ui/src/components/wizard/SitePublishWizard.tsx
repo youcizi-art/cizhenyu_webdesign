@@ -36,10 +36,10 @@ import {
 } from './hostnameUtils';
 
 const STEPS = [
-  { id: 'audit', index: '01', title: '质量体检', subtitle: 'SEO·GEO、UI 审美与 CMS 契约' },
-  { id: 'cms', index: '02', title: 'CMS 与数据', subtitle: '建表策略与 seed 灌入' },
-  { id: 'deploy', index: '03', title: '部署配置', subtitle: '域名、Worker 与运营同步' },
-  { id: 'launch', index: '04', title: '确认上线', subtitle: '核对并一键构建部署' },
+  { id: 'audit', index: '01', title: '质量体检', subtitle: 'SEO·GEO、UI 审美与上线门禁' },
+  { id: 'mode', index: '02', title: '部署方式', subtitle: '静态 / CMS · 新建 / 更新' },
+  { id: 'config', index: '03', title: '部署配置', subtitle: '域名与项目（更新可跳过）' },
+  { id: 'launch', index: '04', title: '确认上线', subtitle: '核对后一键构建部署' },
 ] as const;
 
 type StepIndex = 0 | 1 | 2 | 3;
@@ -85,17 +85,16 @@ export interface SitePublishWizardProps {
       hostnames?: string[];
       cmsWorkerName?: string;
       publishMode?: 'static' | 'cms';
+      deployMode?: 'create' | 'update';
+      clearRebuild?: boolean;
+      skipExistingSeed?: boolean;
     },
   ) => Promise<void>;
   onSyncToObject: (siteKey: string, siteOrigin: string) => Promise<void>;
   onOpenHostedDomains?: () => void | Promise<void>;
 }
 
-function resolveInitialStep(site: SiteProject, context?: BridgeContext): StepIndex {
-  const cmsReady = Boolean(context?.cms?.loggedIn) && site.dataSource === 'cms';
-  const cfReady = Boolean(context?.cf?.authorized);
-  if (cmsReady && cfReady && site.hasDist) return 2;
-  if (cmsReady) return 1;
+function resolveInitialStep(_site: SiteProject, _context?: BridgeContext): StepIndex {
   return 0;
 }
 
@@ -128,6 +127,10 @@ export function SitePublishWizard({
   const [cmsWorkerName, setCmsWorkerName] = useState('');
   const [handoff, setHandoff] = useState<DeployHandoff | null>(null);
   const [syncObject, setSyncObject] = useState(true);
+  const [publishMode, setPublishMode] = useState<'static' | 'cms'>('cms');
+  const [deployMode, setDeployMode] = useState<'create' | 'update'>('create');
+  /** CMS 新建：clear=清空本站 ns 后重建；overwrite=保留资源但覆盖策略/seed */
+  const [cmsCreatePolicy, setCmsCreatePolicy] = useState<'clear' | 'overwrite'>('overwrite');
   const [cmsJob, setCmsJob] = useState<CmsJobOverlayState | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const handoffAppliedRef = useRef(false);
@@ -139,10 +142,6 @@ export function SitePublishWizard({
   onRunAuditRef.current = onRunAudit;
   const busy = Boolean(busyAction) || Boolean(cmsJob?.running);
   const publishBusy = busyAction === 'publish' || busyAction === 'publish-static';
-  const deployTarget =
-    handoff?.deployTarget ||
-    site.deployTarget ||
-    (site.siteType === 'forum' || site.siteType === 'qa' ? 'workers_static_assets' : 'pages');
   const cfZones = useMemo(
     () =>
       (context?.cf?.zones || [])
@@ -169,6 +168,9 @@ export function SitePublishWizard({
     setCmsWorkerName('');
     setHandoff(null);
     setSyncObject(true);
+    setPublishMode(supportsStaticDeploy(site) ? 'static' : 'cms');
+    setDeployMode('create');
+    setCmsCreatePolicy('overwrite');
     setCmsJob(null);
     let cancelled = false;
     void onLoadHandoffRef
@@ -177,6 +179,11 @@ export function SitePublishWizard({
         if (cancelled || !h || h.consumedAt || handoffAppliedRef.current) return;
         handoffAppliedRef.current = true;
         setHandoff(h);
+        if (h.mode === 'update') setDeployMode('update');
+        else setDeployMode('create');
+        if (h.clearRebuild) setCmsCreatePolicy('clear');
+        // 有 CMS 交接则偏向 CMS 路径
+        if (h.cmsOrigin) setPublishMode('cms');
         const primary = h.primaryHost || h.hostnames?.[0] || '';
         if (primary) {
           const zones = (context?.cf?.zones || []).map((z) => ({
@@ -316,7 +323,7 @@ export function SitePublishWizard({
       const res =
         kind === 'bootstrap-cms'
           ? await onBootstrapCms(site.siteKey, {
-              clearRebuild: Boolean(handoff?.clearRebuild),
+              clearRebuild: cmsCreatePolicy === 'clear',
               silent: true,
             })
           : await onInjectSeed(site.siteKey, { silent: true });
@@ -367,8 +374,13 @@ export function SitePublishWizard({
 
   const launchOrigin = resolvedDomain ? `https://${resolvedDomain}` : '';
 
-  const runPublish = (mode: 'static' | 'cms') => {
+  const configLocked = deployMode === 'update';
+  const effectivePublishMode: 'static' | 'cms' =
+    publishMode === 'static' && allowStaticDeploy ? 'static' : 'cms';
+
+  const runPublish = () => {
     userSteppedRef.current = true;
+    const mode = effectivePublishMode;
     void onPublishSite(
       site.siteKey,
       resolvedDomain,
@@ -378,6 +390,9 @@ export function SitePublishWizard({
         hostnames: effectiveHostnames,
         cmsWorkerName: mode === 'cms' ? cmsWorkerName || undefined : undefined,
         publishMode: mode,
+        deployMode,
+        clearRebuild: mode === 'cms' && deployMode === 'create' && cmsCreatePolicy === 'clear',
+        skipExistingSeed: mode === 'cms' && deployMode === 'update',
       },
     );
   };
@@ -398,15 +413,24 @@ export function SitePublishWizard({
             : '未完成',
       },
       {
-        label: '数据源',
-        value: site.dataSource === 'cms' ? 'CMS' : '本地 mock / seed',
+        label: '部署方式',
+        value:
+          effectivePublishMode === 'static'
+            ? deployMode === 'update'
+              ? '纯静态 · 更新（代码/seed → 整站静态）'
+              : '纯静态 · 新建'
+            : deployMode === 'update'
+              ? 'CMS · 更新（代码 + 增量数据，不覆盖线上）'
+              : cmsCreatePolicy === 'clear'
+                ? 'CMS · 新建 · 清空重构'
+                : 'CMS · 新建 · 覆盖写入',
       },
       {
-        label: '部署目标',
+        label: '产物形态',
         value:
-          deployTarget === 'workers_static_assets'
-            ? 'Workers Static Assets（社区/高动态）'
-            : 'Cloudflare Pages（展示站 / 缓存优先）',
+          effectivePublishMode === 'cms'
+            ? 'Workers Static Assets（边缘长缓存 + MISS 再生成）'
+            : 'Cloudflare Pages（纯静态）',
       },
       {
         label: '项目名',
@@ -416,24 +440,26 @@ export function SitePublishWizard({
         label: '域名',
         value: effectiveHostnames.length
           ? effectiveHostnames.join(', ')
-          : deployTarget === 'workers_static_assets'
+          : effectivePublishMode === 'cms'
             ? '默认 *.workers.dev'
             : '默认 *.pages.dev',
       },
-      ...(handoff
-        ? [
-            {
-              label: 'Deploy 交接',
-              value: handoff.mode === 'update' ? '更新部署交接' : '新建部署交接',
-            },
-          ]
-        : []),
       {
         label: '运营同步',
         value: syncObject ? `创建/更新 object/${site.siteKey}` : '本次不同步',
       },
     ],
-    [site, audit, loadingAudit, projectName, effectiveHostnames, syncObject, handoff, deployTarget],
+    [
+      site,
+      audit,
+      loadingAudit,
+      projectName,
+      effectiveHostnames,
+      syncObject,
+      effectivePublishMode,
+      deployMode,
+      cmsCreatePolicy,
+    ],
   );
 
   return (
@@ -714,109 +740,158 @@ export function SitePublishWizard({
                 )}
 
                 {step === 1 && (
-                  <div className="space-y-5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 text-sm font-semibold text-zinc-900">
-                        <Database className="h-4 w-4 text-zinc-900" />
-                        <span>CMS 集合建模与数据灌入</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${
-                            cmsLoggedIn
-                              ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80'
-                              : 'bg-zinc-100 text-zinc-500 ring-1 ring-zinc-200'
+                  <div className="space-y-6">
+                    <p className="text-[15px] leading-relaxed text-zinc-600">
+                      先选产物路径，再选新建或更新。更新会沿用线上域名/项目，只推代码与内容变更。
+                    </p>
+
+                    <div>
+                      <p className="mb-2 text-xs font-medium uppercase tracking-wide text-zinc-500">
+                        产物路径
+                      </p>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <button
+                          type="button"
+                          disabled={!allowStaticDeploy}
+                          onClick={() => setPublishMode('static')}
+                          className={`rounded-2xl border px-4 py-4 text-left transition ${
+                            publishMode === 'static' && allowStaticDeploy
+                              ? 'border-zinc-900 bg-zinc-900 text-white shadow-lg shadow-zinc-900/15'
+                              : allowStaticDeploy
+                                ? 'border-zinc-200 bg-[#fafaf8] text-zinc-800 hover:border-zinc-300'
+                                : 'cursor-not-allowed border-zinc-100 bg-zinc-50 text-zinc-400'
                           }`}
                         >
-                          {bridgeOffline
-                            ? '能力桥离线'
-                            : cmsLoggedIn
-                              ? 'CMS 已登录'
-                              : 'CMS 未登录'}
-                        </span>
-                        {onRefreshContext ? (
-                          <button
-                            type="button"
-                            onClick={refreshAuthContext}
-                            disabled={refreshingContext}
-                            className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-600 transition hover:bg-zinc-50 disabled:opacity-50"
-                            title="刷新登录态"
+                          <div className="flex items-center gap-2 text-sm font-semibold">
+                            <CloudUpload className="h-4 w-4" />
+                            纯静态部署
+                          </div>
+                          <p
+                            className={`mt-2 text-xs leading-relaxed ${
+                              publishMode === 'static' && allowStaticDeploy
+                                ? 'text-zinc-300'
+                                : 'text-zinc-500'
+                            }`}
                           >
-                            <RefreshCw
-                              className={`h-3 w-3 ${refreshingContext ? 'animate-spin' : ''}`}
-                            />
-                            刷新状态
-                          </button>
-                        ) : null}
+                            {allowStaticDeploy
+                              ? 'Pages 整站静态；不连 CMS。更新时只推代码与 seed 改动。'
+                              : '当前站点类型（问答 / 论坛 / 会员）不支持纯静态。'}
+                          </p>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPublishMode('cms')}
+                          className={`rounded-2xl border px-4 py-4 text-left transition ${
+                            publishMode === 'cms' || !allowStaticDeploy
+                              ? 'border-zinc-900 bg-zinc-900 text-white shadow-lg shadow-zinc-900/15'
+                              : 'border-zinc-200 bg-[#fafaf8] text-zinc-800 hover:border-zinc-300'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 text-sm font-semibold">
+                            <Database className="h-4 w-4" />
+                            CMS 部署
+                          </div>
+                          <p
+                            className={`mt-2 text-xs leading-relaxed ${
+                              publishMode === 'cms' || !allowStaticDeploy
+                                ? 'text-zinc-300'
+                                : 'text-zinc-500'
+                            }`}
+                          >
+                            Workers 边缘缓存站；后台改内容后按 URL revalidate 再生成。
+                          </p>
+                        </button>
                       </div>
                     </div>
-                    <p className="text-[15px] leading-relaxed text-zinc-600">
-                      可先按 <code className="text-zinc-800">collections.contract.ts</code>{' '}
-                      预建表并灌入 <code className="text-zinc-800">seed/</code>
-                      ；若跳过，点「CMS 部署上线」时也会自动幂等建表并切换 dataSource。复杂场景可用
-                      Agent + cmsmcp 兜底。当前数据源：
-                      <strong className="ml-1 text-zinc-900">
-                        {site.dataSource === 'cms' ? 'cms' : 'mock'}
-                      </strong>
-                    </p>
+
+                    <div>
+                      <p className="mb-2 text-xs font-medium uppercase tracking-wide text-zinc-500">
+                        新建 / 更新
+                      </p>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <button
+                          type="button"
+                          onClick={() => setDeployMode('create')}
+                          className={`rounded-2xl border px-4 py-4 text-left transition ${
+                            deployMode === 'create'
+                              ? 'border-zinc-900 bg-white ring-2 ring-zinc-900'
+                              : 'border-zinc-200 bg-[#fafaf8] hover:border-zinc-300'
+                          }`}
+                        >
+                          <p className="text-sm font-semibold text-zinc-900">新建部署</p>
+                          <p className="mt-1.5 text-xs leading-relaxed text-zinc-500">
+                            可改域名、项目名等配置；CMS 还可选清空重构或覆盖写入。
+                          </p>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeployMode('update')}
+                          className={`rounded-2xl border px-4 py-4 text-left transition ${
+                            deployMode === 'update'
+                              ? 'border-zinc-900 bg-white ring-2 ring-zinc-900'
+                              : 'border-zinc-200 bg-[#fafaf8] hover:border-zinc-300'
+                          }`}
+                        >
+                          <p className="text-sm font-semibold text-zinc-900">更新部署</p>
+                          <p className="mt-1.5 text-xs leading-relaxed text-zinc-500">
+                            沿用线上配置。静态只更新代码；CMS 更新代码 + 增量数据（不覆盖线上，仅新增）。
+                          </p>
+                        </button>
+                      </div>
+                    </div>
+
+                    {effectivePublishMode === 'cms' && deployMode === 'create' ? (
+                      <div>
+                        <p className="mb-2 text-xs font-medium uppercase tracking-wide text-zinc-500">
+                          CMS 新建数据策略
+                        </p>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <button
+                            type="button"
+                            onClick={() => setCmsCreatePolicy('overwrite')}
+                            className={`rounded-2xl border px-4 py-3.5 text-left transition ${
+                              cmsCreatePolicy === 'overwrite'
+                                ? 'border-zinc-900 bg-white ring-2 ring-zinc-900'
+                                : 'border-zinc-200 bg-[#fafaf8] hover:border-zinc-300'
+                            }`}
+                          >
+                            <p className="text-sm font-semibold text-zinc-900">覆盖写入</p>
+                            <p className="mt-1 text-xs leading-relaxed text-zinc-500">
+                              不清空线上资源；模型 / 集合 / seed 有改动时以本地覆盖线上配置。
+                            </p>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCmsCreatePolicy('clear')}
+                            className={`rounded-2xl border px-4 py-3.5 text-left transition ${
+                              cmsCreatePolicy === 'clear'
+                                ? 'border-amber-600 bg-amber-50/80 ring-2 ring-amber-600'
+                                : 'border-zinc-200 bg-[#fafaf8] hover:border-zinc-300'
+                            }`}
+                          >
+                            <p className="text-sm font-semibold text-zinc-900">清空重构</p>
+                            <p className="mt-1 text-xs leading-relaxed text-zinc-500">
+                              删除本站已部署的 CMS 资源后按契约与 seed 全量重建。
+                            </p>
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
+
                     {handoff ? (
                       <p className="rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs leading-relaxed text-emerald-900">
                         已接收 Deploy 交接
+                        {handoff.mode === 'update' ? ' · 建议更新部署' : ' · 建议新建部署'}
                         {handoff.cmsOrigin ? ` · CMS ${handoff.cmsOrigin}` : ''}
-                        {handoff.clearRebuild ? ' · 将清空本站后重建' : ''}
+                        {handoff.clearRebuild ? ' · 交接要求清空重建' : ''}
                       </p>
                     ) : null}
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        disabled={
-                          !cmsLoggedIn ||
-                          busyAction === 'bootstrap-cms' ||
-                          Boolean(cmsJob?.running)
-                        }
-                        onClick={() => void runCmsJob('bootstrap-cms')}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-zinc-900/15 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-45"
-                      >
-                        {(busyAction === 'bootstrap-cms' ||
-                          (cmsJob?.running && cmsJob.kind === 'bootstrap-cms')) && (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        )}
-                        <span>按契约创建模型/集合</span>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={
-                          !cmsLoggedIn ||
-                          busyAction === 'inject-seed' ||
-                          Boolean(cmsJob?.running)
-                        }
-                        onClick={() => void runCmsJob('inject-seed')}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-zinc-300/80 bg-white/80 px-4 py-2.5 text-sm font-medium text-zinc-800 transition hover:border-zinc-400 hover:bg-white disabled:cursor-not-allowed disabled:opacity-45"
-                      >
-                        {(busyAction === 'inject-seed' ||
-                          (cmsJob?.running && cmsJob.kind === 'inject-seed')) && (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        )}
-                        <span>一键灌入 seed/ 数据</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onClose();
-                          onTriggerCmsSetupByAgent();
-                        }}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-zinc-300/80 bg-white/80 px-4 py-2.5 text-sm font-medium text-zinc-800 transition hover:border-zinc-400 hover:bg-white"
-                      >
-                        <Sparkles className="h-4 w-4 text-zinc-900" />
-                        <span>由 Agent 建表（兜底）</span>
-                      </button>
-                    </div>
-                    {!cmsLoggedIn && (
+
+                    {effectivePublishMode === 'cms' && !cmsLoggedIn ? (
                       <p className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs leading-relaxed text-amber-900">
-                        尚未登录 CMS 时可先跳过本步，上线后仍可回向导补灌数据；或先在顶栏完成 CMS
-                        登录后再灌入。
+                        CMS 路径需先在顶栏登录 CMS；上线时会自动建表并灌入 seed。
                       </p>
-                    )}
+                    ) : null}
                   </div>
                 )}
 
@@ -825,9 +900,14 @@ export function SitePublishWizard({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 text-sm font-semibold text-zinc-900">
                         <CloudUpload className="h-4 w-4 text-zinc-900" />
-                        <span>Cloudflare 部署参数</span>
+                        <span>部署配置</span>
                       </div>
                       <div className="flex items-center gap-2">
+                        {configLocked ? (
+                          <span className="rounded-full bg-zinc-100 px-2.5 py-1 text-[11px] font-medium text-zinc-600 ring-1 ring-zinc-200">
+                            更新模式 · 配置只读
+                          </span>
+                        ) : null}
                         <span
                           className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${
                             cfAuthorized
@@ -858,50 +938,53 @@ export function SitePublishWizard({
                       </div>
                     </div>
 
-                    {handoff ? (
+                    {configLocked ? (
+                      <p className="rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3 text-xs leading-relaxed text-zinc-600">
+                        更新部署沿用线上域名与项目名，本步无需修改；可直接继续确认上线。
+                        {effectivePublishMode === 'static'
+                          ? ' 将只推送代码与静态产物。'
+                          : ' 将推送代码，并对 CMS 做增量数据写入（已有数据不覆盖，仅新增）。'}
+                      </p>
+                    ) : null}
+
+                    {handoff && !configLocked ? (
                       <p className="rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs leading-relaxed text-emerald-900">
-                        域名与 Worker 名已由 Deploy 交接预填
+                        域名与项目名已由 Deploy 交接预填
                         {cmsWorkerName ? ` · CMS Worker ${cmsWorkerName}` : ''}
-                        {effectiveHostnames.length > 1
-                          ? ` · 将绑定 ${effectiveHostnames.length} 个主机名`
-                          : ''}
                       </p>
                     ) : null}
 
                     <div className="rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3 text-xs text-zinc-600">
-                      <span className="font-medium text-zinc-800">部署目标（只读）：</span>
-                      {deployTarget === 'workers_static_assets'
-                        ? 'Workers Static Assets — 社区/高动态 SSR'
-                        : 'Cloudflare Pages — 展示站静态 + 边缘 HTML 缓存'}
-                      <span className="mt-1 block text-zinc-500">
-                        变更目标需改蓝图/站点类型并重新构建，不在此向导切换。
-                      </span>
+                      <span className="font-medium text-zinc-800">产物形态：</span>
+                      {effectivePublishMode === 'cms'
+                        ? 'Workers Static Assets（边缘长缓存 + MISS 再生成）'
+                        : 'Cloudflare Pages（纯静态）'}
                     </div>
 
                     <div className="space-y-3">
                       <div className="flex flex-wrap items-end justify-between gap-2">
                         <label className="block text-xs font-medium text-zinc-600">
                           主域名（选填，留空使用默认{' '}
-                          {deployTarget === 'workers_static_assets'
-                            ? '*.workers.dev'
-                            : '*.pages.dev'}
-                          ）
+                          {effectivePublishMode === 'cms' ? '*.workers.dev' : '*.pages.dev'}）
                         </label>
-                        <button
-                          type="button"
-                          onClick={() => void onOpenHostedDomains?.()}
-                          className="cursor-pointer text-[11px] font-medium text-sky-700 underline-offset-2 transition hover:text-sky-900 hover:underline"
-                        >
-                          添加新主域名（资源 · 托管域名）
-                        </button>
+                        {!configLocked ? (
+                          <button
+                            type="button"
+                            onClick={() => void onOpenHostedDomains?.()}
+                            className="cursor-pointer text-[11px] font-medium text-sky-700 underline-offset-2 transition hover:text-sky-900 hover:underline"
+                          >
+                            添加新主域名（资源 · 托管域名）
+                          </button>
+                        ) : null}
                       </div>
                       <select
                         value={zoneName}
+                        disabled={configLocked}
                         onChange={(e) => {
                           setZoneName(e.target.value);
                           if (!e.target.value) setSubdomain('');
                         }}
-                        className="w-full rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3.5 text-[15px] text-zinc-900 outline-none transition focus:border-zinc-400 focus:bg-white focus:ring-4 focus:ring-zinc-900/5"
+                        className="w-full rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3.5 text-[15px] text-zinc-900 outline-none transition focus:border-zinc-400 focus:bg-white focus:ring-4 focus:ring-zinc-900/5 disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         <option value="">不绑定自定义域名</option>
                         {cfZones.map((z) => (
@@ -910,7 +993,7 @@ export function SitePublishWizard({
                           </option>
                         ))}
                       </select>
-                      {!cfZones.length ? (
+                      {!cfZones.length && !configLocked ? (
                         <p className="text-xs leading-relaxed text-amber-800">
                           暂无已连接的 Cloudflare 托管域名。请先在 Deploy「资源 · 托管域名」添加，再回来刷新状态。
                         </p>
@@ -923,9 +1006,10 @@ export function SitePublishWizard({
                           <div className="flex overflow-hidden rounded-2xl border border-zinc-200 bg-[#fafaf8] focus-within:border-zinc-400 focus-within:bg-white focus-within:ring-4 focus-within:ring-zinc-900/5">
                             <input
                               value={subdomain}
+                              disabled={configLocked}
                               onChange={(e) => setSubdomain(e.target.value)}
                               placeholder="www 或 blog 或 @"
-                              className="min-w-0 flex-1 bg-transparent px-4 py-3.5 text-[15px] text-zinc-900 outline-none placeholder:text-zinc-400"
+                              className="min-w-0 flex-1 bg-transparent px-4 py-3.5 text-[15px] text-zinc-900 outline-none placeholder:text-zinc-400 disabled:cursor-not-allowed disabled:opacity-60"
                             />
                             <span className="flex shrink-0 items-center border-l border-zinc-200 bg-zinc-100/80 px-3 text-sm text-zinc-600">
                               .{zoneName}
@@ -944,22 +1028,93 @@ export function SitePublishWizard({
                     <div>
                       <label className="mb-1.5 block text-xs font-medium text-zinc-600">
                         Cloudflare 项目名
-                        {deployTarget === 'workers_static_assets' ? '（Worker）' : '（Pages）'}
+                        {effectivePublishMode === 'cms' ? '（Worker）' : '（Pages）'}
                       </label>
                       <input
                         value={projectName}
+                        disabled={configLocked}
                         onChange={(e) => {
                           setProjectNameTouched(true);
                           setProjectName(e.target.value);
                         }}
-                        className="w-full rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3.5 text-[15px] text-zinc-900 outline-none transition focus:border-zinc-400 focus:bg-white focus:ring-4 focus:ring-zinc-900/5"
+                        className="w-full rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3.5 text-[15px] text-zinc-900 outline-none transition focus:border-zinc-400 focus:bg-white focus:ring-4 focus:ring-zinc-900/5 disabled:cursor-not-allowed disabled:opacity-60"
                       />
                     </div>
 
-                    <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3.5 text-sm text-zinc-700">
+                    {effectivePublishMode === 'cms' && !configLocked ? (
+                      <div className="space-y-3 rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-sm font-semibold text-zinc-900">可选：预建表 / 灌 seed</p>
+                          <span
+                            className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${
+                              cmsLoggedIn
+                                ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80'
+                                : 'bg-zinc-100 text-zinc-500 ring-1 ring-zinc-200'
+                            }`}
+                          >
+                            {cmsLoggedIn ? 'CMS 已登录' : 'CMS 未登录'}
+                          </span>
+                        </div>
+                        <p className="text-xs leading-relaxed text-zinc-500">
+                          可跳过；确认上线时也会自动幂等建表并灌入。复杂场景可用 Agent 兜底。
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            disabled={
+                              !cmsLoggedIn ||
+                              busyAction === 'bootstrap-cms' ||
+                              Boolean(cmsJob?.running)
+                            }
+                            onClick={() => void runCmsJob('bootstrap-cms')}
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-45"
+                          >
+                            {(busyAction === 'bootstrap-cms' ||
+                              (cmsJob?.running && cmsJob.kind === 'bootstrap-cms')) && (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            )}
+                            按契约创建模型
+                          </button>
+                          <button
+                            type="button"
+                            disabled={
+                              !cmsLoggedIn ||
+                              busyAction === 'inject-seed' ||
+                              Boolean(cmsJob?.running)
+                            }
+                            onClick={() => void runCmsJob('inject-seed')}
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-zinc-300/80 bg-white px-3.5 py-2 text-xs font-medium text-zinc-800 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-45"
+                          >
+                            {(busyAction === 'inject-seed' ||
+                              (cmsJob?.running && cmsJob.kind === 'inject-seed')) && (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            )}
+                            灌入 seed
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onClose();
+                              onTriggerCmsSetupByAgent();
+                            }}
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-zinc-300/80 bg-white px-3.5 py-2 text-xs font-medium text-zinc-800 transition hover:bg-white"
+                          >
+                            <Sparkles className="h-3.5 w-3.5 text-zinc-900" />
+                            Agent 建表
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
+
+                    <label
+                      className={`flex items-start gap-3 rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3.5 text-sm text-zinc-700 ${
+                        configLocked ? 'cursor-default opacity-70' : 'cursor-pointer'
+                      }`}
+                    >
                       <input
                         type="checkbox"
                         checked={syncObject}
+                        disabled={configLocked}
                         onChange={(e) => setSyncObject(e.target.checked)}
                         className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-zinc-900"
                       />
@@ -996,21 +1151,15 @@ export function SitePublishWizard({
                       </p>
                     )}
 
-                    {audit && !audit.launchReadiness.ready && (
+                    {effectivePublishMode === 'cms' && !cmsLoggedIn && (
                       <p className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs leading-relaxed text-amber-900">
-                        上线前排雷未通过（含导航 seed / 占位数据等）。请先回到「质量体检」修复警告后再一键上线。
+                        CMS 部署需先登录 CMS；上线时会自动建表、灌入 seed 并对接前端站点。
                       </p>
                     )}
 
-                    {allowStaticDeploy ? (
-                      <p className="rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3 text-xs leading-relaxed text-zinc-600">
-                        展示站可走<strong className="text-zinc-900">纯静态部署</strong>
-                        ：不连 CMS、不灌模型；后续改 seed 后由 Agent 再静态上线即可。询盘 / CRM
-                        部件仍可在站点配置中自行开关。需要内容后台时请用下方 CMS 部署。
-                      </p>
-                    ) : (
+                    {audit && !audit.launchReadiness.ready && (
                       <p className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs leading-relaxed text-amber-900">
-                        当前站点类型（问答 / 轻论坛 / 会员登录）依赖动态运行时，不支持纯静态部署。
+                        上线前排雷未通过（含导航 seed / 占位数据等）。请先回到「质量体检」修复警告后再一键上线。
                       </p>
                     )}
                   </div>
@@ -1043,7 +1192,7 @@ export function SitePublishWizard({
                     onClick={() => goStep(step + 1)}
                     className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-zinc-900 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-zinc-900/20 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-35"
                   >
-                    继续
+                    {step === 2 && configLocked ? '跳过配置' : '继续'}
                     <ArrowRight className="h-4 w-4" />
                   </button>
                 ) : (
@@ -1061,63 +1210,52 @@ export function SitePublishWizard({
                         ) : (
                           <FolderSync className="h-4 w-4" />
                         )}
-                        <span>{busyAction === 'sync-object' ? '更新中…' : '更新部署'}</span>
+                        <span>{busyAction === 'sync-object' ? '同步中…' : '仅同步运营项目'}</span>
                       </button>
-                      {allowStaticDeploy ? (
-                        <button
-                          type="button"
-                          disabled={
-                            !cfAuthorized ||
-                            publishBusy ||
-                            !projectName.trim() ||
-                            Boolean(audit && !audit.launchReadiness.ready)
-                          }
-                          onClick={() => runPublish('static')}
-                          className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-zinc-300/90 bg-white px-5 py-3 text-sm font-semibold text-zinc-800 transition hover:border-zinc-400 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-35"
-                        >
-                          {busyAction === 'publish-static' ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <CloudUpload className="h-4 w-4" />
-                          )}
-                          {busyAction === 'publish-static' ? '静态部署中…' : '静态部署上线'}
-                        </button>
-                      ) : null}
                       <button
                         type="button"
                         title={
-                          !cmsLoggedIn
+                          effectivePublishMode === 'cms' && !cmsLoggedIn
                             ? '请先在顶栏完成 CMS 登录'
-                            : '将幂等创建 CMS 模型/集合、切换 dataSource，并登记 FrontendSite 后部署'
+                            : '按所选方式构建并部署'
                         }
                         disabled={
                           !cfAuthorized ||
-                          !cmsLoggedIn ||
                           publishBusy ||
                           !projectName.trim() ||
-                          Boolean(audit && !audit.launchReadiness.ready)
+                          Boolean(audit && !audit.launchReadiness.ready) ||
+                          (effectivePublishMode === 'cms' && !cmsLoggedIn)
                         }
-                        onClick={() => runPublish('cms')}
+                        onClick={() => runPublish()}
                         className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-zinc-900 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-zinc-900/20 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-35"
                       >
-                        {busyAction === 'publish' ? (
+                        {publishBusy ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
                         ) : (
                           <CloudUpload className="h-4 w-4" />
                         )}
-                        {busyAction === 'publish' ? '建表并部署中…' : 'CMS 部署上线'}
+                        {publishBusy
+                          ? '部署中…'
+                          : effectivePublishMode === 'static'
+                            ? deployMode === 'update'
+                              ? '确认静态更新上线'
+                              : '确认静态新建上线'
+                            : deployMode === 'update'
+                              ? '确认 CMS 更新上线'
+                              : cmsCreatePolicy === 'clear'
+                                ? '确认清空重构上线'
+                                : '确认 CMS 新建上线'}
                       </button>
                     </div>
-                    {!cmsLoggedIn ? (
-                      <p className="max-w-md text-right text-[11px] leading-relaxed text-amber-800">
-                        CMS 部署需先登录 CMS；上线时会自动建表、灌入 seed 并对接前端站点。
-                      </p>
-                    ) : (
-                      <p className="max-w-md text-right text-[11px] leading-relaxed text-zinc-500">
-                        CMS 上线会自动幂等建表、灌入 seed/ 并登记 FrontendSite；第 02
-                        步可提前预建表或补灌。
-                      </p>
-                    )}
+                    <p className="max-w-md text-right text-[11px] leading-relaxed text-zinc-500">
+                      {effectivePublishMode === 'static'
+                        ? '纯静态：不连 CMS；后续改 seed / 皮肤后再次更新即可。'
+                        : deployMode === 'update'
+                          ? 'CMS 更新：推送代码 + 增量 seed（不覆盖线上已有数据）。'
+                          : cmsCreatePolicy === 'clear'
+                            ? '清空重构：删除本站 CMS 资源后全量重建并部署。'
+                            : '覆盖写入：保留线上资源，模型/集合/seed 改动以本地覆盖。'}
+                    </p>
                   </div>
                 )}
               </div>

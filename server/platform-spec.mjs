@@ -12,23 +12,24 @@ export const SYSTEM_RESERVED_COLUMNS = [
   'updated_by',
 ];
 
+/** 与 cizhenyu_payload MODEL_FIELD_TYPES 对齐（无 file/boolean/date/relation 别名） */
 export const ALLOWED_CMS_FIELD_TYPES = [
   'text',
   'textarea',
   'number',
-  'select',
-  'multi_select',
-  'boolean',
-  'date',
-  'image',
-  'multi_image',
-  'file',
   'richtext',
+  'image',
+  'media',
   'json',
-  'relation',
   'relation_single',
   'relation_multi',
   'reference',
+  'multi_image',
+  'multi_file',
+  'radio',
+  'select',
+  'multi_select',
+  'checkbox',
 ];
 
 export const GLOBAL_SHARED_MODELS = [

@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 联盟营销 / 评测导购站点数据集合契约。
  */
 export interface CmsFieldSpec {
@@ -10,11 +10,10 @@ export interface CmsFieldSpec {
     | 'number'
     | 'select'
     | 'multi_select'
-    | 'boolean'
-    | 'date'
-    | 'image'
+    | 'checkbox'
+        | 'image'
     | 'multi_image'
-    | 'file'
+    | 'multi_file'
     | 'richtext'
     | 'json'
     | 'relation'

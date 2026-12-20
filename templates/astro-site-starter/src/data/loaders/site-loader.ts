@@ -20,7 +20,7 @@ import {
   resolveMediaUrl,
   type PublicListPayload,
 } from '@/core/cms/client';
-import { getDataSourceMode, getSiteConfig } from '@/core/cms/runtime-env';
+import { envSync, getDataSourceMode, getSiteConfig } from '@/core/cms/runtime-env';
 import { getDefaultLocale, normalizeLocaleCode } from '@/core/i18n/locale';
 
 interface SeedEntry {
@@ -283,64 +283,93 @@ function mapArticleRow(row: Record<string, unknown>): ArticleItem {
   };
 }
 
+/**
+ * CMS 模式优先公开 API。
+ * - 开发环境或显式 PUBLIC_CMS_SEED_FALLBACK=1：失败回退 seed（便于本地）
+ * - 生产 CMS 对接：失败上抛，避免用 seed 冒充线上 CMS 内容
+ */
+async function withCmsFallback<T>(label: string, cmsFn: () => Promise<T>, seedFn: () => T): Promise<T> {
+  if (getDataSourceMode() === 'mock') return seedFn();
+  try {
+    return await cmsFn();
+  } catch (err) {
+    const allowFallback =
+      Boolean(import.meta.env.DEV) || envSync('PUBLIC_CMS_SEED_FALLBACK') === '1';
+    const msg = err instanceof Error ? err.message : String(err);
+    if (allowFallback) {
+      console.warn(`[site-loader] ${label} CMS 失败，回退 seed: ${msg}`);
+      return seedFn();
+    }
+    throw err;
+  }
+}
+
 export async function loadCompanyProfile(locale: string): Promise<CompanyProfile> {
   const loc = normalizeLocaleCode(locale);
   const seedRows = extractSeedRows(companySeed as unknown as SeedDocument, loc);
   const mockFallback = mapCompanyRow(seedRows[0] || {});
-  if (getDataSourceMode() === 'mock') {
-    return mockFallback;
-  }
-  const path = collectionFullPath('settings', 'company_info');
-  const raw = await cmsFetchData<Record<string, unknown>>(`data/${path}/single`, { locale: loc });
-  const row = normalizeEntityRow<Record<string, unknown>>(raw);
-  return mapCompanyRow(row, mockFallback);
+  return withCmsFallback(
+    'company_info',
+    async () => {
+      const path = collectionFullPath('settings', 'company_info');
+      const raw = await cmsFetchData<Record<string, unknown>>(`data/${path}/single`, { locale: loc });
+      return mapCompanyRow(normalizeEntityRow<Record<string, unknown>>(raw), mockFallback);
+    },
+    () => mockFallback,
+  );
 }
 
 export async function loadContentBlocks(locale: string): Promise<Record<string, ContentBlockItem>> {
   const loc = normalizeLocaleCode(locale);
-  let rows: Array<Record<string, unknown>> = [];
-  if (getDataSourceMode() === 'mock') {
-    rows = extractSeedRows(contentBlockSeed as unknown as SeedDocument, loc);
-  } else {
-    const path = collectionFullPath('content', 'content_block');
-    const payload = await cmsFetchData<PublicListPayload>(`data/${path}`, {
-      locale: loc,
-      page: 1,
-      pageSize: 30,
-    });
-    rows = (payload.list || []).map((item) => normalizeEntityRow(item));
-  }
-  const map: Record<string, ContentBlockItem> = {};
-  for (const r of rows) {
-    const key = String(r.block_key || '').trim();
-    if (!key) continue;
-    map[key] = {
-      block_key: key,
-      title: String(r.title || ''),
-      subtitle: String(r.subtitle || ''),
-      cta_label: String(r.cta_label || '').trim() || undefined,
-      cta_url: String(r.cta_url || '').trim() || undefined,
-      extra_json:
-        r.extra_json && typeof r.extra_json === 'object'
-          ? (r.extra_json as Record<string, unknown>)
-          : undefined,
-    };
-  }
-  return map;
+  const toMap = (rows: Array<Record<string, unknown>>) => {
+    const map: Record<string, ContentBlockItem> = {};
+    for (const r of rows) {
+      const key = String(r.block_key || '').trim();
+      if (!key) continue;
+      map[key] = {
+        block_key: key,
+        title: String(r.title || ''),
+        subtitle: String(r.subtitle || ''),
+        cta_label: String(r.cta_label || '').trim() || undefined,
+        cta_url: String(r.cta_url || '').trim() || undefined,
+        extra_json:
+          r.extra_json && typeof r.extra_json === 'object'
+            ? (r.extra_json as Record<string, unknown>)
+            : undefined,
+      };
+    }
+    return map;
+  };
+  return withCmsFallback(
+    'content_block',
+    async () => {
+      const path = collectionFullPath('content', 'content_block');
+      const payload = await cmsFetchData<PublicListPayload>(`data/${path}`, {
+        locale: loc,
+        page: 1,
+        pageSize: 30,
+      });
+      return toMap((payload.list || []).map((item) => normalizeEntityRow(item)));
+    },
+    () => toMap(extractSeedRows(contentBlockSeed as unknown as SeedDocument, loc)),
+  );
 }
 
 export async function loadProducts(locale: string): Promise<ProductItem[]> {
   const loc = normalizeLocaleCode(locale);
-  if (getDataSourceMode() === 'mock') {
-    return extractSeedRows(productSeed as unknown as SeedDocument, loc).map(mapProductRow);
-  }
-  const path = collectionFullPath('products', 'product');
-  const payload = await cmsFetchData<PublicListPayload>(`data/${path}`, {
-    locale: loc,
-    page: 1,
-    pageSize: 50,
-  });
-  return (payload.list || []).map((item) => mapProductRow(normalizeEntityRow(item)));
+  return withCmsFallback(
+    'product',
+    async () => {
+      const path = collectionFullPath('products', 'product');
+      const payload = await cmsFetchData<PublicListPayload>(`data/${path}`, {
+        locale: loc,
+        page: 1,
+        pageSize: 50,
+      });
+      return (payload.list || []).map((item) => mapProductRow(normalizeEntityRow(item)));
+    },
+    () => extractSeedRows(productSeed as unknown as SeedDocument, loc).map(mapProductRow),
+  );
 }
 
 export async function loadProductBySlug(locale: string, slug: string): Promise<ProductItem | null> {
@@ -350,16 +379,19 @@ export async function loadProductBySlug(locale: string, slug: string): Promise<P
 
 export async function loadArticles(locale: string): Promise<ArticleItem[]> {
   const loc = normalizeLocaleCode(locale);
-  if (getDataSourceMode() === 'mock') {
-    return extractSeedRows(articleSeed as unknown as SeedDocument, loc).map(mapArticleRow);
-  }
-  const path = collectionFullPath('content', 'article');
-  const payload = await cmsFetchData<PublicListPayload>(`data/${path}`, {
-    locale: loc,
-    page: 1,
-    pageSize: 50,
-  });
-  return (payload.list || []).map((item) => mapArticleRow(normalizeEntityRow(item)));
+  return withCmsFallback(
+    'article',
+    async () => {
+      const path = collectionFullPath('content', 'article');
+      const payload = await cmsFetchData<PublicListPayload>(`data/${path}`, {
+        locale: loc,
+        page: 1,
+        pageSize: 50,
+      });
+      return (payload.list || []).map((item) => mapArticleRow(normalizeEntityRow(item)));
+    },
+    () => extractSeedRows(articleSeed as unknown as SeedDocument, loc).map(mapArticleRow),
+  );
 }
 
 export async function loadArticleBySlug(locale: string, slug: string): Promise<ArticleItem | null> {
@@ -377,16 +409,19 @@ function mapFaqRow(row: Record<string, unknown>): FaqItem {
 
 export async function loadFaqs(locale: string): Promise<FaqItem[]> {
   const loc = normalizeLocaleCode(locale);
-  if (getDataSourceMode() === 'mock') {
-    return extractSeedRows(faqSeed as unknown as SeedDocument, loc).map(mapFaqRow);
-  }
-  const path = collectionFullPath('content', 'faq');
-  const payload = await cmsFetchData<PublicListPayload>(`data/${path}`, {
-    locale: loc,
-    page: 1,
-    pageSize: 50,
-  });
-  return (payload.list || []).map((item) => mapFaqRow(normalizeEntityRow(item)));
+  return withCmsFallback(
+    'faq',
+    async () => {
+      const path = collectionFullPath('content', 'faq');
+      const payload = await cmsFetchData<PublicListPayload>(`data/${path}`, {
+        locale: loc,
+        page: 1,
+        pageSize: 50,
+      });
+      return (payload.list || []).map((item) => mapFaqRow(normalizeEntityRow(item)));
+    },
+    () => extractSeedRows(faqSeed as unknown as SeedDocument, loc).map(mapFaqRow),
+  );
 }
 
 function mapCaseStudyRow(row: Record<string, unknown>): CaseStudyItem {
@@ -408,16 +443,19 @@ function mapCaseStudyRow(row: Record<string, unknown>): CaseStudyItem {
 
 export async function loadCaseStudies(locale: string): Promise<CaseStudyItem[]> {
   const loc = normalizeLocaleCode(locale);
-  if (getDataSourceMode() === 'mock') {
-    return extractSeedRows(caseStudySeed as unknown as SeedDocument, loc).map(mapCaseStudyRow);
-  }
-  const path = collectionFullPath('content', 'case_study');
-  const payload = await cmsFetchData<PublicListPayload>(`data/${path}`, {
-    locale: loc,
-    page: 1,
-    pageSize: 50,
-  });
-  return (payload.list || []).map((item) => mapCaseStudyRow(normalizeEntityRow(item)));
+  return withCmsFallback(
+    'case_study',
+    async () => {
+      const path = collectionFullPath('content', 'case_study');
+      const payload = await cmsFetchData<PublicListPayload>(`data/${path}`, {
+        locale: loc,
+        page: 1,
+        pageSize: 50,
+      });
+      return (payload.list || []).map((item) => mapCaseStudyRow(normalizeEntityRow(item)));
+    },
+    () => extractSeedRows(caseStudySeed as unknown as SeedDocument, loc).map(mapCaseStudyRow),
+  );
 }
 
 export async function loadCaseStudyBySlug(locale: string, slug: string): Promise<CaseStudyItem | null> {
@@ -440,16 +478,19 @@ function mapIndustryRow(row: Record<string, unknown>): IndustryItem {
 
 export async function loadIndustries(locale: string): Promise<IndustryItem[]> {
   const loc = normalizeLocaleCode(locale);
-  if (getDataSourceMode() === 'mock') {
-    return extractSeedRows(industrySeed as unknown as SeedDocument, loc).map(mapIndustryRow);
-  }
-  const path = collectionFullPath('content', 'industry');
-  const payload = await cmsFetchData<PublicListPayload>(`data/${path}`, {
-    locale: loc,
-    page: 1,
-    pageSize: 50,
-  });
-  return (payload.list || []).map((item) => mapIndustryRow(normalizeEntityRow(item)));
+  return withCmsFallback(
+    'industry',
+    async () => {
+      const path = collectionFullPath('content', 'industry');
+      const payload = await cmsFetchData<PublicListPayload>(`data/${path}`, {
+        locale: loc,
+        page: 1,
+        pageSize: 50,
+      });
+      return (payload.list || []).map((item) => mapIndustryRow(normalizeEntityRow(item)));
+    },
+    () => extractSeedRows(industrySeed as unknown as SeedDocument, loc).map(mapIndustryRow),
+  );
 }
 
 export async function loadIndustryBySlug(locale: string, slug: string): Promise<IndustryItem | null> {
@@ -457,29 +498,53 @@ export async function loadIndustryBySlug(locale: string, slug: string): Promise<
   return items.find((i) => i.slug === slug) ?? null;
 }
 
+function firstMediaUrl(raw: unknown): string {
+  if (typeof raw === 'string') return raw.trim();
+  if (!raw) return '';
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      const url = firstMediaUrl(item);
+      if (url) return url;
+    }
+    return '';
+  }
+  if (typeof raw === 'object') {
+    const row = raw as Record<string, unknown>;
+    for (const key of ['url', 'src', 'href', 'path', 'key']) {
+      const v = row[key];
+      if (typeof v === 'string' && v.trim()) return v.trim();
+    }
+  }
+  return '';
+}
+
 function mapResourceRow(row: Record<string, unknown>): ResourceItem {
+  const fromFiles = firstMediaUrl(row.download_file ?? row.file);
   return {
     slug: String(row.slug || row.url_slug || row.id || ''),
     title: String(row.title || ''),
-    category_label: String(row.category_label || row.category || '').trim() || undefined,
-    file_type: String(row.file_type || '').trim() || undefined,
+    category_label: String(row.category_label || row.category || row.resource_type || '').trim() || undefined,
+    file_type: String(row.file_format || row.file_type || '').trim() || undefined,
     summary: String(row.summary || row.description || ''),
-    file_url: String(row.file_url || row.download_url || '').trim() || undefined,
+    file_url: String(row.file_url || row.download_url || fromFiles || '').trim() || undefined,
   };
 }
 
 export async function loadResources(locale: string): Promise<ResourceItem[]> {
   const loc = normalizeLocaleCode(locale);
-  if (getDataSourceMode() === 'mock') {
-    return extractSeedRows(resourceSeed as unknown as SeedDocument, loc).map(mapResourceRow);
-  }
-  const path = collectionFullPath('content', 'resource');
-  const payload = await cmsFetchData<PublicListPayload>(`data/${path}`, {
-    locale: loc,
-    page: 1,
-    pageSize: 50,
-  });
-  return (payload.list || []).map((item) => mapResourceRow(normalizeEntityRow(item)));
+  return withCmsFallback(
+    'resource',
+    async () => {
+      const path = collectionFullPath('content', 'resource');
+      const payload = await cmsFetchData<PublicListPayload>(`data/${path}`, {
+        locale: loc,
+        page: 1,
+        pageSize: 50,
+      });
+      return (payload.list || []).map((item) => mapResourceRow(normalizeEntityRow(item)));
+    },
+    () => extractSeedRows(resourceSeed as unknown as SeedDocument, loc).map(mapResourceRow),
+  );
 }
 
 function navItemsFromConfig(locale: string): Array<{ key: string; label: string; href: string }> {

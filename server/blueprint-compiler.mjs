@@ -657,19 +657,19 @@ export interface CmsFieldSpec {
     | 'text'
     | 'textarea'
     | 'number'
-    | 'select'
-    | 'multi_select'
-    | 'boolean'
-    | 'date'
-    | 'image'
-    | 'multi_image'
-    | 'file'
     | 'richtext'
+    | 'image'
+    | 'media'
     | 'json'
-    | 'relation'
     | 'relation_single'
     | 'relation_multi'
-    | 'reference';
+    | 'reference'
+    | 'multi_image'
+    | 'multi_file'
+    | 'radio'
+    | 'select'
+    | 'multi_select'
+    | 'checkbox';
   required?: boolean;
   options?: Array<string | { label: string; value: string }>;
   defaultValue?: unknown;

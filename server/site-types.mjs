@@ -3,8 +3,8 @@
  * 现有 B2B 模板 (astro-site-starter) 保持不变，其余站点类型逐一独立演进、互不牵连。
  *
  * deployTarget:
- * - pages — 展示型（缓存 / SEO / 免费档高 UV）
- * - workers_static_assets — 社区/高动态 SSR
+ * - pages — 纯静态 Direct Upload（无 CMS 运行时；Agent/seed 改完再整站部署）
+ * - workers_static_assets — 带 entry 的边缘站：社区高动态，或 CMS 展示站（48h HTML 缓存 + MISS 按 URL 再生成）
  */
 
 export const DEPLOY_TARGET_PAGES = 'pages';

@@ -161,22 +161,40 @@ const TOOLS = [
   {
     name: 'deploy_publish_site',
     description:
-      '构建单站生产产物并调用 Deploy 边缘部署：按 site.config deployTarget 选择 Cloudflare Pages（展示站静态）或 Workers Static Assets（社区/高动态）；写入 SITE_KEY / REVALIDATE_SECRET / PUBLIC_CMS_API_BASE、绑定自定义域名、配置 48h 边缘 HTML 缓存并同步 CMS FrontendSite（需传 confirm=true）。产物与 deployTarget 不符会失败。',
+      '构建并部署：publishMode=static|cms；deployMode=create|update。静态→Pages；CMS→Workers Static Assets + 建表灌 seed。更新时 CMS 增量数据（skipExisting）；新建可 clearRebuild 清空重构或覆盖写入（需 confirm=true）。',
     inputSchema: {
       type: 'object',
       properties: {
         siteKey: { type: 'string', description: '站点标识（即 sites/<siteKey> 目录名）' },
         domain: {
           type: 'string',
-          description: '可选：自定义生产域名（如 www.example.com）；留空则分配默认 *.workers.dev 域名',
+          description: '可选：自定义生产域名（如 www.example.com）；留空则分配默认 *.workers.dev / *.pages.dev',
         },
         projectName: {
           type: 'string',
-          description: '可选：Cloudflare Worker 服务名；留空默认为 site-<siteKey>',
+          description: '可选：Cloudflare 项目名；留空默认为 site-<siteKey>',
         },
         cmsOrigin: {
           type: 'string',
           description: '可选：关联的 CMS 地址；留空自动读取 Deploy 当前活跃 CMS',
+        },
+        publishMode: {
+          type: 'string',
+          enum: ['static', 'cms'],
+          description: 'static=纯静态 Pages；cms=边缘缓存站 + CMS（默认有 cmsOrigin 时走 cms）',
+        },
+        deployMode: {
+          type: 'string',
+          enum: ['create', 'update'],
+          description: 'create=新建可改配置；update=更新沿用配置，CMS 数据只增不覆盖',
+        },
+        clearRebuild: {
+          type: 'boolean',
+          description: '仅 CMS 新建：true=清空本站 ns 后重建；false=覆盖写入（默认）',
+        },
+        skipExisting: {
+          type: 'boolean',
+          description: 'CMS seed：true 跳过已有行；update 模式默认 true',
         },
         confirm: {
           type: 'boolean',
@@ -266,9 +284,16 @@ async function callTool(name, args) {
       const publishMode =
         String(args.publishMode || '').trim() === 'static'
           ? 'static'
-          : cmsOrigin
+          : String(args.publishMode || '').trim() === 'cms' || cmsOrigin
             ? 'cms'
             : 'static';
+      const deployMode =
+        String(args.deployMode || args.mode || '').trim() === 'update' ? 'update' : 'create';
+      const clearRebuild =
+        publishMode === 'cms' && deployMode === 'create' && Boolean(args.clearRebuild);
+      const skipExistingSeed =
+        publishMode === 'cms' &&
+        (deployMode === 'update' || args.skipExisting === true);
       let cmsBootstrap = null;
       let cmsSeedInject = null;
       if (publishMode === 'cms') {
@@ -284,7 +309,8 @@ async function callTool(name, args) {
           displayName: detail.displayName,
           cmsOrigin,
           siteOrigin: args.domain ? `https://${String(args.domain).trim()}` : '',
-          skipExisting: true,
+          skipExisting: deployMode === 'update',
+          clearRebuild,
           locales: detail.locales || [],
           defaultLocale: detail.defaultLocale || '',
           collections,
@@ -293,23 +319,31 @@ async function callTool(name, args) {
           siteKey: detail.namespace,
           seedDir: join(detail.path, 'seed'),
           cmsOrigin,
-          skipExisting: Boolean(args.skipExisting),
+          skipExisting: skipExistingSeed,
           locales: Array.isArray(args.locales) ? args.locales : undefined,
         });
         detail = setSiteDataSource(args.siteKey, 'cms', sitesDir);
       }
-      const built = await buildSiteForProduction(args.siteKey, sitesDir);
+      const built = await buildSiteForProduction(args.siteKey, sitesDir, {
+        cmsOrigin: publishMode === 'cms' ? cmsOrigin : '',
+        deployTarget: publishMode === 'cms' ? 'workers_static_assets' : 'pages',
+      });
       const deployed = await deployStandaloneSiteViaBridge({
         siteKey: detail.namespace,
         displayName: detail.displayName,
         distDir: built.distDir,
         domain: String(args.domain || '').trim(),
         projectName: String(args.projectName || '').trim(),
+        deployTarget: publishMode === 'cms' ? 'workers_static_assets' : 'pages',
         cmsOrigin: publishMode === 'cms' ? cmsOrigin : '',
+        overwriteDomainBindings: deployMode !== 'update',
         syncCmsFrontendSite: publishMode === 'cms' && Boolean(cmsOrigin),
       });
       return {
         ok: true,
+        publishMode,
+        deployMode,
+        clearRebuild,
         build: built,
         deploy: deployed,
         cmsBootstrap,

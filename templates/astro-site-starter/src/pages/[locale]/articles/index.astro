@@ -1,9 +1,10 @@
----
+﻿---
 import { ArrowRight } from '@lucide/astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { buildLocalizedPath, normalizeLocaleCode } from '@/core/i18n/locale';
 import { loadArticles, loadCompanyProfile } from '@/data/loaders/site-loader';
-import { localeStaticPaths } from '@/core/i18n/static-paths';
+import { localeStaticPaths, PRERENDER_STATIC } from '@/core/i18n/static-paths';
+export const prerender = PRERENDER_STATIC;
 
 export const getStaticPaths = localeStaticPaths;
 

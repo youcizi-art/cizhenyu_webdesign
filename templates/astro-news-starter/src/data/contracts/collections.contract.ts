@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 资讯门户 / 行业媒体数据集合契约。
  */
 export interface CmsFieldSpec {
@@ -10,11 +10,10 @@ export interface CmsFieldSpec {
     | 'number'
     | 'select'
     | 'multi_select'
-    | 'boolean'
-    | 'date'
-    | 'image'
+    | 'checkbox'
+        | 'image'
     | 'multi_image'
-    | 'file'
+    | 'multi_file'
     | 'richtext'
     | 'json'
     | 'relation'
@@ -119,7 +118,7 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = [
       { name: 'title', label: '快讯标题', type: 'text', required: true, isListDisplay: true },
       { name: 'summary', label: '快讯正文', type: 'textarea', required: true },
       { name: 'channel', label: '所属频道', type: 'text', isListDisplay: true },
-      { name: 'is_breaking', label: '突发标记', type: 'boolean', defaultValue: false },
+      { name: 'is_breaking', label: '突发标记', type: 'checkbox', defaultValue: false },
       { name: 'published_time', label: '发布时间', type: 'text', isListDisplay: true },
       { name: 'status', label: '状态', type: 'select', options: ['draft', 'published'], defaultValue: 'published' },
     ],
