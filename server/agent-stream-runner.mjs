@@ -327,6 +327,7 @@ export function getActiveTurnSnapshot(siteKey) {
     turnId: cur.turnId,
     sessionId: cur.sessionId,
     agentId: cur.agentId,
+    pipelineMode: cur.pipelineMode || 'auto',
     phaseText: cur.phaseText,
     stepCount: cur.stepCount,
     currentTool: cur.currentTool,
@@ -347,6 +348,7 @@ export async function startHeadlessBuildTurn({
   reasoningEffort,
   displayPrompt,
   compiledPrompt,
+  pipelineMode = 'auto',
   toolIds,
   skillDirs,
   onCompleted,
@@ -357,12 +359,17 @@ export async function startHeadlessBuildTurn({
 
   const startedAtMs = Date.now();
   const placeholderTurnId = `pending-${startedAtMs}`;
+  const normalizedPipeline =
+    pipelineMode === 'full' || pipelineMode === 'light' || pipelineMode === 'auto'
+      ? pipelineMode
+      : 'auto';
   const runState = {
     turnId: placeholderTurnId,
     siteDir,
     sessionId: '',
     engineSessionId: '',
     agentId,
+    pipelineMode: normalizedPipeline,
     cancelled: false,
     stopPromise: null,
     lastSeq: 0,
@@ -417,10 +424,18 @@ export async function startHeadlessBuildTurn({
     writeSessionsStore(siteDir, store);
 
     broadcastSiteEvent(siteKey, 'chat_message', { sessionId: targetSess.id, message: userMsg });
+    const pipelinePhase =
+      normalizedPipeline === 'full'
+        ? '完整链路（用户指定）'
+        : normalizedPipeline === 'light'
+          ? '轻量改动（用户指定）'
+          : '自动（Agent 按提示词判定）';
+    runState.phaseText = `执行链路：${pipelinePhase} · 正在准备站点工作区与注入 Skills/MCP…`;
     broadcastSiteEvent(siteKey, 'turn_started', {
       turnId: placeholderTurnId,
       sessionId: targetSess.id,
       agentId,
+      pipelineMode: normalizedPipeline,
       startedAtMs,
       phaseText: runState.phaseText,
     });
@@ -605,19 +620,27 @@ async function pollTurnLoop({
           !pseudoToolNoOp &&
           !rawAnswer &&
           (noFileMutated || onlyExploreTools || toolCalls.length === 0);
-        const turnFailed = pseudoToolNoOp || emptyNoopBuild;
+        // light：允许「已解决 / 无需改动」确认；auto：只读探查且未改文件时不逼重跑完整首建
+        const skipEmptyNoopFail =
+          runState.pipelineMode === 'light' ||
+          (runState.pipelineMode === 'auto' && noFileMutated && onlyExploreTools);
+        const turnFailed = pseudoToolNoOp || (emptyNoopBuild && !skipEmptyNoopFail);
 
         const effectiveOk = Boolean(status.runOk) && !turnFailed;
         const effectiveStatus = turnFailed ? 'failed' : status.status;
         const effectiveError = pseudoToolNoOp
           ? '当前所选模型未触发原生工具调用（0 次文件写入），而是将函数调用以纯文本输出。请在顶栏「模型与接入」切换支持稳定原生 Tool Calling 的工程级模型后重试。'
-          : emptyNoopBuild
-            ? '本轮未产生有效站点代码变更（可能因依赖未装完或模型提前结束）。请确认依赖已就绪后，换用更稳的工程级模型重试首轮构建。'
+          : emptyNoopBuild && !skipEmptyNoopFail
+            ? '本轮未产生有效站点代码变更（可能因依赖未装完或模型提前结束）。请确认依赖已就绪后重试；若仅需确认是否已修好，可改选「轻量改动」或继续用「自动」并写明意图。'
             : status.error || null;
         const effectiveContent = turnFailed
           ? `${effectiveError}${rawAnswer ? `\n\n---\n模型原始文本输出：\n${rawAnswer}` : ''}`
           : rawAnswer ||
-            (effectiveOk ? '已完成本轮站点构建与代码更新。' : status.error || status.phaseText);
+            (effectiveOk
+              ? noFileMutated
+                ? '本轮无需改动，已确认当前状态。'
+                : '已完成本轮站点构建与代码更新。'
+              : status.error || status.phaseText);
 
         const assistantMsg = {
           id: `a-${Date.now()}`,

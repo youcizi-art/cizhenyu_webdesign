@@ -69,9 +69,12 @@ description: 商业旗舰级前端 UI/UX 审美与反“AI 廉价味”可执行
 ### 3.3 Blog / QA / Forum
 跟随 `modern-layout-archetypes` 与类型 checklist；实体必须 loader 取数。
 
-## 4. 交付前必跑门禁
+## 4. 交付门禁（仅完整链路 / 上线前）
+
+边聊边改默认跟本回合 **pipeline**（自动判定或用户强制）：**light** 改完即停；**full** 或上线前再跑下列门禁。
+
 1. `npx astro check`
-2. `webdesign_audit_ui_quality`（Floor 必须全过；预览运行中时建议传 `includeRender=true` 与 `includeCraft=true` 执行真机首屏折叠线、对比度与溢出体检）
+2. `webdesign_audit_ui_quality`（Floor 必须全过；仅 full 且确需渲染体检时传 `includeRender=true` / `includeCraft=true`——**不要**仅因预览在跑就开浏览器双视口）
 3. `webdesign_audit_seo_geo`
 4. `webdesign_audit_cms_readiness`
-5. 有参考站时：`webdesign_inspect_reference_site` → 阅读 `designBrief.actionablePrompt`
+5. 有参考站且本回合为 full 构建时：`webdesign_inspect_reference_site` → 阅读 `designBrief.actionablePrompt`

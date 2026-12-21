@@ -8,7 +8,7 @@ import {
   type AgentWorkspaceFileItem,
 } from '@cizhenyu/workbench-embeds/agent-chat';
 import type { WorkspaceViewMode } from '../components/topbar/SitesTopBar';
-import type { PickedElementInfo } from '../types/studio';
+import type { PickedElementInfo, PipelineMode } from '../types/studio';
 import type { useSiteAgentStream } from './useSiteAgentStream';
 import { apiJson, type useSitesWorkspace } from './useSitesWorkspace';
 import {
@@ -47,11 +47,15 @@ export function useStudioComposer({
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [activePreviewPath, setActivePreviewPath] = useState('');
   const [queuedMessages, setQueuedMessages] = useState<AgentQueuedMessage[]>([]);
+  /** 执行链路：默认自动，交 Agent 按提示词判定；full/light 仅专业覆盖 */
+  const [pipelineMode, setPipelineMode] = useState<PipelineMode>('auto');
   /** 依赖未就绪时暂存首轮构建指令，安装+预览就绪后自动派发 */
   const [pendingBuildPrompt, setPendingBuildPrompt] = useState<string | null>(null);
   const prevRunningRef = useRef<boolean>(false);
   const pendingDispatchRef = useRef(false);
   const modelSelectionRef = useRef<AgentModelSelection | null>(null);
+  const pipelineModeRef = useRef<PipelineMode>('auto');
+  pipelineModeRef.current = pipelineMode;
 
   /** 宿主只负责 HTTP + 工程默认思考档；监听/挂起/回焦由 embeds hook 统一处理 */
   const fetchCatalog = useCallback(async (agentId: string) => {
@@ -80,6 +84,7 @@ export function useStudioComposer({
     setPromptValue('');
     setQueuedMessages([]);
     setPendingBuildPrompt(null);
+    setPipelineMode('auto');
     pendingDispatchRef.current = false;
   }, []);
 
@@ -155,6 +160,7 @@ export function useStudioComposer({
           activePreviewPath,
           pickedElement: snapshotPicked,
           attachments: snapshotAttachments,
+          pipelineMode: pipelineModeRef.current || 'auto',
         });
         // startBuild 在互斥锁命中时静默返回 null：回填输入避免误丢内容
         if (!res) {
@@ -452,6 +458,8 @@ export function useStudioComposer({
     activePreviewPath,
     setActivePreviewPath,
     queuedMessages,
+    pipelineMode,
+    setPipelineMode,
     modelOptions,
     modelSelection,
     setModelSelection,

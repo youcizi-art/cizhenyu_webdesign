@@ -259,6 +259,8 @@ export function App() {
             onRenameSession={studio.handleRenameSession}
             onPromptChange={studio.setPromptValue}
             onSubmitPrompt={(val) => void studio.handleSendChatPrompt(val)}
+            pipelineMode={studio.pipelineMode}
+            onPipelineModeChange={studio.setPipelineMode}
             modelOptions={studio.modelOptions}
             modelSelection={studio.modelSelection}
             onModelSelectionChange={studio.setModelSelection}

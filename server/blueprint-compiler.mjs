@@ -939,7 +939,7 @@ ${refSites.length > 0 ? '\n> Call `webdesign_inspect_reference_site` (or `firecr
 ${recipePromptEn ? `\n- ${recipePromptEn}` : ''}
 - **Open-license Wikimedia photos** (use inside \`<div data-wd-slot>\` with footer credit when real photos are absent, or call \`webdesign_search_open_photos\`):
 ${openPhotos.map((p) => `  - \`${p.title}\` (${p.license}): ${p.url} — credit: \`${p.credit}\``).join('\n')}
-- **Required gates**: \`npx astro check\`, \`webdesign_audit_ui_quality\` (\`includeRender=true\` when preview is running), \`webdesign_audit_seo_geo\`, \`webdesign_audit_cms_readiness\`.
+- **Delivery gates**: for **full** pipeline / pre-ship only — \`npx astro check\`, \`webdesign_audit_ui_quality\` (\`includeRender=true\` only when render QA is warranted, not merely because preview is running), \`webdesign_audit_seo_geo\`, \`webdesign_audit_cms_readiness\`. **Light** chat turns skip this suite.
 ${realMaterialsBlock}${objectResearchBlock}`;
 
   for (const rel of SKILL_SYNC_DIRS) {
@@ -1027,10 +1027,10 @@ Reply in the user's UI language; keep all code, paths, and identifiers in Englis
 - **Routes & Deploy**: Zero-404 nav (${b.moduleList}) · deploy target \`${deployMode}\`.${b.recipeLine}${b.refLine}
 
 [EXECUTION STEPS]
-1. Read \`.agents/skills/site-build-blueprint/SKILL.md\` (full module list, open-license photos, user materials) and \`.agents/skills/ui-ux-design-system/SKILL.md\`.
+1. This is a full site build: read \`.agents/skills/site-build-blueprint/SKILL.md\` (module list, open-license photos, user materials) and \`.agents/skills/ui-ux-design-system/SKILL.md\`.
 2. Rewrite all enabled multilingual \`seed/*.json\` files first (purge demo brands; preserve \`company_info.logo\` if uploaded; align \`seed/nav_menu*.json\`).
 3. Build Header/Footer (preserving uploaded logo), Hero, and remaining pages using \`brand-tokens.css\` and \`site-loader\`. Use \`webdesign_search_open_photos\` + \`[data-wd-slot]\` or \`WdSignatureFrame\` when photos are absent.
-4. Run \`npx astro check\`, \`webdesign_audit_ui_quality\` (\`includeRender=true\` if preview is running), \`webdesign_audit_seo_geo\`, and \`webdesign_audit_cms_readiness\`. Fix all Floor failures, then summarize changed files and preview paths.`;
+4. Run delivery gates: \`npx astro check\`, \`webdesign_audit_ui_quality\` (\`includeRender=true\` only if render QA is needed), \`webdesign_audit_seo_geo\`, and \`webdesign_audit_cms_readiness\`. Fix Floor failures, then summarize changed files and preview paths.`;
 }
 
 function buildUpdateBuildPrompt(
@@ -1056,12 +1056,43 @@ Reply in the user's UI language; keep code/paths in English. Do NOT rebuild from
 [EXECUTION STEPS]
 1. Read \`.agents/skills/site-build-blueprint/SKILL.md\` and diff against current \`seed/*.json\`, styles, and pages.
 2. Apply only needed seed/layout deltas while keeping \`enabledModules\` ↔ \`collections.contract.ts\` ↔ \`seed/*.json\` in sync and zero 404.
-3. Run \`npx astro check\`, \`webdesign_audit_ui_quality\` (\`includeRender=true\` if preview is running), \`webdesign_audit_seo_geo\`, and \`webdesign_audit_cms_readiness\`. Report only changed files.`;
+3. If this turn is a broad blueprint update (full), run delivery gates: \`npx astro check\`, \`webdesign_audit_ui_quality\` (\`includeRender\` only when render QA is needed), \`webdesign_audit_seo_geo\`, \`webdesign_audit_cms_readiness\`. If the user only asked for a narrow delta, stay light: change what is needed and stop. Report only changed files.`;
 }
 
 /**
- * Wrap a user chat turn with headless rules, pick-context, attachments (English).
- * User message text is preserved as-is.
+ * Normalize pipeline mode from API/UI. Default is always `auto`.
+ * @param {unknown} raw
+ * @returns {'auto'|'full'|'light'}
+ */
+export function normalizePipelineMode(raw) {
+  const m = String(raw || '')
+    .trim()
+    .toLowerCase();
+  if (m === 'full' || m === 'light' || m === 'auto') return m;
+  return 'auto';
+}
+
+function buildPipelineContractBlock(pipelineMode) {
+  if (pipelineMode === 'full') {
+    return `\n[PIPELINE: full | FORCED by user]
+Execute the full delivery pipeline this turn. You may read needed skills, edit broadly, and run \`npx astro check\` plus \`webdesign_audit_*\` as appropriate. Use \`includeRender=true\` only when render QA is warranted — not merely because the preview server is running. Do not downgrade to a light no-gate pass.`;
+  }
+  if (pipelineMode === 'light') {
+    return `\n[PIPELINE: light | FORCED by user]
+Execute only the light pipeline. Edit the targeted files/copy/skin and stop. Do not habitually run the full delivery gate suite (\`npx astro check\`, \`webdesign_audit_*\`, browser render audit) or read every skill. If the user text in THIS turn explicitly names one check, you may run that single check once — do not escalate into a full ship ritual. If nothing needs changing, confirm briefly and end.`;
+  }
+  return `\n[PIPELINE: auto]
+1) From the user message (and pick/attachments), choose pipeline \`full\` or \`light\`.
+2) State your choice in one short line, then execute that pipeline only.
+3) Prefer \`light\` for localized copy/style/single-component edits, picked-element tweaks, and "is it fixed?" / confirm-only questions — change what is needed (or confirm) and stop; do NOT habitually run delivery gates.
+4) Prefer \`full\` for first/rebuild-from-blueprint, site-wide structural or theme overhauls, explicit gate/audit asks, or CMS/deploy delivery.
+5) On \`full\`, use \`includeRender=true\` only when render QA is warranted — not merely because preview is running.
+6) When the request is already satisfied with no further edits, end immediately.`;
+}
+
+/**
+ * Wrap a user chat turn with pipeline contract, pick-context, attachments (English).
+ * User message text is preserved as-is. Default pipelineMode is `auto`.
  */
 export function wrapUserTurnPrompt({
   siteKey,
@@ -1070,9 +1101,11 @@ export function wrapUserTurnPrompt({
   pickedElement = null,
   attachments = [],
   replyLocale = '',
+  pipelineMode = 'auto',
 }) {
   const parts = [String(userMessage || '').trim()];
   const locale = String(replyLocale || '').trim();
+  const mode = normalizePipelineMode(pipelineMode);
 
   if (pickedElement && (pickedElement.sourceFile || pickedElement.tag)) {
     const loc = pickedElement.sourceFile
@@ -1080,7 +1113,7 @@ export function wrapUserTurnPrompt({
       : `page ${pickedElement.pathname || activePreviewPath}`;
     const localeLine = pickedElement.locale ? `\n- UI locale: \`${pickedElement.locale}\`` : '';
     parts.push(
-      `\n[Picked element]\n- Location: \`${loc}\`\n- Tag: \`<${pickedElement.tag || 'element'}>\`${localeLine}\n- Page: \`${pickedElement.pathname || activePreviewPath || '/'}\`\n- Text: "${pickedElement.text || ''}"\nPrefer editing the matching seed/CMS field for copy (all locales) or Astro skin for layout/style. Do not invent trademarks.`,
+      `\n[Picked element]\n- Location: \`${loc}\`\n- Tag: \`<${pickedElement.tag || 'element'}>\`${localeLine}\n- Page: \`${pickedElement.pathname || activePreviewPath || '/'}\`\n- Text: "${pickedElement.text || ''}"\nPrefer editing the matching seed/CMS field for copy (all locales) or Astro skin for layout/style. Do not invent trademarks. Localized pick edits usually belong on the light pipeline.`,
     );
   } else if (activePreviewPath) {
     parts.push(`\n(Current preview route: \`${activePreviewPath}\`)`);
@@ -1092,8 +1125,10 @@ export function wrapUserTurnPrompt({
     );
   }
 
+  parts.push(buildPipelineContractBlock(mode));
+
   parts.push(
-    `\n[Headless studio rules]\n- Do not call tools that wait for human confirmation; implement as a senior web designer/architect.\n- No emoji-as-UI-icons; no references to missing local image paths.\n- Business copy belongs in \`seed/*.json\` (prefer editing seed/CMS fields for marketing text); Astro pages are skin/structure only.\n- Keep enabledModules ↔ collections.contract.ts ↔ seed+manifest in sync.\n- After edits, ensure \`npx astro check\` is clean.\n- Reply to the user in ${locale || "the user's UI language"}; keep code/paths in English.`,
+    `\n[Headless studio rules]\n- Do not call tools that wait for human confirmation; implement as a senior web designer/architect.\n- No emoji-as-UI-icons; no references to missing local image paths.\n- Business copy belongs in \`seed/*.json\` (prefer editing seed/CMS fields for marketing text); Astro pages are skin/structure only.\n- Keep enabledModules ↔ collections.contract.ts ↔ seed+manifest in sync.\n- Follow the [PIPELINE] block above for gates and depth — do not invent a mandatory full-audit ritual on every turn.\n- Reply to the user in ${locale || "the user's UI language"}; keep code/paths in English.`,
   );
 
   return parts.join('\n');

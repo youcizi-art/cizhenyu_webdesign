@@ -49,7 +49,7 @@ const TOOLS = [
   {
     name: 'webdesign_audit_ui_quality',
     description:
-      '对指定 Astro 站点运行商业级 UI/UX 审美体检（Floor/Reflex/Finish）：版式、色板、字体、动效、裂图、AI 廉价样式等。Floor 失败则 allPassed=false。可选 includeCraft=true 返回 craftReport，includeRender=true 时对本地预览执行真浏览器像素与首屏折叠线体检。',
+      '对指定 Astro 站点运行商业级 UI/UX 审美体检（Floor/Reflex/Finish）：版式、色板、字体、动效、裂图、AI 廉价样式等。Floor 失败则 allPassed=false。可选 includeCraft=true 返回 craftReport。includeRender 仅完整链路且确需渲染体检时使用（勿在轻量改动回合开启）。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -60,7 +60,8 @@ const TOOLS = [
         },
         includeRender: {
           type: 'boolean',
-          description: '为 true 时尝试对运行中的预览 URL 执行真浏览器（1280×800 & 390×844）渲染门禁',
+          description:
+            '为 true 时对预览 URL 执行真浏览器（1280×800 & 390×844）渲染门禁。仅完整链路（full）且确需渲染体检时开启；不要仅因预览在跑就传 true',
         },
         previewUrl: {
           type: 'string',

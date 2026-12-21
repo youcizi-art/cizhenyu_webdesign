@@ -38,6 +38,6 @@ description: 前后台数据对接、CMS 集合字段约束、CRM 挂载、Deplo
 - **方案 B（挂载 CRM 在线客服/线索组件）**：若用户希望接入已部署的 CRM 系统，从 `deploy_get_context` 获取 `crm.origin`（或通过 `crmmcp` 的 `crm_whoami` 核验），将一行挂件脚本写入 `src/data/site.config.json` 的 `"customHeadScript"` 字段（`BaseLayout.astro` 会自动注入 `<head>`），并提醒用户在 CRM 后台将该站点域名加入白名单。日常客户查询与跟进可直接调用 `crmmcp` 工具。
 
 ## 5. 一键构建并发布到 Cloudflare 边缘网络
-1. 先本地执行 `npx astro check` 与 `webdesign_audit_seo_geo` 确保零错误。
+1. 上线发布前（完整交付）执行 `npx astro check` 与 `webdesign_audit_seo_geo` 确保零错误；勿把该仪式套用到无关的轻量改站回合。
 2. 向用户确认目标域名（可留空使用默认 `*.workers.dev`，或选用 `cf.zones` 下的自定义子域名如 `www.example.com`）。
 3. 调用 **`deploy_publish_site`**（传 `siteKey`、`domain`、`confirm: true`，CMS 模式）：**展示站仍用 `pages`**（构建期注入 `PUBLIC_CMS_API_BASE` 拉 CMS 定稿）；仅论坛/问答等类型用 `workers_static_assets`。Deploy 上传后配置 `SITE_KEY` / `PUBLIC_CMS_API_BASE`、绑定域名并登记 `FrontendSite`。纯静态上线走 `publishMode=static`（seed/Agent，不接 CMS）。

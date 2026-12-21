@@ -22,4 +22,4 @@ description: Astro 站点预置 SEO / GEO（生成式搜索引擎优化）与 48
 - `src/middleware.ts` 使用 `await response.arrayBuffer()` 读取 HTML 并写入 48h `CDN-Cache-Control` 与 Worker Cache API，配合 `src/pages/api/revalidate.ts` 实现后台更新精准清缓存。请勿将中间件改写为不安全的流式 `response.clone()`。
 
 ## 4. 确定性自检工具
-每次新增或大改页面后，调用 MCP 工具 **`webdesign_audit_seo_geo`**（传入当前 `siteKey`）执行自动扫描，确保得分 100% 无缺失项。
+在 **完整链路（full）**、新增/大改路由或页面、或上线前自检时，调用 MCP 工具 **`webdesign_audit_seo_geo`**（传入当前 `siteKey`）扫描并修到得分 100%。局部文案/样式等 **轻量改动** 无需每轮空跑该门禁。

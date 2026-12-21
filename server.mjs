@@ -26,6 +26,7 @@ import {
   materializeBlueprintIntoSite,
   readSiteBlueprint,
   saveSiteBlueprint,
+  normalizePipelineMode,
   wrapUserTurnPrompt,
 } from './server/blueprint-compiler.mjs';
 import {
@@ -613,6 +614,7 @@ async function handleRequest(req, res) {
         hasBuiltOnce: true,
       });
 
+      const pipelineMode = normalizePipelineMode(body.pipelineMode);
       const compiledPrompt = wrapUserTurnPrompt({
         siteKey: detail.siteKey,
         userMessage,
@@ -620,6 +622,7 @@ async function handleRequest(req, res) {
         pickedElement: body.pickedElement || null,
         attachments: Array.isArray(body.attachments) ? body.attachments : [],
         replyLocale: String(body.replyLocale || '').trim(),
+        pipelineMode,
       });
 
       const toolIds = await resolveInjectableToolIds();
@@ -648,6 +651,7 @@ async function handleRequest(req, res) {
         reasoningEffort: String(body.reasoningEffort || '').trim() || undefined,
         displayPrompt: userMessage,
         compiledPrompt,
+        pipelineMode,
         toolIds,
         skillDirs: [join(ROOT, 'skills')],
       });
@@ -655,6 +659,7 @@ async function handleRequest(req, res) {
       sendJson(res, 200, {
         ok: true,
         ...started,
+        pipelineMode,
         sessions: listSiteSessions(detail.path),
         blueprint: updatedBp,
         site: getSiteDetail(siteKey, sitesDir),

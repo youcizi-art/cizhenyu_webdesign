@@ -1286,16 +1286,6 @@ export function SitePublishWizard({
                                 : '确认 CMS 新建上线'}
                       </button>
                     </div>
-                    <p className="max-w-md text-right text-[11px] leading-relaxed text-zinc-500">
-                      一键部署不稳定时可点「Agent 部署」。
-                      {effectivePublishMode === 'static'
-                        ? ' 纯静态：不连 CMS。'
-                        : deployMode === 'update'
-                          ? ' CMS 更新：代码 + 增量 seed。'
-                          : cmsCreatePolicy === 'clear'
-                            ? ' 清空重构后全量重建。'
-                            : ' 覆盖写入模型/集合/seed。'}
-                    </p>
                   </div>
                 )}
               </div>

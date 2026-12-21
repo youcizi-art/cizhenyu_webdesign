@@ -4,6 +4,7 @@ import type {
   ChatMessage,
   ChatSessionSummary,
   PickedElementInfo,
+  PipelineMode,
   SiteBlueprint,
   SiteWorkspaceResponse,
   UploadedAttachment,
@@ -332,6 +333,8 @@ export function useSiteAgentStream(
       activePreviewPath?: string;
       pickedElement?: PickedElementInfo | null;
       attachments?: UploadedAttachment[];
+      /** 缺省 auto：由 Agent 按提示词判定 full/light */
+      pipelineMode?: PipelineMode;
     }) => {
       // 同步防重复提交互斥锁：防止请求尚未返回前连点触发多个相同构建任务
       if (!siteKey || submittingRef.current || liveRef.current.running) {
@@ -365,6 +368,7 @@ export function useSiteAgentStream(
           method: 'POST',
           body: JSON.stringify({
             ...params,
+            pipelineMode: params.pipelineMode || 'auto',
             replyLocale:
               typeof navigator !== 'undefined'
                 ? navigator.language || (navigator.languages && navigator.languages[0]) || ''

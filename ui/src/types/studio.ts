@@ -335,6 +335,9 @@ export interface PickedElementInfo {
   mediaField?: string;
 }
 
+/** Agent 回合执行链路：默认 auto；full/light 为专业用户强制覆盖 */
+export type PipelineMode = 'auto' | 'full' | 'light';
+
 export interface UploadedAttachment {
   name: string;
   relPath: string;
