@@ -93,6 +93,8 @@ export interface SiteBlueprint {
   daisyTheme: string;
   /** 字体/密度/动效/Hero/素材策略 — 缺省由编译器按站点类型补齐 */
   visualContract?: VisualContract;
+  /** 灵感风格包 id（映射 visualContract；非第三方 DESIGN.md 原文） */
+  stylePackId?: string;
   locales: string[];
   defaultLocale: string;
   routingMode?: string;
@@ -194,6 +196,21 @@ export interface VisualOptionPreset {
   desc: string;
 }
 
+/** 灵感风格包（catalog）：只映射到 visualContract / 主辅色 */
+export interface StylePackPreset {
+  id: string;
+  name: string;
+  tagline: string;
+  inspiredBy: string;
+  siteTypes?: string[];
+  primaryColor: string;
+  accentColor: string;
+  surfaceMode: SurfaceMode | string;
+  visualContract: Partial<VisualContract> & {
+    fontPairing?: string;
+  };
+}
+
 export interface LocaleOption {
   code: string;
   label: string;
@@ -206,6 +223,8 @@ export interface TemplateRecipeCard {
   badge: string;
   siteTypes?: string[];
   industries: string[];
+  /** 选中该版式时自动套用的默认气质风格包（可再换） */
+  defaultStylePackId?: string;
   previewTheme: {
     bg: string;
     surface: string;
@@ -228,6 +247,7 @@ export interface CatalogPayload {
   surfaceModes?: VisualOptionPreset[];
   layoutVariances?: VisualOptionPreset[];
   photoTreatments?: VisualOptionPreset[];
+  stylePacks?: StylePackPreset[];
   templates: TemplateRecipeCard[];
 }
 

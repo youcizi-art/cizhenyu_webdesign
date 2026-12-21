@@ -4,6 +4,7 @@ import type {
   ColorPalettePreset,
   FontPairingPreset,
   SiteBlueprint,
+  StylePackPreset,
   SurfaceMode,
   TemplateRecipeCard,
   VisualContract,
@@ -12,6 +13,14 @@ import { LiveVisualSpecimen } from './LiveVisualSpecimen';
 import { TemplateGalleryCard } from './TemplateGalleryCard';
 
 const REFERENCE_ASPECTS = ['视觉配色与排版', '首屏与栏目结构', '文案语调与交互'];
+
+type VisualPanel = 'layout' | 'look' | 'assets';
+
+const VISUAL_TABS: Array<{ id: VisualPanel; label: string; hint: string }> = [
+  { id: 'layout', label: '结构', hint: '版式骨架' },
+  { id: 'look', label: '气质', hint: '风格与微调' },
+  { id: 'assets', label: '素材', hint: 'Logo · 参考' },
+];
 
 const PALETTE_CATEGORIES = [
   { id: 'all', label: '全部 (24)' },
@@ -30,6 +39,7 @@ const SURFACE_MODE_OPTS: Array<{ id: SurfaceMode; label: string }> = [
 const HERO_OPTS: Array<{ id: VisualContract['heroLayout']; label: string }> = [
   { id: 'auto', label: '自动 / 自由发挥' },
   { id: 'media-stage', label: '图集 · 视频满幅舞台' },
+  { id: 'fullscreen', label: '全幅影院' },
   { id: 'split', label: '左右分栏' },
   { id: 'centered', label: '居中' },
   { id: 'editorial', label: '编辑部' },
@@ -176,6 +186,7 @@ export interface StepVisualAndRefsProps {
   blueprint: SiteBlueprint;
   palettes: ColorPalettePreset[];
   fontPairings?: FontPairingPreset[];
+  stylePacks?: StylePackPreset[];
   templates: TemplateRecipeCard[];
   uploadingLogo: boolean;
   onChangeBlueprint: (patch: Partial<SiteBlueprint>) => void;
@@ -184,22 +195,24 @@ export interface StepVisualAndRefsProps {
 }
 
 /**
- * 蓝图向导第 4 步（精简高信噪比版）：
- * 主界面聚焦「专业色板与画布基调」「双语字体配对」「品牌 Logo」「实时视觉样张」「对标参考网站」；
- * 低频材质微调项折叠收起，默认按站点类型与色板自动适配。
+ * 蓝图向导「视觉与参考」：
+ * 三 Tab（结构 / 气质 / 素材）缩短滚动；版式定结构，风格包定气质，配色/字体为微调覆盖。
  */
 export function StepVisualAndRefs({
   blueprint,
   palettes,
   fontPairings,
+  stylePacks = [],
   templates,
   uploadingLogo,
   onChangeBlueprint,
   onUploadLogo,
   onClearLogo,
 }: StepVisualAndRefsProps) {
+  const [visualPanel, setVisualPanel] = useState<VisualPanel>('look');
   const [refUrlDraft, setRefUrlDraft] = useState('');
   const [paletteCat, setPaletteCat] = useState<string>('all');
+  const [fineTuneOpen, setFineTuneOpen] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const logoInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -212,6 +225,69 @@ export function StepVisualAndRefs({
     () => fontList.find((f) => f.id === activeFontId) || fontList[0] || null,
     [fontList, activeFontId],
   );
+
+  const filteredStylePacks = useMemo(() => {
+    const t = blueprint.siteType || '';
+    if (!stylePacks.length) return [];
+    const matched = stylePacks.filter(
+      (p) => !p.siteTypes?.length || p.siteTypes.includes(t) || p.siteTypes.includes('custom'),
+    );
+    return matched.length ? matched : stylePacks;
+  }, [stylePacks, blueprint.siteType]);
+
+  const selectedLayout = useMemo(
+    () => templates.find((t) => t.id === blueprint.templateId) || null,
+    [templates, blueprint.templateId],
+  );
+  const selectedStylePack = useMemo(
+    () => stylePacks.find((p) => p.id === blueprint.stylePackId) || null,
+    [stylePacks, blueprint.stylePackId],
+  );
+
+  const applyStylePack = (pack: StylePackPreset, extra: Partial<SiteBlueprint> = {}) => {
+    if (pack.id === 'custom') {
+      onChangeBlueprint({ stylePackId: 'custom', ...extra });
+      return;
+    }
+    const matchedFont = pack.visualContract?.fontPairing
+      ? fontList.find((f) => f.id === pack.visualContract.fontPairing)
+      : null;
+    const surface =
+      pack.surfaceMode === 'contrast-hero' || pack.surfaceMode === 'adaptive'
+        ? (pack.surfaceMode as SurfaceMode)
+        : pack.surfaceMode === 'dark'
+          ? 'dark'
+          : 'light';
+    onChangeBlueprint({
+      stylePackId: pack.id,
+      primaryColor: pack.primaryColor,
+      accentColor: pack.accentColor,
+      daisyTheme: 'brand',
+      surfaceMode: surface,
+      visualContract: patchVisual(blueprint, {
+        ...pack.visualContract,
+        fontPairing: matchedFont?.id || pack.visualContract.fontPairing || activeFontId,
+        fontDisplay: matchedFont?.displayFamily || blueprint.visualContract?.fontDisplay,
+        fontBody: matchedFont?.bodyFamily || blueprint.visualContract?.fontBody,
+      }),
+      ...extra,
+    });
+  };
+
+  const handleSelectLayout = (templateId: string) => {
+    if (!templateId) {
+      onChangeBlueprint({ templateId: '' });
+      return;
+    }
+    const tpl = templates.find((t) => t.id === templateId);
+    const defaultPackId = tpl?.defaultStylePackId || (templateId === 'layout-custom' ? 'custom' : '');
+    const pack = defaultPackId ? stylePacks.find((p) => p.id === defaultPackId) : null;
+    if (pack) {
+      applyStylePack(pack, { templateId });
+      return;
+    }
+    onChangeBlueprint({ templateId });
+  };
 
   const filteredPalettes = useMemo(() => {
     if (paletteCat === 'all') return palettes;
@@ -286,162 +362,453 @@ export function StepVisualAndRefs({
         ? 'adaptive'
         : 'light';
 
+  const layoutSummary = selectedLayout?.name || '未选';
+  const lookSummary = selectedStylePack?.name || (blueprint.stylePackId ? blueprint.stylePackId : '未选');
+  const assetsSummary = blueprint.logoPath
+    ? 'Logo 已锁'
+    : blueprint.referenceSites.length > 0
+      ? `参考 ${blueprint.referenceSites.length}`
+      : '选填';
+
   return (
-    <div className="space-y-7">
-      <div className="grid grid-cols-1 gap-7 lg:grid-cols-2">
-        {/* 左栏：24 套分组专业色板 + 画布基调 + 双语字体配对 + Logo */}
-        <div className="space-y-6">
-          <div>
-            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-medium text-zinc-800">专业配色与画布基调</p>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={handleShufflePalette}
-                  title="随机切换专业配色"
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[11px] font-medium text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900"
-                >
-                  <Shuffle className="h-3 w-3" />
-                  换一套
-                </button>
-                <label className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-1.5 py-0.5 text-[11px] text-zinc-500">
-                  <input
-                    type="color"
-                    aria-label="自定义主色"
-                    value={blueprint.primaryColor}
-                    onChange={(e) => onChangeBlueprint({ primaryColor: e.target.value })}
-                    className="h-5 w-5 cursor-pointer border-0 bg-transparent p-0"
-                  />
-                  <span className="font-mono text-[10px] uppercase">{blueprint.primaryColor}</span>
-                </label>
-                <label className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-1.5 py-0.5 text-[11px] text-zinc-500">
-                  <input
-                    type="color"
-                    aria-label="自定义辅色"
-                    value={blueprint.accentColor}
-                    onChange={(e) => onChangeBlueprint({ accentColor: e.target.value })}
-                    className="h-5 w-5 cursor-pointer border-0 bg-transparent p-0"
-                  />
-                  <span className="font-mono text-[10px] uppercase">{blueprint.accentColor}</span>
-                </label>
+    <div className="space-y-4">
+      {/* 样张置顶：切 Tab / 改选项时始终可见、即时反馈 */}
+      <LiveVisualSpecimen blueprint={blueprint} fontPairing={activeFontPairing} />
+
+      {/* Tab 壳 + 状态摘要 */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div
+          className="inline-flex rounded-2xl border border-zinc-200 bg-[#f4f4f5] p-1"
+          role="tablist"
+          aria-label="视觉与参考分区"
+        >
+          {VISUAL_TABS.map((tab) => {
+            const active = visualPanel === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setVisualPanel(tab.id)}
+                className={`cursor-pointer rounded-xl px-3.5 py-1.5 text-sm font-medium transition ${
+                  active
+                    ? 'bg-white text-zinc-900 shadow-sm ring-1 ring-zinc-200/80'
+                    : 'text-zinc-500 hover:text-zinc-800'
+                }`}
+              >
+                {tab.label}
+                <span className={`ml-1.5 hidden text-[10px] font-normal sm:inline ${active ? 'text-zinc-400' : 'text-zinc-400'}`}>
+                  {tab.hint}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-zinc-500">
+          <span>
+            版式 · <span className="font-medium text-zinc-700">{layoutSummary}</span>
+          </span>
+          <span className="text-zinc-300">/</span>
+          <span className="inline-flex items-center gap-1.5">
+            气质 · <span className="font-medium text-zinc-700">{lookSummary}</span>
+            <span
+              className="inline-block h-2.5 w-2.5 rounded-full ring-1 ring-black/10"
+              style={{ background: blueprint.primaryColor }}
+              title="主色"
+            />
+            <span
+              className="inline-block h-2.5 w-2.5 rounded-full ring-1 ring-black/10"
+              style={{ background: blueprint.accentColor }}
+              title="辅色"
+            />
+          </span>
+          <span className="text-zinc-300">/</span>
+          <span>
+            素材 · <span className="font-medium text-zinc-700">{assetsSummary}</span>
+          </span>
+        </p>
+      </div>
+
+      {visualPanel === 'layout' ? (
+        <TemplateGalleryCard
+          templates={templates}
+          selectedTemplateId={blueprint.templateId}
+          currentSiteType={blueprint.siteType}
+          currentIndustryId={blueprint.industryId}
+          onSelectTemplate={handleSelectLayout}
+        />
+      ) : null}
+
+      {visualPanel === 'look' ? (
+        <div className="space-y-5">
+          {filteredStylePacks.length > 0 ? (
+            <div>
+              <div className="mb-2.5 flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  <p className="text-sm font-medium text-zinc-800">灵感风格包</p>
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-zinc-500">
+                    主选气质：一键对齐主辅色、画布与字体。选版式会套默认气质；「自定义」交给 Agent 发挥。
+                  </p>
+                </div>
+                {blueprint.stylePackId ? (
+                  <button
+                    type="button"
+                    onClick={() => onChangeBlueprint({ stylePackId: '' })}
+                    className="cursor-pointer text-[11px] font-medium text-zinc-500 underline-offset-2 hover:text-zinc-800 hover:underline"
+                  >
+                    清除风格包标记
+                  </button>
+                ) : null}
               </div>
-            </div>
-
-            <div className="mb-2.5 rounded-2xl border border-zinc-200 bg-[#fafaf8] px-3 py-2.5">
-              <ChipRow
-                label="页面基调（不限制首页图集 / 视频 / 自由 Banner 形态）"
-                value={normalizedSurfaceMode}
-                options={SURFACE_MODE_OPTS}
-                onPick={(surfaceMode) => onChangeBlueprint({ surfaceMode })}
-              />
-            </div>
-
-            {/* 配色分类筛选 Tab */}
-            <div className="mb-2 flex flex-wrap gap-1">
-              {PALETTE_CATEGORIES.map((cat) => {
-                const active = paletteCat === cat.id;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setPaletteCat(cat.id)}
-                    className={`cursor-pointer rounded-full px-2.5 py-0.5 text-[11px] font-medium transition ${
-                      active
-                        ? 'bg-zinc-900 text-white'
-                        : 'bg-[#fafaf8] text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800'
-                    }`}
-                  >
-                    {cat.id === 'all' ? `全部 (${palettes.length})` : cat.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="grid max-h-[212px] grid-cols-2 gap-1.5 overflow-y-auto pr-1">
-              {filteredPalettes.map((p) => {
-                const active =
-                  blueprint.primaryColor.toLowerCase() === p.primary.toLowerCase() &&
-                  blueprint.accentColor.toLowerCase() === p.accent.toLowerCase();
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => applyPalette(p)}
-                    className={`flex w-full cursor-pointer items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition ${
-                      active
-                        ? 'border-zinc-900 bg-zinc-900 text-white'
-                        : 'border-zinc-200/70 bg-[#fafaf8] text-zinc-700 hover:border-zinc-300 hover:bg-white'
-                    }`}
-                  >
-                    <span className="flex shrink-0 items-center -space-x-1">
-                      <span
-                        className="h-3.5 w-3.5 rounded-full ring-1 ring-black/15"
-                        style={{ background: p.canvas || (p.surfaceMode === 'dark' ? '#14171f' : '#fafaf9') }}
-                      />
-                      <span
-                        className="h-3.5 w-3.5 rounded-full ring-1 ring-black/15"
-                        style={{ background: p.primary }}
-                      />
-                      <span
-                        className="h-3.5 w-3.5 rounded-full ring-1 ring-black/15"
-                        style={{ background: p.accent }}
-                      />
-                    </span>
-                    <span className="truncate text-xs font-medium">{p.name}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div>
-            <p className="mb-2 text-sm font-medium text-zinc-800">双语字体配对</p>
-            <div className="grid grid-cols-2 gap-1.5">
-              {fontList.map((fp) => {
-                const active = activeFontId === fp.id;
-                const isSerif = fp.id === 'editorial-serif' || fp.id === 'luxury-atelier';
-                return (
-                  <button
-                    key={fp.id}
-                    type="button"
-                    onClick={() =>
-                      onChangeBlueprint({
-                        visualContract: patchVisual(blueprint, {
-                          fontPairing: fp.id,
-                          fontDisplay: fp.displayFamily,
-                          fontBody: fp.bodyFamily,
-                        }),
-                      })
-                    }
-                    className={`cursor-pointer rounded-xl border px-3 py-2 text-left transition ${
-                      active
-                        ? 'border-zinc-900 bg-zinc-900 text-white'
-                        : 'border-zinc-200/80 bg-[#fafaf8] text-zinc-800 hover:border-zinc-300 hover:bg-white'
-                    }`}
-                  >
-                    <p
-                      className="truncate text-xs font-semibold"
-                      style={{
-                        fontFamily: isSerif
-                          ? 'Georgia, "Noto Serif SC", serif'
-                          : 'ui-sans-serif, system-ui, sans-serif',
-                      }}
-                    >
-                      {fp.sampleHeading}
-                    </p>
-                    <p
-                      className={`mt-0.5 truncate text-[11px] ${
-                        active ? 'text-zinc-300' : 'text-zinc-500'
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                {filteredStylePacks.map((pack) => {
+                  const active = blueprint.stylePackId === pack.id;
+                  const isCustom = pack.id === 'custom';
+                  return (
+                    <button
+                      key={pack.id}
+                      type="button"
+                      onClick={() => applyStylePack(pack)}
+                      className={`cursor-pointer rounded-2xl border px-3.5 py-3 text-left transition ${
+                        active
+                          ? 'border-zinc-900 bg-zinc-900 text-white shadow-lg shadow-zinc-900/10'
+                          : isCustom
+                            ? 'border-dashed border-zinc-300 bg-zinc-50 hover:border-zinc-400 hover:bg-white'
+                            : 'border-zinc-200 bg-white hover:border-zinc-300 hover:bg-zinc-50'
                       }`}
                     >
-                      {fp.name}
-                    </p>
-                  </button>
-                );
-              })}
+                      <div className="flex items-center gap-2">
+                        {isCustom ? (
+                          <span
+                            className={`flex h-3.5 w-7 items-center justify-center rounded-full border border-dashed text-[8px] font-medium ${
+                              active ? 'border-zinc-500 text-zinc-300' : 'border-zinc-400 text-zinc-500'
+                            }`}
+                          >
+                            AI
+                          </span>
+                        ) : (
+                          <>
+                            <span
+                              className="h-3.5 w-3.5 shrink-0 rounded-full ring-1 ring-black/10"
+                              style={{ background: pack.primaryColor }}
+                            />
+                            <span
+                              className="h-3.5 w-3.5 shrink-0 rounded-full ring-1 ring-black/10"
+                              style={{ background: pack.accentColor }}
+                            />
+                          </>
+                        )}
+                        <span className={`text-sm font-semibold ${active ? 'text-white' : 'text-zinc-900'}`}>
+                          {pack.name}
+                        </span>
+                      </div>
+                      <p
+                        className={`mt-1.5 text-[11px] leading-relaxed ${
+                          active ? 'text-zinc-300' : 'text-zinc-500'
+                        }`}
+                      >
+                        {pack.tagline}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          ) : null}
 
+          {/* 微调：配色 / 画布 / 字体 / 高级材质 */}
+          <div className="rounded-2xl border border-zinc-200 bg-[#fafaf8]">
+            <button
+              type="button"
+              onClick={() => setFineTuneOpen((v) => !v)}
+              className="flex w-full cursor-pointer items-center justify-between px-3.5 py-3 text-left"
+            >
+              <span className="inline-flex min-w-0 flex-wrap items-center gap-2 text-xs font-medium text-zinc-700">
+                <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
+                微调配色与画布
+                <span className="font-normal text-zinc-400">覆盖风格包字段，非另一套体系</span>
+                <span className="inline-flex items-center gap-1">
+                  <span
+                    className="h-2.5 w-2.5 rounded-full ring-1 ring-black/10"
+                    style={{ background: blueprint.primaryColor }}
+                  />
+                  <span
+                    className="h-2.5 w-2.5 rounded-full ring-1 ring-black/10"
+                    style={{ background: blueprint.accentColor }}
+                  />
+                  <span className="font-mono text-[10px] uppercase text-zinc-500">
+                    {blueprint.primaryColor}
+                  </span>
+                </span>
+              </span>
+              {fineTuneOpen ? (
+                <ChevronUp className="h-4 w-4 shrink-0 text-zinc-400" />
+              ) : (
+                <ChevronDown className="h-4 w-4 shrink-0 text-zinc-400" />
+              )}
+            </button>
+
+            {fineTuneOpen ? (
+              <div className="space-y-5 border-t border-zinc-200/80 px-3.5 py-3.5">
+                <div>
+                  <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-medium text-zinc-800">主辅色与画布</p>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={handleShufflePalette}
+                        title="随机切换专业配色"
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[11px] font-medium text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900"
+                      >
+                        <Shuffle className="h-3 w-3" />
+                        换一套
+                      </button>
+                      <label className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-1.5 py-0.5 text-[11px] text-zinc-500">
+                        <input
+                          type="color"
+                          aria-label="自定义主色"
+                          value={blueprint.primaryColor}
+                          onChange={(e) => onChangeBlueprint({ primaryColor: e.target.value })}
+                          className="h-5 w-5 cursor-pointer border-0 bg-transparent p-0"
+                        />
+                        <span className="font-mono text-[10px] uppercase">{blueprint.primaryColor}</span>
+                      </label>
+                      <label className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-1.5 py-0.5 text-[11px] text-zinc-500">
+                        <input
+                          type="color"
+                          aria-label="自定义辅色"
+                          value={blueprint.accentColor}
+                          onChange={(e) => onChangeBlueprint({ accentColor: e.target.value })}
+                          className="h-5 w-5 cursor-pointer border-0 bg-transparent p-0"
+                        />
+                        <span className="font-mono text-[10px] uppercase">{blueprint.accentColor}</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="mb-2.5 rounded-2xl border border-zinc-200 bg-white px-3 py-2.5">
+                    <ChipRow
+                      label="页面基调（不限制首页图集 / 视频 / 自由 Banner 形态）"
+                      value={normalizedSurfaceMode}
+                      options={SURFACE_MODE_OPTS}
+                      onPick={(surfaceMode) => onChangeBlueprint({ surfaceMode })}
+                    />
+                  </div>
+
+                  <div className="mb-2 flex flex-wrap gap-1">
+                    {PALETTE_CATEGORIES.map((cat) => {
+                      const active = paletteCat === cat.id;
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => setPaletteCat(cat.id)}
+                          className={`cursor-pointer rounded-full px-2.5 py-0.5 text-[11px] font-medium transition ${
+                            active
+                              ? 'bg-zinc-900 text-white'
+                              : 'bg-white text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800'
+                          }`}
+                        >
+                          {cat.id === 'all' ? `全部 (${palettes.length})` : cat.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="grid max-h-[180px] grid-cols-2 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-3">
+                    {filteredPalettes.map((p) => {
+                      const active =
+                        blueprint.primaryColor.toLowerCase() === p.primary.toLowerCase() &&
+                        blueprint.accentColor.toLowerCase() === p.accent.toLowerCase();
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => applyPalette(p)}
+                          className={`flex w-full cursor-pointer items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition ${
+                            active
+                              ? 'border-zinc-900 bg-zinc-900 text-white'
+                              : 'border-zinc-200/70 bg-white text-zinc-700 hover:border-zinc-300'
+                          }`}
+                        >
+                          <span className="flex shrink-0 items-center -space-x-1">
+                            <span
+                              className="h-3.5 w-3.5 rounded-full ring-1 ring-black/15"
+                              style={{
+                                background: p.canvas || (p.surfaceMode === 'dark' ? '#14171f' : '#fafaf9'),
+                              }}
+                            />
+                            <span
+                              className="h-3.5 w-3.5 rounded-full ring-1 ring-black/15"
+                              style={{ background: p.primary }}
+                            />
+                            <span
+                              className="h-3.5 w-3.5 rounded-full ring-1 ring-black/15"
+                              style={{ background: p.accent }}
+                            />
+                          </span>
+                          <span className="truncate text-xs font-medium">{p.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="mb-1 text-sm font-medium text-zinc-800">标题与正文字体</p>
+                  <p className="mb-2 text-[11px] leading-relaxed text-zinc-500">
+                    风格包已带默认字体，这里可单独改标题字与正文字（含中文系统回退）。
+                  </p>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {fontList.map((fp) => {
+                      const active = activeFontId === fp.id;
+                      const isSerif = fp.id === 'editorial-serif' || fp.id === 'luxury-atelier';
+                      return (
+                        <button
+                          key={fp.id}
+                          type="button"
+                          onClick={() =>
+                            onChangeBlueprint({
+                              visualContract: patchVisual(blueprint, {
+                                fontPairing: fp.id,
+                                fontDisplay: fp.displayFamily,
+                                fontBody: fp.bodyFamily,
+                              }),
+                            })
+                          }
+                          className={`cursor-pointer rounded-xl border px-3 py-2 text-left transition ${
+                            active
+                              ? 'border-zinc-900 bg-zinc-900 text-white'
+                              : 'border-zinc-200/80 bg-white text-zinc-800 hover:border-zinc-300'
+                          }`}
+                        >
+                          <p
+                            className="truncate text-xs font-semibold"
+                            style={{
+                              fontFamily: isSerif
+                                ? 'Georgia, "Noto Serif SC", serif'
+                                : 'ui-sans-serif, system-ui, sans-serif',
+                            }}
+                          >
+                            {fp.sampleHeading}
+                          </p>
+                          <p
+                            className={`mt-0.5 truncate text-[11px] ${
+                              active ? 'text-zinc-300' : 'text-zinc-500'
+                            }`}
+                          >
+                            {fp.name}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-zinc-200 bg-white">
+                  <button
+                    type="button"
+                    onClick={() => setAdvancedOpen((v) => !v)}
+                    className="flex w-full cursor-pointer items-center justify-between px-3 py-2.5 text-left"
+                  >
+                    <span className="inline-flex items-center gap-2 text-xs font-medium text-zinc-700">
+                      高级材质微调
+                      <span className="font-normal text-zinc-400">默认自动适配</span>
+                    </span>
+                    {advancedOpen ? (
+                      <ChevronUp className="h-4 w-4 text-zinc-400" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4 text-zinc-400" />
+                    )}
+                  </button>
+                  {advancedOpen ? (
+                    <div className="space-y-3 border-t border-zinc-200/80 px-3 py-3">
+                      <ChipRow
+                        label="首屏 Banner 倾向（自动时允许图集 / 视频 / 自由发挥）"
+                        value={
+                          (blueprint.visualContract?.heroLayout || 'auto') as VisualContract['heroLayout']
+                        }
+                        options={HERO_OPTS}
+                        onPick={(heroLayout) =>
+                          onChangeBlueprint({ visualContract: patchVisual(blueprint, { heroLayout }) })
+                        }
+                      />
+                      <ChipRow
+                        label="表面肌理"
+                        value={
+                          (blueprint.visualContract?.surfaceTexture || 'hairline-grid') as NonNullable<
+                            VisualContract['surfaceTexture']
+                          >
+                        }
+                        options={TEXTURE_OPTS}
+                        onPick={(surfaceTexture) =>
+                          onChangeBlueprint({
+                            visualContract: patchVisual(blueprint, { surfaceTexture }),
+                          })
+                        }
+                      />
+                      <div className="grid grid-cols-2 gap-3">
+                        <ChipRow
+                          label="留白密度"
+                          value={
+                            (blueprint.visualContract?.density || 'balanced') as VisualContract['density']
+                          }
+                          options={DENSITY_OPTS}
+                          onPick={(density) =>
+                            onChangeBlueprint({ visualContract: patchVisual(blueprint, { density }) })
+                          }
+                        />
+                        <ChipRow
+                          label="圆角"
+                          value={(blueprint.visualContract?.radius || 'soft') as VisualContract['radius']}
+                          options={RADIUS_OPTS}
+                          onPick={(radius) =>
+                            onChangeBlueprint({ visualContract: patchVisual(blueprint, { radius }) })
+                          }
+                        />
+                      </div>
+                      <ChipRow
+                        label="动效质感"
+                        value={(blueprint.visualContract?.motion || 'subtle') as VisualContract['motion']}
+                        options={MOTION_OPTS}
+                        onPick={(motion) =>
+                          onChangeBlueprint({ visualContract: patchVisual(blueprint, { motion }) })
+                        }
+                      />
+                      <ChipRow
+                        label="缺图素材策略"
+                        value={(blueprint.visualContract?.imagery || 'photo') as VisualContract['imagery']}
+                        options={IMAGERY_OPTS}
+                        onPick={(imagery) =>
+                          onChangeBlueprint({ visualContract: patchVisual(blueprint, { imagery }) })
+                        }
+                      />
+                      <ChipRow
+                        label="摄影材质滤镜（[data-wd-slot]）"
+                        value={
+                          (blueprint.visualContract?.photoTreatment || 'tinted-subtle') as NonNullable<
+                            VisualContract['photoTreatment']
+                          >
+                        }
+                        options={PHOTO_TREATMENT_OPTS}
+                        onPick={(photoTreatment) =>
+                          onChangeBlueprint({
+                            visualContract: patchVisual(blueprint, { photoTreatment }),
+                          })
+                        }
+                      />
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      {visualPanel === 'assets' ? (
+        <div className="space-y-6">
           <div>
             <div className="mb-2 flex items-center justify-between gap-2">
               <p className="text-sm font-medium text-zinc-800">
@@ -505,11 +872,6 @@ export function StepVisualAndRefs({
               </button>
             )}
           </div>
-        </div>
-
-        {/* 右栏：实时视觉样张 + 对标参考网站 + 可折叠高级材质微调 */}
-        <div className="space-y-5">
-          <LiveVisualSpecimen blueprint={blueprint} fontPairing={activeFontPairing} />
 
           <div>
             <div className="mb-2 flex items-center justify-between gap-2">
@@ -589,107 +951,8 @@ export function StepVisualAndRefs({
               </div>
             )}
           </div>
-
-          {/* 精简表单：低频材质参数折叠收起，默认按站点类型智能适配 */}
-          <div className="rounded-2xl border border-zinc-200 bg-[#fafaf8]">
-            <button
-              type="button"
-              onClick={() => setAdvancedOpen((v) => !v)}
-              className="flex w-full cursor-pointer items-center justify-between px-3.5 py-3 text-left"
-            >
-              <span className="inline-flex items-center gap-2 text-xs font-medium text-zinc-700">
-                <SlidersHorizontal className="h-3.5 w-3.5 text-zinc-500" />
-                高级材质微调
-                <span className="font-normal text-zinc-400">默认自动适配，按需展开</span>
-              </span>
-              {advancedOpen ? (
-                <ChevronUp className="h-4 w-4 text-zinc-400" />
-              ) : (
-                <ChevronDown className="h-4 w-4 text-zinc-400" />
-              )}
-            </button>
-
-            {advancedOpen && (
-              <div className="space-y-3 border-t border-zinc-200/80 px-3.5 py-3.5">
-                <ChipRow
-                  label="首屏 Banner 倾向（自动时允许图集 / 视频 / 自由发挥）"
-                  value={(blueprint.visualContract?.heroLayout || 'auto') as VisualContract['heroLayout']}
-                  options={HERO_OPTS}
-                  onPick={(heroLayout) =>
-                    onChangeBlueprint({ visualContract: patchVisual(blueprint, { heroLayout }) })
-                  }
-                />
-                <ChipRow
-                  label="表面肌理"
-                  value={
-                    (blueprint.visualContract?.surfaceTexture || 'hairline-grid') as NonNullable<
-                      VisualContract['surfaceTexture']
-                    >
-                  }
-                  options={TEXTURE_OPTS}
-                  onPick={(surfaceTexture) =>
-                    onChangeBlueprint({ visualContract: patchVisual(blueprint, { surfaceTexture }) })
-                  }
-                />
-                <div className="grid grid-cols-2 gap-3">
-                  <ChipRow
-                    label="留白密度"
-                    value={(blueprint.visualContract?.density || 'balanced') as VisualContract['density']}
-                    options={DENSITY_OPTS}
-                    onPick={(density) =>
-                      onChangeBlueprint({ visualContract: patchVisual(blueprint, { density }) })
-                    }
-                  />
-                  <ChipRow
-                    label="圆角"
-                    value={(blueprint.visualContract?.radius || 'soft') as VisualContract['radius']}
-                    options={RADIUS_OPTS}
-                    onPick={(radius) =>
-                      onChangeBlueprint({ visualContract: patchVisual(blueprint, { radius }) })
-                    }
-                  />
-                </div>
-                <ChipRow
-                  label="动效质感"
-                  value={(blueprint.visualContract?.motion || 'subtle') as VisualContract['motion']}
-                  options={MOTION_OPTS}
-                  onPick={(motion) =>
-                    onChangeBlueprint({ visualContract: patchVisual(blueprint, { motion }) })
-                  }
-                />
-                <ChipRow
-                  label="缺图素材策略"
-                  value={(blueprint.visualContract?.imagery || 'photo') as VisualContract['imagery']}
-                  options={IMAGERY_OPTS}
-                  onPick={(imagery) =>
-                    onChangeBlueprint({ visualContract: patchVisual(blueprint, { imagery }) })
-                  }
-                />
-                <ChipRow
-                  label="摄影材质滤镜（[data-wd-slot]）"
-                  value={
-                    (blueprint.visualContract?.photoTreatment || 'tinted-subtle') as NonNullable<
-                      VisualContract['photoTreatment']
-                    >
-                  }
-                  options={PHOTO_TREATMENT_OPTS}
-                  onPick={(photoTreatment) =>
-                    onChangeBlueprint({ visualContract: patchVisual(blueprint, { photoTreatment }) })
-                  }
-                />
-              </div>
-            )}
-          </div>
         </div>
-      </div>
-
-      <TemplateGalleryCard
-        templates={templates}
-        selectedTemplateId={blueprint.templateId}
-        currentSiteType={blueprint.siteType}
-        currentIndustryId={blueprint.industryId}
-        onSelectTemplate={(id) => onChangeBlueprint({ templateId: id })}
-      />
+      ) : null}
     </div>
   );
 }

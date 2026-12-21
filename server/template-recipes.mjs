@@ -1,7 +1,8 @@
 /**
- * 视觉参考模板卡片库（Design Recipes，共 13 套，与 B2B 细分行业对应）。
- * - 前端展示保留中文名称/副标题；
- * - 注入 Agent 的 agentPromptEn 全部为精炼英文，仅规定行业信任要素与转化结构，绝不锁死首屏 Banner 形态（允许自由使用图集、视频或自定义首屏）。
+ * 版式骨架配方库（Layout Recipes）：只定行业结构/转化节奏，不定配色与字体。
+ * - previewTheme.heroStyle 仅驱动线框构图；前端预览用中性灰，不把 primary/accent 当皮肤选择。
+ * - defaultStylePackId：选中版式时自动套默认气质（皮肤真源在 style-packs）。
+ * - layout-custom：结构也交给 Agent 发挥。
  */
 
 export const TEMPLATE_RECIPES = [
@@ -174,11 +175,57 @@ export const TEMPLATE_RECIPES = [
     ],
     agentPromptEn: `Recipe [modern-b2b-solution]: Modern minimalist Bento architecture (Linear/Vercel poise) — 1px hairline borders, asymmetric Bento capability matrix, crisp product/service grid, FAQ, and restrained closing CTA.`,
   },
+  {
+    id: 'layout-custom',
+    name: '自定义版式',
+    subtitle: '不锁骨架 · 由 Agent 按站点类型与内容自行设计信息架构',
+    badge: 'Agent 发挥',
+    industries: [],
+    siteTypes: ['b2b', 'landing', 'blog', 'news', 'affiliate', 'qa', 'forum', 'custom'],
+    previewTheme: { bg: '#f4f4f5', surface: '#ffffff', primary: '#a1a1aa', accent: '#d4d4d8', heroStyle: 'clean-center' },
+    layoutHighlights: [
+      '不预设栏目骨架与行业组件套路',
+      'Agent 须遵循站点类型 archetype 与 ui-ux-design-system，自行规划章节节奏',
+    ],
+    agentPromptEn: `Recipe [layout-custom]: No fixed layout recipe. Invent IA and section rhythm for the locked site type within modern-layout-archetypes + ui-ux-design-system. Keep Content vs Skin; do not invent CMS fields outside the contract.`,
+    defaultStylePackId: 'custom',
+  },
 ];
+
+/** 版式 → 默认气质（皮肤）；layout-custom / 显式 custom 表示气质也开放 */
+const DEFAULT_STYLE_BY_RECIPE = {
+  'precision-industrial': 'swiss-precision',
+  'hardware-architectural': 'swiss-precision',
+  'fashion-lookbook': 'atelier-cream',
+  'home-living-showcase': 'marketplace-warm',
+  'automotive-parts-pro': 'cinema-dark',
+  'electronics-datasheet': 'eng-minimal',
+  'lighting-luminary': 'cinema-dark',
+  'clean-medtech': 'docs-mint',
+  'green-energy-tech': 'docs-mint',
+  'packaging-custom-craft': 'eng-minimal',
+  'agri-food-natural': 'marketplace-warm',
+  'editorial-authority': 'warm-paper',
+  'modern-b2b-solution': 'eng-minimal',
+  'layout-custom': 'custom',
+};
+
+for (const recipe of TEMPLATE_RECIPES) {
+  if (!recipe.defaultStylePackId) {
+    recipe.defaultStylePackId = DEFAULT_STYLE_BY_RECIPE[recipe.id] || 'eng-minimal';
+  }
+}
 
 const LEGACY_TEMPLATE_ALIAS = {
   'global-oem-catalog': 'hardware-architectural',
 };
+
+export const CUSTOM_LAYOUT_TEMPLATE_ID = 'layout-custom';
+
+/** 含「自定义版式」的完整版式列表（catalog / UI） */
+export function listLayoutRecipesWithCustom() {
+  return TEMPLATE_RECIPES.slice();
+}
 
 export function getTemplateRecipe(recipeId) {
   const normalizedId = LEGACY_TEMPLATE_ALIAS[recipeId] || recipeId;

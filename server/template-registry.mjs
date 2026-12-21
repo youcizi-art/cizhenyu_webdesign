@@ -7,7 +7,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from './paths.mjs';
-import { TEMPLATE_RECIPES } from './template-recipes.mjs';
+import { listLayoutRecipesWithCustom } from './template-recipes.mjs';
 
 export const TEMPLATES_ROOT = join(ROOT, 'templates');
 export const DEFAULT_FALLBACK_TEMPLATE = 'astro-site-starter';
@@ -97,12 +97,13 @@ export function listTemplateManifests() {
 }
 
 /**
- * 聚合全部视觉参考模板卡片（B2B 13 套行业配方 + 各独立站点模板自带的专属视觉配方）。
+ * 聚合全部版式骨架卡片（行业配方 + layout-custom + 各独立站点模板自带配方）。
  */
 export function getAllVisualRecipes() {
-  const b2bRecipes = TEMPLATE_RECIPES.map((r) => ({
+  const b2bRecipes = listLayoutRecipesWithCustom().map((r) => ({
     ...r,
     siteTypes: Array.isArray(r.siteTypes) && r.siteTypes.length > 0 ? r.siteTypes : ['b2b', 'custom'],
+    defaultStylePackId: r.defaultStylePackId || 'custom',
   }));
 
   const extraRecipes = [];
@@ -120,6 +121,7 @@ export function getAllVisualRecipes() {
           Array.isArray(r.siteTypes) && r.siteTypes.length > 0
             ? r.siteTypes
             : [manifest.siteType || 'custom'],
+        defaultStylePackId: r.defaultStylePackId || 'custom',
       });
     }
   }

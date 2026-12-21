@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { extractCollectionsFromContractTs } from './site-manager.mjs';
 import { readTemplateManifest } from './template-registry.mjs';
 import { runBrowserRenderAudit } from './render-audit.mjs';
+import { auditStylePackConformance, suggestStylePackFromSignals } from './style-packs.mjs';
 
 function walkFiles(dir, exts, out = []) {
   if (!existsSync(dir)) return out;
@@ -458,6 +459,33 @@ export function auditSiteUiQuality(siteDir, siteKey) {
     );
   }
 
+  // Finish：风格包符合度（选了 stylePack 时才检；不挡上线）
+  try {
+    const siteCfgPath = join(siteDir, 'src', 'data', 'site.config.json');
+    const bpPath = join(siteDir, 'src', 'data', 'site.blueprint.json');
+    const siteCfg = existsSync(siteCfgPath)
+      ? JSON.parse(readFileSync(siteCfgPath, 'utf8'))
+      : {};
+    const bp = existsSync(bpPath) ? JSON.parse(readFileSync(bpPath, 'utf8')) : {};
+    const styleAudit = auditStylePackConformance(
+      {
+        stylePackId: bp.stylePackId || siteCfg.brand?.stylePackId,
+        primaryColor: bp.primaryColor || siteCfg.brand?.primaryColor,
+        accentColor: bp.accentColor || siteCfg.brand?.accentColor,
+        surfaceMode: bp.surfaceMode || siteCfg.brand?.surfaceMode,
+        visualContract: bp.visualContract || siteCfg.brand?.visualContract,
+      },
+      siteCfg,
+    );
+    if (styleAudit.active) {
+      for (const c of styleAudit.checks) {
+        push(c.id, c.ok, c.title, c.detail, c.tier || 'finish');
+      }
+    }
+  } catch {
+    // 风格包体检失败不阻断主审计
+  }
+
   const tiers = summarizeUiTiers(checks);
   // score：Floor + Reflex（Finish 不拉分）；allPassed 仅 Floor
   const scored = checks.filter((c) => c.tier === 'floor' || c.tier === 'reflex');
@@ -615,17 +643,25 @@ export async function inspectReferenceSite(rawUrl) {
     return 'centered';
   })();
 
+  const suggestedStylePack = suggestStylePackFromSignals({
+    primaryColor: primaryGuess,
+  });
+
   const designBrief = {
     suggestedPrimary: primaryGuess,
     suggestedAccent: accentGuess,
     suggestedFonts: fonts.slice(0, 3),
     suggestedHeroLayout: heroLayoutGuess,
+    suggestedStylePack,
     sectionRhythm: h2.slice(0, 8),
     navOutline: navLinks.slice(0, 10),
     actionablePrompt: [
       primaryGuess || accentGuess
         ? `Palette cue: primary ${primaryGuess || '(infer)'} · accent ${accentGuess || '(infer)'} — map into DaisyUI theme tokens, do not copy brand assets.`
         : 'Palette cue: few public hexes found — keep blueprint colors and refine contrast.',
+      suggestedStylePack
+        ? `Style pack cue: nearest curated pack \`${suggestedStylePack.id}\` (${suggestedStylePack.name}, ~${suggestedStylePack.score}% primary match). Apply via blueprint stylePackId — do not paste third-party DESIGN.md verbatim.`
+        : 'Style pack cue: no close curated pack — keep visualContract from blueprint.',
       fonts.length
         ? `Typography cue: ${fonts.slice(0, 2).join(' / ')} — pick distinct display/body roles in visualContract; avoid Inter/Roboto monopoly.`
         : 'Typography cue: no public font-family found — set expressive display/body via visualContract.',

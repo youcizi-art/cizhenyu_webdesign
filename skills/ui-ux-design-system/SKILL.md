@@ -43,6 +43,8 @@ description: 商业旗舰级前端 UI/UX 审美与反“AI 廉价味”可执行
 
 ## 2. 视觉契约与确定性样式系统（`brand-tokens.css`）
 
+蓝图可选手动 **灵感风格包**（`stylePackId`）：映射主辅色 + `visualContract`，编译后写入短 `DESIGN.md` / `src/data/design-brief.md` 供 Agent 读取。**禁止**整份粘贴第三方 DESIGN.md 原文或照抄商标资产。
+
 蓝图编译器已在构建前确定性生成 `src/styles/brand-tokens.css`（挂载于 `global.css`）与 `src/data/design-tokens.json`，并将 `<html data-theme="brand">` 绑定为基于 OKLCH 推导的完整色阶与字体系统。**严禁散落硬编码十六进制色值覆盖主题。**
 
 | 维度 | 预编译资产 / 实用类 | 工程使用规范 |
@@ -77,4 +79,5 @@ description: 商业旗舰级前端 UI/UX 审美与反“AI 廉价味”可执行
 2. `webdesign_audit_ui_quality`（Floor 必须全过；仅 full 且确需渲染体检时传 `includeRender=true` / `includeCraft=true`——**不要**仅因预览在跑就开浏览器双视口）
 3. `webdesign_audit_seo_geo`
 4. `webdesign_audit_cms_readiness`
-5. 有参考站且本回合为 full 构建时：`webdesign_inspect_reference_site` → 阅读 `designBrief.actionablePrompt`
+5. 有参考站且本回合为 full 构建时：`webdesign_inspect_reference_site` → 阅读 `designBrief.actionablePrompt`（含 `suggestedStylePack` 时优先对齐风格包而非抄站）
+6. 若蓝图激活了风格包：阅读 `.agents/skills/site-build-blueprint/DESIGN.md`；`webdesign_audit_ui_quality` 的 Finish 档含风格包符合度（不挡上线）

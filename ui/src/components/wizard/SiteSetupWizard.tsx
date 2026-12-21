@@ -564,6 +564,7 @@ export function SiteSetupWizard({
                     blueprint={blueprint}
                     palettes={catalog.palettes}
                     fontPairings={catalog.fontPairings}
+                    stylePacks={catalog.stylePacks}
                     templates={catalog.templates}
                     uploadingLogo={uploadingLogo}
                     onChangeBlueprint={onChangeBlueprint}

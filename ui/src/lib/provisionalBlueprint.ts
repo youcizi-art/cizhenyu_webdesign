@@ -113,6 +113,7 @@ export function mergeProvisionalIntoSiteBlueprint(
     surfaceMode: provisional.surfaceMode,
     daisyTheme: provisional.daisyTheme,
     visualContract: provisional.visualContract || siteBp.visualContract,
+    stylePackId: provisional.stylePackId || siteBp.stylePackId,
     locales: provisional.locales.length ? provisional.locales : siteBp.locales,
     defaultLocale: provisional.defaultLocale || siteBp.defaultLocale,
     routingMode: provisional.routingMode || siteBp.routingMode,

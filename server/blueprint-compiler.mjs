@@ -931,9 +931,16 @@ ${hasMemberFeature ? '- **Auth / Cache**: member routes must set `noStore={true}
 - **Theme tokens**: \`data-theme="brand"\` + \`src/styles/brand-tokens.css\` (OKLCH derived from primary \`${bp.primaryColor}\` / accent \`${bp.accentColor}\`) + \`src/data/design-tokens.json\`.
 ${formatVisualContractBlock(vc, visualCompiled.surfaceMode, visualCompiled.variation)}
 ${
-  stylePack
-    ? `- **Style pack**: \`${stylePack.id}\` — ${stylePack.name} (${stylePack.tagline}). Read \`DESIGN.md\` in this skill folder for the short DESIGN brief. Inspired by ${stylePack.inspiredBy}; never copy trademarks.`
-    : '- **Style pack**: none — follow visualContract + ui-ux-design-system only.'
+  stylePack?.id === 'custom'
+    ? `- **Style pack**: \`custom\` — Agent-authored visual system. Read \`DESIGN.md\`. Invent coherent palette/fonts within ui-ux-design-system Floor; encode via brand-tokens; avoid AI-slop defaults.`
+    : stylePack
+      ? `- **Style pack**: \`${stylePack.id}\` — ${stylePack.name} (${stylePack.tagline}). Read \`DESIGN.md\` in this skill folder for the short DESIGN brief. Inspired by ${stylePack.inspiredBy}; never copy trademarks.`
+      : '- **Style pack**: none — follow visualContract + ui-ux-design-system only.'
+}
+${
+  template?.id === 'layout-custom'
+    ? '- **Layout recipe**: `layout-custom` — invent IA and section rhythm for the locked site type; do not invent CMS fields outside the contract.'
+    : ''
 }
 - **Hero / Banner Freedom**: Palette & surface mode define the base canvas, **NOT** a rigid hero block. Freely implement image gallery/carousel, background video, full-bleed media stage, or split layout whenever it best fits the user's topic.
 
@@ -1019,9 +1026,16 @@ function sharedPromptBlocks(bp, siteTypeSpec, activeModules, refSites, tplManife
           .join(' ; ')}`
       : '';
   const pack = stylePack || getStylePack(bp.stylePackId);
-  const stylePackLine = pack
-    ? `\n- **Style pack**: \`${pack.id}\` (${pack.name}). Follow \`.agents/skills/site-build-blueprint/DESIGN.md\` and keep brand-tokens in sync. Inspired by ${pack.inspiredBy}; never copy trademarks.`
-    : '';
+  const stylePackLine =
+    pack?.id === 'custom'
+      ? `\n- **Style pack**: \`custom\` — invent palette/fonts within Floor rules; follow \`.agents/skills/site-build-blueprint/DESIGN.md\`; encode via brand-tokens; avoid AI-slop.`
+      : pack
+        ? `\n- **Style pack**: \`${pack.id}\` (${pack.name}). Follow \`.agents/skills/site-build-blueprint/DESIGN.md\` and keep brand-tokens in sync. Inspired by ${pack.inspiredBy}; never copy trademarks.`
+        : '';
+  const layoutLine =
+    template?.id === 'layout-custom'
+      ? `\n- **Layout**: \`layout-custom\` — invent IA/section rhythm for site type \`${bp.siteType || siteTypeSpec.id}\` within modern-layout-archetypes; Content vs Skin; no invented CMS fields.`
+      : '';
 
   return {
     navSummary,
@@ -1031,6 +1045,7 @@ function sharedPromptBlocks(bp, siteTypeSpec, activeModules, refSites, tplManife
     recipeLine,
     refLine,
     stylePackLine,
+    layoutLine,
   };
 }
 
@@ -1058,7 +1073,7 @@ Reply in the user's UI language; keep all code, paths, and identifiers in Englis
 - **Pre-compiled Visual System**: \`src/styles/brand-tokens.css\` (OKLCH \`data-theme="brand"\`, font \`${b.visualContract.fontPairing}\`, surface \`${bp.surfaceMode || 'light'}\`) is already compiled. Consume its tokens instead of scattering hex colors.${b.stylePackLine}
 - **Hero / Banner Freedom**: Do NOT lock the hero into a static color box. Freely design an image gallery/carousel, background video, full-bleed media stage, or editorial split as best fits the user's topic. Keep headline + supporting line + primary CTA visible above 1280×800 fold.
 - **Content vs Skin**: Replace all demo starter copy/brands inside \`seed/*.json\` (\`${bp.locales.join(', ')}\`; default \`${bp.defaultLocale}\`). Astro pages only load copy via \`site-loader\`; keep \`enabledModules\` ↔ \`collections.contract.ts\` ↔ \`seed/*.json\` + \`seed.manifest.json\` in sync.
-- **Routes & Deploy**: Zero-404 nav (${b.moduleList}) · deploy target \`${deployMode}\`.${b.recipeLine}${b.refLine}
+- **Routes & Deploy**: Zero-404 nav (${b.moduleList}) · deploy target \`${deployMode}\`.${b.layoutLine || ''}${b.recipeLine}${b.refLine}
 
 [EXECUTION STEPS]
 1. This is a full site build: read \`.agents/skills/site-build-blueprint/SKILL.md\` (and \`DESIGN.md\` if a style pack is active), plus \`.agents/skills/ui-ux-design-system/SKILL.md\`.
@@ -1084,7 +1099,7 @@ Reply in the user's UI language; keep code/paths in English. Do NOT rebuild from
 [UPDATED DELTA SUMMARY]
 - **Topic**: ${bp.topic || '(unchanged)'}
 - **Brand Logo**: ${b.resolvedLogo ? `**MUST PRESERVE** \`${b.resolvedLogo}\` in Header/Footer & \`seed/company_info.json\`.` : '(unchanged)'}
-- **Visual System**: \`brand-tokens.css\` re-compiled (primary \`${bp.primaryColor}\`, accent \`${bp.accentColor}\`, surface \`${bp.surfaceMode || 'light'}\`, font \`${b.visualContract.fontPairing}\`). Hero/Banner remains unconstrained (gallery/video/media-stage allowed).${b.stylePackLine}
+- **Visual System**: \`brand-tokens.css\` re-compiled (primary \`${bp.primaryColor}\`, accent \`${bp.accentColor}\`, surface \`${bp.surfaceMode || 'light'}\`, font \`${b.visualContract.fontPairing}\`). Hero/Banner remains unconstrained (gallery/video/media-stage allowed).${b.stylePackLine}${b.layoutLine || ''}
 - **Locales & Nav**: \`${bp.locales.join(', ')}\` · ${b.moduleList}${b.refLine}
 
 [EXECUTION STEPS]

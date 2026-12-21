@@ -22,8 +22,28 @@ import { resolveFontPairing } from './visual-system.mjs';
  * @property {string[]} avoid 禁止项（英文）
  */
 
+/** 自定义气质：不写入强制色板，由 Agent 在门禁内自由发挥 */
+export const CUSTOM_STYLE_PACK_ID = 'custom';
+
 /** @type {StylePack[]} */
 export const STYLE_PACKS = [
+  {
+    id: CUSTOM_STYLE_PACK_ID,
+    name: '自定义气质',
+    tagline: '不预设色板与字体，由 Agent 按行业与内容自行设计视觉系统',
+    inspiredBy: 'Agent-authored within WebDesign gates',
+    siteTypes: ['b2b', 'landing', 'blog', 'news', 'affiliate', 'qa', 'forum', 'custom'],
+    primaryColor: '',
+    accentColor: '',
+    surfaceMode: 'light',
+    visualContract: {},
+    agentHints: [
+      'No locked palette or font pairing from a style pack.',
+      'Invent a coherent visual system using brand-tokens.css / DaisyUI theme APIs within ui-ux-design-system Floor rules.',
+      'Avoid AI-slop defaults (purple neon, Inter monopoly, emoji icons).',
+    ],
+    avoid: ['copying trademarked brand kits', 'scattering raw hex outside tokens'],
+  },
   {
     id: 'infra-indigo',
     name: '基建靛彩',
@@ -357,6 +377,10 @@ export function getStylePack(id) {
 export function stylePackToBlueprintPatch(packOrId, siteType = 'b2b') {
   const pack = typeof packOrId === 'string' ? getStylePack(packOrId) : packOrId;
   if (!pack) return null;
+  // 自定义：只打标，不覆盖用户/行业已有色与契约
+  if (pack.id === CUSTOM_STYLE_PACK_ID) {
+    return { stylePackId: CUSTOM_STYLE_PACK_ID };
+  }
   const pairing = resolveFontPairing(pack.visualContract?.fontPairing || 'modern-flagship');
   return {
     stylePackId: pack.id,
@@ -401,6 +425,30 @@ export function colorSimilarityPercent(a, b) {
 export function buildStylePackDesignBrief(packOrId, bp = {}) {
   const pack = typeof packOrId === 'string' ? getStylePack(packOrId) : packOrId;
   if (!pack) return '';
+
+  if (pack.id === CUSTOM_STYLE_PACK_ID) {
+    const lines = [
+      `# DESIGN brief — ${pack.name} (\`${pack.id}\`)`,
+      '',
+      '> Custom style pack: no locked palette or font pairing. Agent authors the visual system within WebDesign gates.',
+      '',
+      '## Agent mandate',
+      '- Invent a coherent primary/accent/surface system suited to the industry and topic.',
+      '- Encode via `brand-tokens.css` / DaisyUI `data-theme="brand"` APIs; do not scatter raw hex in components.',
+      '- Choose expressive fonts (avoid Inter / Roboto / Arial monopoly) via the project font-pairing catalog when possible.',
+      '- Avoid AI-slop defaults: purple neon glow, emoji-as-icons, card-soup heroes.',
+      '',
+      '## Avoid',
+      ...(pack.avoid || []).map((h) => `- ${h}`),
+      '',
+      '## Hard rules (WebDesign)',
+      '- Content in `seed/*.json`; Astro is skin/structure only.',
+      '- No emoji-as-UI icons; use `@lucide/astro`.',
+      '- Display sites stay on Cloudflare Pages even when CMS-backed.',
+    ];
+    return `${lines.join('\n')}\n`;
+  }
+
   const vc = bp.visualContract || pack.visualContract || {};
   const primary = bp.primaryColor || pack.primaryColor;
   const accent = bp.accentColor || pack.accentColor;
@@ -437,6 +485,33 @@ export function buildStylePackDesignBrief(packOrId, bp = {}) {
 }
 
 /**
+ * 根据主色等公开信号推荐最接近的风格包（参考站 inspect / 无手工选型时）。
+ */
+export function suggestStylePackFromSignals({ primaryColor = '', siteType = '' } = {}) {
+  const pool = listStylePacks(siteType).filter(
+    (p) => p.id !== CUSTOM_STYLE_PACK_ID && p.primaryColor,
+  );
+  if (!pool.length) return null;
+  let best = null;
+  let bestScore = -1;
+  for (const pack of pool) {
+    const score = colorSimilarityPercent(primaryColor, pack.primaryColor);
+    if (score > bestScore) {
+      bestScore = score;
+      best = pack;
+    }
+  }
+  if (!best || bestScore < 55) return null;
+  return {
+    id: best.id,
+    name: best.name,
+    score: bestScore,
+    tagline: best.tagline,
+    inspiredBy: best.inspiredBy,
+  };
+}
+
+/**
  * 对照蓝图与风格包，返回符合度检查（供 UI audit Finish 档）。
  */
 export function auditStylePackConformance(bp, siteCfg = {}) {
@@ -447,6 +522,23 @@ export function auditStylePackConformance(bp, siteCfg = {}) {
       active: false,
       packId: '',
       checks: [],
+    };
+  }
+  // 自定义气质：不强制色板符合度，只确认已授权 Agent 发挥
+  if (pack.id === CUSTOM_STYLE_PACK_ID) {
+    return {
+      active: true,
+      packId: pack.id,
+      packName: pack.name,
+      checks: [
+        {
+          id: 'style-pack-custom',
+          ok: true,
+          title: '自定义气质（Agent 发挥）',
+          detail: '未锁定风格包色板；Agent 须在 ui-ux-design-system 门禁内自建一致视觉系统',
+          tier: 'finish',
+        },
+      ],
     };
   }
   const primary = bp?.primaryColor || siteCfg?.brand?.primaryColor || '';
