@@ -335,7 +335,10 @@ export interface PickedElementInfo {
   mediaField?: string;
 }
 
-/** Agent 回合执行链路：默认 auto；full/light 为专业用户强制覆盖 */
+/**
+ * 与 embeds `AgentPipelineMode` 同构；业务门禁解释在 webdesign 服务端 prompt / Skills。
+ * UI 选择器已下沉到 `@cizhenyu/workbench-embeds`。
+ */
 export type PipelineMode = 'auto' | 'full' | 'light';
 
 export interface UploadedAttachment {

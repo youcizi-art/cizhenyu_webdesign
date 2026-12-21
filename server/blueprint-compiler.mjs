@@ -24,6 +24,7 @@ import {
   resolveFontPairing,
 } from './visual-system.mjs';
 import { searchOpenPhotos } from './photo-library.mjs';
+import { buildStylePackDesignBrief, getStylePack } from './style-packs.mjs';
 
 const SKILL_SYNC_DIRS = [
   join('.dsh', 'skills', 'site-build-blueprint'),
@@ -785,6 +786,7 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
     }
   }
   const deployTarget = resolveDefaultDeployTarget(bp.siteType, bp.deployTarget);
+  const stylePack = getStylePack(bp.stylePackId);
   const vc = normalizeVisualContract(bp.visualContract, bp.siteType);
   // 2.0 确定性编译 OKLCH 视觉系统（brand-tokens.css + design-tokens.json + global.css 挂载）
   const visualCompiled = compileVisualSystemIntoSite(siteDir, bp, vc);
@@ -813,6 +815,7 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
       logo: publicLogoUrl,
       googleFontsUrl: visualCompiled.fontPairing.googleFontsUrl || '',
       visualContract: vc,
+      ...(bp.stylePackId ? { stylePackId: bp.stylePackId } : {}),
     },
     analytics: bp.analytics,
     crmWidget: {
@@ -927,6 +930,11 @@ ${hasMemberFeature ? '- **Auth / Cache**: member routes must set `noStore={true}
 ## 2. Visual System (Pre-compiled)
 - **Theme tokens**: \`data-theme="brand"\` + \`src/styles/brand-tokens.css\` (OKLCH derived from primary \`${bp.primaryColor}\` / accent \`${bp.accentColor}\`) + \`src/data/design-tokens.json\`.
 ${formatVisualContractBlock(vc, visualCompiled.surfaceMode, visualCompiled.variation)}
+${
+  stylePack
+    ? `- **Style pack**: \`${stylePack.id}\` — ${stylePack.name} (${stylePack.tagline}). Read \`DESIGN.md\` in this skill folder for the short DESIGN brief. Inspired by ${stylePack.inspiredBy}; never copy trademarks.`
+    : '- **Style pack**: none — follow visualContract + ui-ux-design-system only.'
+}
 - **Hero / Banner Freedom**: Palette & surface mode define the base canvas, **NOT** a rigid hero block. Freely implement image gallery/carousel, background video, full-bleed media stage, or split layout whenever it best fits the user's topic.
 
 ## 3. Enabled Modules & Contract (${activeModules.length})
@@ -942,10 +950,27 @@ ${openPhotos.map((p) => `  - \`${p.title}\` (${p.license}): ${p.url} — credit:
 - **Delivery gates**: for **full** pipeline / pre-ship only — \`npx astro check\`, \`webdesign_audit_ui_quality\` (\`includeRender=true\` only when render QA is warranted, not merely because preview is running), \`webdesign_audit_seo_geo\`, \`webdesign_audit_cms_readiness\`. **Light** chat turns skip this suite.
 ${realMaterialsBlock}${objectResearchBlock}`;
 
+  const designBriefMd = stylePack
+    ? buildStylePackDesignBrief(stylePack, {
+        primaryColor: bp.primaryColor,
+        accentColor: bp.accentColor,
+        surfaceMode: visualCompiled.surfaceMode,
+        visualContract: vc,
+      })
+    : '';
+
   for (const rel of SKILL_SYNC_DIRS) {
     const destDir = join(siteDir, rel);
     mkdirSync(destDir, { recursive: true });
     writeFileSync(join(destDir, 'SKILL.md'), skillMd, 'utf8');
+    if (designBriefMd) {
+      writeFileSync(join(destDir, 'DESIGN.md'), designBriefMd, 'utf8');
+    }
+  }
+  if (designBriefMd) {
+    const dataDir = join(siteDir, 'src', 'data');
+    mkdirSync(dataDir, { recursive: true });
+    writeFileSync(join(dataDir, 'design-brief.md'), designBriefMd, 'utf8');
   }
 
   // 5. Build concise, high-signal English prompt (details live in SKILL.md to avoid context bloat)
@@ -954,11 +979,13 @@ ${realMaterialsBlock}${objectResearchBlock}`;
         template,
         objectContextSummary,
         publicLogoUrl,
+        stylePack,
       })
     : buildInitialBuildPrompt(siteKey, bp, siteTypeSpec, activeModules, refSites, tplManifest, {
         template,
         objectContextSummary,
         publicLogoUrl,
+        stylePack,
       });
 
   return {
@@ -966,13 +993,15 @@ ${realMaterialsBlock}${objectResearchBlock}`;
     contractCount: contractList.length,
     skillPath: '.agents/skills/site-build-blueprint/SKILL.md',
     skillMarkdown: skillMd,
+    designBriefMarkdown: designBriefMd || '',
+    stylePackId: stylePack?.id || '',
     initialPrompt,
     buildMode: isUpdateBuild ? 'update' : 'initial',
   };
 }
 
 function sharedPromptBlocks(bp, siteTypeSpec, activeModules, refSites, tplManifest, extra) {
-  const { template = null, publicLogoUrl = '' } = extra;
+  const { template = null, publicLogoUrl = '', stylePack = null } = extra;
   const navSummary = activeModules
     .filter((m) => m.navItem)
     .map((m) => `${m.logical || m.name} (\`${m.navItem.href}\`)`)
@@ -989,6 +1018,10 @@ function sharedPromptBlocks(bp, siteTypeSpec, activeModules, refSites, tplManife
           .map((r) => `${r.url} (${(r.aspects || []).map(translateRefAspect).join(', ') || 'visual & layout'})`)
           .join(' ; ')}`
       : '';
+  const pack = stylePack || getStylePack(bp.stylePackId);
+  const stylePackLine = pack
+    ? `\n- **Style pack**: \`${pack.id}\` (${pack.name}). Follow \`.agents/skills/site-build-blueprint/DESIGN.md\` and keep brand-tokens in sync. Inspired by ${pack.inspiredBy}; never copy trademarks.`
+    : '';
 
   return {
     navSummary,
@@ -997,6 +1030,7 @@ function sharedPromptBlocks(bp, siteTypeSpec, activeModules, refSites, tplManife
     resolvedLogo,
     recipeLine,
     refLine,
+    stylePackLine,
   };
 }
 
@@ -1021,13 +1055,13 @@ Reply in the user's UI language; keep all code, paths, and identifiers in Englis
 [HARD REQUIREMENTS]
 - **Topic**: ${bp.topic || 'Build a commercial website matching the blueprint'}
 - **Brand Logo**: ${b.resolvedLogo ? `**MUST PRESERVE** \`${b.resolvedLogo}\` — already saved in \`public${b.resolvedLogo}\`, \`site.config.json -> brand.logo\`, and \`seed/company_info.json\`. Render it visibly in Header & Footer; never replace with text-only logo.` : 'No logo uploaded — render crisp brand wordmark + `@lucide/astro` icon.'}
-- **Pre-compiled Visual System**: \`src/styles/brand-tokens.css\` (OKLCH \`data-theme="brand"\`, font \`${b.visualContract.fontPairing}\`, surface \`${bp.surfaceMode || 'light'}\`) is already compiled. Consume its tokens instead of scattering hex colors.
+- **Pre-compiled Visual System**: \`src/styles/brand-tokens.css\` (OKLCH \`data-theme="brand"\`, font \`${b.visualContract.fontPairing}\`, surface \`${bp.surfaceMode || 'light'}\`) is already compiled. Consume its tokens instead of scattering hex colors.${b.stylePackLine}
 - **Hero / Banner Freedom**: Do NOT lock the hero into a static color box. Freely design an image gallery/carousel, background video, full-bleed media stage, or editorial split as best fits the user's topic. Keep headline + supporting line + primary CTA visible above 1280×800 fold.
 - **Content vs Skin**: Replace all demo starter copy/brands inside \`seed/*.json\` (\`${bp.locales.join(', ')}\`; default \`${bp.defaultLocale}\`). Astro pages only load copy via \`site-loader\`; keep \`enabledModules\` ↔ \`collections.contract.ts\` ↔ \`seed/*.json\` + \`seed.manifest.json\` in sync.
 - **Routes & Deploy**: Zero-404 nav (${b.moduleList}) · deploy target \`${deployMode}\`.${b.recipeLine}${b.refLine}
 
 [EXECUTION STEPS]
-1. This is a full site build: read \`.agents/skills/site-build-blueprint/SKILL.md\` (module list, open-license photos, user materials) and \`.agents/skills/ui-ux-design-system/SKILL.md\`.
+1. This is a full site build: read \`.agents/skills/site-build-blueprint/SKILL.md\` (and \`DESIGN.md\` if a style pack is active), plus \`.agents/skills/ui-ux-design-system/SKILL.md\`.
 2. Rewrite all enabled multilingual \`seed/*.json\` files first (purge demo brands; preserve \`company_info.logo\` if uploaded; align \`seed/nav_menu*.json\`).
 3. Build Header/Footer (preserving uploaded logo), Hero, and remaining pages using \`brand-tokens.css\` and \`site-loader\`. Use \`webdesign_search_open_photos\` + \`[data-wd-slot]\` or \`WdSignatureFrame\` when photos are absent.
 4. Run delivery gates: \`npx astro check\`, \`webdesign_audit_ui_quality\` (\`includeRender=true\` only if render QA is needed), \`webdesign_audit_seo_geo\`, and \`webdesign_audit_cms_readiness\`. Fix Floor failures, then summarize changed files and preview paths.`;
@@ -1050,7 +1084,7 @@ Reply in the user's UI language; keep code/paths in English. Do NOT rebuild from
 [UPDATED DELTA SUMMARY]
 - **Topic**: ${bp.topic || '(unchanged)'}
 - **Brand Logo**: ${b.resolvedLogo ? `**MUST PRESERVE** \`${b.resolvedLogo}\` in Header/Footer & \`seed/company_info.json\`.` : '(unchanged)'}
-- **Visual System**: \`brand-tokens.css\` re-compiled (primary \`${bp.primaryColor}\`, accent \`${bp.accentColor}\`, surface \`${bp.surfaceMode || 'light'}\`, font \`${b.visualContract.fontPairing}\`). Hero/Banner remains unconstrained (gallery/video/media-stage allowed).
+- **Visual System**: \`brand-tokens.css\` re-compiled (primary \`${bp.primaryColor}\`, accent \`${bp.accentColor}\`, surface \`${bp.surfaceMode || 'light'}\`, font \`${b.visualContract.fontPairing}\`). Hero/Banner remains unconstrained (gallery/video/media-stage allowed).${b.stylePackLine}
 - **Locales & Nav**: \`${bp.locales.join(', ')}\` · ${b.moduleList}${b.refLine}
 
 [EXECUTION STEPS]

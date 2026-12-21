@@ -97,6 +97,7 @@ import {
   SURFACE_MODE_PRESETS,
   SURFACE_TEXTURE_PRESETS,
 } from './server/visual-system.mjs';
+import { listStylePacks } from './server/style-packs.mjs';
 import { searchOpenPhotos } from './server/photo-library.mjs';
 
 ensureHome();
@@ -311,6 +312,7 @@ function getCatalogPayload() {
     surfaceModes: SURFACE_MODE_PRESETS,
     layoutVariances: LAYOUT_VARIANCE_PRESETS,
     photoTreatments: PHOTO_TREATMENT_PRESETS,
+    stylePacks: listStylePacks(),
     templates: getAllVisualRecipes().map(({ agentDesignPrompt: _omit1, agentPromptEn: _omit2, ...pub }) => pub),
   };
 }

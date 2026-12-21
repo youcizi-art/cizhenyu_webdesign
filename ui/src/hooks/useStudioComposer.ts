@@ -8,7 +8,8 @@ import {
   type AgentWorkspaceFileItem,
 } from '@cizhenyu/workbench-embeds/agent-chat';
 import type { WorkspaceViewMode } from '../components/topbar/SitesTopBar';
-import type { PickedElementInfo, PipelineMode } from '../types/studio';
+import type { AgentPipelineMode } from '@cizhenyu/workbench-embeds/agent-chat';
+import type { PickedElementInfo } from '../types/studio';
 import type { useSiteAgentStream } from './useSiteAgentStream';
 import { apiJson, type useSitesWorkspace } from './useSitesWorkspace';
 import {
@@ -47,14 +48,14 @@ export function useStudioComposer({
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [activePreviewPath, setActivePreviewPath] = useState('');
   const [queuedMessages, setQueuedMessages] = useState<AgentQueuedMessage[]>([]);
-  /** 执行链路：默认自动，交 Agent 按提示词判定；full/light 仅专业覆盖 */
-  const [pipelineMode, setPipelineMode] = useState<PipelineMode>('auto');
+  /** 执行链路：默认自动（embeds 通用控件）；full/light 仅专业覆盖；门禁契约在服务端 */
+  const [pipelineMode, setPipelineMode] = useState<AgentPipelineMode>('auto');
   /** 依赖未就绪时暂存首轮构建指令，安装+预览就绪后自动派发 */
   const [pendingBuildPrompt, setPendingBuildPrompt] = useState<string | null>(null);
   const prevRunningRef = useRef<boolean>(false);
   const pendingDispatchRef = useRef(false);
   const modelSelectionRef = useRef<AgentModelSelection | null>(null);
-  const pipelineModeRef = useRef<PipelineMode>('auto');
+  const pipelineModeRef = useRef<AgentPipelineMode>('auto');
   pipelineModeRef.current = pipelineMode;
 
   /** 宿主只负责 HTTP + 工程默认思考档；监听/挂起/回焦由 embeds hook 统一处理 */

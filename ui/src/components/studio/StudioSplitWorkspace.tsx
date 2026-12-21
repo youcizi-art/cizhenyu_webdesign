@@ -7,6 +7,7 @@ import {
   type AgentContextBadge,
   type AgentModelOption,
   type AgentModelSelection,
+  type AgentPipelineMode,
   type AgentQueuedMessage,
   type AgentSlashCommand,
   type AgentUploadedAttachment,
@@ -16,13 +17,11 @@ import type {
   ChatMessage,
   ChatSessionSummary,
   PickedElementInfo,
-  PipelineMode,
   SiteBlueprint,
   SiteProject,
 } from '../../types/studio';
 import type { LiveBuildState } from '../../hooks/useSiteAgentStream';
 import { LivePreviewPane } from './LivePreviewPane';
-import { PipelineModePicker } from './PipelineModePicker';
 
 export interface StudioSplitWorkspaceProps {
   site: SiteProject;
@@ -53,8 +52,9 @@ export interface StudioSplitWorkspaceProps {
   onRenameSession?: (id: string, nextTitle: string) => Promise<void> | void;
   onPromptChange: (val: string) => void;
   onSubmitPrompt: (val: string) => void;
-  pipelineMode?: PipelineMode;
-  onPipelineModeChange?: (mode: PipelineMode) => void;
+  /** 透传 embeds 通用执行链路选择器；业务门禁契约仍由 webdesign 服务端 prompt 解释 */
+  pipelineMode?: AgentPipelineMode;
+  onPipelineModeChange?: (mode: AgentPipelineMode) => void;
   modelOptions?: AgentModelOption[];
   modelSelection?: AgentModelSelection | null;
   onModelSelectionChange?: (next: AgentModelSelection) => void;
@@ -208,85 +208,72 @@ export function StudioSplitWorkspace({
     [site.siteKey, site.preview?.url],
   );
 
-  const pipelineLabel =
-    pipelineMode === 'full' ? '完整链路（用户指定）' : pipelineMode === 'light' ? '轻量改动（用户指定）' : '自动（Agent 判定）';
-
   return (
-    <div className="studio-agent-shell">
-      <div className="studio-pipeline-bar">
-        <PipelineModePicker
-          value={pipelineMode}
-          onChange={(m) => onPipelineModeChange?.(m)}
-          disabled={live.running}
+    <AgentChatWorkspace
+      sessions={sessions}
+      activeSessionId={activeSessionId}
+      messages={messages}
+      live={live}
+      promptValue={promptValue}
+      attachments={attachments}
+      uploadingAttachment={uploadingAttachment}
+      queuedMessages={queuedMessages}
+      contextBadges={contextBadges}
+      slashCommands={WEBDESIGN_SLASH_COMMANDS}
+      welcomeTitle="站点 AI 构建与改版对话"
+      welcomeDescription="右侧眼睛旁开启点选后，点击任意元素完成定位，再在输入框写清需求并发送；部件开关在预览工具栏。默认「自动」链路由 Agent 判定深浅。"
+      quickPrompts={QUICK_ITERATION_PROMPTS}
+      placeholder="输入构建或修改指令（支持 Ctrl+V 粘贴截图、@引用文件、/audit 体检），按 Enter 发送…"
+      restoringCheckpoint={restoringCheckpoint}
+      deletingSessionId={deletingSessionId}
+      loadingWorkspace={loadingWorkspace}
+      loadingSession={loadingSession}
+      rightPaneOpen={previewOpen}
+      rightPane={
+        <LivePreviewPane
+          site={site}
+          blueprint={blueprint}
+          widgetsBusy={widgetsBusy}
+          isBuilding={live.running}
+          previewBusy={previewBusy}
+          fileChangeTick={fileChangeTick}
+          pendingBuildPrompt={pendingBuildPrompt}
+          onStartPreview={onStartPreview}
+          onStopPreview={onStopPreview}
+          onClosePane={onClosePreviewPane}
+          onOpenExternal={onOpenExternal}
+          onRetryInstall={onRetryInstall}
+          onCancelInstall={onCancelInstall}
+          onFetchInstallLog={onFetchInstallLog}
+          onAskAgentFixInstall={onAskAgentFixInstall}
+          onActivePathChange={onActivePathChange}
+          onElementPicked={onElementPicked}
+          onPatchWidgets={onPatchWidgets}
         />
-        <span className="studio-pipeline-bar__hint">本回合：{pipelineLabel}</span>
-      </div>
-      <div className="studio-agent-shell__body">
-        <AgentChatWorkspace
-          sessions={sessions}
-          activeSessionId={activeSessionId}
-          messages={messages}
-          live={live}
-          promptValue={promptValue}
-          attachments={attachments}
-          uploadingAttachment={uploadingAttachment}
-          queuedMessages={queuedMessages}
-          contextBadges={contextBadges}
-          slashCommands={WEBDESIGN_SLASH_COMMANDS}
-          welcomeTitle="站点 AI 构建与改版对话"
-          welcomeDescription="右侧眼睛旁开启点选后，点击任意元素完成定位，再在输入框写清需求并发送；部件开关在预览工具栏。默认「自动」链路由 Agent 判定深浅。"
-          quickPrompts={QUICK_ITERATION_PROMPTS}
-          placeholder="输入构建或修改指令（支持 Ctrl+V 粘贴截图、@引用文件、/audit 体检），按 Enter 发送…"
-          restoringCheckpoint={restoringCheckpoint}
-          deletingSessionId={deletingSessionId}
-          loadingWorkspace={loadingWorkspace}
-          loadingSession={loadingSession}
-          rightPaneOpen={previewOpen}
-          rightPane={
-            <LivePreviewPane
-              site={site}
-              blueprint={blueprint}
-              widgetsBusy={widgetsBusy}
-              isBuilding={live.running}
-              previewBusy={previewBusy}
-              fileChangeTick={fileChangeTick}
-              pendingBuildPrompt={pendingBuildPrompt}
-              onStartPreview={onStartPreview}
-              onStopPreview={onStopPreview}
-              onClosePane={onClosePreviewPane}
-              onOpenExternal={onOpenExternal}
-              onRetryInstall={onRetryInstall}
-              onCancelInstall={onCancelInstall}
-              onFetchInstallLog={onFetchInstallLog}
-              onAskAgentFixInstall={onAskAgentFixInstall}
-              onActivePathChange={onActivePathChange}
-              onElementPicked={onElementPicked}
-              onPatchWidgets={onPatchWidgets}
-            />
-          }
-          onSelectSession={onSelectSession}
-          onStartNewChat={onStartNewChat}
-          onDeleteSession={onDeleteSession}
-          onRenameSession={onRenameSession}
-          onPromptChange={onPromptChange}
-          onSubmitPrompt={onSubmitPrompt}
-          modelOptions={modelOptions}
-          modelSelection={modelSelection}
-          onModelSelectionChange={onModelSelectionChange}
-          onSteerNow={onSteerNow}
-          onRemoveQueued={onRemoveQueued}
-          onCancelTurn={onCancelBuild}
-          onRestoreCheckpoint={onRestoreCheckpoint}
-          onInspectCheckpointDiff={onInspectCheckpointDiff}
-          onCompactSession={onCompactSession}
-          onForkFromMessage={onForkFromMessage}
-          onUploadAttachment={onUploadAttachment}
-          onRemoveAttachment={onRemoveAttachment}
-          onSearchWorkspaceFiles={onSearchWorkspaceFiles}
-          resolveMediaUrl={resolveMediaUrl}
-          onOpenMediaUrl={onOpenExternal}
-        />
-      </div>
-    </div>
+      }
+      onSelectSession={onSelectSession}
+      onStartNewChat={onStartNewChat}
+      onDeleteSession={onDeleteSession}
+      onRenameSession={onRenameSession}
+      onPromptChange={onPromptChange}
+      onSubmitPrompt={onSubmitPrompt}
+      pipelineMode={pipelineMode}
+      onPipelineModeChange={onPipelineModeChange}
+      modelOptions={modelOptions}
+      modelSelection={modelSelection}
+      onModelSelectionChange={onModelSelectionChange}
+      onSteerNow={onSteerNow}
+      onRemoveQueued={onRemoveQueued}
+      onCancelTurn={onCancelBuild}
+      onRestoreCheckpoint={onRestoreCheckpoint}
+      onInspectCheckpointDiff={onInspectCheckpointDiff}
+      onCompactSession={onCompactSession}
+      onForkFromMessage={onForkFromMessage}
+      onUploadAttachment={onUploadAttachment}
+      onRemoveAttachment={onRemoveAttachment}
+      onSearchWorkspaceFiles={onSearchWorkspaceFiles}
+      resolveMediaUrl={resolveMediaUrl}
+      onOpenMediaUrl={onOpenExternal}
+    />
   );
 }
