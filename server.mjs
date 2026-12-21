@@ -40,6 +40,11 @@ import {
   listSiteAgentModels,
   navigateDeployUi,
 } from './server/bridge-client.mjs';
+import {
+  listCrmSites,
+  registerCrmHostnameAfterDeploy,
+  resolvePublishHostname,
+} from './server/crm-client.mjs';
 import { getSiteCheckpointDiff, restoreSiteCheckpoint } from './server/checkpoint-manager.mjs';
 import {
   auditSiteCmsReadiness,
@@ -360,6 +365,23 @@ async function handleRequest(req, res) {
     const projectId = String(parsedUrl.searchParams.get('projectId') || '').trim();
     const ctx = await getBridgeContextSafe(projectId);
     sendJson(res, 200, { ok: true, context: ctx });
+    return;
+  }
+
+  if (pathname === '/api/crm/sites' && method === 'GET') {
+    try {
+      const ctx = await getBridgeContextSafe();
+      const listed = await listCrmSites(ctx?.crm?.origin || '');
+      sendJson(res, 200, { ok: true, ...listed, crmLoggedIn: true });
+    } catch (err) {
+      sendJson(res, 200, {
+        ok: false,
+        crmLoggedIn: false,
+        count: 0,
+        sites: [],
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
     return;
   }
 
@@ -1094,6 +1116,44 @@ async function handleRequest(req, res) {
           // ignore
         }
       }
+
+      // 与蓝图 / 预览部件开关同源：发布体可覆写 enableCrmWidget 并 rematerialize
+      if (Object.prototype.hasOwnProperty.call(body, 'enableCrmWidget')) {
+        const wantCrm = Boolean(body.enableCrmWidget);
+        if (wantCrm !== Boolean(detail.enableCrmWidget)) {
+          materializeBlueprintIntoSite(
+            detail.path,
+            detail.siteKey,
+            { enableCrmWidget: wantCrm },
+            { crmOrigin: ctx?.crm?.origin || '' },
+          );
+          detail = getSiteDetail(siteKey, sitesDir);
+        }
+      }
+
+      // 阶段 B：仅当挂件启用时按最终 hostname 登记 CRM（失败不回滚 CF，返回可重试结果）
+      let crmRegistration = null;
+      const crmRegBody =
+        body.crmRegistration && typeof body.crmRegistration === 'object'
+          ? body.crmRegistration
+          : null;
+      const crmMode = String(crmRegBody?.mode || body.crmMode || 'skip').trim();
+      const siteWantsCrm = Boolean(detail.enableCrmWidget);
+      if (crmMode && crmMode !== 'skip' && siteWantsCrm) {
+        const hostname = resolvePublishHostname(domain, deployed);
+        crmRegistration = await registerCrmHostnameAfterDeploy({
+          mode: crmMode,
+          hostname,
+          siteName: String(
+            crmRegBody?.siteName || detail.displayName || detail.siteKey,
+          ).trim(),
+          crmSiteId: String(crmRegBody?.siteId || crmRegBody?.crmSiteId || '').trim(),
+          fallbackOrigin: String(ctx?.crm?.origin || '').trim(),
+        });
+      } else if (siteWantsCrm && crmMode === 'skip') {
+        crmRegistration = { ok: true, skipped: true, mode: 'skip' };
+      }
+
       sendJson(res, 200, {
         ok: true,
         build: built,
@@ -1102,7 +1162,32 @@ async function handleRequest(req, res) {
         handoff,
         cmsBootstrap,
         cmsSeedInject,
+        crmRegistration,
         site: detail,
+      });
+      return;
+    }
+
+    if (subAction === 'crm-register' && method === 'POST') {
+      const body = await readJsonBody(req);
+      const detail = getSiteDetail(siteKey, sitesDir);
+      const hostname = resolvePublishHostname(
+        body.domain || body.hostname || '',
+        body.deploy || null,
+      );
+      const crmRegistration = await registerCrmHostnameAfterDeploy({
+        mode: String(body.mode || 'attach').trim(),
+        hostname,
+        siteName: String(body.siteName || detail.displayName || detail.siteKey).trim(),
+        crmSiteId: String(body.siteId || body.crmSiteId || '').trim(),
+        fallbackOrigin: String(ctx?.crm?.origin || body.crmOrigin || '').trim(),
+      });
+      sendJson(res, crmRegistration.ok ? 200 : 400, {
+        ok: Boolean(crmRegistration.ok),
+        crmRegistration,
+        hostname,
+        site: detail,
+        ...(crmRegistration.ok ? {} : { error: crmRegistration.error }),
       });
       return;
     }

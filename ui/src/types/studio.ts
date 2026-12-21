@@ -31,6 +31,9 @@ export interface SiteProject {
   installedTemplateDir?: string;
   hasDedicatedTemplate?: boolean;
   topic: string;
+  /** Blueprint / site.config: inject official CRM chat widget */
+  enableCrmWidget?: boolean;
+  crmWidget?: { enabled?: boolean; origin?: string };
   updatedAt: string;
 }
 

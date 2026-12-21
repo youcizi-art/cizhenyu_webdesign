@@ -41,7 +41,7 @@ const STEPS = [
   },
   { id: 'visual', index: '04', title: '视觉与参考', subtitle: '配色、Logo、模板' },
   { id: 'modules', index: '05', title: '栏目与模块', subtitle: '功能集合微调' },
-  { id: 'brand-ops', index: '06', title: '资料与运营', subtitle: '联系方式、语种与埋点' },
+  { id: 'brand-ops', index: '06', title: '资料与运营', subtitle: '联系方式、语种与 CRM' },
 ] as const;
 
 type StepIndex = 0 | 1 | 2 | 3 | 4 | 5;

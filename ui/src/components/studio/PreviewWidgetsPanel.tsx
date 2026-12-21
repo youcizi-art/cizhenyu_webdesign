@@ -59,7 +59,9 @@ export function PreviewWidgetsPanel({
               />
               <span>
                 <span className="font-medium text-zinc-900">CRM / 询盘浮层</span>
-                <span className="mt-0.5 block text-[11px] text-zinc-500">站点右下角客服/询盘入口</span>
+                <span className="mt-0.5 block text-[11px] text-zinc-500">
+                  注入官方 CRM 挂件；与蓝图、部署页同一开关
+                </span>
               </span>
             </label>
           )}

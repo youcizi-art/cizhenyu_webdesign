@@ -36,6 +36,37 @@ const SKILL_SYNC_DIRS = [
   join('.claude', 'skills', 'site-build-blueprint'),
 ];
 
+const CRM_WIDGET_MARK_START = '<!-- cizhenyu-crm-widget -->';
+const CRM_WIDGET_MARK_END = '<!-- /cizhenyu-crm-widget -->';
+const CRM_WIDGET_BLOCK_RE =
+  /<!--\s*cizhenyu-crm-widget\s*-->[\s\S]*?<!--\s*\/cizhenyu-crm-widget\s*-->/g;
+
+/** Official chatonline embed: __CF_IM_HOST__ + style.css + widget.js */
+export function buildCrmWidgetHeadSnippet(originRaw) {
+  const origin = String(originRaw || '')
+    .trim()
+    .replace(/\/+$/, '');
+  if (!origin) return '';
+  const safe = origin.replace(/"/g, '');
+  return [
+    CRM_WIDGET_MARK_START,
+    `<script>window.__CF_IM_HOST__="${safe}";</script>`,
+    `<link rel="stylesheet" href="${safe}/style.css" />`,
+    `<script src="${safe}/widget.js" data-cf-chat-sdk defer></script>`,
+    CRM_WIDGET_MARK_END,
+  ].join('\n');
+}
+
+export function mergeCrmWidgetCustomHeadScript(existingRaw, originRaw, enabled) {
+  const stripped = String(existingRaw || '')
+    .replace(CRM_WIDGET_BLOCK_RE, '')
+    .trim();
+  if (!enabled) return stripped;
+  const snippet = buildCrmWidgetHeadSnippet(originRaw);
+  if (!snippet) return stripped;
+  return stripped ? `${stripped}\n${snippet}` : snippet;
+}
+
 function readJsonSafe(file, fallback = null) {
   if (!existsSync(file)) return fallback;
   try {
@@ -805,6 +836,16 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
   // 2.1 规范化并双落盘 Logo（/logo.<ext> 同时写入 site.config.json 与 seed/company_info.json）
   const publicLogoUrl = syncAndResolvePublicLogo(siteDir, bp.logoPath || existingCfg.brand?.logo || '');
 
+  const resolvedCrmOrigin = String(crmOrigin || existingCfg.crmWidget?.origin || '')
+    .trim()
+    .replace(/\/+$/, '');
+  const crmWidgetEnabled = Boolean(bp.enableCrmWidget);
+  const customHeadScript = mergeCrmWidgetCustomHeadScript(
+    existingCfg.customHeadScript,
+    resolvedCrmOrigin,
+    crmWidgetEnabled,
+  );
+
   writeJsonPretty(siteCfgPath, {
     ...existingCfg,
     siteKey: ns,
@@ -831,9 +872,10 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
     },
     analytics: bp.analytics,
     crmWidget: {
-      enabled: Boolean(bp.enableCrmWidget),
-      origin: String(crmOrigin || existingCfg.crmWidget?.origin || '').trim(),
+      enabled: crmWidgetEnabled,
+      origin: resolvedCrmOrigin,
     },
+    customHeadScript,
     conversionDock: {
       enabled: Boolean(bp.enableConversionDock),
       whatsapp: bp.whatsapp || '',
@@ -956,7 +998,7 @@ description: Concise blueprint for "${bp.displayName || siteKey}" (${siteTypeSpe
 - **Topic**: ${bp.topic || '(see active build prompt)'}
 - **Brand Logo**: ${publicLogoUrl ? `**REQUIRED ASSET** \`${publicLogoUrl}\` (already saved in \`public${publicLogoUrl}\`, \`site.config.json -> brand.logo\`, and \`seed/company_info.json\`). Render in Header & Footer; **NEVER drop or replace with text-only logo**.` : 'Not uploaded — use clean brand typography + `@lucide/astro` mark.'}
 - **Locales**: \`${bp.locales.join(', ')}\` (default \`${bp.defaultLocale}\`)
-- **Contact**: email \`${bp.contactEmail || 'none'}\` · WhatsApp \`${bp.whatsapp || 'none'}\` · CRM widget: ${bp.enableCrmWidget ? `enabled (${crmOrigin || 'float'})` : 'disabled'}
+- **Contact**: email \`${bp.contactEmail || 'none'}\` · WhatsApp \`${bp.whatsapp || 'none'}\` · CRM widget: ${bp.enableCrmWidget ? `enabled (${resolvedCrmOrigin || crmOrigin || 'pending-origin'})` : 'disabled'}
 ${hasMemberFeature ? '- **Auth / Cache**: member routes must set `noStore={true}` and respect `middleware.ts` bypass.' : ''}
 
 ## 2. Visual System (Pre-compiled)

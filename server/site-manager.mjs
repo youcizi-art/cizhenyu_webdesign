@@ -330,6 +330,11 @@ export function getSiteDetail(siteKeyRaw, sitesDirOverride = '') {
   const stat = statSync(siteDir);
 
   const resolvedTpl = resolveTemplateForSiteType(blueprint.siteType || 'b2b');
+  const crmWidgetCfg =
+    siteCfg.crmWidget && typeof siteCfg.crmWidget === 'object' ? siteCfg.crmWidget : {};
+  const enableCrmWidget = Boolean(
+    blueprint.enableCrmWidget ?? crmWidgetCfg.enabled,
+  );
   return {
     siteKey,
     namespace: siteKey.replace(/-/g, '_'),
@@ -356,6 +361,11 @@ export function getSiteDetail(siteKeyRaw, sitesDirOverride = '') {
       siteCfg.installedTemplateDir || blueprint.installedTemplateDir || DEFAULT_FALLBACK_TEMPLATE,
     hasDedicatedTemplate: resolvedTpl.hasDedicatedTemplate,
     topic: blueprint.topic || '',
+    enableCrmWidget,
+    crmWidget: {
+      enabled: enableCrmWidget,
+      origin: String(crmWidgetCfg.origin || '').trim(),
+    },
     updatedAt: stat.mtime.toISOString(),
   };
 }

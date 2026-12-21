@@ -92,11 +92,28 @@ export interface SitePublishWizardProps {
       deployMode?: 'create' | 'update';
       clearRebuild?: boolean;
       skipExistingSeed?: boolean;
+      enableCrmWidget?: boolean;
+      crmRegistration?: {
+        mode: 'create' | 'attach' | 'skip';
+        siteId?: string;
+        siteName?: string;
+      };
     },
   ) => Promise<void>;
   onSyncToObject: (siteKey: string, siteOrigin: string) => Promise<void>;
   onOpenHostedDomains?: () => void | Promise<void>;
+  /** 与蓝图 / 预览「部件开关」同源：写入 enableCrmWidget 并 rematerialize */
+  onToggleCrmWidget?: (enabled: boolean) => Promise<void> | void;
 }
+
+type CrmRegMode = 'create' | 'attach' | 'skip';
+
+type CrmSiteOption = {
+  id: string;
+  name: string;
+  primary_host?: string;
+  hosts?: Array<string | { host?: string }>;
+};
 
 function resolveInitialStep(_site: SiteProject, _context?: BridgeContext): StepIndex {
   return 0;
@@ -120,6 +137,7 @@ export function SitePublishWizard({
   onPublishSite,
   onSyncToObject,
   onOpenHostedDomains,
+  onToggleCrmWidget,
 }: SitePublishWizardProps) {
   const [step, setStep] = useState<StepIndex>(() => resolveInitialStep(site, context));
   const [audit, setAudit] = useState<SiteAuditResponse | null>(null);
@@ -137,6 +155,13 @@ export function SitePublishWizard({
   /** CMS 新建：clear=清空本站 ns 后重建；overwrite=保留资源但覆盖策略/seed */
   const [cmsCreatePolicy, setCmsCreatePolicy] = useState<'clear' | 'overwrite'>('overwrite');
   const [cmsJob, setCmsJob] = useState<CmsJobOverlayState | null>(null);
+  const [crmWidgetOn, setCrmWidgetOn] = useState(Boolean(site.enableCrmWidget));
+  const [crmToggleBusy, setCrmToggleBusy] = useState(false);
+  const [crmRegMode, setCrmRegMode] = useState<CrmRegMode>('skip');
+  const [crmAttachSiteId, setCrmAttachSiteId] = useState('');
+  const [crmSites, setCrmSites] = useState<CrmSiteOption[]>([]);
+  const [crmSitesLoading, setCrmSitesLoading] = useState(false);
+  const [crmSitesError, setCrmSitesError] = useState('');
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const handoffAppliedRef = useRef(false);
   const userSteppedRef = useRef(false);
@@ -177,6 +202,11 @@ export function SitePublishWizard({
     setDeployMode('create');
     setCmsCreatePolicy('overwrite');
     setCmsJob(null);
+    setCrmWidgetOn(Boolean(site.enableCrmWidget));
+    setCrmRegMode(site.enableCrmWidget ? 'create' : 'skip');
+    setCrmAttachSiteId('');
+    setCrmSites([]);
+    setCrmSitesError('');
     let cancelled = false;
     void onLoadHandoffRef
       .current(site.siteKey)
@@ -265,8 +295,76 @@ export function SitePublishWizard({
 
   const meta = STEPS[step];
   const cmsLoggedIn = Boolean(context?.cms?.loggedIn);
+  const crmLoggedIn = Boolean(context?.crm?.loggedIn);
+  const showCrmControls = site.siteType === 'b2b' || site.siteType === 'landing';
+  const crmEnabled = showCrmControls && crmWidgetOn;
   const cfAuthorized = Boolean(context?.cf?.authorized);
   const bridgeOffline = Boolean(context?.bridgeOffline || context?.ok === false);
+
+  // 外部 bootstrap / 部件开关改写后，与 site.enableCrmWidget 对齐
+  useEffect(() => {
+    setCrmWidgetOn(Boolean(site.enableCrmWidget));
+  }, [site.siteKey, site.enableCrmWidget]);
+
+  useEffect(() => {
+    if (!crmEnabled) {
+      setCrmRegMode('skip');
+      return;
+    }
+    if (!crmLoggedIn) {
+      setCrmRegMode('skip');
+      return;
+    }
+    setCrmRegMode((prev) => (prev === 'skip' ? 'create' : prev));
+  }, [crmEnabled, crmLoggedIn, site.siteKey]);
+
+  const toggleCrmWidget = async (next: boolean) => {
+    setCrmWidgetOn(next);
+    if (!next) setCrmRegMode('skip');
+    else if (crmLoggedIn) setCrmRegMode((prev) => (prev === 'skip' ? 'create' : prev));
+    if (!onToggleCrmWidget) return;
+    setCrmToggleBusy(true);
+    try {
+      await onToggleCrmWidget(next);
+    } catch {
+      setCrmWidgetOn(Boolean(site.enableCrmWidget));
+    } finally {
+      setCrmToggleBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!crmEnabled || !crmLoggedIn || (step !== 2 && step !== 3)) return;
+    let cancelled = false;
+    setCrmSitesLoading(true);
+    setCrmSitesError('');
+    void fetch('/api/crm/sites')
+      .then(async (r) => {
+        const data = (await r.json()) as {
+          ok?: boolean;
+          sites?: CrmSiteOption[];
+          error?: string;
+        };
+        if (cancelled) return;
+        if (!data.ok) {
+          setCrmSites([]);
+          setCrmSitesError(data.error || '无法读取 CRM 站点列表');
+          return;
+        }
+        setCrmSites(Array.isArray(data.sites) ? data.sites : []);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setCrmSites([]);
+        setCrmSitesError(err instanceof Error ? err.message : String(err));
+      })
+      .finally(() => {
+        if (!cancelled) setCrmSitesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [crmEnabled, crmLoggedIn, step, site.siteKey]);
 
   const canJumpTo = (i: number) => i <= step || i <= 3;
 
@@ -383,7 +481,30 @@ export function SitePublishWizard({
   const effectivePublishMode: 'static' | 'cms' =
     publishMode === 'static' && allowStaticDeploy ? 'static' : 'cms';
 
+  const crmRegistrationPayload = useMemo(() => {
+    if (!crmEnabled) return { mode: 'skip' as const };
+    if (!crmLoggedIn || crmRegMode === 'skip') return { mode: 'skip' as const };
+    if (crmRegMode === 'attach') {
+      return {
+        mode: 'attach' as const,
+        siteId: crmAttachSiteId || undefined,
+        siteName: site.displayName || site.siteKey,
+      };
+    }
+    return {
+      mode: 'create' as const,
+      siteName: site.displayName || site.siteKey,
+    };
+  }, [crmEnabled, crmLoggedIn, crmRegMode, crmAttachSiteId, site.displayName, site.siteKey]);
+
+  const crmRegBlocked =
+    crmEnabled &&
+    crmLoggedIn &&
+    crmRegMode === 'attach' &&
+    !crmAttachSiteId.trim();
+
   const runPublish = () => {
+    if (crmRegBlocked) return;
     userSteppedRef.current = true;
     const mode = effectivePublishMode;
     void onPublishSite(
@@ -398,6 +519,8 @@ export function SitePublishWizard({
         deployMode,
         clearRebuild: mode === 'cms' && deployMode === 'create' && cmsCreatePolicy === 'clear',
         skipExistingSeed: mode === 'cms' && deployMode === 'update',
+        enableCrmWidget: showCrmControls ? crmWidgetOn : false,
+        crmRegistration: crmRegistrationPayload,
       },
     );
   };
@@ -415,6 +538,8 @@ export function SitePublishWizard({
       domain: resolvedDomain || undefined,
       projectName: projectName.trim() || `site-${site.siteKey}`,
       syncObject,
+      enableCrmWidget: showCrmControls ? crmWidgetOn : false,
+      crmRegistration: crmRegistrationPayload,
     });
   };
 
@@ -471,6 +596,30 @@ export function SitePublishWizard({
         label: '运营同步',
         value: syncObject ? `创建/更新 object/${site.siteKey}` : '本次不同步',
       },
+      ...(showCrmControls
+        ? [
+            {
+              label: 'CRM 挂件',
+              value: crmWidgetOn ? '已启用（注入官方挂件）' : '未启用',
+            },
+          ]
+        : []),
+      ...(crmEnabled
+        ? [
+            {
+              label: 'CRM 域名',
+              value: !crmLoggedIn
+                ? '挂件已启用 · 未登录 CRM，本次跳过登记'
+                : crmRegMode === 'skip'
+                  ? '跳过登记（稍后可重试）'
+                  : crmRegMode === 'create'
+                    ? `新建监测站 · ${site.displayName || site.siteKey}`
+                    : crmAttachSiteId
+                      ? `追加到 ${(crmSites.find((s) => s.id === crmAttachSiteId)?.name || crmAttachSiteId)}`
+                      : '追加到已有站 · 未选择',
+            },
+          ]
+        : []),
     ],
     [
       site,
@@ -483,6 +632,13 @@ export function SitePublishWizard({
       deployMode,
       cmsCreatePolicy,
       site.deployTarget,
+      showCrmControls,
+      crmWidgetOn,
+      crmEnabled,
+      crmLoggedIn,
+      crmRegMode,
+      crmAttachSiteId,
+      crmSites,
     ],
   );
 
@@ -1024,7 +1180,17 @@ export function SitePublishWizard({
                       </select>
                       {!cfZones.length && !configLocked ? (
                         <p className="text-xs leading-relaxed text-amber-800">
-                          暂无已连接的 Cloudflare 托管域名。请先在 Deploy「资源 · 托管域名」添加，再回来刷新状态。
+                          {cfAuthorized ? (
+                            <>
+                              Cloudflare 已授权，但域名列表暂时未拉到（Deploy 偶发空列表）。请点右上角「刷新状态」重试；若仍为空，再到
+                              Deploy「资源 · 托管域名」确认后回来刷新。
+                            </>
+                          ) : (
+                            <>
+                              暂无可用的 Cloudflare 托管域名。请先在顶栏完成 CF 授权，或在 Deploy「资源 ·
+                              托管域名」添加后，再回来刷新状态。
+                            </>
+                          )}
                         </p>
                       ) : null}
                       {zoneName ? (
@@ -1135,6 +1301,129 @@ export function SitePublishWizard({
                       </div>
                     ) : null}
 
+                    {showCrmControls ? (
+                      <div className="space-y-3 rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-sm font-semibold text-zinc-900">CRM 客服挂件</p>
+                          <span
+                            className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${
+                              crmLoggedIn
+                                ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80'
+                                : 'bg-zinc-100 text-zinc-500 ring-1 ring-zinc-200'
+                            }`}
+                          >
+                            {crmLoggedIn ? 'CRM 已登录' : 'CRM 未登录'}
+                          </span>
+                        </div>
+                        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-zinc-200 bg-white px-3.5 py-3 text-sm text-zinc-700">
+                          <input
+                            type="checkbox"
+                            checked={crmWidgetOn}
+                            disabled={crmToggleBusy || busyAction === 'widgets'}
+                            onChange={(e) => void toggleCrmWidget(e.target.checked)}
+                            className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-zinc-900"
+                          />
+                          <span>
+                            <span className="font-medium text-zinc-900">启用 CRM 挂件</span>
+                            <span className="mt-1 block text-xs leading-relaxed text-zinc-500">
+                              与蓝图「资料与运营」、预览「部件开关 → CRM / 询盘浮层」同一开关。勾选后注入官方挂件；关闭则不注入，也无需域名登记。
+                            </span>
+                          </span>
+                        </label>
+                        {crmToggleBusy || busyAction === 'widgets' ? (
+                          <p className="inline-flex items-center gap-1.5 text-xs text-zinc-500">
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            正在同步挂件配置…
+                          </p>
+                        ) : null}
+                        {crmEnabled ? (
+                          <>
+                            <div className="border-t border-zinc-200 pt-3">
+                              <p className="text-sm font-semibold text-zinc-900">CRM 域名登记</p>
+                              <p className="mt-1 text-xs leading-relaxed text-zinc-500">
+                                挂件脚本会写入站点。部署成功后用最终域名登记到 CRM，客服才能在该域名生效。无自定义域名时将使用
+                                *.pages.dev / *.workers.dev。
+                              </p>
+                            </div>
+                            {!crmLoggedIn ? (
+                              <p className="rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs leading-relaxed text-amber-900">
+                                请先在顶栏 / Deploy 登录 CRM；本次将跳过登记，上线后可重试。
+                              </p>
+                            ) : (
+                              <>
+                                <div className="grid gap-2 sm:grid-cols-3">
+                                  {(
+                                    [
+                                      {
+                                        id: 'create' as const,
+                                        label: '新建监测站',
+                                        tip: '用本次域名创建 CRM 站点',
+                                      },
+                                      {
+                                        id: 'attach' as const,
+                                        label: '追加到已有站',
+                                        tip: '把域名加进已有 CRM 站',
+                                      },
+                                      {
+                                        id: 'skip' as const,
+                                        label: '本次跳过',
+                                        tip: '仅部署，稍后再登记',
+                                      },
+                                    ] as const
+                                  ).map((opt) => (
+                                    <button
+                                      key={opt.id}
+                                      type="button"
+                                      onClick={() => setCrmRegMode(opt.id)}
+                                      className={`rounded-2xl border px-3 py-3 text-left transition ${
+                                        crmRegMode === opt.id
+                                          ? 'border-zinc-900 bg-white ring-2 ring-zinc-900'
+                                          : 'border-zinc-200 bg-white/70 hover:border-zinc-300'
+                                      }`}
+                                    >
+                                      <p className="text-sm font-semibold text-zinc-900">{opt.label}</p>
+                                      <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
+                                        {opt.tip}
+                                      </p>
+                                    </button>
+                                  ))}
+                                </div>
+                                {crmRegMode === 'attach' ? (
+                                  <div>
+                                    <label className="mb-1.5 block text-xs font-medium text-zinc-600">
+                                      选择 CRM 站点
+                                    </label>
+                                    <select
+                                      value={crmAttachSiteId}
+                                      onChange={(e) => setCrmAttachSiteId(e.target.value)}
+                                      className="w-full rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-sm text-zinc-900 outline-none focus:border-zinc-400 focus:ring-4 focus:ring-zinc-900/5"
+                                    >
+                                      <option value="">
+                                        {crmSitesLoading ? '加载中…' : '请选择站点'}
+                                      </option>
+                                      {crmSites.map((s) => (
+                                        <option key={s.id} value={s.id}>
+                                          {s.name}
+                                          {s.primary_host ? ` · ${s.primary_host}` : ''}
+                                        </option>
+                                      ))}
+                                    </select>
+                                    {crmSitesError ? (
+                                      <p className="mt-1.5 text-xs text-amber-800">{crmSitesError}</p>
+                                    ) : null}
+                                  </div>
+                                ) : null}
+                              </>
+                            )}
+                          </>
+                        ) : (
+                          <p className="text-xs leading-relaxed text-zinc-500">
+                            未启用挂件时不会注入 CRM 脚本，也无需登记域名。需要客服时再勾选上方开关。
+                          </p>
+                        )}
+                      </div>
+                    ) : null}
+
                     <label
                       className={`flex items-start gap-3 rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3.5 text-sm text-zinc-700 ${
                         configLocked ? 'cursor-default opacity-70' : 'cursor-pointer'
@@ -1183,6 +1472,12 @@ export function SitePublishWizard({
                     {effectivePublishMode === 'cms' && !cmsLoggedIn && (
                       <p className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs leading-relaxed text-amber-900">
                         CMS 部署需先登录 CMS；上线时会自动建表、灌入 seed 并对接前端站点。
+                      </p>
+                    )}
+
+                    {crmEnabled && crmRegBlocked && (
+                      <p className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs leading-relaxed text-amber-900">
+                        已选「追加到已有站」，请先回到部署配置选择目标 CRM 站点。
                       </p>
                     )}
 
@@ -1263,7 +1558,8 @@ export function SitePublishWizard({
                           publishBusy ||
                           !projectName.trim() ||
                           Boolean(audit && !audit.launchReadiness.ready) ||
-                          (effectivePublishMode === 'cms' && !cmsLoggedIn)
+                          (effectivePublishMode === 'cms' && !cmsLoggedIn) ||
+                          crmRegBlocked
                         }
                         onClick={() => runPublish()}
                         className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-zinc-900 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-zinc-900/20 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-35"

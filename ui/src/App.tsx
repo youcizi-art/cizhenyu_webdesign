@@ -109,10 +109,22 @@ export function App() {
     }
   }, [ws.bootstrap, ws.selectedSiteKey, ws.setSelectedSiteKey, setup.clearSetupMode]);
 
-  // 打开交付向导时强制刷新 CMS/CRM/CF，避免沿用启动时的过期 context
+  // 打开交付向导时强制刷新 CMS/CRM/CF；zones 偶发为空时再拉一次
   useEffect(() => {
     if (!publishOpen) return;
-    void ws.refreshContext();
+    let cancelled = false;
+    void (async () => {
+      const first = await ws.refreshContext();
+      if (cancelled) return;
+      const zones = first?.cf?.zones;
+      if (first?.cf?.authorized && (!Array.isArray(zones) || zones.length === 0)) {
+        await new Promise((r) => setTimeout(r, 500));
+        if (!cancelled) await ws.refreshContext();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [publishOpen, ws.refreshContext]);
 
   const deletingSiteKey = ws.busyAction?.startsWith('delete:')
@@ -227,6 +239,19 @@ export function App() {
               if (res) setPublishOpen(false);
             }}
             onOpenHostedDomains={() => ws.openHostedDomains()}
+            onToggleCrmWidget={async (enabled) => {
+              const res = await ws.patchSiteBlueprint(
+                ws.currentSite!.siteKey,
+                { enableCrmWidget: enabled },
+                {
+                  noticeText: enabled
+                    ? '已启用 CRM 挂件（蓝图 / 预览部件 / 部署同源）'
+                    : '已关闭 CRM 挂件（蓝图 / 预览部件 / 部署同源）',
+                },
+              );
+              if (res?.blueprint) stream.setBlueprint(res.blueprint);
+              if (!res) throw new Error('同步 CRM 开关失败');
+            }}
           />
         ) : !ws.currentSite ? (
           <EmptySitesState

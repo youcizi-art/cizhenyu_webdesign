@@ -501,6 +501,12 @@ export function useSitesWorkspace() {
         deployMode?: 'create' | 'update';
         clearRebuild?: boolean;
         skipExistingSeed?: boolean;
+        enableCrmWidget?: boolean;
+        crmRegistration?: {
+          mode: 'create' | 'attach' | 'skip';
+          siteId?: string;
+          siteName?: string;
+        };
       },
     ) => {
       const mode = extra?.publishMode === 'static' ? 'static' : 'cms';
@@ -511,6 +517,14 @@ export function useSitesWorkspace() {
           ok: boolean;
           deploy?: { siteUrl?: string; url?: string; pagesDevUrl?: string };
           objectSync?: { objectProjectId?: string } | null;
+          crmRegistration?: {
+            ok?: boolean;
+            skipped?: boolean;
+            mode?: string;
+            hostname?: string;
+            site_id?: string;
+            error?: string;
+          } | null;
         }>(`/api/sites/${encodeURIComponent(siteKey)}/publish`, {
           method: 'POST',
           body: JSON.stringify({
@@ -526,6 +540,8 @@ export function useSitesWorkspace() {
               mode === 'cms'
                 ? deployMode === 'update' || extra?.skipExistingSeed === true
                 : undefined,
+            enableCrmWidget: extra?.enableCrmWidget,
+            crmRegistration: extra?.crmRegistration,
           }),
         });
         const url = res.deploy?.siteUrl || res.deploy?.url || res.deploy?.pagesDevUrl;
@@ -542,9 +558,21 @@ export function useSitesWorkspace() {
               : extra?.clearRebuild
                 ? '（CMS · 新建 · 清空重构）'
                 : '（CMS · 新建 · 覆盖）';
+        const crm = res.crmRegistration;
+        let crmTip = '';
+        if (crm && !crm.skipped) {
+          if (crm.ok) {
+            crmTip =
+              crm.mode === 'create'
+                ? `；CRM 已建站并登记 ${crm.hostname || domain || ''}`.trim()
+                : `；CRM 已追加域名 ${crm.hostname || domain || ''}`.trim();
+          } else {
+            crmTip = `；CRM 域名登记失败：${crm.error || '未知错误'}（可重试）`;
+          }
+        }
         setNotice({
-          kind: 'success',
-          text: `${url ? `站点已上线${modeTip}：${url}` : `站点已部署至 Cloudflare${modeTip}`}${objTip}`,
+          kind: crm && !crm.skipped && !crm.ok ? 'error' : 'success',
+          text: `${url ? `站点已上线${modeTip}：${url}` : `站点已部署至 Cloudflare${modeTip}`}${objTip}${crmTip}`,
         });
         await loadBootstrap(true);
         return res;
@@ -582,16 +610,25 @@ export function useSitesWorkspace() {
     [loadBootstrap],
   );
 
-  /** 工作台部件勾选：PATCH 蓝图并 rematerialize site.config */
+  /** 工作台/部署共用：PATCH 蓝图并 rematerialize site.config（CRM 等开关同源） */
   const patchSiteBlueprint = useCallback(
-    async (siteKey: string, patch: Record<string, unknown>) => {
+    async (
+      siteKey: string,
+      patch: Record<string, unknown>,
+      opts?: { silent?: boolean; noticeText?: string },
+    ) => {
       setBusyAction('widgets');
       try {
         const res = await apiJson<{ ok: boolean; blueprint: SiteBlueprint; site: SiteProject }>(
           `/api/sites/${encodeURIComponent(siteKey)}/blueprint`,
           { method: 'PATCH', body: JSON.stringify(patch) },
         );
-        setNotice({ kind: 'success', text: '部件配置已更新，预览将按新配置加载。' });
+        if (!opts?.silent) {
+          setNotice({
+            kind: 'success',
+            text: opts?.noticeText || '部件配置已更新，预览将按新配置加载。',
+          });
+        }
         await loadBootstrap(true);
         return res;
       } catch (err) {

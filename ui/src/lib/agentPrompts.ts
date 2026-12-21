@@ -21,6 +21,13 @@ export type SitePublishAgentBrief = {
   domain?: string;
   projectName?: string;
   syncObject?: boolean;
+  /** CRM widget enabled on site — register hostname after publish */
+  enableCrmWidget?: boolean;
+  crmRegistration?: {
+    mode: 'create' | 'attach' | 'skip';
+    siteId?: string;
+    siteName?: string;
+  };
 };
 
 /**
@@ -73,6 +80,15 @@ export function SITE_PUBLISH_AGENT_PROMPT(brief: SitePublishAgentBrief): string 
     brief.projectName ? `   - projectName: ${brief.projectName}` : null,
     `   注意：展示站 CMS 仍用 pages，禁止因为接了 CMS 就改成 workers_static_assets。`,
     `5. 成功后把线上 URL 告知用户；失败则根据日志修复后重试（可多次调用工具）。`,
+    brief.enableCrmWidget && brief.crmRegistration && brief.crmRegistration.mode !== 'skip'
+      ? `6. 本站已启用 CRM 挂件。部署成功后用最终 hostname 调用 crmmcp：${
+          brief.crmRegistration.mode === 'create'
+            ? `crm_site_create（name=${brief.crmRegistration.siteName || brief.displayName || brief.siteKey}，domain=最终域名，confirm:true）`
+            : `crm_site_domain_add（site_id=${brief.crmRegistration.siteId || '（用户所选）'}，domain=最终域名，confirm:true）`
+        }。CRM 登记失败须明确报错并允许重试，勿静默当成功。`
+      : brief.enableCrmWidget
+        ? `6. 本站已启用 CRM 挂件；若用户未选登记方式，询问是新建 CRM 监测站还是向已有站追加域名，再调用 crm_site_create / crm_site_domain_add。`
+        : null,
     ``,
     `Reply to the user in their UI language; keep tool names, paths, and code in English.`,
   ].filter((x) => x != null);

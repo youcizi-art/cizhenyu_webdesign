@@ -35,7 +35,9 @@ description: 前后台数据对接、CMS 集合字段约束、CRM 挂载、Deplo
 
 ## 4. 留资表单与 CRM 对接（按用户决策二选一或组合）
 - **方案 A（默认内置，零外部依赖）**：使用 CMS 原生 `{ns}_inquiry` 集合，前端 `InquiryForm.astro` 通过 `/api/inquiry` 提交至 `/api/p/submit/{ns}/business/{ns}_inquiry`。
-- **方案 B（挂载 CRM 在线客服/线索组件）**：若用户希望接入已部署的 CRM 系统，从 `deploy_get_context` 获取 `crm.origin`（或通过 `crmmcp` 的 `crm_whoami` 核验），将一行挂件脚本写入 `src/data/site.config.json` 的 `"customHeadScript"` 字段（`BaseLayout.astro` 会自动注入 `<head>`），并提醒用户在 CRM 后台将该站点域名加入白名单。日常客户查询与跟进可直接调用 `crmmcp` 工具。
+- **方案 B（挂载 CRM 在线客服/线索组件）**：`enableCrmWidget` 为**唯一开关**，三处同源——蓝图「资料与运营」、预览「部件开关 → CRM / 询盘浮层」、交付与上线「启用 CRM 挂件」。勾选后编译器按 `crm.origin` 写入官方三段挂件到 `customHeadScript`（`__CF_IM_HOST__` + `style.css` + `widget.js`）；关闭则清除挂件块、不登记域名。
+  - **部署期登记**：仅当挂件已启用时出现「新建监测站 / 追加到已有站 / 跳过」；上线成功后用最终 hostname 调 CRM `/api/admin/sites`（失败不回滚 CF，可 `POST .../crm-register` 重试）。Agent 用 `crm_site_create` / `crm_site_domain_add`（`confirm:true`）。
+  - 日常客户查询与跟进继续用 `crmmcp` 客户/跟进工具。
 
 ## 5. 一键构建并发布到 Cloudflare 边缘网络
 1. 上线发布前（完整交付）执行 `npx astro check` 与 `webdesign_audit_seo_geo` 确保零错误；勿把该仪式套用到无关的轻量改站回合。

@@ -149,18 +149,29 @@ export function StepBrandAndOps({
             </label>
           )}
           {(isB2b || isLanding) && (
-            <label className="inline-flex cursor-pointer items-center gap-2.5 text-sm text-zinc-700">
-              <input
-                type="checkbox"
-                checked={blueprint.enableCrmWidget}
-                onChange={(e) => onChangeBlueprint({ enableCrmWidget: e.target.checked })}
-                className="h-4 w-4 rounded border-zinc-300 text-zinc-900"
-              />
-              CRM 客服挂件
-              <span className={`text-xs ${crmLoggedIn ? 'text-zinc-500' : 'text-zinc-400'}`}>
-                ({crmLoggedIn ? '已连接' : '未登录'})
-              </span>
-            </label>
+            <div className="space-y-1.5">
+              <label className="inline-flex cursor-pointer items-center gap-2.5 text-sm text-zinc-700">
+                <input
+                  type="checkbox"
+                  checked={blueprint.enableCrmWidget}
+                  onChange={(e) => onChangeBlueprint({ enableCrmWidget: e.target.checked })}
+                  className="h-4 w-4 rounded border-zinc-300 text-zinc-900"
+                />
+                CRM 客服挂件
+                <span className={`text-xs ${crmLoggedIn ? 'text-zinc-500' : 'text-zinc-400'}`}>
+                  ({crmLoggedIn ? '已连接' : '未登录'})
+                </span>
+              </label>
+              {blueprint.enableCrmWidget ? (
+                <p className="pl-6 text-xs leading-relaxed text-zinc-500">
+                  将注入官方挂件脚本；与预览「部件开关」、部署页同一状态。正式域名在「交付与上线」勾选挂件后再登记。
+                </p>
+              ) : (
+                <p className="pl-6 text-xs leading-relaxed text-zinc-400">
+                  未勾选则不注入挂件；预览或部署时仍可随时打开同一开关。
+                </p>
+              )}
+            </div>
           )}
         </div>
       </div>
@@ -292,41 +303,23 @@ export function StepBrandAndOps({
       </div>
 
       <div>
-        <p className="mb-3 text-sm font-medium text-zinc-800">运营与埋点</p>
-        <div className="space-y-3">
-          <select
-            value={blueprint.linkedObjectProjectId}
-            onChange={(e) => onChangeBlueprint({ linkedObjectProjectId: e.target.value })}
-            className={`${fieldClass} cursor-pointer appearance-none`}
-          >
-            <option value="">不关联运营项目</option>
-            {objectProjects.map((op) => (
-              <option key={op.id} value={op.id}>
-                object/{op.folderName} · {op.displayName}
-              </option>
-            ))}
-          </select>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <input
-              value={blueprint.analytics.ga4Id}
-              onChange={(e) =>
-                onChangeBlueprint({ analytics: { ...blueprint.analytics, ga4Id: e.target.value } })
-              }
-              placeholder="GA4 ID（G-XXXX）"
-              className={fieldClass}
-            />
-            <input
-              value={blueprint.analytics.googleSiteVerification}
-              onChange={(e) =>
-                onChangeBlueprint({
-                  analytics: { ...blueprint.analytics, googleSiteVerification: e.target.value },
-                })
-              }
-              placeholder="GSC 验证 Token"
-              className={fieldClass}
-            />
-          </div>
-        </div>
+        <p className="mb-2 text-sm font-medium text-zinc-800">运营关联</p>
+        <p className="mb-3 text-xs leading-relaxed text-zinc-500">
+          GA4 由 CRM 挂件代码承载；GSC 验证走部署/站点工具，勿在此手填 Token。上方可勾选「CRM
+          客服挂件」。
+        </p>
+        <select
+          value={blueprint.linkedObjectProjectId}
+          onChange={(e) => onChangeBlueprint({ linkedObjectProjectId: e.target.value })}
+          className={`${fieldClass} cursor-pointer appearance-none`}
+        >
+          <option value="">不关联运营项目</option>
+          {objectProjects.map((op) => (
+            <option key={op.id} value={op.id}>
+              object/{op.folderName} · {op.displayName}
+            </option>
+          ))}
+        </select>
       </div>
 
       <div className="rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3.5 text-sm text-zinc-600">

@@ -655,57 +655,6 @@ export function StepVisualAndRefs({
                   </div>
                 </div>
 
-                <div>
-                  <p className="mb-1 text-sm font-medium text-zinc-800">标题与正文字体</p>
-                  <p className="mb-2 text-[11px] leading-relaxed text-zinc-500">
-                    风格包已带默认字体，这里可单独改标题字与正文字（含中文系统回退）。
-                  </p>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {fontList.map((fp) => {
-                      const active = activeFontId === fp.id;
-                      const isSerif = fp.id === 'editorial-serif' || fp.id === 'luxury-atelier';
-                      return (
-                        <button
-                          key={fp.id}
-                          type="button"
-                          onClick={() =>
-                            onChangeBlueprint({
-                              visualContract: patchVisual(blueprint, {
-                                fontPairing: fp.id,
-                                fontDisplay: fp.displayFamily,
-                                fontBody: fp.bodyFamily,
-                              }),
-                            })
-                          }
-                          className={`cursor-pointer rounded-xl border px-3 py-2 text-left transition ${
-                            active
-                              ? 'border-zinc-900 bg-zinc-900 text-white'
-                              : 'border-zinc-200/80 bg-white text-zinc-800 hover:border-zinc-300'
-                          }`}
-                        >
-                          <p
-                            className="truncate text-xs font-semibold"
-                            style={{
-                              fontFamily: isSerif
-                                ? 'Georgia, "Noto Serif SC", serif'
-                                : 'ui-sans-serif, system-ui, sans-serif',
-                            }}
-                          >
-                            {fp.sampleHeading}
-                          </p>
-                          <p
-                            className={`mt-0.5 truncate text-[11px] ${
-                              active ? 'text-zinc-300' : 'text-zinc-500'
-                            }`}
-                          >
-                            {fp.name}
-                          </p>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
                 <div className="rounded-xl border border-zinc-200 bg-white">
                   <button
                     type="button"

@@ -15,6 +15,52 @@ const DEFAULT_BRIDGE_URL = 'http://127.0.0.1:13991';
 const BRIDGE_FILE = '.deploy-bridge.json';
 
 let lastGoodAuth = null;
+/** Deploy /v1/context 偶发返回 authorized 但 zones=[]；缓存最近一次非空列表作兜底 */
+let lastGoodCfZones = { accountId: '', zones: [], savedAt: 0 };
+
+function normalizeCfZones(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  const seen = new Set();
+  for (const item of raw) {
+    if (!item) continue;
+    if (typeof item === 'string') {
+      const name = item.trim();
+      if (!name || seen.has(name)) continue;
+      seen.add(name);
+      out.push({ id: name, name });
+      continue;
+    }
+    if (typeof item !== 'object') continue;
+    const name = String(item.name || item.zoneName || item.domain || item.host || '').trim();
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    out.push({
+      id: String(item.id || item.zoneId || name).trim() || name,
+      name,
+    });
+  }
+  return out;
+}
+
+function rememberCfZones(accountId, zones) {
+  const list = normalizeCfZones(zones);
+  if (!list.length) return;
+  lastGoodCfZones = {
+    accountId: String(accountId || '').trim(),
+    zones: list,
+    savedAt: Date.now(),
+  };
+}
+
+function cachedCfZones(accountId) {
+  const id = String(accountId || '').trim();
+  if (!lastGoodCfZones.zones.length) return [];
+  // 同账号或缓存未绑定账号时可用；超过 30 分钟作废
+  if (Date.now() - lastGoodCfZones.savedAt > 30 * 60 * 1000) return [];
+  if (id && lastGoodCfZones.accountId && lastGoodCfZones.accountId !== id) return [];
+  return lastGoodCfZones.zones;
+}
 
 /** 与工作台 / geo 同源：从 Deploy 持久化状态读 systemRoot */
 function readPersistedSystemRoot() {
@@ -239,46 +285,90 @@ function offlineContext(message = '') {
   };
 }
 
+function mapBridgeContext(data, projectId = '') {
+  const cms = data?.cms && typeof data.cms === 'object' ? data.cms : {};
+  const crm = data?.crm && typeof data.crm === 'object' ? data.crm : {};
+  const cf = data?.cf && typeof data.cf === 'object' ? data.cf : {};
+  const accountId = cf.accountId || cf.account_id || null;
+  const authorized = Boolean(cf.authorized ?? cf.ok ?? accountId);
+  let zones = normalizeCfZones(cf.zones);
+  if (authorized && zones.length) {
+    rememberCfZones(accountId, zones);
+  } else if (authorized && !zones.length) {
+    zones = cachedCfZones(accountId);
+  }
+  return {
+    ok: true,
+    bridgeOffline: false,
+    message: '',
+    sitesDir: data?.sitesDir || '',
+    objectDir: data?.objectDir || '',
+    workRoot: data?.workRoot || '',
+    systemRoot: data?.systemRoot || '',
+    cms: {
+      loggedIn: Boolean(cms.loggedIn ?? cms.logged_in ?? cms.ok),
+      origin: cms.origin || cms.baseUrl || cms.url || null,
+      username: cms.username || cms.user || undefined,
+      sites: Array.isArray(cms.sites) ? cms.sites : [],
+    },
+    crm: {
+      loggedIn: Boolean(crm.loggedIn ?? crm.logged_in ?? crm.ok),
+      origin: crm.origin || crm.baseUrl || crm.url || null,
+      username: crm.username || crm.user || undefined,
+    },
+    cf: {
+      authorized,
+      accountId,
+      zones,
+    },
+    projectId: data?.projectId || projectId || null,
+    project: data?.project || null,
+  };
+}
+
 /**
  * 与工作台顶栏同源：读取 Deploy /v1/context 并归一化 CMS/CRM/CF 状态。
+ * Deploy 偶发超时或返回空 zones：加长超时、空 zones 时短重试，并用最近成功列表兜底。
  */
 export async function getBridgeContextSafe(projectId = '') {
-  try {
-    const q = projectId ? `?projectId=${encodeURIComponent(String(projectId).trim())}` : '';
-    const data = await bridgeRequest('GET', `/v1/context${q}`, undefined, 8000);
-    const cms = data?.cms && typeof data.cms === 'object' ? data.cms : {};
-    const crm = data?.crm && typeof data.crm === 'object' ? data.crm : {};
-    const cf = data?.cf && typeof data.cf === 'object' ? data.cf : {};
-    return {
-      ok: true,
-      bridgeOffline: false,
-      message: '',
-      sitesDir: data?.sitesDir || '',
-      objectDir: data?.objectDir || '',
-      workRoot: data?.workRoot || '',
-      systemRoot: data?.systemRoot || '',
-      cms: {
-        loggedIn: Boolean(cms.loggedIn ?? cms.logged_in ?? cms.ok),
-        origin: cms.origin || cms.baseUrl || cms.url || null,
-        username: cms.username || cms.user || undefined,
-        sites: Array.isArray(cms.sites) ? cms.sites : [],
-      },
-      crm: {
-        loggedIn: Boolean(crm.loggedIn ?? crm.logged_in ?? crm.ok),
-        origin: crm.origin || crm.baseUrl || crm.url || null,
-        username: crm.username || crm.user || undefined,
-      },
-      cf: {
-        authorized: Boolean(cf.authorized ?? cf.ok ?? cf.accountId ?? cf.account_id),
-        accountId: cf.accountId || cf.account_id || null,
-        zones: Array.isArray(cf.zones) ? cf.zones : [],
-      },
-      projectId: data?.projectId || projectId || null,
-      project: data?.project || null,
-    };
-  } catch (err) {
-    return offlineContext(err instanceof Error ? err.message : String(err));
+  const q = projectId ? `?projectId=${encodeURIComponent(String(projectId).trim())}` : '';
+  const path = `/v1/context${q}`;
+  let lastErr = null;
+  // 最多 3 次：应对桥接慢 / CF zones 偶发空数组
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      if (attempt) await new Promise((r) => setTimeout(r, 400 * attempt));
+      const data = await bridgeRequest('GET', path, undefined, 20000);
+      const mapped = mapBridgeContext(data, projectId);
+      const zonesLen = mapped.cf.zones.length;
+      if (mapped.cf.authorized && zonesLen === 0 && attempt < 2) {
+        // 已授权却无域名：再拉一次（常见为 Deploy 侧 zones 拉取未完成）
+        lastErr = new Error('cf zones empty while authorized');
+        continue;
+      }
+      return mapped;
+    } catch (err) {
+      lastErr = err instanceof Error ? err : new Error(String(err));
+      // 超时/连接失败：若有缓存 zones 且最近授权过，可合成半在线 context
+      if (attempt < 2) continue;
+    }
   }
+
+  if (lastGoodCfZones.zones.length && Date.now() - lastGoodCfZones.savedAt < 30 * 60 * 1000) {
+    return {
+      ...offlineContext(lastErr instanceof Error ? lastErr.message : String(lastErr || '')),
+      ok: true,
+      bridgeOffline: Boolean(lastErr),
+      message: lastErr ? String(lastErr.message || lastErr) : '',
+      cf: {
+        authorized: true,
+        accountId: lastGoodCfZones.accountId || null,
+        zones: lastGoodCfZones.zones,
+      },
+    };
+  }
+
+  return offlineContext(lastErr instanceof Error ? lastErr.message : String(lastErr || ''));
 }
 
 export async function listDeployTools() {
