@@ -87,6 +87,8 @@ export function buildProvisionalBlueprint(
     },
     referenceSites: [],
     realBusinessMaterials: '',
+    contentSourceMode: 'agent',
+    materialDocs: [],
     linkedObjectProjectId: '',
     templateId: industry?.recommendedTemplate || siteType?.recommendedTemplate || '',
     hasBuiltOnce: false,
@@ -127,6 +129,14 @@ export function mergeProvisionalIntoSiteBlueprint(
     analytics: provisional.analytics,
     referenceSites: provisional.referenceSites,
     realBusinessMaterials: provisional.realBusinessMaterials,
+    contentSourceMode: provisional.contentSourceMode || siteBp.contentSourceMode || 'agent',
+    // 建站迁入后站点蓝图路径为准；仅当站点尚无材料时保留向导暂存清单
+    materialDocs:
+      Array.isArray(siteBp.materialDocs) && siteBp.materialDocs.length > 0
+        ? siteBp.materialDocs
+        : Array.isArray(provisional.materialDocs)
+          ? provisional.materialDocs
+          : [],
     linkedObjectProjectId: provisional.linkedObjectProjectId,
     templateId: provisional.templateId || siteBp.templateId,
   };

@@ -37,6 +37,13 @@ import {
   readTemplateManifest,
   resolveTemplateForSiteType,
 } from './template-registry.mjs';
+import {
+  isAllowedMaterialExt,
+  MATERIAL_MAX_BYTES,
+  MATERIAL_MAX_COUNT,
+  parseDocumentToMarkdown,
+  rebuildContentBrief,
+} from './doc-parse.mjs';
 
 export { getPreviewStatus, stopAllPreviews, stopSitePreview };
 
@@ -432,7 +439,8 @@ export function createSiteProject(input, sitesDirOverride = '') {
     dataSource: 'mock',
   });
 
-  // 向导在建站前上传的 Logo 暂存于 .webdesign-staging/<siteKey>/，此处迁入 seed/media + public
+  // 向导建站前暂存：先迁入业务资料，再迁入 Logo（Logo 迁入不再清空 materials）
+  const promotedMaterials = promoteStagedMaterialsToSite(siteKey, sitesRoot);
   const promotedLogo = promoteStagedLogoToSite(siteKey, sitesRoot);
 
   // 将「定位与主题」写入初始蓝图，并立即物化合规的 collections.contract.ts 与 seed collectionSlug
@@ -450,6 +458,19 @@ export function createSiteProject(input, sitesDirOverride = '') {
   );
   if (promotedLogo) {
     initialBlueprint.logoPath = promotedLogo;
+  }
+  if (promotedMaterials.materialDocs?.length) {
+    initialBlueprint.materialDocs = promotedMaterials.materialDocs;
+    initialBlueprint.contentSourceMode = 'materials';
+  }
+  if (input.contentSourceMode === 'materials' || input.contentSourceMode === 'agent') {
+    initialBlueprint.contentSourceMode = input.contentSourceMode;
+  }
+  if (Array.isArray(input.materialDocs) && input.materialDocs.length && !initialBlueprint.materialDocs?.length) {
+    initialBlueprint.materialDocs = input.materialDocs;
+  }
+  if (String(input.realBusinessMaterials || '').trim()) {
+    initialBlueprint.realBusinessMaterials = String(input.realBusinessMaterials).trim();
   }
   writeJsonPretty(join(siteDir, 'src', 'data', 'site.blueprint.json'), initialBlueprint);
   normalizeSeedCollectionSlugs(siteDir, ns);
@@ -570,6 +591,8 @@ export function reinstallSiteTemplate(siteKeyRaw, nextSiteTypeRaw, sitesDirOverr
   nextBlueprint.referenceSites = oldBlueprint.referenceSites || [];
   nextBlueprint.realBusinessMaterials = oldBlueprint.realBusinessMaterials || '';
   nextBlueprint.linkedObjectProjectId = oldBlueprint.linkedObjectProjectId || '';
+  nextBlueprint.contentSourceMode = oldBlueprint.contentSourceMode || 'agent';
+  nextBlueprint.materialDocs = Array.isArray(oldBlueprint.materialDocs) ? oldBlueprint.materialDocs : [];
   writeJsonPretty(join(siteDir, 'src', 'data', 'site.blueprint.json'), nextBlueprint);
 
   const wranglerPath = join(siteDir, 'wrangler.jsonc');
@@ -1067,14 +1090,15 @@ function findStagedLogoFile(stagingDir) {
   return null;
 }
 
-function decodeUploadBuffer(fileName, dataBase64) {
+function decodeUploadBuffer(fileName, dataBase64, maxBytes = 8 * 1024 * 1024) {
   const rawBase64 = String(dataBase64 || '').replace(/^data:[^;]+;base64,/, '').trim();
   if (!rawBase64) {
     throw new Error('上传文件内容为空');
   }
   const buf = Buffer.from(rawBase64, 'base64');
-  if (buf.length > 8 * 1024 * 1024) {
-    throw new Error('单个文件大小不能超过 8MB');
+  const limit = Number(maxBytes) > 0 ? Number(maxBytes) : 8 * 1024 * 1024;
+  if (buf.length > limit) {
+    throw new Error(`单个文件大小不能超过 ${Math.round(limit / (1024 * 1024))}MB`);
   }
   const safeBase =
     String(fileName || 'file')
@@ -1187,12 +1211,230 @@ export function promoteStagedLogoToSite(siteKeyRaw, sitesDirOverride = '') {
   clearSiteLogoFiles(siteDir);
   copyFileSync(staged.abs, join(seedMediaDir, staged.name));
   copyFileSync(staged.abs, join(pubDir, staged.name));
+  // 只清 logo，保留 staging/materials 供业务资料迁入
+  clearStagedLogoFiles(stagingDir);
+  tryCleanupEmptyStagingDir(stagingDir);
+  return `seed/media/${staged.name}`;
+}
+
+function tryCleanupEmptyStagingDir(stagingDir) {
+  if (!existsSync(stagingDir)) return;
   try {
-    rmSync(stagingDir, { recursive: true, force: true });
+    const ents = readdirSync(stagingDir, { withFileTypes: true });
+    if (ents.length === 0) {
+      rmSync(stagingDir, { recursive: true, force: true });
+      return;
+    }
+    const materialsDir = join(stagingDir, 'materials');
+    const onlyEmptyMaterials =
+      ents.length === 1 &&
+      ents[0].isDirectory() &&
+      ents[0].name === 'materials' &&
+      (!existsSync(materialsDir) || readdirSync(materialsDir).length === 0);
+    if (onlyEmptyMaterials) {
+      rmSync(stagingDir, { recursive: true, force: true });
+    }
   } catch {
     // ignore
   }
-  return `seed/media/${staged.name}`;
+}
+
+function removeMaterialFilesById(materialsDir, materialId) {
+  const removed = [];
+  if (!existsSync(materialsDir)) return removed;
+  for (const ent of readdirSync(materialsDir, { withFileTypes: true })) {
+    if (!ent.isFile()) continue;
+    const withoutMd = ent.name.endsWith('.md') ? ent.name.slice(0, -3) : ent.name;
+    const idOf = withoutMd.includes('.') ? withoutMd.replace(/\.[^.]+$/, '') : withoutMd;
+    if (idOf === materialId) {
+      rmSync(join(materialsDir, ent.name), { force: true });
+      removed.push(ent.name);
+    }
+  }
+  return removed;
+}
+
+function listMaterialDocsFromDir(materialsDir, relPrefix) {
+  if (!existsSync(materialsDir)) return [];
+  const docs = [];
+  for (const ent of readdirSync(materialsDir, { withFileTypes: true })) {
+    if (!ent.isFile() || ent.name.endsWith('.md')) continue;
+    const id = ent.name.replace(/\.[^.]+$/, '');
+    const mdName = `${ent.name}.md`;
+    const mdAbs = join(materialsDir, mdName);
+    const hasMd = existsSync(mdAbs);
+    let chars = 0;
+    if (hasMd) {
+      try {
+        chars = readFileSync(mdAbs, 'utf8').length;
+      } catch {
+        chars = 0;
+      }
+    }
+    docs.push({
+      id,
+      name: ent.name.replace(/^\d+-/, ''),
+      relPath: `${relPrefix}/${ent.name}`.replace(/\\/g, '/'),
+      mdRelPath: hasMd ? `${relPrefix}/${mdName}`.replace(/\\/g, '/') : '',
+      status: hasMd ? 'ok' : 'error',
+      error: hasMd ? '' : '缺少转换后的 Markdown',
+      chars,
+    });
+  }
+  return docs;
+}
+
+/**
+ * 将暂存业务资料迁入站点 `.webdesign/materials/`，并重建 content-brief.md。
+ */
+export function promoteStagedMaterialsToSite(siteKeyRaw, sitesDirOverride = '') {
+  const siteKey = sanitizeSiteKey(siteKeyRaw);
+  const sitesRoot = resolveSitesRoot(sitesDirOverride);
+  const siteDir = join(sitesRoot, siteKey);
+  if (!existsSync(siteDir)) {
+    return { ok: false, materialDocs: [] };
+  }
+  const { dir: stagingDir } = resolveStagingSiteDir(siteKey, sitesRoot);
+  const stagedMaterials = join(stagingDir, 'materials');
+  const destDir = join(siteDir, '.webdesign', 'materials');
+  mkdirSync(destDir, { recursive: true });
+
+  if (existsSync(stagedMaterials)) {
+    for (const ent of readdirSync(stagedMaterials, { withFileTypes: true })) {
+      if (!ent.isFile()) continue;
+      copyFileSync(join(stagedMaterials, ent.name), join(destDir, ent.name));
+    }
+    try {
+      rmSync(stagedMaterials, { recursive: true, force: true });
+    } catch {
+      // ignore
+    }
+  }
+
+  const materialDocs = listMaterialDocsFromDir(destDir, '.webdesign/materials');
+  rebuildContentBrief(siteDir, materialDocs, '');
+  tryCleanupEmptyStagingDir(stagingDir);
+  return { ok: true, materialDocs };
+}
+
+/**
+ * 上传业务资料：本地 anydoc 转 Markdown，建站前写入 staging。
+ */
+export async function saveUploadedMaterialDoc(
+  siteKeyRaw,
+  { fileName = '', dataBase64 = '' },
+  sitesDirOverride = '',
+) {
+  const siteKey = sanitizeSiteKey(siteKeyRaw);
+  if (!isAllowedMaterialExt(fileName)) {
+    throw new Error('不支持的文件格式。请上传 Word / Excel / PPT / PDF / CSV / ODT / RTF / EPUB / Markdown。');
+  }
+  const { buf, safeBase, ext } = decodeUploadBuffer(fileName, dataBase64, MATERIAL_MAX_BYTES);
+  const stamped = `${Date.now()}-${safeBase}`;
+  const exists = siteProjectExists(siteKey, sitesDirOverride);
+
+  let materialsDir;
+  let relPrefix;
+  let siteDirForBrief = '';
+  if (exists) {
+    const detail = getSiteDetail(siteKey, sitesDirOverride);
+    siteDirForBrief = detail.path;
+    materialsDir = join(detail.path, '.webdesign', 'materials');
+    relPrefix = '.webdesign/materials';
+    const existing = listMaterialDocsFromDir(materialsDir, relPrefix);
+    if (existing.length >= MATERIAL_MAX_COUNT) {
+      throw new Error(`每站最多上传 ${MATERIAL_MAX_COUNT} 份业务资料`);
+    }
+  } else {
+    const { dir: stagingDir } = resolveStagingSiteDir(siteKey, sitesDirOverride);
+    materialsDir = join(stagingDir, 'materials');
+    relPrefix = `.webdesign-staging/${siteKey}/materials`;
+    const existing = listMaterialDocsFromDir(materialsDir, 'materials');
+    if (existing.length >= MATERIAL_MAX_COUNT) {
+      throw new Error(`每站最多上传 ${MATERIAL_MAX_COUNT} 份业务资料`);
+    }
+  }
+
+  mkdirSync(materialsDir, { recursive: true });
+  const absOriginal = join(materialsDir, stamped);
+  writeFileSync(absOriginal, buf);
+
+  let markdown = '';
+  let chars = 0;
+  let status = 'ok';
+  let error = '';
+  try {
+    const parsed = await parseDocumentToMarkdown(absOriginal, ext);
+    markdown = parsed.markdown;
+    chars = parsed.chars;
+    writeFileSync(`${absOriginal}.md`, `${markdown}\n`, 'utf8');
+  } catch (err) {
+    status = 'error';
+    error = err instanceof Error ? err.message : String(err);
+    try {
+      rmSync(absOriginal, { force: true });
+    } catch {
+      // ignore
+    }
+    throw new Error(error);
+  }
+
+  const doc = {
+    id: stamped.replace(/\.[^.]+$/, ''),
+    name: safeBase,
+    relPath: `${relPrefix}/${stamped}`.replace(/\\/g, '/'),
+    mdRelPath: `${relPrefix}/${stamped}.md`.replace(/\\/g, '/'),
+    status,
+    error,
+    chars,
+    staged: !exists,
+  };
+
+  if (exists && siteDirForBrief) {
+    const docs = listMaterialDocsFromDir(materialsDir, '.webdesign/materials');
+    const bp = readSiteBlueprint(siteDirForBrief, siteKey);
+    rebuildContentBrief(siteDirForBrief, docs, bp.realBusinessMaterials || '');
+  }
+
+  return {
+    ok: true,
+    kind: 'material',
+    staged: !exists,
+    ...doc,
+    size: buf.length,
+  };
+}
+
+/**
+ * 删除一份业务资料并重建 brief。
+ */
+export function removeMaterialDoc(siteKeyRaw, materialIdRaw, sitesDirOverride = '') {
+  const siteKey = sanitizeSiteKey(siteKeyRaw);
+  const materialId = String(materialIdRaw || '').trim();
+  if (!materialId) throw new Error('缺少材料 id');
+
+  if (!siteProjectExists(siteKey, sitesDirOverride)) {
+    const { dir: stagingDir } = resolveStagingSiteDir(siteKey, sitesDirOverride);
+    const materialsDir = join(stagingDir, 'materials');
+    const removed = removeMaterialFilesById(materialsDir, materialId);
+    const materialDocs = listMaterialDocsFromDir(materialsDir, 'materials');
+    return { ok: true, removed, materialDocs, staged: true };
+  }
+
+  const detail = getSiteDetail(siteKey, sitesDirOverride);
+  const materialsDir = join(detail.path, '.webdesign', 'materials');
+  const removed = removeMaterialFilesById(materialsDir, materialId);
+  const materialDocs = listMaterialDocsFromDir(materialsDir, '.webdesign/materials');
+  const bp = readSiteBlueprint(detail.path, detail.siteKey);
+  rebuildContentBrief(detail.path, materialDocs, bp.realBusinessMaterials || '');
+  const nextBp = saveSiteBlueprint(detail.path, detail.siteKey, {
+    materialDocs,
+    contentSourceMode:
+      materialDocs.length > 0 || String(bp.realBusinessMaterials || '').trim()
+        ? bp.contentSourceMode || 'materials'
+        : 'agent',
+  });
+  return { ok: true, removed, materialDocs, blueprint: nextBp, staged: false };
 }
 
 /** 解析暂存 Logo 绝对路径（供预览 API） */
@@ -1249,14 +1491,20 @@ export function removeSiteLogo(siteKeyRaw, sitesDirOverride = '') {
 }
 
 /**
- * 保存站点 Logo 或参考附件（Base64 上传落盘）。
- * 站点工程不存在且 kind=logo 时写入暂存目录，供建站后迁入。
+ * 保存站点 Logo / 业务资料 / 参考附件（Base64 上传落盘）。
+ * 站点尚未创建时：logo 与 material 可暂存，建站后自动迁入。
  */
-export function saveUploadedSiteAsset(siteKeyRaw, { kind = 'attachment', fileName = '', dataBase64 = '' }, sitesDirOverride = '') {
+export async function saveUploadedSiteAsset(siteKeyRaw, { kind = 'attachment', fileName = '', dataBase64 = '' }, sitesDirOverride = '') {
   const siteKey = sanitizeSiteKey(siteKeyRaw);
+  const uploadKind = String(kind || 'attachment').trim() || 'attachment';
+
+  if (uploadKind === 'material') {
+    return saveUploadedMaterialDoc(siteKey, { fileName, dataBase64 }, sitesDirOverride);
+  }
+
   if (!siteProjectExists(siteKey, sitesDirOverride)) {
-    if (kind !== 'logo') {
-      throw new Error('站点尚未创建，仅支持上传品牌 Logo（将暂存至建站后自动迁入）');
+    if (uploadKind !== 'logo') {
+      throw new Error('站点尚未创建，仅支持上传品牌 Logo 或业务资料（将暂存至建站后自动迁入）');
     }
     return saveStagedSiteLogo(siteKey, { fileName, dataBase64 }, sitesDirOverride);
   }

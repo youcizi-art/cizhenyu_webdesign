@@ -181,6 +181,7 @@ export function App() {
             objectProjects={ws.bootstrap?.objectProjects || []}
             crmLoggedIn={Boolean(ws.bootstrap?.context?.crm?.loggedIn)}
             uploadingLogo={setup.uploadingLogo}
+            uploadingMaterial={setup.uploadingMaterial}
             creating={ws.busyAction === 'create'}
             generating={ws.busyAction === 'generate-blueprint'}
             ensuringSite={setup.ensuringSite}
@@ -190,6 +191,8 @@ export function App() {
             onChangeBlueprint={setup.updateBlueprintLocal}
             onUploadLogo={setup.handleUploadLogo}
             onClearLogo={setup.handleClearLogo}
+            onUploadMaterial={setup.handleUploadMaterial}
+            onRemoveMaterial={setup.handleRemoveMaterial}
             onEnsureSiteCreated={setup.ensureSiteCreated}
             onEnsureProvisionalBlueprint={setup.ensureProvisionalBlueprint}
             onGenerateBlueprint={setup.handleSaveAndGenerateBlueprint}

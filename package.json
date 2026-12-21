@@ -10,5 +10,8 @@
     "status": "node manage.mjs status",
     "serve": "node manage.mjs serve",
     "ui:build": "npm --prefix ui run build"
+  },
+  "dependencies": {
+    "@firecrawl/anydoc": "^0.2.5"
   }
 }

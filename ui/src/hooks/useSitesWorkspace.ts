@@ -115,6 +115,9 @@ export function useSitesWorkspace() {
       siteType: string;
       industryId: string;
       customIndustryName: string;
+      realBusinessMaterials?: string;
+      contentSourceMode?: 'agent' | 'materials';
+      materialDocs?: unknown[];
     }) => {
       setBusyAction('create');
       try {
@@ -198,15 +201,23 @@ export function useSitesWorkspace() {
   }, []);
 
   const uploadSiteFile = useCallback(
-    async (siteKey: string, kind: 'logo' | 'attachment', file: File) => {
+    async (siteKey: string, kind: 'logo' | 'attachment' | 'material', file: File) => {
       const dataBase64 = await readFileAsBase64(file);
-      return apiJson<UploadedAttachment & { publicUrl?: string; staged?: boolean }>(
-        `/api/sites/${encodeURIComponent(siteKey)}/upload`,
-        {
-          method: 'POST',
-          body: JSON.stringify({ kind, fileName: file.name, dataBase64 }),
-        },
-      );
+      return apiJson<
+        UploadedAttachment & {
+          publicUrl?: string;
+          staged?: boolean;
+          id?: string;
+          mdRelPath?: string;
+          status?: string;
+          error?: string;
+          chars?: number;
+          kind?: string;
+        }
+      >(`/api/sites/${encodeURIComponent(siteKey)}/upload`, {
+        method: 'POST',
+        body: JSON.stringify({ kind, fileName: file.name, dataBase64 }),
+      });
     },
     [],
   );
@@ -214,6 +225,27 @@ export function useSitesWorkspace() {
   const removeSiteLogo = useCallback(async (siteKey: string) => {
     return apiJson<{ ok: boolean; removed: string[]; staged?: boolean }>(
       `/api/sites/${encodeURIComponent(siteKey)}/logo`,
+      { method: 'DELETE' },
+    );
+  }, []);
+
+  const removeSiteMaterial = useCallback(async (siteKey: string, materialId: string) => {
+    return apiJson<{
+      ok: boolean;
+      removed: string[];
+      materialDocs: Array<{
+        id: string;
+        name: string;
+        relPath: string;
+        mdRelPath: string;
+        status: string;
+        error?: string;
+        chars?: number;
+      }>;
+      staged?: boolean;
+      blueprint?: unknown;
+    }>(
+      `/api/sites/${encodeURIComponent(siteKey)}/material?id=${encodeURIComponent(materialId)}`,
       { method: 'DELETE' },
     );
   }, []);
@@ -590,6 +622,7 @@ export function useSitesWorkspace() {
     generateBlueprint,
     restoreCheckpoint,
     uploadSiteFile,
+    removeSiteMaterial,
     removeSiteLogo,
     relocateStagedLogo,
     startPreview,

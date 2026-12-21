@@ -1,5 +1,8 @@
+import { useRef } from 'react';
+import { FileUp, Trash2 } from 'lucide-react';
 import type {
   LocaleOption,
+  MaterialDocEntry,
   ObjectProjectSummary,
   SiteBlueprint,
 } from '../../types/studio';
@@ -11,11 +14,17 @@ export interface StepBrandAndOpsProps {
   crmLoggedIn: boolean;
   siteTypeName: string;
   templateName: string;
+  uploadingMaterial?: boolean;
   onChangeBlueprint: (patch: Partial<SiteBlueprint>) => void;
+  onUploadMaterial?: (file: File) => Promise<void>;
+  onRemoveMaterial?: (id: string) => Promise<void>;
 }
 
 const fieldClass =
   'w-full rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3 text-[15px] text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-zinc-400 focus:bg-white focus:ring-4 focus:ring-zinc-900/5';
+
+const MATERIAL_ACCEPT =
+  '.doc,.docx,.docm,.ppt,.pptx,.xls,.xlsx,.xlsm,.odt,.ods,.odp,.rtf,.epub,.csv,.pdf,.txt,.md,.markdown';
 
 /**
  * 蓝图向导：品牌联系、真实资料、语种与运营埋点。
@@ -27,8 +36,13 @@ export function StepBrandAndOps({
   crmLoggedIn,
   siteTypeName,
   templateName,
+  uploadingMaterial = false,
   onChangeBlueprint,
+  onUploadMaterial,
+  onRemoveMaterial,
 }: StepBrandAndOpsProps) {
+  const materialInputRef = useRef<HTMLInputElement | null>(null);
+
   const toggleLocale = (code: string) => {
     const exists = blueprint.locales.includes(code);
     if (exists && blueprint.locales.length <= 1) return;
@@ -45,6 +59,10 @@ export function StepBrandAndOps({
   const isAffiliate = blueprint.siteType === 'affiliate';
   const isContentSite = ['blog', 'news', 'affiliate'].includes(blueprint.siteType);
   const isLanding = blueprint.siteType === 'landing';
+  const contentMode = blueprint.contentSourceMode === 'materials' ? 'materials' : 'agent';
+  const materialDocs: MaterialDocEntry[] = Array.isArray(blueprint.materialDocs)
+    ? blueprint.materialDocs
+    : [];
 
   return (
     <div className="space-y-8">
@@ -149,16 +167,105 @@ export function StepBrandAndOps({
 
       <div>
         <p className="mb-2 text-sm font-medium text-zinc-800">真实业务资料</p>
-        <p className="mb-3 text-xs text-zinc-500">
-          粘贴公司简介、产品型号、资质等，Agent 会优先采用，减少虚构内容。
+        <p className="mb-3 text-xs leading-relaxed text-zinc-500">
+          默认由 Agent 自撰文案。上传文档会在本机转为 Markdown（不上传云端）；扫描件 PDF
+          暂不支持。有资料时可切「资料优先」。
         </p>
+
+        <div className="mb-3 inline-flex rounded-2xl border border-zinc-200 bg-[#f4f4f5] p-1">
+          {(
+            [
+              { id: 'agent' as const, label: 'Agent 自撰（默认）' },
+              { id: 'materials' as const, label: '资料优先' },
+            ] as const
+          ).map((opt) => {
+            const active = contentMode === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => onChangeBlueprint({ contentSourceMode: opt.id })}
+                className={`cursor-pointer rounded-xl px-3 py-1.5 text-xs font-medium transition ${
+                  active
+                    ? 'bg-white text-zinc-900 shadow-sm ring-1 ring-zinc-200/80'
+                    : 'text-zinc-500 hover:text-zinc-800'
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+
         <textarea
           rows={4}
           value={blueprint.realBusinessMaterials}
           onChange={(e) => onChangeBlueprint({ realBusinessMaterials: e.target.value })}
-          placeholder="公司介绍、核心型号、认证、工厂地址…"
-          className={`${fieldClass} resize-none leading-relaxed`}
+          placeholder="也可粘贴：公司介绍、核心型号、认证、工厂地址…"
+          className={`${fieldClass} mb-3 resize-none leading-relaxed`}
         />
+
+        {onUploadMaterial ? (
+          <div className="space-y-2">
+            <input
+              ref={materialInputRef}
+              type="file"
+              accept={MATERIAL_ACCEPT}
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void onUploadMaterial(f);
+                e.target.value = '';
+              }}
+            />
+            <button
+              type="button"
+              disabled={uploadingMaterial || materialDocs.length >= 5}
+              onClick={() => materialInputRef.current?.click()}
+              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-zinc-300 bg-[#fafaf8] px-4 py-3 text-sm font-medium text-zinc-600 transition hover:border-zinc-400 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <FileUp className="h-4 w-4" />
+              <span>
+                {uploadingMaterial
+                  ? '正在本地转换…'
+                  : materialDocs.length >= 5
+                    ? '已达上限（5 份）'
+                    : '上传 Word / Excel / PPT / PDF / Markdown（本地转换）'}
+              </span>
+            </button>
+
+            {materialDocs.length > 0 ? (
+              <ul className="space-y-1.5">
+                {materialDocs.map((doc) => (
+                  <li
+                    key={doc.id}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-zinc-800">{doc.name}</p>
+                      <p className="text-[11px] text-zinc-500">
+                        {doc.status === 'error'
+                          ? doc.error || '转换失败'
+                          : `${doc.chars || 0} 字 · ${doc.staged ? '已暂存' : '已就绪'}`}
+                      </p>
+                    </div>
+                    {onRemoveMaterial ? (
+                      <button
+                        type="button"
+                        title="移除"
+                        disabled={uploadingMaterial}
+                        onClick={() => void onRemoveMaterial(doc.id)}
+                        className="cursor-pointer rounded-lg p-1.5 text-zinc-400 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       <div>
@@ -231,6 +338,8 @@ export function StepBrandAndOps({
         {blueprint.selectedModules.length} 模块
         {' · '}
         {blueprint.locales.length} 语种
+        {' · '}
+        文案 {contentMode === 'materials' ? '资料优先' : 'Agent 自撰'}
       </div>
     </div>
   );

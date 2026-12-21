@@ -25,6 +25,7 @@ import {
 } from './visual-system.mjs';
 import { searchOpenPhotos } from './photo-library.mjs';
 import { buildStylePackDesignBrief, getStylePack } from './style-packs.mjs';
+import { buildMaterialsPromptBlock, rebuildContentBrief } from './doc-parse.mjs';
 
 const SKILL_SYNC_DIRS = [
   join('.dsh', 'skills', 'site-build-blueprint'),
@@ -614,6 +615,8 @@ export function defaultBlueprintForSite(siteKey, siteCfg = {}, positioning = {})
     },
     referenceSites: [],
     realBusinessMaterials: '',
+    contentSourceMode: 'agent',
+    materialDocs: [],
     linkedObjectProjectId: '',
     templateId: preset?.recommendedTemplate || tplDefaults.recommendedTemplate || siteType.recommendedTemplate,
     hasBuiltOnce: false,
@@ -639,6 +642,8 @@ export function readSiteBlueprint(siteDir, siteKey) {
     deployTarget,
     analytics: { ...fallback.analytics, ...(existing.analytics || {}) },
     referenceSites: Array.isArray(existing.referenceSites) ? existing.referenceSites : [],
+    contentSourceMode: existing.contentSourceMode === 'materials' ? 'materials' : 'agent',
+    materialDocs: Array.isArray(existing.materialDocs) ? existing.materialDocs : [],
     selectedModules: normalizeSelectedModules(existing.selectedModules || fallback.selectedModules, siteType),
     visualContract: normalizeVisualContract(
       existing.visualContract || fallback.visualContract,
@@ -672,6 +677,13 @@ export function saveSiteBlueprint(siteDir, siteKey, patch) {
     hasBuiltOnce: Boolean(current.hasBuiltOnce || patch.hasBuiltOnce),
     analytics: { ...current.analytics, ...(patch.analytics || {}) },
     referenceSites: Array.isArray(patch.referenceSites) ? patch.referenceSites : current.referenceSites,
+    contentSourceMode:
+      patch.contentSourceMode === 'materials' || patch.contentSourceMode === 'agent'
+        ? patch.contentSourceMode
+        : current.contentSourceMode === 'materials'
+          ? 'materials'
+          : 'agent',
+    materialDocs: Array.isArray(patch.materialDocs) ? patch.materialDocs : current.materialDocs || [],
     selectedModules: normalizeSelectedModules(
       patch.selectedModules || current.selectedModules,
       lockedSiteType,
@@ -894,9 +906,29 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
           .join('\n')
       : 'None. Follow pre-compiled `brand-tokens.css` and `ui-ux-design-system`.';
 
-  const realMaterialsBlock = bp.realBusinessMaterials?.trim()
-    ? `\n## 5. User business materials (source of truth; never fabricate facts)\n${bp.realBusinessMaterials.trim().slice(0, 6000)}\n`
-    : '';
+  const materialDocs = Array.isArray(bp.materialDocs) ? bp.materialDocs : [];
+  const hasMaterials =
+    bp.contentSourceMode === 'materials' ||
+    Boolean(bp.realBusinessMaterials?.trim()) ||
+    materialDocs.some((d) => d && d.status !== 'error');
+  let briefExcerpt = '';
+  if (hasMaterials) {
+    try {
+      const brief = rebuildContentBrief(siteDir, materialDocs, bp.realBusinessMaterials || '');
+      if (existsSync(brief.absPath)) {
+        briefExcerpt = readFileSync(brief.absPath, 'utf8');
+      }
+    } catch {
+      briefExcerpt = String(bp.realBusinessMaterials || '').trim();
+    }
+  }
+  const realMaterialsBlock = buildMaterialsPromptBlock({
+    contentSourceMode: hasMaterials ? bp.contentSourceMode || 'materials' : 'agent',
+    pasteMaterials: bp.realBusinessMaterials || '',
+    briefRelPath: '.webdesign/content-brief.md',
+    briefExcerpt,
+    materialDocs,
+  });
 
   const objectResearchBlock = objectContextSummary?.trim()
     ? `\n## 6. Linked Object research (positioning & buyer persona)\n${objectContextSummary.trim().slice(0, 7500)}\n`
@@ -1073,11 +1105,20 @@ Reply in the user's UI language; keep all code, paths, and identifiers in Englis
 - **Pre-compiled Visual System**: \`src/styles/brand-tokens.css\` (OKLCH \`data-theme="brand"\`, font \`${b.visualContract.fontPairing}\`, surface \`${bp.surfaceMode || 'light'}\`) is already compiled. Consume its tokens instead of scattering hex colors.${b.stylePackLine}
 - **Hero / Banner Freedom**: Do NOT lock the hero into a static color box. Freely design an image gallery/carousel, background video, full-bleed media stage, or editorial split as best fits the user's topic. Keep headline + supporting line + primary CTA visible above 1280×800 fold.
 - **Content vs Skin**: Replace all demo starter copy/brands inside \`seed/*.json\` (\`${bp.locales.join(', ')}\`; default \`${bp.defaultLocale}\`). Astro pages only load copy via \`site-loader\`; keep \`enabledModules\` ↔ \`collections.contract.ts\` ↔ \`seed/*.json\` + \`seed.manifest.json\` in sync.
+- **Copy source**: ${
+    bp.contentSourceMode === 'materials' || (Array.isArray(bp.materialDocs) && bp.materialDocs.length)
+      ? '**materials-first** — read `.webdesign/content-brief.md` and SKILL §5; do not invent facts that contradict user materials; fill gaps only when missing.'
+      : 'agent-authored from topic (default); still respect any facts in SKILL §5 if present.'
+  }
 - **Routes & Deploy**: Zero-404 nav (${b.moduleList}) · deploy target \`${deployMode}\`.${b.layoutLine || ''}${b.recipeLine}${b.refLine}
 
 [EXECUTION STEPS]
 1. This is a full site build: read \`.agents/skills/site-build-blueprint/SKILL.md\` (and \`DESIGN.md\` if a style pack is active), plus \`.agents/skills/ui-ux-design-system/SKILL.md\`.
-2. Rewrite all enabled multilingual \`seed/*.json\` files first (purge demo brands; preserve \`company_info.logo\` if uploaded; align \`seed/nav_menu*.json\`).
+2. Rewrite all enabled multilingual \`seed/*.json\` files first (purge demo brands; preserve \`company_info.logo\` if uploaded; align \`seed/nav_menu*.json\`${
+    bp.contentSourceMode === 'materials' || (Array.isArray(bp.materialDocs) && bp.materialDocs.length)
+      ? '; ground copy in `.webdesign/content-brief.md`'
+      : ''
+  }).
 3. Build Header/Footer (preserving uploaded logo), Hero, and remaining pages using \`brand-tokens.css\` and \`site-loader\`. Use \`webdesign_search_open_photos\` + \`[data-wd-slot]\` or \`WdSignatureFrame\` when photos are absent.
 4. Run delivery gates: \`npx astro check\`, \`webdesign_audit_ui_quality\` (\`includeRender=true\` only if render QA is needed), \`webdesign_audit_seo_geo\`, and \`webdesign_audit_cms_readiness\`. Fix Floor failures, then summarize changed files and preview paths.`;
 }

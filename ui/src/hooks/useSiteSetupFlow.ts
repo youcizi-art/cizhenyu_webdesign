@@ -39,6 +39,7 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
   const [setupInitialStep, setSetupInitialStep] = useState(0);
   const [ensuringSite, setEnsuringSite] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [uploadingMaterial, setUploadingMaterial] = useState(false);
   const [confirmModalResult, setConfirmModalResult] = useState<BlueprintGenerateResponse | null>(
     null,
   );
@@ -315,6 +316,95 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
     }
   }, [ws, wizardSite, setupDraft.siteKey, updateBlueprintLocal]);
 
+  const handleUploadMaterial = useCallback(
+    async (file: File) => {
+      const targetKey = (
+        wizardSite?.siteKey ||
+        setupDraft.siteKey.trim().toLowerCase()
+      ).trim();
+      if (!targetKey) {
+        ws.setNotice({
+          kind: 'error',
+          text: '请先填写站点标识，再上传业务资料。',
+        });
+        return;
+      }
+      const existing = activeBlueprint?.materialDocs || [];
+      if (existing.length >= 5) {
+        ws.setNotice({ kind: 'error', text: '每站最多上传 5 份业务资料。' });
+        return;
+      }
+      setUploadingMaterial(true);
+      try {
+        const res = await ws.uploadSiteFile(targetKey, 'material', file);
+        const entry = {
+          id: String(res.id || ''),
+          name: String(res.name || file.name),
+          relPath: String(res.relPath || ''),
+          mdRelPath: String(res.mdRelPath || ''),
+          status: String(res.status || 'ok'),
+          error: String(res.error || ''),
+          chars: Number(res.chars || 0),
+          staged: Boolean(res.staged),
+        };
+        const nextDocs = [...existing.filter((d) => d.id !== entry.id), entry];
+        updateBlueprintLocal({
+          materialDocs: nextDocs,
+          contentSourceMode: 'materials',
+        });
+        ws.setNotice({
+          kind: 'success',
+          text: res.staged
+            ? `已本地转换并暂存「${entry.name}」，创建站点后写入资料包`
+            : `已本地转换「${entry.name}」（${entry.chars} 字）`,
+        });
+      } catch (err) {
+        ws.setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
+      } finally {
+        setUploadingMaterial(false);
+      }
+    },
+    [ws, wizardSite, setupDraft.siteKey, activeBlueprint?.materialDocs, updateBlueprintLocal],
+  );
+
+  const handleRemoveMaterial = useCallback(
+    async (materialId: string) => {
+      const targetKey = (
+        wizardSite?.siteKey ||
+        setupDraft.siteKey.trim().toLowerCase()
+      ).trim();
+      if (!targetKey || !materialId) return;
+      setUploadingMaterial(true);
+      try {
+        const res = await ws.removeSiteMaterial(targetKey, materialId);
+        const nextDocs = Array.isArray(res.materialDocs)
+          ? res.materialDocs
+          : (activeBlueprint?.materialDocs || []).filter((d) => d.id !== materialId);
+        updateBlueprintLocal({
+          materialDocs: nextDocs,
+          contentSourceMode:
+            nextDocs.length > 0 || String(activeBlueprint?.realBusinessMaterials || '').trim()
+              ? activeBlueprint?.contentSourceMode || 'materials'
+              : 'agent',
+        });
+        ws.setNotice({ kind: 'success', text: '已移除业务资料。' });
+      } catch (err) {
+        ws.setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
+      } finally {
+        setUploadingMaterial(false);
+      }
+    },
+    [
+      ws,
+      wizardSite,
+      setupDraft.siteKey,
+      activeBlueprint?.materialDocs,
+      activeBlueprint?.realBusinessMaterials,
+      activeBlueprint?.contentSourceMode,
+      updateBlueprintLocal,
+    ],
+  );
+
   // 向导中修改站点标识时，迁移尚未建站的暂存 Logo
   useEffect(() => {
     const next = setupDraft.siteKey.trim().toLowerCase();
@@ -379,6 +469,7 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
           // createSite 内仍会按最终 key 尝试 promote
         }
       }
+      const bp = provisionalBlueprint || activeBlueprint;
       const created = await ws.createSite({
         siteKey: targetSiteKey,
         displayName: setupDraft.displayName.trim(),
@@ -386,13 +477,23 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
         siteType: setupDraft.siteType,
         industryId: setupDraft.industryId,
         customIndustryName: setupDraft.customIndustryName,
+        realBusinessMaterials: bp?.realBusinessMaterials || '',
+        contentSourceMode: bp?.contentSourceMode || 'agent',
+        materialDocs: Array.isArray(bp?.materialDocs) ? bp.materialDocs : [],
       });
       if (created) stagedLogoKeyRef.current = '';
       return Boolean(created);
     } finally {
       setEnsuringSite(false);
     }
-  }, [ws, setupDraft, setupMode, syncDraftIntoBlueprint, provisionalBlueprint?.logoPath]);
+  }, [
+    ws,
+    setupDraft,
+    setupMode,
+    syncDraftIntoBlueprint,
+    provisionalBlueprint,
+    activeBlueprint,
+  ]);
 
   const resolveBlueprintForGenerate = useCallback(
     async (siteKey: string): Promise<SiteBlueprint | null> => {
@@ -464,6 +565,7 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
     setupInitialStep,
     ensuringSite,
     uploadingLogo,
+    uploadingMaterial,
     confirmModalResult,
     catalog,
     blueprint: activeBlueprint,
@@ -485,6 +587,8 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
     handleToggleModule,
     handleUploadLogo,
     handleClearLogo,
+    handleUploadMaterial,
+    handleRemoveMaterial,
     openCreateWizard,
     openConfigureWizard,
     closeSetupWizard,

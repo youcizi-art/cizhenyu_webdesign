@@ -80,6 +80,7 @@ import {
   refreshSiteInjectedAssets,
   reinstallSiteTemplate,
   relocateStagedSiteLogo,
+  removeMaterialDoc,
   removeSiteLogo,
   resolveStagedLogoAbsPath,
   saveUploadedSiteAsset,
@@ -104,7 +105,8 @@ ensureHome();
 writeFileSync(pidPath(), String(process.pid), 'utf8');
 reapOrphanPreviewsOnBoot();
 const STARTED_CODE_STAMP = codeStamp();
-const MAX_BODY_BYTES = 12 * 1024 * 1024;
+/** 业务资料上限 15MB 原文 ≈ base64 约 20MB，再留余量 */
+const MAX_BODY_BYTES = 22 * 1024 * 1024;
 
 function readJsonBody(req) {
   return new Promise((resolveBody, reject) => {
@@ -533,13 +535,47 @@ async function handleRequest(req, res) {
 
     if (subAction === 'upload' && method === 'POST') {
       const body = await readJsonBody(req);
-      const uploaded = saveUploadedSiteAsset(siteKey, body || {}, sitesDir);
-      // 仅站点已落盘时写蓝图；暂存 Logo 的 logoPath 由前端临时蓝图持有，建站时再迁入
+      const uploaded = await saveUploadedSiteAsset(siteKey, body || {}, sitesDir);
+      // 仅站点已落盘时写蓝图；暂存项由前端临时蓝图持有，建站时再迁入
       if (uploaded.kind === 'logo' && !uploaded.staged) {
         const site = getSiteDetail(siteKey, sitesDir);
         saveSiteBlueprint(site.path, site.siteKey, { logoPath: uploaded.relPath });
       }
+      if (uploaded.kind === 'material' && !uploaded.staged) {
+        const current = getSiteDetail(siteKey, sitesDir);
+        const existingBp = readSiteBlueprint(current.path, current.siteKey);
+        const nextDocs = [
+          ...(Array.isArray(existingBp.materialDocs) ? existingBp.materialDocs : []).filter(
+            (d) => d && d.id !== uploaded.id,
+          ),
+          {
+            id: uploaded.id,
+            name: uploaded.name,
+            relPath: uploaded.relPath,
+            mdRelPath: uploaded.mdRelPath,
+            status: uploaded.status || 'ok',
+            error: uploaded.error || '',
+            chars: uploaded.chars || 0,
+          },
+        ];
+        const nextMode =
+          existingBp.contentSourceMode === 'agent' && nextDocs.length
+            ? 'materials'
+            : existingBp.contentSourceMode || 'materials';
+        saveSiteBlueprint(current.path, current.siteKey, {
+          materialDocs: nextDocs,
+          contentSourceMode: nextMode,
+        });
+      }
       sendJson(res, 200, uploaded);
+      return;
+    }
+
+    if (subAction === 'material' && method === 'DELETE') {
+      const url = new URL(req.url || '/', 'http://127.0.0.1');
+      const materialId = url.searchParams.get('id') || '';
+      const removed = removeMaterialDoc(siteKey, materialId, sitesDir);
+      sendJson(res, 200, removed);
       return;
     }
 

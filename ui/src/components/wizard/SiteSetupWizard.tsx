@@ -59,6 +59,7 @@ export interface SiteSetupWizardProps {
   objectProjects: ObjectProjectSummary[];
   crmLoggedIn: boolean;
   uploadingLogo: boolean;
+  uploadingMaterial?: boolean;
   creating: boolean;
   generating: boolean;
   ensuringSite: boolean;
@@ -68,6 +69,8 @@ export interface SiteSetupWizardProps {
   onChangeBlueprint: (patch: Partial<SiteBlueprint>) => void;
   onUploadLogo: (file: File) => Promise<void>;
   onClearLogo: () => Promise<void>;
+  onUploadMaterial?: (file: File) => Promise<void>;
+  onRemoveMaterial?: (id: string) => Promise<void>;
   /** 二次确认后：创建站点并拉取对应类型模板 */
   onEnsureSiteCreated: () => Promise<boolean>;
   /** 未拉取模板时，准备本地临时蓝图以便继续 4–6 步 */
@@ -96,6 +99,7 @@ export function SiteSetupWizard({
   objectProjects,
   crmLoggedIn,
   uploadingLogo,
+  uploadingMaterial = false,
   creating,
   generating,
   ensuringSite,
@@ -105,6 +109,8 @@ export function SiteSetupWizard({
   onChangeBlueprint,
   onUploadLogo,
   onClearLogo,
+  onUploadMaterial,
+  onRemoveMaterial,
   onEnsureSiteCreated,
   onEnsureProvisionalBlueprint,
   onGenerateBlueprint,
@@ -604,7 +610,10 @@ export function SiteSetupWizard({
                     crmLoggedIn={crmLoggedIn}
                     siteTypeName={currentSiteType?.name || 'B2B 官网'}
                     templateName={selectedTemplate?.name || ''}
+                    uploadingMaterial={uploadingMaterial}
                     onChangeBlueprint={onChangeBlueprint}
+                    onUploadMaterial={onUploadMaterial}
+                    onRemoveMaterial={onRemoveMaterial}
                   />
                 )}
               </div>

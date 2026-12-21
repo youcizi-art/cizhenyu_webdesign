@@ -106,10 +106,25 @@ export interface SiteBlueprint {
   analytics: SiteAnalyticsConfig;
   referenceSites: ReferenceSiteEntry[];
   realBusinessMaterials: string;
+  /** agent=自撰（默认）；materials=资料优先 */
+  contentSourceMode?: 'agent' | 'materials';
+  /** 本地 anydoc 转换后的业务资料清单 */
+  materialDocs?: MaterialDocEntry[];
   linkedObjectProjectId: string;
   templateId: string;
   hasBuiltOnce: boolean;
   updatedAt?: string;
+}
+
+export interface MaterialDocEntry {
+  id: string;
+  name: string;
+  relPath: string;
+  mdRelPath: string;
+  status: 'ok' | 'error' | string;
+  error?: string;
+  chars?: number;
+  staged?: boolean;
 }
 
 export interface SiteTypeSpec {
