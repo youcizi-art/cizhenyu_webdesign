@@ -2,6 +2,15 @@
  * Agent-side CMS/CRM deploy prompt (English). Aligns with AGENTS.md + cms-crm-deploy-workflow.
  * collections.contract.ts is the source of truth — no parallel business models.
  */
+
+/** 内容模式说明（可拼进对话） */
+export function CONTENT_MODE_HINT(dataSource: 'mock' | 'cms' | string): string {
+  const live = dataSource === 'cms';
+  return live
+    ? '当前为直连线上（live）：改内容默认写 CMS；勿默认双写 seed。完整同步用更新部署。'
+    : '当前为本地（local）：改内容默认写 seed；勿默认改线上。推上线用更新部署。';
+}
+
 export function CMS_CRM_DEPLOY_AGENT_PROMPT(siteKey: string): string {
   return `Follow cms-crm-deploy-workflow (and the site template AGENTS.md). Validate collections.contract.ts, then use cmsmcp to idempotently create the nav group, required models, and all collections for site ${siteKey} (public/submit/member policies per site type; when reuseGlobalModel: true do not create parallel business models). Then call deploy_inject_seed (confirm: true) to inject seed/ multilingual data and media into CMS and switch dataSource to "cms". Reply to the user in their UI language; keep code and paths in English.`;
 }
@@ -67,7 +76,7 @@ export function SITE_PUBLISH_AGENT_PROMPT(brief: SitePublishAgentBrief): string 
     `1. 调用 deploy_get_context：确认 cf.authorized；若 publishMode=cms 还需 cms.loggedIn 与 cms.origin。`,
     `2. 可选：webdesign_audit_seo_geo / 上线门禁；有硬伤先修复再部署。`,
     brief.publishMode === 'cms'
-      ? `3. CMS 路径：校验 collections.contract.ts；需要时 cmsmcp 幂等建表；再 deploy_inject_seed（confirm:true；deployMode=update 时 skipExisting:true；clearRebuild 仅新建清空时为 true）。将 dataSource 设为 cms。`
+      ? `3. CMS 路径：校验 collections.contract.ts；需要时 cmsmcp 幂等建表；再 deploy_inject_seed（confirm:true；deployMode=update 时 skipExisting:true；clearRebuild 仅新建清空时为 true）。将 dataSource 设为 cms（直连模式）。**更新部署 = 本地 seed/媒体 → CMS → 边缘的完整同步闸门**。`
       : `3. 纯静态路径：不要改 dataSource 为 cms，不要灌 CMS；按 seed 构建即可。`,
     `4. 调用 deploy_publish_site（confirm:true）并传入：`,
     `   - siteKey: ${brief.siteKey}`,

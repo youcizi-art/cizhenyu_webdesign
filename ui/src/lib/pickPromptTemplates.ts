@@ -45,8 +45,8 @@ export function buildPickIntentPrompt(
       'Rules:',
       '- Keep brand voice; do not invent trademarks or fake certifications.',
       isCms
-        ? '- Site dataSource is cms: update the matching Payload/CMS field (or seed inject source of truth), not a one-off hardcoded string that will be overwritten.'
-        : '- Site dataSource is mock: update the matching seed JSON field for ALL configured locales when this is content (not chrome).',
+        ? '- Site is in live/cms mode: update the matching Payload/CMS field via cmsmcp; do not dual-write seed unless the user explicitly asks. Do not hardcode a string that CMS will overwrite.'
+        : '- Site is in local/mock mode: update the matching seed JSON field for ALL configured locales when this is content (not chrome). Do not write live CMS unless the user explicitly asks.',
       '- If the text is UI chrome hardcoded in Astro (isZh ternary), refactor to seed/CMS field when practical; otherwise edit the source carefully for each locale branch.',
       '',
       'Picked element:',

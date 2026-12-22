@@ -7,6 +7,19 @@ description: 前后台数据对接、CMS 集合字段约束、CRM 挂载、Deploy Seed 数据注入与 
 
 当用户在对话中对静态站点满意，要求对接后台 CMS、配置 CRM 或部署上线时，请严格按以下规范调用已注入的 **`cmsmcp`**、**`crmmcp`** 与 **`webdesign`（含 `deploy_*`）** MCP 工具完成闭环。
 
+## 0. 内容模式（local / live）
+
+Studio 顶栏可切换，也可用 **`webdesign_set_content_mode`**（`mode: local|live`）：
+
+| 模式 | `dataSource` | Agent 写内容 | 预览 |
+| --- | --- | --- | --- |
+| **local** | `mock` | 只改 `seed/**`（默认） | 读 seed |
+| **live** | `cms` | 只改线上 CMS / cmsmcp（默认） | 注入 `PUBLIC_CMS_API_BASE` 拉 CMS |
+
+- **默认禁止双写**；仅当用户明确要求「本地和线上都改」时才两侧都改。
+- 数据只在一侧存在 → 只改那一侧，并说明。
+- **完整同步**（seed + 媒体 → CMS → 边缘）= **`deploy_publish_site`**（`publishMode=cms`，`deployMode=update`），不是每次编辑自动同步。
+
 ## 1. 先查 Deploy 环境上下文
 首先调用 `deploy_get_context`：
 - 检查 `cms.loggedIn` 与 `cms.origin`（若未登录，提示用户在 Deploy 中登录目标 CMS）；
@@ -34,7 +47,7 @@ description: 前后台数据对接、CMS 集合字段约束、CRM 挂载、Deploy Seed 数据注入与 
 
 1. 确认站点根目录 `seed/seed.manifest.json` 的 `locales` 与 `seedOrder` 完整包含了所有 `seed/*.json` 文件（注意展示类条目需含 `"status": "published"`，图片可放 `seed/media/` 并在 JSON 中引用相对路径）。
 2. 调用 **`deploy_inject_seed`**（传 `siteKey` 与 `confirm: true`）：Deploy 原生引擎会自动将 `seed/media/*` 上传至 CMS R2 存储、将 `b2b_*` 重写为 `{ns}_*`、解析 `__BY_SLUG__` 关联并幂等批量写入全部语种数据！
-3. 将 `src/data/site.config.json` 中的 `"dataSource"` 改为 `"cms"`，并在 `src/data/loaders/site-loader.ts` 中确保所有集合请求路径对齐 `/api/p/data/{ns}/{subGroup}/{ns}_{logical}`。
+3. 注入成功后站点会切到直连模式（`dataSource: "cms"`）；也可用 `webdesign_set_content_mode`（`mode: live`）或 Studio 顶栏切换。本地改稿请切回 `local`。确保 loader 路径对齐 `/api/p/data/{ns}/{subGroup}/{ns}_{logical}`。
 
 ## 4. 留资表单与 CRM 对接（按用户决策二选一或组合）
 - **方案 A（默认内置，零外部依赖）**：使用 CMS 原生 `{ns}_inquiry` 集合，前端 `InquiryForm.astro` 通过 `/api/inquiry` 提交至 `/api/p/submit/{ns}/business/{ns}_inquiry`。

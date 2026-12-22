@@ -352,7 +352,13 @@ function makeIsolatedTmp(siteKey) {
   return dir;
 }
 
-async function launchPreviewOnce(siteKey, siteDir, isolatedTmpDir = '') {
+/**
+ * @param {string} siteKey
+ * @param {string} siteDir
+ * @param {string} [isolatedTmpDir]
+ * @param {Record<string, string>} [previewEnv] 注入 PUBLIC_DATA_SOURCE / PUBLIC_CMS_API_BASE 等
+ */
+async function launchPreviewOnce(siteKey, siteDir, isolatedTmpDir = '', previewEnv = {}) {
   const requestedPort = await findFreePort(4321);
   const isWin = process.platform === 'win32';
   const cmd = isWin ? 'cmd.exe' : 'npm';
@@ -360,7 +366,7 @@ async function launchPreviewOnce(siteKey, siteDir, isolatedTmpDir = '') {
     ? ['/d', '/s', '/c', `npm run dev -- --host 127.0.0.1 --port ${requestedPort}`]
     : ['run', 'dev', '--', '--host', '127.0.0.1', '--port', String(requestedPort)];
 
-  const env = { ...process.env };
+  const env = { ...process.env, ...(previewEnv && typeof previewEnv === 'object' ? previewEnv : {}) };
   if (isolatedTmpDir) {
     mkdirSync(isolatedTmpDir, { recursive: true });
     env.TMP = isolatedTmpDir;
@@ -472,8 +478,11 @@ function prepareSiteForPreview(siteDir, { deepAcl = false } = {}) {
 
 /**
  * 启动站点本地预览（严格避让第三方占用端口 + 孤儿回收 + ACL/缓存自愈重试）。
+ * @param {string} siteKey
+ * @param {string} siteDir
+ * @param {Record<string, string>} [previewEnv] 内容模式环境（local=mock / live=cms+API Base）
  */
-export async function startPreviewForSite(siteKey, siteDir) {
+export async function startPreviewForSite(siteKey, siteDir, previewEnv = {}) {
   const existing = previewJobs.get(siteKey);
   if (existing) {
     if (isPidAlive(existing.pid) && (await isPreviewHealthy(existing.url))) {
@@ -488,7 +497,7 @@ export async function startPreviewForSite(siteKey, siteDir) {
   killOrphanProcessesForSite(siteKey, siteDir);
   prepareSiteForPreview(siteDir, { deepAcl: false });
 
-  const first = await launchPreviewOnce(siteKey, siteDir, makeIsolatedTmp(siteKey));
+  const first = await launchPreviewOnce(siteKey, siteDir, makeIsolatedTmp(siteKey), previewEnv);
   if (first.ok) {
     return first.status;
   }
@@ -504,7 +513,7 @@ export async function startPreviewForSite(siteKey, siteDir) {
   normalizeSiteFilesystemAccess(siteDir, { deep: false });
   await new Promise((r) => setTimeout(r, 700));
 
-  const retry1 = await launchPreviewOnce(siteKey, siteDir, makeIsolatedTmp(siteKey));
+  const retry1 = await launchPreviewOnce(siteKey, siteDir, makeIsolatedTmp(siteKey), previewEnv);
   if (retry1.ok) {
     return retry1.status;
   }
@@ -514,7 +523,7 @@ export async function startPreviewForSite(siteKey, siteDir) {
   prepareSiteForPreview(siteDir, { deepAcl: true });
   await new Promise((r) => setTimeout(r, 900));
 
-  const retry2 = await launchPreviewOnce(siteKey, siteDir, makeIsolatedTmp(siteKey));
+  const retry2 = await launchPreviewOnce(siteKey, siteDir, makeIsolatedTmp(siteKey), previewEnv);
   if (retry2.ok) {
     return retry2.status;
   }

@@ -24,6 +24,13 @@ import {
 import { ensureSiteGitRepo } from './checkpoint-manager.mjs';
 import { ROOT, resolveSitesRoot, sanitizeSiteKey } from './paths.mjs';
 import {
+  contentModeFromDataSource,
+  dataSourceFromContentMode,
+  normalizeContentMode,
+  resolvePreviewDataEnv,
+} from './content-mode.mjs';
+import { getBridgeContextSafe } from './bridge-client.mjs';
+import {
   ensurePersistStateDisabled,
   getPreviewStatus,
   killOrphanProcessesForSite,
@@ -812,6 +819,54 @@ export function setSiteDataSource(siteKeyRaw, dataSourceRaw, sitesDirOverride = 
 }
 
 /**
+ * Studio 内容模式切换：local↔live（持久化 dataSource，必要时重启预览注入 CMS env）。
+ * @param {string} siteKeyRaw
+ * @param {string} modeRaw local|live|mock|cms
+ * @param {string} [sitesDirOverride]
+ * @param {{ restartPreview?: boolean }} [opts]
+ */
+export async function switchSiteContentMode(
+  siteKeyRaw,
+  modeRaw,
+  sitesDirOverride = '',
+  opts = {},
+) {
+  const mode = normalizeContentMode(modeRaw);
+  const dataSource = dataSourceFromContentMode(mode);
+  const restartPreview = opts.restartPreview !== false;
+
+  if (mode === 'live') {
+    const ctx = await getBridgeContextSafe();
+    if (!ctx?.cms?.loggedIn || !String(ctx?.cms?.origin || '').trim()) {
+      throw new Error('切换到直连线上前，请先在 Deploy / 工作台顶栏登录 CMS');
+    }
+  }
+
+  const site = setSiteDataSource(siteKeyRaw, dataSource, sitesDirOverride);
+  const detail = getSiteDetail(siteKeyRaw, sitesDirOverride);
+  const { env, warnings } = await resolvePreviewDataEnv(detail);
+
+  let preview = getPreviewStatus(detail.siteKey);
+  let previewRestarted = false;
+  if (restartPreview && preview?.running) {
+    stopSitePreview(detail.siteKey);
+    preview = await startPreviewForSite(detail.siteKey, detail.path, env);
+    previewRestarted = true;
+  }
+
+  return {
+    ok: true,
+    mode,
+    dataSource,
+    contentMode: mode,
+    site: getSiteDetail(siteKeyRaw, sitesDirOverride) || site,
+    preview,
+    previewRestarted,
+    warnings,
+  };
+}
+
+/**
  * 确定性 SEO & GEO 合规体检器（供 Agent 在对话开发与上线前调用）。
  */
 export function auditSiteSeoGeo(siteKeyRaw, sitesDirOverride = '') {
@@ -958,10 +1013,16 @@ export function auditSiteSeoGeo(siteKeyRaw, sitesDirOverride = '') {
 
 /**
  * 启动站点本地预览服务（委托给 preview-manager，内置孤儿回收与异常自愈）。
+ * 按当前 dataSource 注入 PUBLIC_DATA_SOURCE / PUBLIC_CMS_API_BASE。
  */
 export async function startSitePreview(siteKeyRaw, sitesDirOverride = '') {
   const detail = getSiteDetail(siteKeyRaw, sitesDirOverride);
-  return startPreviewForSite(detail.siteKey, detail.path);
+  const { env, warnings } = await resolvePreviewDataEnv(detail);
+  if (detail.dataSource === 'cms' && !env.PUBLIC_CMS_API_BASE) {
+    const hint = warnings[0] || '直连模式缺少 CMS 地址';
+    throw new Error(`${hint}；或先切换到「本地」模式再预览`);
+  }
+  return startPreviewForSite(detail.siteKey, detail.path, env);
 }
 
 export async function buildSiteForProduction(siteKeyRaw, sitesDirOverride = '', buildOptions = {}) {

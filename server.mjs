@@ -96,6 +96,7 @@ import {
   startSitePreview,
   stopAllPreviews,
   stopSitePreview,
+  switchSiteContentMode,
   triggerSiteNpmInstall,
 } from './server/site-manager.mjs';
 import { getAllVisualRecipes, resolveTemplateForSiteType } from './server/template-registry.mjs';
@@ -740,6 +741,7 @@ async function handleRequest(req, res) {
         attachments: Array.isArray(body.attachments) ? body.attachments : [],
         replyLocale: String(body.replyLocale || '').trim(),
         pipelineMode,
+        dataSource: detail.dataSource === 'cms' ? 'cms' : 'mock',
       });
 
       const toolIds = await resolveInjectableToolIds();
@@ -933,6 +935,28 @@ async function handleRequest(req, res) {
 
     if (subAction === 'preview-stop' && method === 'POST') {
       sendJson(res, 200, { ok: true, preview: stopSitePreview(siteKey) });
+      return;
+    }
+
+    // 内容模式：local（seed）↔ live（CMS 直连）；写目标跟随模式
+    if (
+      (subAction === 'data-source' || subAction === 'content-mode') &&
+      method === 'POST'
+    ) {
+      const body = await readJsonBody(req).catch(() => ({}));
+      const modeRaw =
+        body.mode || body.contentMode || body.dataSource || body.data_source || '';
+      try {
+        const result = await switchSiteContentMode(siteKey, modeRaw, sitesDir, {
+          restartPreview: body.restartPreview !== false,
+        });
+        sendJson(res, 200, result);
+      } catch (err) {
+        sendJson(res, 400, {
+          ok: false,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
       return;
     }
 

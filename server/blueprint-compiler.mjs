@@ -27,6 +27,7 @@ import { dealOpenPhotos, searchOpenPhotos } from './photo-library.mjs';
 import { buildStylePackDesignBrief, getStylePack } from './style-packs.mjs';
 import { buildMaterialsPromptBlock, rebuildContentBrief } from './doc-parse.mjs';
 import { syncContractAndModulesFromSeed } from './cms-seed-reconcile.mjs';
+import { buildContentModePromptBlock } from './content-mode.mjs';
 
 const SKILL_SYNC_DIRS = [
   join('.dsh', 'skills', 'site-build-blueprint'),
@@ -1369,18 +1370,23 @@ export function wrapUserTurnPrompt({
   attachments = [],
   replyLocale = '',
   pipelineMode = 'auto',
+  dataSource = 'mock',
 }) {
   const parts = [String(userMessage || '').trim()];
   const locale = String(replyLocale || '').trim();
   const mode = normalizePipelineMode(pipelineMode);
+  const isLive = String(dataSource || '').trim() === 'cms';
 
   if (pickedElement && (pickedElement.sourceFile || pickedElement.tag)) {
     const loc = pickedElement.sourceFile
       ? `${pickedElement.sourceFile}${pickedElement.sourceLoc ? `:${pickedElement.sourceLoc}` : ''}`
       : `page ${pickedElement.pathname || activePreviewPath}`;
     const localeLine = pickedElement.locale ? `\n- UI locale: \`${pickedElement.locale}\`` : '';
+    const pickWriteHint = isLive
+      ? 'Prefer updating the matching CMS/Payload field for copy (follow content mode); Astro skin for layout/style.'
+      : 'Prefer editing the matching seed JSON field for copy (all locales); Astro skin for layout/style.';
     parts.push(
-      `\n[Picked element]\n- Location: \`${loc}\`\n- Tag: \`<${pickedElement.tag || 'element'}>\`${localeLine}\n- Page: \`${pickedElement.pathname || activePreviewPath || '/'}\`\n- Text: "${pickedElement.text || ''}"\nPrefer editing the matching seed/CMS field for copy (all locales) or Astro skin for layout/style. Do not invent trademarks. Localized pick edits usually belong on the light pipeline.`,
+      `\n[Picked element]\n- Location: \`${loc}\`\n- Tag: \`<${pickedElement.tag || 'element'}>\`${localeLine}\n- Page: \`${pickedElement.pathname || activePreviewPath || '/'}\`\n- Text: "${pickedElement.text || ''}"\n${pickWriteHint} Do not invent trademarks. Localized pick edits usually belong on the light pipeline.`,
     );
   } else if (activePreviewPath) {
     parts.push(`\n(Current preview route: \`${activePreviewPath}\`)`);
@@ -1394,9 +1400,16 @@ export function wrapUserTurnPrompt({
 
   parts.push(buildPipelineContractBlock(mode));
 
+  // 延迟导入避免与 content-mode ↔ site-manager 循环
+  const contentWriteHint = isLive
+    ? 'In live mode, business copy goes to CMS (cmsmcp) unless user asks for seed/dual-write.'
+    : 'In local mode, business copy belongs in `seed/*.json` unless user asks for live/dual-write.';
+
   parts.push(
-    `\n[Headless studio rules]\n- Do not call tools that wait for human confirmation; implement as a senior web designer/architect.\n- No emoji-as-UI-icons; no references to missing local image paths.\n- Business copy belongs in \`seed/*.json\` (prefer editing seed/CMS fields for marketing text); Astro pages are skin/structure only.\n- Keep enabledModules ↔ collections.contract.ts ↔ seed+manifest in sync.\n- Follow the [PIPELINE] block above for gates and depth — do not invent a mandatory full-audit ritual on every turn.\n- Reply to the user in ${locale || "the user's UI language"}; keep code/paths in English.`,
+    `\n[Headless studio rules]\n- Do not call tools that wait for human confirmation; implement as a senior web designer/architect.\n- No emoji-as-UI-icons; no references to missing local image paths.\n- ${contentWriteHint} Astro pages are skin/structure only.\n- Keep enabledModules ↔ collections.contract.ts ↔ seed+manifest in sync.\n- Follow the [PIPELINE] block above for gates and depth — do not invent a mandatory full-audit ritual on every turn.\n- Reply to the user in ${locale || "the user's UI language"}; keep code/paths in English.`,
   );
+
+  parts.push(buildContentModePromptBlock(isLive ? 'live' : 'local'));
 
   return parts.join('\n');
 }

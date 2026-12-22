@@ -922,7 +922,7 @@ export function SitePublishWizard({
                 {step === 1 && (
                   <div className="space-y-6">
                     <p className="text-[15px] leading-relaxed text-zinc-600">
-                      先选产物路径，再选新建或更新。更新会沿用线上域名/项目，只推代码与内容变更。
+                      先选产物路径，再选新建或更新。更新部署是本地与线上的完整同步闸门（沿用域名/项目，推代码与内容）。
                     </p>
 
                     <div>
@@ -978,7 +978,7 @@ export function SitePublishWizard({
                                 : 'text-zinc-500'
                             }`}
                           >
-                            建表灌 seed；展示站仍走 Pages（构建期拉 CMS），论坛/问答才用 Workers。
+                            建表灌 seed 并作为本地→线上同步路径；展示站仍走 Pages（构建期拉 CMS），论坛/问答才用 Workers。
                           </p>
                         </button>
                       </div>
@@ -1012,9 +1012,9 @@ export function SitePublishWizard({
                               : 'border-zinc-200 bg-[#fafaf8] hover:border-zinc-300'
                           }`}
                         >
-                          <p className="text-sm font-semibold text-zinc-900">更新部署</p>
+                          <p className="text-sm font-semibold text-zinc-900">更新部署（同步闸门）</p>
                           <p className="mt-1.5 text-xs leading-relaxed text-zinc-500">
-                            沿用线上配置。静态只更新代码；CMS 更新代码 + 增量数据（不覆盖线上，仅新增）。
+                            沿用线上配置。静态只更新代码；CMS = 本地 seed/媒体增量同步到线上并重建边缘（完整对齐，非每次编辑自动同步）。
                           </p>
                         </button>
                       </div>

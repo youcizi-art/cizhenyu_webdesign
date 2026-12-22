@@ -284,6 +284,45 @@ export function useSitesWorkspace() {
     [loadBootstrap],
   );
 
+  /** 切换内容模式：local（seed）↔ live（CMS 直连） */
+  const setContentMode = useCallback(
+    async (siteKey: string, mode: 'local' | 'live') => {
+      setBusyAction('content-mode');
+      try {
+        const res = await apiJson<{
+          ok: boolean;
+          mode: string;
+          dataSource: string;
+          site: SiteProject;
+          previewRestarted?: boolean;
+          warnings?: string[];
+        }>(`/api/sites/${encodeURIComponent(siteKey)}/content-mode`, {
+          method: 'POST',
+          body: JSON.stringify({ mode, restartPreview: true }),
+        });
+        await loadBootstrap(true);
+        const label = mode === 'live' ? '直连线上' : '本地';
+        const extra =
+          res.warnings && res.warnings.length
+            ? `（${res.warnings[0]}）`
+            : res.previewRestarted
+              ? '，已按新模式重启预览'
+              : '';
+        setNotice({
+          kind: 'success',
+          text: `已切换为「${label}」${extra}`,
+        });
+        return res;
+      } catch (err) {
+        setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
+        return null;
+      } finally {
+        setBusyAction(null);
+      }
+    },
+    [loadBootstrap],
+  );
+
   const stopPreview = useCallback(
     async (siteKey: string) => {
       setBusyAction('preview');
@@ -673,6 +712,7 @@ export function useSitesWorkspace() {
     relocateStagedLogo,
     startPreview,
     stopPreview,
+    setContentMode,
     retryInstall,
     cancelInstall,
     fetchInstallLog,

@@ -153,6 +153,7 @@ export function App() {
           viewMode={setup.showWizard ? 'blueprint' : 'studio'}
           previewOpen={previewOpen}
           busyAction={ws.busyAction}
+          cmsLoggedIn={Boolean(ws.bootstrap?.context?.cms?.loggedIn)}
           onSelectSite={(k) => {
             setup.clearSetupMode();
             ws.setSelectedSiteKey(k);
@@ -173,6 +174,17 @@ export function App() {
           }
           onRetryInstall={(k) => void ws.retryInstall(k)}
           onDeleteSite={(k) => ws.deleteSite(k)}
+          onSetContentMode={(k, mode) => {
+            if (mode === 'live' && !ws.bootstrap?.context?.cms?.loggedIn) {
+              ws.setNotice({
+                kind: 'error',
+                text: '直连线上前请先在工作台顶栏登录 CMS',
+              });
+              void ws.refreshContext();
+              return;
+            }
+            void ws.setContentMode(k, mode);
+          }}
         />
 
         {ws.notice && (

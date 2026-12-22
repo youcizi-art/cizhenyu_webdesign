@@ -170,7 +170,7 @@ export function generateSiteAgentsMd(siteKey, displayName) {
 | **Contract** | \`src/data/contracts/collections.contract.ts\` + \`site.config.json\` \`enabledModules\` | 与 seed / \`seed.manifest.json\` **三元组必须同步** |
 
 - **禁止**在 \`.astro\` 页面硬编码大段双语营销文案（短 UI 标签除外）。
-- 静态期保持 \`"dataSource": "mock"\`；写齐 seed 后 CMS 部署可一键建表+灌入。
+- **内容模式（Studio 可切换）**：\`dataSource: "mock"\` = **本地**（读写 \`seed/**\`）；\`dataSource: "cms"\` = **直连线上**（读写 CMS）。写目标**跟随当前模式**；**默认禁止双写**；仅当用户明确要求「本地和线上都改」才双写。只在一侧存在的数据只改那一侧。本地↔线上完整对齐靠 **更新部署**（\`deploy_publish_site\` \`publishMode=cms\` + \`deployMode=update\`），不是每次编辑自动同步。
 - **执行链路（pipeline）**：默认 **自动**——根据本回合用户提示词判定 \`full\`（完整）或 \`light\`（轻量）并先短声明再执行；专业用户可强制某一档。**light**：只改目标、完成即停、禁止习惯性全套门禁。**full** / 上线前：\`npx astro check\`、\`webdesign_audit_ui_quality\`（Floor 全过；\`includeRender\` 仅在确需渲染体检时）、\`webdesign_audit_seo_geo\`、\`webdesign_audit_cms_readiness\`。
 - UI 门禁分档：**Floor**（不可豁免）/ **Reflex**（可记理由豁免）/ **Finish**（工艺加分，不挡上线）。详见 \`ui-ux-design-system\`。
 - 蓝图 \`visualContract\`（字体角色、密度、圆角、动效、Hero 构图、imagery）驱动 Skin；**Hero-first**；禁止裂图路径。
@@ -183,8 +183,8 @@ export function generateSiteAgentsMd(siteKey, displayName) {
 4. **\`cms-crm-deploy-workflow\`**：三层字段铁律、建表、\`deploy_inject_seed\`、边缘部署（对接 CMS/上线时）。
 
 ## 2. 推荐对话协作流
-1. **边聊边改构建全静态站**：保持 \`"dataSource": "mock"\`。先写齐 \`seed/*.json\`（含 \`content_block\`），再按 \`visualContract\` 改 Skin（Hero-first）。局部微调走 light；完整构建或上线前再用 audit 自检。
-2. **满意后对接 CMS / CRM**：校验契约 → 建表 → 灌 seed（或 Studio「CMS 部署上线」一键完成）→ \`dataSource: cms\`。CRM 挂件可写 \`customHeadScript\`。
-3. **一键部署上线**：\`deploy_publish_site\` / Studio 发布。展示站默认 Pages；社区站默认 Workers Static Assets。产物与 \`deployTarget\` 不符会失败。
+1. **本地模式建站/改稿**：\`dataSource: "mock"\`。先写齐 \`seed/*.json\`（含 \`content_block\`），再按 \`visualContract\` 改 Skin（Hero-first）。局部微调走 light；完整构建或上线前再用 audit 自检。
+2. **对接 CMS / 直连线上**：校验契约 → 建表 → 灌 seed（或 Studio「CMS 部署」）→ 可切到 \`dataSource: cms\` 做线上小改（cmsmcp）。CRM 挂件可写 \`customHeadScript\`。
+3. **同步与上线**：本地草稿推线上用 **更新部署**；新建用新建部署。\`deploy_publish_site\` / Studio 发布。展示站默认 Pages；社区站默认 Workers Static Assets。
 `;
 }

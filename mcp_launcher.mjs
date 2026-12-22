@@ -22,6 +22,7 @@ import {
   persistCollectionsContract,
   reconcileCollectionsWithSeed,
   setSiteDataSource,
+  switchSiteContentMode,
 } from './server/site-manager.mjs';
 import {
   auditSiteCmsReadiness,
@@ -138,6 +139,27 @@ const TOOLS = [
     },
   },
   {
+    name: 'webdesign_set_content_mode',
+    description:
+      '切换站点内容模式：local（mock，读写 seed）或 live（cms 直连线上）。写目标跟随模式；默认不双写。完整本地→线上同步请用 deploy_publish_site（publishMode=cms, deployMode=update）。直连需已登录 CMS。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        siteKey: { type: 'string', description: '站点标识（即 sites/<siteKey> 目录名）' },
+        mode: {
+          type: 'string',
+          enum: ['local', 'live', 'mock', 'cms'],
+          description: 'local/mock=本地 seed；live/cms=直连线上 CMS',
+        },
+        restartPreview: {
+          type: 'boolean',
+          description: '可选：预览运行中是否按新环境重启（默认 true）',
+        },
+      },
+      required: ['siteKey', 'mode'],
+    },
+  },
+  {
     name: 'deploy_inject_seed',
     description:
       '调用 Deploy 原生 Seed 数据与媒体注入引擎：将站点根目录 seed/ 下的多语种 JSON 与 seed/media/ 本地图片自动上传至 CMS R2 并幂等灌入 {siteKey}_* 集合（执行写操作需传 confirm=true）。',
@@ -169,7 +191,7 @@ const TOOLS = [
   {
     name: 'deploy_publish_site',
     description:
-      '构建并部署：publishMode=static|cms；deployMode=create|update。deployTarget 按站点类型（展示站 pages，论坛/问答 workers）；CMS 只决定建表灌 seed 与构建期 PUBLIC_CMS_API_BASE。更新时 CMS 增量数据；新建可 clearRebuild（需 confirm=true）。',
+      '构建并部署（本地↔线上完整同步闸门）：publishMode=static|cms；deployMode=create|update。CMS 更新部署=灌 seed/媒体 + 重建 + 边缘发布。deployTarget 按站点类型；更新时 CMS 增量数据；新建可 clearRebuild（需 confirm=true）。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -266,7 +288,14 @@ async function callTool(name, args) {
       return auditSiteCmsReadiness(detail.path, detail.siteKey);
     }
     case 'deploy_get_context': {
-      return getBridgeContextSafe();
+      const ctx = await getBridgeContextSafe();
+      return ctx;
+    }
+    case 'webdesign_set_content_mode': {
+      const ctx = await getBridgeContextSafe();
+      return switchSiteContentMode(args.siteKey, args.mode, ctx?.sitesDir || '', {
+        restartPreview: args.restartPreview !== false,
+      });
     }
     case 'deploy_inject_seed': {
       if (args.confirm !== true) {

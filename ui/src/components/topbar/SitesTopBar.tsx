@@ -27,6 +27,8 @@ export interface SitesTopBarProps {
   viewMode: WorkspaceViewMode;
   previewOpen: boolean;
   busyAction: string | null;
+  /** CMS 已登录时可切直连 */
+  cmsLoggedIn?: boolean;
   onSelectSite: (siteKey: string) => void;
   onOpenCreateModal: () => void;
   onTogglePreviewPane: () => void;
@@ -37,6 +39,8 @@ export interface SitesTopBarProps {
   onOpenNativeAgent: (siteKey: string) => void;
   onRetryInstall: (siteKey: string) => void;
   onDeleteSite: (siteKey: string) => Promise<void>;
+  /** 内容模式：local=seed / live=CMS 直连 */
+  onSetContentMode?: (siteKey: string, mode: 'local' | 'live') => void | Promise<unknown>;
 }
 
 /**
@@ -53,6 +57,7 @@ export function SitesTopBar({
   viewMode,
   previewOpen,
   busyAction,
+  cmsLoggedIn = false,
   onSelectSite,
   onOpenCreateModal,
   onTogglePreviewPane,
@@ -63,8 +68,11 @@ export function SitesTopBar({
   onOpenNativeAgent,
   onRetryInstall,
   onDeleteSite,
+  onSetContentMode,
 }: SitesTopBarProps) {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const contentMode = currentSite?.dataSource === 'cms' ? 'live' : 'local';
+  const contentModeBusy = busyAction === 'content-mode';
 
   const builtinAgents = agents.filter((a) => a.id === 'dsh_agent' || a.id === 'opencode_agent');
   const agentOptions =
@@ -202,6 +210,41 @@ export function SitesTopBar({
         </div>
 
         <div className="flex items-center gap-2">
+          {currentSite && onSetContentMode && (
+            <div
+              className={`flex ${ctrlH} items-center gap-1 rounded-full border border-zinc-300/80 bg-white/80 px-1`}
+              title={
+                contentMode === 'live'
+                  ? '直连线上：读写 CMS；完整同步仍靠更新部署'
+                  : '本地：读写 seed；推上线用更新部署'
+              }
+            >
+              <Select
+                value={contentMode}
+                disabled={Boolean(busyAction) || contentModeBusy}
+                onChange={(v) => {
+                  const next = v === 'live' ? 'live' : 'local';
+                  if (next === 'live' && !cmsLoggedIn) {
+                    return;
+                  }
+                  void onSetContentMode(currentSite.siteKey, next);
+                }}
+                options={[
+                  { value: 'local', label: '本地' },
+                  {
+                    value: 'live',
+                    label: '直连线上',
+                    disabled: !cmsLoggedIn,
+                  },
+                ]}
+                variant="borderless"
+                className="wd-topbar-select w-[108px]"
+                styles={selectStyles}
+                popupMatchSelectWidth={false}
+              />
+            </div>
+          )}
+
           <div className={`flex ${ctrlH} items-center gap-2 rounded-full border border-zinc-300/80 bg-white/80 pl-2.5 pr-1`}>
             <Bot className="h-5 w-5 shrink-0 text-zinc-700" strokeWidth={2} aria-hidden />
             <Select
