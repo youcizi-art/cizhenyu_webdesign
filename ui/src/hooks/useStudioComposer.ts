@@ -417,7 +417,7 @@ export function useStudioComposer({
     async (hash: string): Promise<AgentCheckpointDiffResult | null> => {
       if (!ws.currentSite) return null;
       return apiJson<AgentCheckpointDiffResult>(
-        `/api/sites/${encodeURIComponent(ws.currentSite.siteKey)}/checkpoint/diff?hash=${encodeURIComponent(hash)}`,
+        `/api/sites/${encodeURIComponent(ws.currentSite.siteKey)}/checkpoint/diff?id=${encodeURIComponent(hash)}&hash=${encodeURIComponent(hash)}`,
       );
     },
     [ws.currentSite],

@@ -318,6 +318,10 @@ export interface ChatMessage {
   error?: string | null;
   steps?: AgentStreamEvent[];
   toolCalls?: string[];
+  checkpointBeforeId?: string | null;
+  checkpointAfterId?: string | null;
+  checkpointId?: string | null;
+  /** @deprecated 兼容旧字段；语义同 checkpointBeforeId */
   checkpointHash?: string | null;
   createdAt: string;
 }

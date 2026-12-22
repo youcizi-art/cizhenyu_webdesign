@@ -156,13 +156,17 @@ export function AgentProcessTimeline({
                 )}
               </div>
 
-              {msg.checkpointHash && (
+              {(msg.checkpointBeforeId || msg.checkpointId || msg.checkpointHash) && (
                 <Popconfirm
-                  title="回退到此版本快照？"
-                  description={`将站点源码与 seed/ 恢复至 #${msg.checkpointHash}（回退前会自动备份当前改动）。`}
+                  title="回退到本轮开始前？"
+                  description="将站点工作区恢复至本轮开始前的快照（回退前会自动备份当前改动）。"
                   okText="确认回退"
                   cancelText="取消"
-                  onConfirm={() => onRestoreCheckpoint(msg.checkpointHash!)}
+                  onConfirm={() =>
+                    onRestoreCheckpoint(
+                      (msg.checkpointBeforeId || msg.checkpointId || msg.checkpointHash)!,
+                    )
+                  }
                 >
                   <button
                     type="button"
@@ -170,7 +174,7 @@ export function AgentProcessTimeline({
                     className="inline-flex items-center gap-1 rounded-full border border-zinc-300/80 bg-white/80 px-2.5 py-1 text-[11px] font-medium text-zinc-600 transition hover:border-zinc-400 hover:bg-white disabled:opacity-40"
                   >
                     <History className="h-3 w-3" />
-                    <span>回退版本 #{msg.checkpointHash}</span>
+                    <span>回退</span>
                   </button>
                 </Popconfirm>
               )}

@@ -408,7 +408,8 @@ export async function startHeadlessBuildTurn({
 
     runState.sessionId = targetSess.id;
     const preCheckpoint = createSiteCheckpoint(siteDir, `before: ${displayPrompt.slice(0, 40)}`);
-    runState.beforeHash = preCheckpoint?.hash || '';
+    runState.beforeHash = preCheckpoint?.id || preCheckpoint?.hash || '';
+    runState.beforeDigest = preCheckpoint?.digest || '';
 
     const priorEngineSessionId = targetSess.agentSessionByEngine?.[agentId] || '';
     if (priorEngineSessionId) runState.engineSessionId = priorEngineSessionId;
@@ -592,13 +593,20 @@ async function pollTurnLoop({
       }
 
       if (status.done) {
+        const beforeId = runState.beforeHash || null;
         const checkpoint = status.runOk
-          ? createSiteCheckpoint(siteDir, displayPrompt.slice(0, 50))
+          ? createSiteCheckpoint(siteDir, displayPrompt.slice(0, 50), {
+              parentId: beforeId,
+              reuseIfUnchangedOf: beforeId,
+            })
           : null;
+        const afterId = checkpoint?.id || checkpoint?.hash || null;
         const toolCalls = Array.isArray(status.toolCalls) ? status.toolCalls : [];
         const rawAnswer = (status.finalAnswer || '').trim();
         const noFileMutated = Boolean(
-          runState.beforeHash && checkpoint?.hash && checkpoint.hash === runState.beforeHash,
+          runState.beforeDigest &&
+            checkpoint?.digest &&
+            checkpoint.digest === runState.beforeDigest,
         );
         const toolNameOf = (t) =>
           String(t?.name || t?.tool || t?.toolName || t?.fn || '').toLowerCase();
@@ -654,7 +662,11 @@ async function pollTurnLoop({
             ev && ev.status === 'running' ? { ...ev, status: 'success' } : ev,
           ),
           toolCalls,
-          checkpointHash: checkpoint?.hash || null,
+          // 回退默认用 before；查看变更优先 after。兼容旧 UI 的 checkpointHash。
+          checkpointBeforeId: beforeId,
+          checkpointAfterId: afterId,
+          checkpointId: beforeId,
+          checkpointHash: beforeId,
           createdAt: new Date().toISOString(),
         };
         appendAssistantMessage(siteDir, chatSessionId, latestEngineSid, agentId, assistantMsg);
@@ -680,6 +692,7 @@ async function pollTurnLoop({
     if (runState.cancelled) return;
     const msg = err instanceof Error ? err.message : String(err);
     activeTurns.delete(siteKey);
+    const failBeforeId = runState.beforeHash || null;
     const errMsg = {
       id: `a-${Date.now()}`,
       role: 'assistant',
@@ -691,7 +704,10 @@ async function pollTurnLoop({
       steps: runState.events.slice(-60).map((ev) =>
         ev && ev.status === 'running' ? { ...ev, status: 'error' } : ev,
       ),
-      checkpointHash: null,
+      checkpointBeforeId: failBeforeId,
+      checkpointAfterId: null,
+      checkpointId: failBeforeId,
+      checkpointHash: failBeforeId,
       createdAt: new Date().toISOString(),
     };
     appendAssistantMessage(siteDir, chatSessionId, latestEngineSid, agentId, errMsg);
@@ -736,6 +752,7 @@ export async function stopHeadlessBuildTurn(siteKey) {
         }
         await cancelSiteAgentTurn(cur.turnId).catch(() => {});
       }
+      const stopBeforeId = cur.beforeHash || null;
       const stopMsg = {
         id: `a-${Date.now()}`,
         role: 'assistant',
@@ -745,7 +762,10 @@ export async function stopHeadlessBuildTurn(siteKey) {
         content: '已手动停止当前构建任务，底层 Agent 推理已终止。',
         error: null,
         steps: cur.events.slice(-60),
-        checkpointHash: null,
+        checkpointBeforeId: stopBeforeId,
+        checkpointAfterId: null,
+        checkpointId: stopBeforeId,
+        checkpointHash: stopBeforeId,
         createdAt: new Date().toISOString(),
       };
       if (cur.siteDir && cur.sessionId) {

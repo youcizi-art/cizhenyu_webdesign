@@ -187,10 +187,10 @@ export function useSitesWorkspace() {
         `/api/sites/${encodeURIComponent(siteKey)}/checkpoint/restore`,
         {
           method: 'POST',
-          body: JSON.stringify({ hash }),
+          body: JSON.stringify({ id: hash, hash }),
         },
       );
-      setNotice({ kind: 'success', text: `已将站点源码与数据回退至历史快照 #${res.restoredTo}` });
+      setNotice({ kind: 'success', text: `已将站点工作区回退至快照 ${res.restoredTo}` });
       return res;
     } catch (err) {
       setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });

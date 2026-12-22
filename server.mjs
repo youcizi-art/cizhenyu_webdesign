@@ -2,7 +2,7 @@
 /**
  * WebDesign Studio v2 本机服务 (:20190)：
  * - 多站点类型蓝图编译（同步生成 SKILL.md 与首轮提示词供用户确认）；
- * - 多会话无头 Agent 调度（dsh RPC / opencode CLI）+ SSE 实时流 + Git Checkpoint 一键回退；
+ * - 多会话无头 Agent 调度（dsh RPC / opencode CLI）+ SSE 实时流 + 工作区文件快照一键回退；
  * - 审美/SEO/假数据四维体检 + sites↔object 运营闭环同步。
  */
 import { spawn } from 'node:child_process';
@@ -735,15 +735,19 @@ async function handleRequest(req, res) {
     if (subAction === 'checkpoint/restore' && method === 'POST') {
       const body = await readJsonBody(req);
       const detail = getSiteDetail(siteKey, sitesDir);
-      const restored = restoreSiteCheckpoint(detail.path, body.hash);
+      const checkpointId = String(body.id || body.hash || '').trim();
+      const restored = restoreSiteCheckpoint(detail.path, checkpointId);
       sendJson(res, 200, restored);
       return;
     }
 
     if (subAction === 'checkpoint/diff' && method === 'GET') {
       const detail = getSiteDetail(siteKey, sitesDir);
-      const hash = String(parsedUrl.searchParams.get('hash') || '').trim();
-      const diff = getSiteCheckpointDiff(detail.path, hash);
+      const hash = String(
+        parsedUrl.searchParams.get('id') || parsedUrl.searchParams.get('hash') || '',
+      ).trim();
+      const baseId = String(parsedUrl.searchParams.get('base') || '').trim() || null;
+      const diff = getSiteCheckpointDiff(detail.path, hash, baseId);
       sendJson(res, 200, diff);
       return;
     }

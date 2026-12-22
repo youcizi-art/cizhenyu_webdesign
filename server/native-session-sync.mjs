@@ -82,7 +82,7 @@ function isWebDesignOwnedSession(sess) {
       m?.role === 'assistant' &&
       ((Array.isArray(m.steps) && m.steps.length > 0) ||
         (Array.isArray(m.toolCalls) && m.toolCalls.length > 0) ||
-        Boolean(m.checkpointHash)),
+        Boolean(m.checkpointHash || m.checkpointBeforeId || m.checkpointId)),
   );
 }
 
@@ -356,6 +356,10 @@ function mergePreferRicher(localMessages, nativeMessages) {
     return {
       ...m,
       content: preferLocalContent ? byPos.content : m.content,
+      checkpointBeforeId:
+        m.checkpointBeforeId || byPos.checkpointBeforeId || undefined,
+      checkpointAfterId: m.checkpointAfterId || byPos.checkpointAfterId || undefined,
+      checkpointId: m.checkpointId || byPos.checkpointId || undefined,
       checkpointHash: m.checkpointHash || byPos.checkpointHash || undefined,
       steps:
         Array.isArray(m.steps) && m.steps.length > 0
@@ -436,7 +440,7 @@ function healCorruptedSessionMessages(siteDir, store) {
         ((Array.isArray(m.steps) && m.steps.length > 0) ||
           (Array.isArray(m.toolCalls) && m.toolCalls.length > 0) ||
           String(m.content || '').trim().length > 40 ||
-          Boolean(m.checkpointHash)),
+          Boolean(m.checkpointHash || m.checkpointBeforeId || m.checkpointId)),
     );
 
     if (hasRichAssistant) {
