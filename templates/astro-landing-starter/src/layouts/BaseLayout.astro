@@ -3,6 +3,7 @@ import SeoHead from '@/core/seo/SeoHead.astro';
 import InlineEditorOverlay from '@/core/dev/InlineEditorOverlay.astro';
 import LandingHeader from '@/components/LandingHeader.astro';
 import LandingFooter from '@/components/LandingFooter.astro';
+import CrmChatWidget from '@/components/CrmChatWidget.astro';
 import { applyCacheHeaders } from '@/core/cache/http';
 import { getDisplayName, getResolvedSiteConfig } from '@/core/cms/runtime-env';
 import type { CompanyProfile } from '@/data/loaders/site-loader';
@@ -89,6 +90,7 @@ if (noStore) {
       </>
     ) : null}
     {customHeadScript ? <Fragment set:html={customHeadScript} /> : null}
+    <CrmChatWidget />
   </head>
   <body class="min-h-screen flex flex-col bg-base-100 text-base-content antialiased">
     <LandingHeader locale={locale} companyName={siteName} />

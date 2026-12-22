@@ -60,7 +60,7 @@ export function PreviewWidgetsPanel({
               <span>
                 <span className="font-medium text-zinc-900">CRM / 询盘浮层</span>
                 <span className="mt-0.5 block text-[11px] text-zinc-500">
-                  注入官方 CRM 挂件；与蓝图、部署页同一开关
+                  勾选即写入配置并注入挂件（同转化 Dock）；与蓝图、部署页同源
                 </span>
               </span>
             </label>

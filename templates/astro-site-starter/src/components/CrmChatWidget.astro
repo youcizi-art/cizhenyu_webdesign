@@ -1,0 +1,24 @@
+---
+/**
+ * CRM 官方挂件：与 conversionDock 同模式——读 site.config.crmWidget，
+ * enabled 时注入三段脚本；关闭则不输出。任意阶段勾选 rematerialize 后即生效。
+ */
+import { getResolvedSiteConfig } from '@/core/cms/runtime-env';
+
+const siteCfg = getResolvedSiteConfig() as Record<string, any>;
+const crm = (siteCfg.crmWidget || {}) as Record<string, unknown>;
+const enabled = Boolean(crm.enabled);
+const origin = String(crm.origin || '')
+  .trim()
+  .replace(/\/+$/, '');
+const active = enabled && Boolean(origin);
+---
+{active ? (
+  <>
+    <script is:inline define:vars={{ origin }}>
+      window.__CF_IM_HOST__ = origin;
+    </script>
+    <link rel="stylesheet" href={`${origin}/style.css`} />
+    <script src={`${origin}/widget.js`} data-cf-chat-sdk defer></script>
+  </>
+) : null}

@@ -840,10 +840,12 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
     .trim()
     .replace(/\/+$/, '');
   const crmWidgetEnabled = Boolean(bp.enableCrmWidget);
+  // CRM 与 conversionDock 同模式：只写 site.config.crmWidget，由布局 CrmChatWidget 注入；
+  // 同时从 customHeadScript 剥离历史 CRM 块，避免重复加载。
   const customHeadScript = mergeCrmWidgetCustomHeadScript(
     existingCfg.customHeadScript,
     resolvedCrmOrigin,
-    crmWidgetEnabled,
+    false,
   );
 
   writeJsonPretty(siteCfgPath, {

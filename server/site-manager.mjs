@@ -650,6 +650,8 @@ export function refreshSiteInjectedAssets(siteKeyRaw, sitesDirOverride = '') {
   const syncPairs = [
     ['src/core/dev/InlineEditorOverlay.astro', 'src/core/dev/InlineEditorOverlay.astro'],
     ['src/core/i18n/static-paths.ts', 'src/core/i18n/static-paths.ts'],
+    ['src/components/CrmChatWidget.astro', 'src/components/CrmChatWidget.astro'],
+    ['src/layouts/BaseLayout.astro', 'src/layouts/BaseLayout.astro'],
     ['astro.config.mjs', 'astro.config.mjs'],
   ];
   for (const [relSrc, relDest] of syncPairs) {

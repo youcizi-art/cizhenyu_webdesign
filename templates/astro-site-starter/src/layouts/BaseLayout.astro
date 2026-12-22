@@ -3,6 +3,7 @@ import SeoHead from '@/core/seo/SeoHead.astro';
 import InlineEditorOverlay from '@/core/dev/InlineEditorOverlay.astro';
 import SiteHeader from '@/components/SiteHeader.astro';
 import SiteFooter from '@/components/SiteFooter.astro';
+import CrmChatWidget from '@/components/CrmChatWidget.astro';
 import { applyCacheHeaders } from '@/core/cache/http';
 import { getDisplayName, getResolvedSiteConfig } from '@/core/cms/runtime-env';
 import type { CompanyProfile } from '@/data/loaders/site-loader';
@@ -52,7 +53,7 @@ const gtmId = String(analytics.gtmId || '').trim();
 const googleVerify = String(analytics.googleSiteVerification || '').trim();
 const bingVerify = String(analytics.bingSiteVerification || '').trim();
 
-// 全局高转化悬浮触点（CRM 官方挂件由 customHeadScript / crmWidget 注入 head）
+// 全局高转化悬浮触点；CRM 挂件见 CrmChatWidget（读 site.config.crmWidget）
 const dock = (siteCfg.conversionDock || {}) as Record<string, any>;
 const dockEnabled = Boolean(dock.enabled);
 const dockWhatsapp = String(dock.whatsapp || '').trim();
@@ -113,6 +114,7 @@ if (noStore) {
       </script>
     ) : null}
     {customHeadScript ? <Fragment set:html={customHeadScript} /> : null}
+    <CrmChatWidget />
   </head>
   <body class="min-h-screen flex flex-col bg-base-100 text-base-content antialiased">
     <SiteHeader
