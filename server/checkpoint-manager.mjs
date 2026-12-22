@@ -1,6 +1,6 @@
 /**
  * WebDesign 站点工作区快照适配层：
- * - 底层使用通用 @cizhenyu/agent-checkpoint（纯文件快照，不依赖用户 Git）；
+ * - 底层使用 embeds 模块 `@cizhenyu/workbench-embeds/agent-checkpoint`（纯文件快照，不依赖用户 Git）；
  * - 本文件只负责站点路径约定（storeDir / exclude）与对外 API 形状兼容。
  */
 import { createRequire } from 'node:module';
@@ -12,21 +12,22 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 
 function resolveAgentCheckpointModule() {
   const candidates = [
-    // 1) 本工具 vendoring：运行副本（D:）无 workstage 时仍可用
+    // 1) 本工具 vendoring（D: 运行副本优先自洽）
     join(__dirname, 'vendor/agent-checkpoint/index.mjs'),
-    // 2) 平台源码：workstage 权威包（其它工具 / 本地联调）
-    join(__dirname, '../../../workstage/agent-checkpoint/index.mjs'),
+    // 2) 同盘 workstage/embeds 源码
+    join(__dirname, '../../../workstage/embeds/src/agent-checkpoint/index.mjs'),
+    // 3) UI 依赖安装的 embeds 包
+    join(__dirname, '../ui/node_modules/@cizhenyu/workbench-embeds/src/agent-checkpoint/index.mjs'),
   ];
   for (const abs of candidates) {
     if (existsSync(abs)) return abs;
   }
-  // 最后尝试 node_modules 包名（若已 npm link / file: 安装）
   try {
     const req = createRequire(import.meta.url);
-    return req.resolve('@cizhenyu/agent-checkpoint');
+    return req.resolve('@cizhenyu/workbench-embeds/agent-checkpoint');
   } catch {
     throw new Error(
-      '未找到 @cizhenyu/agent-checkpoint：请确认 workstage/agent-checkpoint 与 webdesign 同仓布局，或已安装该包',
+      '未找到 @cizhenyu/workbench-embeds/agent-checkpoint：请确认 embeds 含 agent-checkpoint 模块，或 server/vendor 已同步',
     );
   }
 }

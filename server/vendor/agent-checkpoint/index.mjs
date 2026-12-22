@@ -1,5 +1,6 @@
 /**
- * @cizhenyu/agent-checkpoint — 纯文件工作区快照（不依赖用户 Git）。
+ * @cizhenyu/workbench-embeds/agent-checkpoint
+ * Node 侧工作区文件快照（不依赖用户 Git；勿在浏览器打包入口引用）。
  *
  * 宿主传入 rootDir + include/exclude；快照落在 storeDir（默认 root/.agent-checkpoints）。
  * 存储：blobs/<sha256> 内容寻址 + snaps/<id>.json 清单。

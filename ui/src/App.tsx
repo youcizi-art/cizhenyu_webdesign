@@ -245,12 +245,14 @@ export function App() {
                 { enableCrmWidget: enabled },
                 {
                   noticeText: enabled
-                    ? '已启用 CRM 挂件（蓝图 / 预览部件 / 部署同源）'
+                    ? '已启用 CRM 挂件（已尝试绑定预览站点；刷新预览后应可见）'
                     : '已关闭 CRM 挂件（蓝图 / 预览部件 / 部署同源）',
                 },
               );
               if (res?.blueprint) stream.setBlueprint(res.blueprint);
               if (!res) throw new Error('同步 CRM 开关失败');
+              // 开启后刷新预览 iframe，使页面重新加载挂件脚本 / siteId
+              if (enabled) bumpFileChange();
             }}
           />
         ) : !ws.currentSite ? (

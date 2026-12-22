@@ -365,6 +365,7 @@ export function getSiteDetail(siteKeyRaw, sitesDirOverride = '') {
     crmWidget: {
       enabled: enableCrmWidget,
       origin: String(crmWidgetCfg.origin || '').trim(),
+      siteId: String(crmWidgetCfg.siteId || crmWidgetCfg.site_id || '').trim(),
     },
     updatedAt: stat.mtime.toISOString(),
   };

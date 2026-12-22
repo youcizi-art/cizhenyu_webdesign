@@ -41,6 +41,7 @@ import {
   navigateDeployUi,
 } from './server/bridge-client.mjs';
 import {
+  ensureCrmWidgetPreviewBinding,
   listCrmSites,
   registerCrmHostnameAfterDeploy,
   resolvePublishHostname,
@@ -245,6 +246,47 @@ function openExternalUrl(url) {
   const child = spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true });
   child.on('error', () => {});
   child.unref();
+}
+
+/**
+ * 勾选 CRM 挂件时：绑定/创建 CRM 站 + 登记 loopback，供 Studio 预览注入 siteId。
+ */
+async function buildCrmMaterializeContext(siteDetail, blueprintPatch, ctx) {
+  const patch = blueprintPatch && typeof blueprintPatch === 'object' ? blueprintPatch : {};
+  const wantCrm = Object.prototype.hasOwnProperty.call(patch, 'enableCrmWidget')
+    ? Boolean(patch.enableCrmWidget)
+    : Boolean(siteDetail?.enableCrmWidget);
+  const fallbackOrigin = String(ctx?.crm?.origin || siteDetail?.crmWidget?.origin || '').trim();
+  const existingSiteId = String(siteDetail?.crmWidget?.siteId || '').trim();
+
+  if (!wantCrm) {
+    return {
+      crmOrigin: fallbackOrigin,
+      crmSiteId: existingSiteId,
+      crmPreview: null,
+    };
+  }
+
+  const bind = await ensureCrmWidgetPreviewBinding({
+    siteKey: siteDetail?.siteKey || '',
+    displayName: siteDetail?.displayName || siteDetail?.siteKey || '',
+    existingSiteId,
+    fallbackOrigin,
+  });
+
+  if (!bind.ok) {
+    return {
+      crmOrigin: fallbackOrigin,
+      crmSiteId: existingSiteId,
+      crmPreview: bind,
+    };
+  }
+
+  return {
+    crmOrigin: bind.origin || fallbackOrigin,
+    crmSiteId: bind.siteId || existingSiteId,
+    crmPreview: bind,
+  };
 }
 
 function openLocalFolder(folderPath) {
@@ -527,14 +569,19 @@ async function handleRequest(req, res) {
       const objSummary = body?.linkedObjectProjectId
         ? readObjectProjectResearchSummary(body.linkedObjectProjectId, objectDir, sitesDir)
         : '';
+      const crmCtx = await buildCrmMaterializeContext(site, body || {}, ctx);
       const generated = materializeBlueprintIntoSite(site.path, site.siteKey, body || {}, {
         objectContextSummary: objSummary,
-        crmOrigin: ctx?.crm?.origin || '',
+        crmOrigin: crmCtx.crmOrigin,
+        crmSiteId: crmCtx.crmSiteId,
       });
       sendJson(res, 200, {
         ok: true,
         ...generated,
         site: getSiteDetail(siteKey, sitesDir),
+        ...(crmCtx.crmPreview && !crmCtx.crmPreview.ok
+          ? { crmPreviewWarning: crmCtx.crmPreview.error || 'CRM 预览绑定失败' }
+          : {}),
       });
       return;
     }
@@ -543,14 +590,22 @@ async function handleRequest(req, res) {
     if (subAction === 'blueprint' && method === 'PATCH') {
       const body = await readJsonBody(req);
       const site = refreshSiteInjectedAssets(siteKey, sitesDir);
+      const crmCtx = await buildCrmMaterializeContext(site, body || {}, ctx);
       const generated = materializeBlueprintIntoSite(site.path, site.siteKey, body || {}, {
         objectContextSummary: '',
-        crmOrigin: ctx?.crm?.origin || '',
+        crmOrigin: crmCtx.crmOrigin,
+        crmSiteId: crmCtx.crmSiteId,
       });
+      const warning =
+        Boolean(body?.enableCrmWidget) && crmCtx.crmPreview && !crmCtx.crmPreview.ok
+          ? crmCtx.crmPreview.error ||
+            'CRM 预览绑定失败：请先在 Deploy 登录 CRM，否则预览页挂件不会显示'
+          : '';
       sendJson(res, 200, {
         ok: true,
         blueprint: generated.blueprint,
         site: getSiteDetail(siteKey, sitesDir),
+        ...(warning ? { crmPreviewWarning: warning } : {}),
       });
       return;
     }
@@ -1125,11 +1180,16 @@ async function handleRequest(req, res) {
       if (Object.prototype.hasOwnProperty.call(body, 'enableCrmWidget')) {
         const wantCrm = Boolean(body.enableCrmWidget);
         if (wantCrm !== Boolean(detail.enableCrmWidget)) {
+          const crmCtx = await buildCrmMaterializeContext(
+            detail,
+            { enableCrmWidget: wantCrm },
+            ctx,
+          );
           materializeBlueprintIntoSite(
             detail.path,
             detail.siteKey,
             { enableCrmWidget: wantCrm },
-            { crmOrigin: ctx?.crm?.origin || '' },
+            { crmOrigin: crmCtx.crmOrigin, crmSiteId: crmCtx.crmSiteId },
           );
           detail = getSiteDetail(siteKey, sitesDir);
         }
@@ -1143,6 +1203,9 @@ async function handleRequest(req, res) {
           : null;
       const crmMode = String(crmRegBody?.mode || body.crmMode || 'skip').trim();
       const siteWantsCrm = Boolean(detail.enableCrmWidget);
+      const publishCrmSiteId = String(
+        crmRegBody?.siteId || crmRegBody?.crmSiteId || detail.crmWidget?.siteId || '',
+      ).trim();
       if (crmMode && crmMode !== 'skip' && siteWantsCrm) {
         const hostname = resolvePublishHostname(domain, deployed);
         crmRegistration = await registerCrmHostnameAfterDeploy({
@@ -1151,9 +1214,22 @@ async function handleRequest(req, res) {
           siteName: String(
             crmRegBody?.siteName || detail.displayName || detail.siteKey,
           ).trim(),
-          crmSiteId: String(crmRegBody?.siteId || crmRegBody?.crmSiteId || '').trim(),
+          crmSiteId: publishCrmSiteId,
           fallbackOrigin: String(ctx?.crm?.origin || '').trim(),
         });
+        // 发布建站成功时回写 siteId，便于后续预览/追加域名
+        if (crmRegistration?.ok && crmRegistration.site_id) {
+          materializeBlueprintIntoSite(
+            detail.path,
+            detail.siteKey,
+            { enableCrmWidget: true },
+            {
+              crmOrigin: String(ctx?.crm?.origin || detail.crmWidget?.origin || '').trim(),
+              crmSiteId: String(crmRegistration.site_id),
+            },
+          );
+          detail = getSiteDetail(siteKey, sitesDir);
+        }
       } else if (siteWantsCrm && crmMode === 'skip') {
         crmRegistration = { ok: true, skipped: true, mode: 'skip' };
       }

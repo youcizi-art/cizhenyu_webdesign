@@ -1,14 +1,1 @@
-{
-  "name": "@cizhenyu/agent-checkpoint",
-  "version": "0.1.0",
-  "private": true,
-  "type": "module",
-  "description": "平台通用 Agent 工作区文件快照：不依赖用户 Git，支持 create / restore / diff / gc",
-  "main": "./index.mjs",
-  "exports": {
-    ".": "./index.mjs"
-  },
-  "engines": {
-    "node": ">=18"
-  }
-}
+﻿{"name":"@cizhenyu/workbench-embeds-agent-checkpoint-vendor","private":true,"type":"module","description":"Vendored copy of workbench-embeds/agent-checkpoint for runtime self-containment"}

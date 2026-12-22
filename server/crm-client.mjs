@@ -252,6 +252,108 @@ export async function addCrmSiteDomain({ siteId, domain, fallbackOrigin = '' }) 
 }
 
 /**
+ * 开发预览：确保 CRM 有可绑定站点，并登记 loopback 主机（127.0.0.1 / localhost）。
+ * 返回 { ok, origin, siteId, created?, error? }
+ */
+export async function ensureCrmWidgetPreviewBinding({
+  siteKey,
+  displayName,
+  existingSiteId = '',
+  fallbackOrigin = '',
+} = {}) {
+  let session;
+  try {
+    session = loadCrmSession(fallbackOrigin);
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+  const origin = session.origin;
+  const loopbackHosts = ['127.0.0.1', 'localhost'];
+  const name =
+    String(displayName || siteKey || 'WebDesign preview').trim() || 'WebDesign preview';
+  const preferId = String(existingSiteId || '').trim();
+
+  const tryAttachLoopback = async (siteId) => {
+    for (const h of loopbackHosts) {
+      try {
+        await addCrmSiteDomain({ siteId, domain: h, fallbackOrigin: origin });
+      } catch {
+        // 域名可能已被其它站点占用；site_id 旁路仍可用于本机预览
+      }
+    }
+  };
+
+  try {
+    const listed = await listCrmSites(origin).catch(() => null);
+    const sites = Array.isArray(listed?.sites) ? listed.sites : [];
+    const findOwner = (host) =>
+      sites.find((s) => hostsFromSite(s).includes(host) && String(s?.status || 'active') === 'active');
+
+    if (preferId) {
+      await tryAttachLoopback(preferId);
+      return { ok: true, origin, siteId: preferId, created: false };
+    }
+
+    const byName = sites.find(
+      (s) => String(s?.name || '').trim() === name && String(s?.status || 'active') === 'active',
+    );
+    if (byName?.id) {
+      await tryAttachLoopback(byName.id);
+      return { ok: true, origin, siteId: String(byName.id), created: false };
+    }
+
+    // loopback 已被占用则直接复用占用方（精确 host 匹配即可出挂件）
+    const owner =
+      findOwner('127.0.0.1') || findOwner('localhost');
+    if (owner?.id) {
+      await tryAttachLoopback(owner.id);
+      return { ok: true, origin, siteId: String(owner.id), created: false, reusedHostOwner: true };
+    }
+
+    try {
+      const created = await createCrmSite({
+        name,
+        hosts: loopbackHosts,
+        fallbackOrigin: origin,
+      });
+      const siteId = String(created.site?.id || '').trim();
+      if (!siteId) {
+        return { ok: false, origin, error: 'CRM 建站成功但未返回 site id' };
+      }
+      return { ok: true, origin, siteId, created: true, site: created.site };
+    } catch (createErr) {
+      // 并发/残留占用：再建失败时仍尝试按 host 找到站点
+      const listedAgain = await listCrmSites(origin).catch(() => null);
+      const sitesAgain = Array.isArray(listedAgain?.sites) ? listedAgain.sites : sites;
+      const ownerAgain = sitesAgain.find(
+        (s) =>
+          (hostsFromSite(s).includes('127.0.0.1') || hostsFromSite(s).includes('localhost')) &&
+          String(s?.status || 'active') === 'active',
+      );
+      if (ownerAgain?.id) {
+        return {
+          ok: true,
+          origin,
+          siteId: String(ownerAgain.id),
+          created: false,
+          reusedHostOwner: true,
+        };
+      }
+      throw createErr;
+    }
+  } catch (err) {
+    return {
+      ok: false,
+      origin,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
+/**
  * Resolve production hostname from publish domain or deploy result URL.
  */
 export function resolvePublishHostname(domain, deployed) {

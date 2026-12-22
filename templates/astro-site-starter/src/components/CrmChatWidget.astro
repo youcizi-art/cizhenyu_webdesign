@@ -1,7 +1,8 @@
 ---
 /**
  * CRM 官方挂件：与 conversionDock 同模式——读 site.config.crmWidget，
- * enabled 时注入三段脚本；关闭则不输出。任意阶段勾选 rematerialize 后即生效。
+ * enabled 时注入脚本；关闭则不输出。任意阶段勾选 rematerialize 后即生效。
+ * siteId：本机预览绑定（chatonline 仅在 loopback/私网接受 site_id 旁路）。
  */
 import { getResolvedSiteConfig } from '@/core/cms/runtime-env';
 
@@ -11,14 +12,22 @@ const enabled = Boolean(crm.enabled);
 const origin = String(crm.origin || '')
   .trim()
   .replace(/\/+$/, '');
+const siteId = String(crm.siteId || crm.site_id || '')
+  .trim();
 const active = enabled && Boolean(origin);
 ---
 {active ? (
   <>
-    <script is:inline define:vars={{ origin }}>
+    <script is:inline define:vars={{ origin, siteId }}>
       window.__CF_IM_HOST__ = origin;
+      if (siteId) window.__CF_IM_SITE_ID__ = siteId;
     </script>
     <link rel="stylesheet" href={`${origin}/style.css`} />
-    <script src={`${origin}/widget.js`} data-cf-chat-sdk defer></script>
+    <script
+      src={`${origin}/widget.js`}
+      data-cf-chat-sdk
+      data-cf-site-id={siteId || undefined}
+      defer
+    ></script>
   </>
 ) : null}

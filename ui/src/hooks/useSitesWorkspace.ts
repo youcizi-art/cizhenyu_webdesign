@@ -619,15 +619,24 @@ export function useSitesWorkspace() {
     ) => {
       setBusyAction('widgets');
       try {
-        const res = await apiJson<{ ok: boolean; blueprint: SiteBlueprint; site: SiteProject }>(
-          `/api/sites/${encodeURIComponent(siteKey)}/blueprint`,
-          { method: 'PATCH', body: JSON.stringify(patch) },
-        );
+        const res = await apiJson<{
+          ok: boolean;
+          blueprint: SiteBlueprint;
+          site: SiteProject;
+          crmPreviewWarning?: string;
+        }>(`/api/sites/${encodeURIComponent(siteKey)}/blueprint`, {
+          method: 'PATCH',
+          body: JSON.stringify(patch),
+        });
         if (!opts?.silent) {
-          setNotice({
-            kind: 'success',
-            text: opts?.noticeText || '部件配置已更新，预览将按新配置加载。',
-          });
+          if (res.crmPreviewWarning) {
+            setNotice({ kind: 'error', text: res.crmPreviewWarning });
+          } else {
+            setNotice({
+              kind: 'success',
+              text: opts?.noticeText || '部件配置已更新，预览将按新配置加载。',
+            });
+          }
         }
         await loadBootstrap(true);
         return res;

@@ -741,7 +741,7 @@ export function materializeBlueprintIntoSite(
   siteDir,
   siteKey,
   blueprint,
-  { objectContextSummary = '', crmOrigin = '' } = {},
+  { objectContextSummary = '', crmOrigin = '', crmSiteId = '' } = {},
 ) {
   const bp = saveSiteBlueprint(siteDir, siteKey, blueprint);
   const ns = siteKey.replace(/-/g, '_');
@@ -839,6 +839,8 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
   const resolvedCrmOrigin = String(crmOrigin || existingCfg.crmWidget?.origin || '')
     .trim()
     .replace(/\/+$/, '');
+  const resolvedCrmSiteId = String(crmSiteId || existingCfg.crmWidget?.siteId || '')
+    .trim();
   const crmWidgetEnabled = Boolean(bp.enableCrmWidget);
   // CRM 与 conversionDock 同模式：只写 site.config.crmWidget，由布局 CrmChatWidget 注入；
   // 同时从 customHeadScript 剥离历史 CRM 块，避免重复加载。
@@ -876,6 +878,7 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
     crmWidget: {
       enabled: crmWidgetEnabled,
       origin: resolvedCrmOrigin,
+      ...(resolvedCrmSiteId ? { siteId: resolvedCrmSiteId } : {}),
     },
     customHeadScript,
     conversionDock: {

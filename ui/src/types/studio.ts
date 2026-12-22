@@ -33,7 +33,7 @@ export interface SiteProject {
   topic: string;
   /** Blueprint / site.config: inject official CRM chat widget */
   enableCrmWidget?: boolean;
-  crmWidget?: { enabled?: boolean; origin?: string };
+  crmWidget?: { enabled?: boolean; origin?: string; siteId?: string };
   updatedAt: string;
 }
 

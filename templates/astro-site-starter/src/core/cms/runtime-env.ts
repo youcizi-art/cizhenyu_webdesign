@@ -35,7 +35,7 @@ export type SiteConfigShape = {
   }>;
   customHeadScript?: string;
   /** CRM 官方挂件开关（与 conversionDock 同模式，由 CrmChatWidget 读取） */
-  crmWidget?: { enabled?: boolean; origin?: string };
+  crmWidget?: { enabled?: boolean; origin?: string; siteId?: string };
 };
 
 let cachedCfEnv: EnvMap | null | undefined;
