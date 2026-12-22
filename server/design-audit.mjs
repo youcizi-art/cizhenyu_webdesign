@@ -7,6 +7,7 @@ import { extractCollectionsFromContractTs } from './site-manager.mjs';
 import { readTemplateManifest } from './template-registry.mjs';
 import { runBrowserRenderAudit } from './render-audit.mjs';
 import { auditStylePackConformance, suggestStylePackFromSignals } from './style-packs.mjs';
+import { copyLintChecks } from './copy-lint.mjs';
 
 function walkFiles(dir, exts, out = []) {
   if (!existsSync(dir)) return out;
@@ -421,7 +422,7 @@ export function auditSiteUiQuality(siteDir, siteKey) {
       ? `首页包含 ${sectionCount} 个章节，且已彻底清除模板演示品牌数据`
       : hasStarterPlaceholder
         ? `检测到仍残留未替换的模板演示品牌/占位数据（${demoHits.slice(0, 4).join('、')}），禁止直接以模板交差，必须按用户站点主题全面重写源码与 seed/*.json`
-        : `当前首页仅 ${sectionCount} 个章节，请按站点蓝图与 ui-ux-design-system 完善首页结构`,
+        : `当前首页仅 ${sectionCount} 个章节，请按站点蓝图 Composition 完善首页结构`,
     'floor',
   );
 
@@ -445,6 +446,36 @@ export function auditSiteUiQuality(siteDir, siteKey) {
         : `首个 section 约 ${heroWordCount} 词偏多 — 压到标题 + 一句支撑 + CTA`,
     'reflex',
   );
+
+  // Copy-lint（假数据 Floor；AI 填充 / 空壳 CTA Reflex）
+  try {
+    for (const c of copyLintChecks(siteDir)) {
+      push(c.id, c.ok, c.title, c.detail, c.tier || 'reflex');
+    }
+  } catch {
+    // copy-lint 失败不阻断主审计
+  }
+
+  // 开源摄影署名：使用了 Wikimedia / upload.wikimedia / data-wd-slot 时，页脚或 figcaption 应有 credit
+  const allPageRaw = pageFiles.map((f) => readFileSync(f, 'utf8')).join('\n');
+  const usesOpenPhotos =
+    /upload\.wikimedia\.org|data-wd-slot|WdVisualSlot/i.test(allPageRaw) ||
+    /webdesign_search_open_photos|OPEN_PHOTO/i.test(allPageRaw);
+  const hasPhotoCredit =
+    /Photo credits?:|photo credits?:|Wikimedia Commons|figcaption[\s\S]{0,120}(?:CC |Public Domain|credit)/i.test(
+      allPageRaw,
+    ) || /credit=\{|credit="/i.test(allPageRaw);
+  if (usesOpenPhotos) {
+    push(
+      'open-photo-credits',
+      hasPhotoCredit,
+      '开源摄影署名（页脚汇总或 WdVisualSlot credit）',
+      hasPhotoCredit
+        ? '已检测到摄影署名 / credit 传递'
+        : '页面使用了开源摄影或 data-wd-slot，但未检测到 credit / Photo credits 行 — 在页脚汇总署名或给 WdVisualSlot 传 credit',
+      'reflex',
+    );
+  }
 
   if (auditRules.requireSponsoredRel) {
     const hasSponsored = pageFiles.some((f) => /rel=["'][^"']*sponsored/i.test(readFileSync(f, 'utf8')));

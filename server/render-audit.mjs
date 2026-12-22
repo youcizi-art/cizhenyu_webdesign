@@ -1,7 +1,7 @@
 /**
- * 真浏览器渲染级 UI 视觉门禁（借鉴 Hallmark sloplint-render.mjs）：
+ * 真浏览器渲染级 UI 视觉门禁（Hallmark + Taste-inspired geometry，自研实现）：
  * - 对运行中的 Astro 本地预览 URL 执行 1280×800（桌面）与 390×844（移动）真实视口巡检；
- * - 实测首屏折叠线（Hero H1 + 主 CTA 完整可见）、水平溢出、字号层级张力、计算样式对比度与真实裂图；
+ * - 实测首屏折叠线、等边距、边缘文字、大空白、裂图、重复图、窄屏重叠、水平溢出、对比度与字号张力；
  * - 自动按需探测本机可用的 playwright / puppeteer 引擎与系统 Chrome/Edge，缺失时优雅降级不阻断静态审计。
  */
 import { existsSync } from 'node:fs';
@@ -106,12 +106,87 @@ function browserEvaluateAudit() {
   probe('primary-cta', primaryCta, 3.0);
 
   const brokenImgs = [];
+  const imgSrcCounts = new Map();
   for (const img of Array.from(document.querySelectorAll('img'))) {
     const src = img.getAttribute('src') || '';
     if (!img.complete || img.naturalWidth === 0) {
       brokenImgs.push(src || '(empty src)');
     }
+    if (src && !src.startsWith('data:')) {
+      imgSrcCounts.set(src, (imgSrcCounts.get(src) || 0) + 1);
+    }
   }
+  const repeatedImgs = [...imgSrcCounts.entries()]
+    .filter(([, n]) => n >= 2)
+    .map(([src, n]) => `${src}×${n}`)
+    .slice(0, 4);
+
+  // Equal edges / off-centre: compare main content left/right inset at desktop widths
+  const main =
+    document.querySelector('main') ||
+    document.querySelector('[data-wd-main]') ||
+    document.querySelector('header + *') ||
+    document.body;
+  const mainRect = main.getBoundingClientRect();
+  const leftInset = Math.max(0, Math.round(mainRect.left));
+  const rightInset = Math.max(0, Math.round(viewW - mainRect.right));
+  const edgeDelta = Math.abs(leftInset - rightInset);
+  const edgesOk = viewW < 700 || edgeDelta <= 48;
+
+  // Edge text: any visible text node box within 12px of viewport edge
+  let edgeTextHits = 0;
+  const edgeLimit = 12;
+  for (const el of Array.from(document.querySelectorAll('h1, h2, h3, p, a, button, li, figcaption'))) {
+    const r = el.getBoundingClientRect();
+    if (r.width < 8 || r.height < 8) continue;
+    if (r.bottom < 0 || r.top > viewH) continue;
+    if (r.left < edgeLimit || r.right > viewW - edgeLimit) edgeTextHits += 1;
+    if (edgeTextHits >= 6) break;
+  }
+  const edgeTextOk = edgeTextHits === 0;
+
+  // Blank gap: tall empty stretch in first viewport (hero should not be half void)
+  let blankGapPx = 0;
+  if (firstSection) {
+    const sr = firstSection.getBoundingClientRect();
+    const kids = Array.from(firstSection.children).filter((c) => {
+      const r = c.getBoundingClientRect();
+      return r.height > 8 && r.width > 8;
+    });
+    let covered = 0;
+    for (const c of kids) {
+      const r = c.getBoundingClientRect();
+      const top = Math.max(r.top, 0);
+      const bot = Math.min(r.bottom, viewH);
+      if (bot > top) covered += bot - top;
+    }
+    const sectionVisible = Math.min(sr.bottom, viewH) - Math.max(sr.top, 0);
+    blankGapPx = Math.max(0, Math.round(sectionVisible - covered));
+  }
+  const blankGapOk = blankGapPx < Math.round(viewH * 0.45);
+
+  // Mobile collide: overlapping interactive boxes
+  let collideCount = 0;
+  if (viewW <= 430) {
+    const taps = Array.from(
+      document.querySelectorAll('a, button, [role="button"], input, textarea, select'),
+    ).slice(0, 40);
+    const boxes = taps
+      .map((el) => el.getBoundingClientRect())
+      .filter((r) => r.width > 4 && r.height > 4 && r.bottom > 0 && r.top < viewH);
+    for (let i = 0; i < boxes.length; i += 1) {
+      for (let j = i + 1; j < boxes.length; j += 1) {
+        const a = boxes[i];
+        const b = boxes[j];
+        const overlap =
+          a.left < b.right - 2 && a.right > b.left + 2 && a.top < b.bottom - 2 && a.bottom > b.top + 2;
+        if (overlap) collideCount += 1;
+        if (collideCount >= 3) break;
+      }
+      if (collideCount >= 3) break;
+    }
+  }
+  const collideOk = collideCount === 0;
 
   return {
     overflowX: docW > viewW + 2,
@@ -129,6 +204,17 @@ function browserEvaluateAudit() {
     ctaBottom: ctaRect ? Math.round(ctaRect.bottom) : null,
     contrastSamples,
     brokenImgs,
+    repeatedImgs,
+    leftInset,
+    rightInset,
+    edgeDelta,
+    edgesOk,
+    edgeTextHits,
+    edgeTextOk,
+    blankGapPx,
+    blankGapOk,
+    collideCount,
+    collideOk,
   };
 }
 
@@ -246,6 +332,53 @@ export async function runBrowserRenderAudit(previewUrl) {
             ? `H1 ${desktop.h1Size}px / Body ${desktop.bodySize}px（比例 ${desktop.typeRatio}x），层次分明`
             : `字号层级偏扁平：H1 ${desktop.h1Size}px / Body ${desktop.bodySize}px（${desktop.typeRatio}x < 1.8x）`,
         tier: 'reflex',
+      },
+      {
+        id: 'render-equal-edges',
+        ok: desktop.edgesOk,
+        title: '真机等边距（主栏左右 inset 差 ≤48px @1280）',
+        detail: desktop.edgesOk
+          ? `左 ${desktop.leftInset}px · 右 ${desktop.rightInset}px（Δ ${desktop.edgeDelta}px）`
+          : `主栏偏置：左 ${desktop.leftInset}px / 右 ${desktop.rightInset}px（Δ ${desktop.edgeDelta}px > 48）— 对齐内容边或栅格`,
+        tier: 'floor',
+      },
+      {
+        id: 'render-edge-text',
+        ok: desktop.edgeTextOk && mobile.edgeTextOk,
+        title: '真机边缘文字安全距（≥12px）',
+        detail:
+          desktop.edgeTextOk && mobile.edgeTextOk
+            ? '桌面与手机均无贴边文字'
+            : `贴边文字命中：桌面 ${desktop.edgeTextHits} · 手机 ${mobile.edgeTextHits}`,
+        tier: 'floor',
+      },
+      {
+        id: 'render-blank-gap',
+        ok: desktop.blankGapOk,
+        title: '真机首屏大空白控制（空白 < 45% 视口）',
+        detail: desktop.blankGapOk
+          ? `首屏估算空白 ${desktop.blankGapPx}px`
+          : `首屏空白约 ${desktop.blankGapPx}px（≥45% 视口）— 收紧 Hero 或补真实视觉锚点`,
+        tier: 'reflex',
+      },
+      {
+        id: 'render-photo-repeat',
+        ok: (desktop.repeatedImgs || []).length === 0,
+        title: '真机摄影不重复（同一 src 不复用）',
+        detail:
+          (desktop.repeatedImgs || []).length === 0
+            ? '未检测到重复图片 src'
+            : `重复图：${desktop.repeatedImgs.join('、')}`,
+        tier: 'reflex',
+      },
+      {
+        id: 'render-mobile-collide',
+        ok: mobile.collideOk,
+        title: '真机窄屏可点区域无重叠（390）',
+        detail: mobile.collideOk
+          ? '手机视口交互元素无重叠'
+          : `检测到约 ${mobile.collideCount} 处可点区域重叠 — 调整间距或堆叠顺序`,
+        tier: 'floor',
       },
     ];
 

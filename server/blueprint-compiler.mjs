@@ -23,7 +23,7 @@ import {
   compileVisualSystemIntoSite,
   resolveFontPairing,
 } from './visual-system.mjs';
-import { searchOpenPhotos } from './photo-library.mjs';
+import { dealOpenPhotos, searchOpenPhotos } from './photo-library.mjs';
 import { buildStylePackDesignBrief, getStylePack } from './style-packs.mjs';
 import { buildMaterialsPromptBlock, rebuildContentBrief } from './doc-parse.mjs';
 
@@ -199,19 +199,133 @@ export function normalizeVisualContract(raw, siteType = 'b2b') {
   };
 }
 
-function formatVisualContractBlock(vc, surfaceMode = 'light', variation = null) {
-  const lines = [
-    `- Fonts: \`${vc.fontPairing}\` (pre-loaded in \`brand-tokens.css\` & \`BaseLayout.astro\`)`,
-    `- Base surface: \`${surfaceMode}\` · texture: \`${vc.surfaceTexture}\` · photo filter: \`${vc.photoTreatment}\``,
-    `- Rhythm: density \`${vc.density}\` · radius \`${vc.radius}\` · motion \`${vc.motion}\` · variance \`${vc.layoutVariance}\``,
-    `- Hero / Banner: \`${vc.heroLayout}\` (${vc.heroLayout === 'auto' || vc.heroLayout === 'media-stage' ? 'UNCONSTRAINED — freely build gallery/carousel, video hero, full-bleed media stage, or editorial split per user topic' : 'adapt freely if user requests gallery/video/custom banner'})`,
-  ];
+/** Hero layout = composition preference (not a second theme, not unconstrained invent). */
+function describeHeroPreference(heroLayout) {
+  const h = String(heroLayout || 'auto');
+  const map = {
+    auto: 'choose the strongest fit for the topic among split, centered type, or full-bleed media — keep H1 + one line + primary CTA in the 1280×800 fold',
+    'media-stage': 'prefer full-bleed media stage / gallery / video backdrop with restrained type overlay',
+    centered: 'prefer centered editorial headline stack with a wide visual frame below',
+    editorial: 'prefer magazine-style asymmetric type + image lockup',
+    split: 'prefer asymmetric split (e.g. 7/5) text + media',
+  };
+  return map[h] || map.auto;
+}
+
+/** Single site-type homepage rhythm (replaces parallel ui-ux §3 + modern-layout mandatory reads). */
+function siteTypeCompositionRhythm(siteTypeId) {
+  const id = String(siteTypeId || 'b2b');
+  const map = {
+    b2b: 'Sticky nav → Hero → trust/metrics → capabilities/products bento → cases or specs → FAQ → closing CTA + structured footer',
+    landing: 'Anchor nav → Hero → pain/contrast → feature bento → social proof → offer/pricing → FAQ → lead form CTA',
+    news: 'Focus matrix (lead + flash rail) → channel pills → article streams → sticky subscribe/topics',
+    blog: 'Quiet publishing hero → featured posts → single-column reading rhythm (prose) → series/tags',
+    affiliate: 'Method hero → comparison matrix → product cards (Pros/Cons) → FAQ → sponsored CTAs with rel=sponsored',
+    qa: 'Search + ask CTA → question list (answers/accepted) → detail with best-answer highlight + FAQ/GeoAnswer',
+    forum: 'Node nav + thread list + compose CTA; member routes noStore; compact high-density chrome',
+    custom: 'Follow enabled modules and recipe; keep one clear homepage story arc without inventing CMS fields',
+  };
+  return map[id] || map.b2b;
+}
+
+/** Floor only — hard gates, not a second aesthetic essay. */
+function buildFloorRulesBlock() {
+  return [
+    '## Floor (non-negotiable)',
+    '- **Content vs Skin**: business copy only in `seed/*.json`; Astro is structure/visual; load via `site-loader`.',
+    '- **No starter demo brands** (PrecisionTech / FlowPulse / etc.); purge from seed and chrome.',
+    '- **Zero 404 nav**; `seed/nav_menu*.json` stays aligned with `site.config` navigation.',
+    '- **No emoji-as-UI**; use `@lucide/astro`.',
+    '- **No scattered hex / neon purple-pink stacks**; consume `brand-tokens.css` / DaisyUI `brand` theme only.',
+    '- **No broken images**; use real `seed/media`, `webdesign_search_open_photos` / photo deal + `[data-wd-slot]`, or geometric slots — never invent local image paths.',
+    '- **Photo credits**: when using open-license stand-ins, keep one footer `Photo credits:` line or pass `credit` into `WdVisualSlot` — never pass stand-ins off as the client\'s own.',
+    '- **Accept the Material deal**: do not re-pick a second palette, font stack, or hero system outside compiled `brand-tokens.css` / Composition.',
+    '- **No eyebrow / tracked-uppercase promo chips** as a default chrome habit.',
+    '- Affiliate outbound CTAs must use `rel="sponsored noopener"` when applicable.',
+  ].join('\n');
+}
+
+/**
+ * Sole aesthetic narrative for the agent (Material is tokens; do not re-list contract fields).
+ */
+function buildCompositionBlock({
+  siteTypeId,
+  stylePack = null,
+  template = null,
+  vc = {},
+  variation = null,
+  surfaceMode = 'light',
+} = {}) {
+  const lines = ['## Composition (sole aesthetic brief — follow this, not parallel layout essays)'];
+  lines.push(
+    '- **Accept the deal**: Material (tokens) + this Composition are already dealt. Build from them — **do not** re-choose palette, fonts, surface, or a competing hero system “by taste”.',
+  );
+  lines.push(
+    `- **Hero preference** (\`${vc.heroLayout || 'auto'}\`): ${describeHeroPreference(vc.heroLayout)}. Media may be photo, gallery, or video **inside this preference**; do **not** invent a second palette or font system.`,
+  );
+  lines.push(`- **Homepage rhythm** (type \`${siteTypeId}\`): ${siteTypeCompositionRhythm(siteTypeId)}.`);
   if (variation) {
     lines.push(
-      `- Variation seed (\`${variation.seedHex}\`): nav \`${variation.navStyle}\` · features \`${variation.featureRhythm}\` · footer \`${variation.footerStyle}\``,
+      `- **Anti-clone cues**: nav \`${variation.navStyle}\` · features \`${variation.featureRhythm}\` · footer \`${variation.footerStyle}\` (seed \`${variation.seedHex}\`).`,
     );
   }
+  lines.push(
+    `- **Surface posture**: \`${surfaceMode}\` already encoded in tokens — contrast-hero means dark hero anchor + light body when applicable.`,
+  );
+
+  const pack = stylePack;
+  if (pack?.id === 'custom') {
+    lines.push(
+      '- **Style pack**: `custom` — composition/mood is agent-authored **within Floor + existing brand-tokens**; do not replace the compiled theme.',
+    );
+  } else if (pack?.id) {
+    lines.push(
+      `- **Style pack mood**: \`${pack.id}\` — ${pack.name}: ${pack.tagline}. Inspired by ${pack.inspiredBy}; never copy trademarks.`,
+    );
+  }
+  const hints = Array.isArray(pack?.agentHints) ? pack.agentHints.filter(Boolean) : [];
+  if (hints.length) {
+    lines.push('- **Mood hints**:');
+    for (const h of hints.slice(0, 6)) lines.push(`  - ${h}`);
+  }
+  const avoid = Array.isArray(pack?.avoid) ? pack.avoid.filter(Boolean) : [];
+  if (avoid.length) {
+    lines.push('- **Avoid**:');
+    for (const h of avoid.slice(0, 6)) lines.push(`  - ${h}`);
+  }
+
+  const recipe = String(template?.agentPromptEn || template?.agentDesignPrompt || '').trim();
+  if (recipe) {
+    lines.push('- **Industry / layout recipe** (structure cues only):');
+    lines.push(`  - ${recipe}`);
+  } else if (template?.id === 'layout-custom') {
+    lines.push(
+      `- **Layout recipe**: \`layout-custom\` — invent IA within the homepage rhythm above for type \`${siteTypeId}\`; no fields outside the contract.`,
+    );
+  }
+
+  lines.push(
+    '- **Do not** treat `ui-ux-design-system` or `modern-layout-archetypes` as a second competing brief for this build — those are references; **this Composition + Floor + brand-tokens** win.',
+  );
   return lines.join('\n');
+}
+
+function buildMaterialVisualBlock(bp, surfaceMode) {
+  return [
+    '## Material (compiled — consume only)',
+    `- Use \`data-theme="brand"\` + \`src/styles/brand-tokens.css\` + \`src/data/design-tokens.json\` (primary \`${bp.primaryColor}\`, accent \`${bp.accentColor}\`, surface \`${surfaceMode}\`).`,
+    '- **Do not** re-derive colors/fonts in prose or scatter raw hex. Tokens are the only Material authority — **accept this deal**.',
+  ].join('\n');
+}
+
+/** @deprecated thin alias */
+function formatVisualContractBlock(vc, surfaceMode = 'light', variation = null) {
+  return buildCompositionBlock({
+    siteTypeId: 'b2b',
+    vc,
+    variation,
+    surfaceMode,
+  });
 }
 
 function writeJsonPretty(file, value) {
@@ -951,7 +1065,7 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
               `${i + 1}. \`${String(r.url).trim()}\` (focus: ${(r.aspects || defaultAspects).map(translateRefAspect).join(', ')})`,
           )
           .join('\n')
-      : 'None. Follow pre-compiled `brand-tokens.css` and `ui-ux-design-system`.';
+      : 'None. Follow Material (`brand-tokens.css`) + Composition + Floor in this skill.';
 
   const materialDocs = Array.isArray(bp.materialDocs) ? bp.materialDocs : [];
   const hasMaterials =
@@ -985,12 +1099,20 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
     ? 'Incremental update blueprint. Apply deltas only; preserve unrelated user edits.'
     : 'Initial commercial site blueprint. Read before coding.';
 
-  const recipePromptEn = template?.agentPromptEn || template?.agentDesignPrompt || '';
-  const openPhotos = searchOpenPhotos({ industryId: bp.industryId, siteType: bp.siteType, query: bp.topic, limit: 3 });
+  const photoDeal = dealOpenPhotos({
+    industryId: bp.industryId,
+    siteType: bp.siteType,
+    query: bp.topic,
+    limit: 4,
+  });
+  const openPhotos = photoDeal.photos?.length
+    ? photoDeal.photos
+    : searchOpenPhotos({ industryId: bp.industryId, siteType: bp.siteType, query: bp.topic, limit: 3 });
+  const photoCreditsLine = photoDeal.creditsLine || '';
 
   const skillMd = `---
 name: site-build-blueprint
-description: Concise blueprint for "${bp.displayName || siteKey}" (${siteTypeSpec.id}). Visual tokens, brand logo, modules, and gates.
+description: Concise blueprint for "${bp.displayName || siteKey}" (${siteTypeSpec.id}). Material tokens + sole Composition + Floor; modules and gates.
 ---
 
 # ${bp.displayName || siteKey} — Site Build Blueprint
@@ -1006,34 +1128,31 @@ description: Concise blueprint for "${bp.displayName || siteKey}" (${siteTypeSpe
 - **Contact**: email \`${bp.contactEmail || 'none'}\` · WhatsApp \`${bp.whatsapp || 'none'}\` · CRM widget: ${bp.enableCrmWidget ? `enabled (${resolvedCrmOrigin || crmOrigin || 'pending-origin'})` : 'disabled'}
 ${hasMemberFeature ? '- **Auth / Cache**: member routes must set `noStore={true}` and respect `middleware.ts` bypass.' : ''}
 
-## 2. Visual System (Pre-compiled)
-- **Theme tokens**: \`data-theme="brand"\` + \`src/styles/brand-tokens.css\` (OKLCH derived from primary \`${bp.primaryColor}\` / accent \`${bp.accentColor}\`) + \`src/data/design-tokens.json\`.
-${formatVisualContractBlock(vc, visualCompiled.surfaceMode, visualCompiled.variation)}
-${
-  stylePack?.id === 'custom'
-    ? `- **Style pack**: \`custom\` — Agent-authored visual system. Read \`DESIGN.md\`. Invent coherent palette/fonts within ui-ux-design-system Floor; encode via brand-tokens; avoid AI-slop defaults.`
-    : stylePack
-      ? `- **Style pack**: \`${stylePack.id}\` — ${stylePack.name} (${stylePack.tagline}). Read \`DESIGN.md\` in this skill folder for the short DESIGN brief. Inspired by ${stylePack.inspiredBy}; never copy trademarks.`
-      : '- **Style pack**: none — follow visualContract + ui-ux-design-system only.'
-}
-${
-  template?.id === 'layout-custom'
-    ? '- **Layout recipe**: `layout-custom` — invent IA and section rhythm for the locked site type; do not invent CMS fields outside the contract.'
-    : ''
-}
-- **Hero / Banner Freedom**: Palette & surface mode define the base canvas, **NOT** a rigid hero block. Freely implement image gallery/carousel, background video, full-bleed media stage, or split layout whenever it best fits the user's topic.
+## 2. Visual authority (Material → Composition → Floor)
+${buildMaterialVisualBlock(bp, visualCompiled.surfaceMode)}
+
+${buildCompositionBlock({
+  siteTypeId: bp.siteType || siteTypeSpec.id,
+  stylePack,
+  template,
+  vc,
+  variation: visualCompiled.variation,
+  surfaceMode: visualCompiled.surfaceMode,
+})}
+
+${buildFloorRulesBlock()}
 
 ## 3. Enabled Modules & Contract (${activeModules.length})
 Written to \`src/data/contracts/collections.contract.ts\`. Never invent fields outside the contract:
 ${moduleLines}
 
-## 4. Reference Sites, Recipe & Open-License Photos
+## 4. Reference Sites & Photo Deal
 ${refLines}
 ${refSites.length > 0 ? '\n> Call `webdesign_inspect_reference_site` (or `firecrawl`) before coding. Never copy trademarks or copyrighted assets.' : ''}
-${recipePromptEn ? `\n- ${recipePromptEn}` : ''}
-- **Open-license Wikimedia photos** (use inside \`<div data-wd-slot>\` with footer credit when real photos are absent, or call \`webdesign_search_open_photos\`):
-${openPhotos.map((p) => `  - \`${p.title}\` (${p.license}): ${p.url} — credit: \`${p.credit}\``).join('\n')}
-- **Delivery gates**: for **full** pipeline / pre-ship only — \`npx astro check\`, \`webdesign_audit_ui_quality\` (\`includeRender=true\` only when render QA is warranted, not merely because preview is running), \`webdesign_audit_seo_geo\`, \`webdesign_audit_cms_readiness\`. **Light** chat turns skip this suite.
+- **Photo deal** (accept these stand-ins when client photos are absent; call \`webdesign_search_open_photos\` with \`deal=true\` to refresh). Prefer client \`seed/media\` first. Use \`WdVisualSlot\` / \`[data-wd-slot]\`; never invent local paths; never claim stand-ins are the client's own room/staff/product.
+${openPhotos.map((p) => `  - \`${p.id}\` · \`${p.title}\` (${p.license}): ${p.url} — credit: \`${p.credit}\``).join('\n')}
+${photoCreditsLine ? `- **Footer credits line** (paste once): \`${photoCreditsLine}\`` : ''}
+- **Delivery gates**: for **full** / pre-ship — \`npx astro check\`, \`webdesign_audit_ui_quality\` with \`includeRender=true\` when preview URL is available (fix Floor fails ≤2 rounds), \`webdesign_audit_seo_geo\`, \`webdesign_audit_cms_readiness\`. **Light** turns skip this suite.
 ${realMaterialsBlock}${objectResearchBlock}`;
 
   const designBriefMd = stylePack
@@ -1066,12 +1185,14 @@ ${realMaterialsBlock}${objectResearchBlock}`;
         objectContextSummary,
         publicLogoUrl,
         stylePack,
+        variation: visualCompiled.variation,
       })
     : buildInitialBuildPrompt(siteKey, bp, siteTypeSpec, activeModules, refSites, tplManifest, {
         template,
         objectContextSummary,
         publicLogoUrl,
         stylePack,
+        variation: visualCompiled.variation,
       });
 
   return {
@@ -1097,7 +1218,6 @@ function sharedPromptBlocks(bp, siteTypeSpec, activeModules, refSites, tplManife
   const resolvedLogo =
     publicLogoUrl ||
     (bp.logoPath ? `/${String(bp.logoPath).replace(/\\/g, '/').split('/').pop()}` : '');
-  const recipeLine = template?.agentPromptEn ? `\n- ${template.agentPromptEn}` : '';
   const refLine =
     refSites.length > 0
       ? `\n- **Reference URLs**: inspect with \`webdesign_inspect_reference_site\` first: ${refSites
@@ -1105,26 +1225,23 @@ function sharedPromptBlocks(bp, siteTypeSpec, activeModules, refSites, tplManife
           .join(' ; ')}`
       : '';
   const pack = stylePack || getStylePack(bp.stylePackId);
-  const stylePackLine =
-    pack?.id === 'custom'
-      ? `\n- **Style pack**: \`custom\` — invent palette/fonts within Floor rules; follow \`.agents/skills/site-build-blueprint/DESIGN.md\`; encode via brand-tokens; avoid AI-slop.`
-      : pack
-        ? `\n- **Style pack**: \`${pack.id}\` (${pack.name}). Follow \`.agents/skills/site-build-blueprint/DESIGN.md\` and keep brand-tokens in sync. Inspired by ${pack.inspiredBy}; never copy trademarks.`
-        : '';
-  const layoutLine =
-    template?.id === 'layout-custom'
-      ? `\n- **Layout**: \`layout-custom\` — invent IA/section rhythm for site type \`${bp.siteType || siteTypeSpec.id}\` within modern-layout-archetypes; Content vs Skin; no invented CMS fields.`
-      : '';
+  const compositionSummary = buildCompositionBlock({
+    siteTypeId: bp.siteType || siteTypeSpec.id,
+    stylePack: pack,
+    template,
+    vc,
+    variation: extra.variation || null,
+    surfaceMode: bp.surfaceMode || 'light',
+  });
 
   return {
     navSummary,
     moduleList: navSummary || activeModules.map((m) => m.logical || m.name).join(', '),
     visualContract: vc,
     resolvedLogo,
-    recipeLine,
     refLine,
-    stylePackLine,
-    layoutLine,
+    compositionSummary,
+    pack,
   };
 }
 
@@ -1146,28 +1263,33 @@ function buildInitialBuildPrompt(
   return `Build the first commercial site for "${bp.displayName || siteKey}" (type: \`${siteTypeSpec.id}\`, dir: \`${siteKey}\`).
 Reply in the user's UI language; keep all code, paths, and identifiers in English.
 
+[AUTHORITY]
+1. **Material**: consume pre-compiled \`src/styles/brand-tokens.css\` + \`data-theme="brand"\` (do not invent a second palette/font).
+2. **Composition + Floor** (sole aesthetic brief — also in SKILL.md):
+${b.compositionSummary}
+
+3. Do **not** open \`ui-ux-design-system\` or \`modern-layout-archetypes\` as competing specs unless a Floor check fails and you need a clarifier.
+
 [HARD REQUIREMENTS]
 - **Topic**: ${bp.topic || 'Build a commercial website matching the blueprint'}
-- **Brand Logo**: ${b.resolvedLogo ? `**MUST PRESERVE** \`${b.resolvedLogo}\` — already saved in \`public${b.resolvedLogo}\`, \`site.config.json -> brand.logo\`, and \`seed/company_info.json\`. Render it visibly in Header & Footer; never replace with text-only logo.` : 'No logo uploaded — render crisp brand wordmark + `@lucide/astro` icon.'}
-- **Pre-compiled Visual System**: \`src/styles/brand-tokens.css\` (OKLCH \`data-theme="brand"\`, font \`${b.visualContract.fontPairing}\`, surface \`${bp.surfaceMode || 'light'}\`) is already compiled. Consume its tokens instead of scattering hex colors.${b.stylePackLine}
-- **Hero / Banner Freedom**: Do NOT lock the hero into a static color box. Freely design an image gallery/carousel, background video, full-bleed media stage, or editorial split as best fits the user's topic. Keep headline + supporting line + primary CTA visible above 1280×800 fold.
-- **Content vs Skin**: Replace all demo starter copy/brands inside \`seed/*.json\` (\`${bp.locales.join(', ')}\`; default \`${bp.defaultLocale}\`). Astro pages only load copy via \`site-loader\`; keep \`enabledModules\` ↔ \`collections.contract.ts\` ↔ \`seed/*.json\` + \`seed.manifest.json\` in sync.
+- **Brand Logo**: ${b.resolvedLogo ? `**MUST PRESERVE** \`${b.resolvedLogo}\` — already in \`public${b.resolvedLogo}\`, \`site.config.json -> brand.logo\`, and \`seed/company_info.json\`. Render in Header & Footer; never text-only.` : 'No logo uploaded — crisp wordmark + `@lucide/astro` mark.'}
+- **Content vs Skin**: rewrite all demo \`seed/*.json\` (\`${bp.locales.join(', ')}\`; default \`${bp.defaultLocale}\`); pages load via \`site-loader\`; keep modules ↔ contract ↔ seed (+ manifest) in sync.
 - **Copy source**: ${
     bp.contentSourceMode === 'materials' || (Array.isArray(bp.materialDocs) && bp.materialDocs.length)
-      ? '**materials-first** — read `.webdesign/content-brief.md` and SKILL §5; do not invent facts that contradict user materials; fill gaps only when missing.'
-      : 'agent-authored from topic (default); still respect any facts in SKILL §5 if present.'
+      ? '**materials-first** — read `.webdesign/content-brief.md` and SKILL materials section; do not invent conflicting facts.'
+      : 'agent-authored from topic (default); still respect SKILL materials if present.'
   }
-- **Routes & Deploy**: Zero-404 nav (${b.moduleList}) · deploy target \`${deployMode}\`.${b.layoutLine || ''}${b.recipeLine}${b.refLine}
+- **Routes & Deploy**: Zero-404 nav (${b.moduleList}) · deploy \`${deployMode}\`.${b.refLine}
 
 [EXECUTION STEPS]
-1. This is a full site build: read \`.agents/skills/site-build-blueprint/SKILL.md\` (and \`DESIGN.md\` if a style pack is active), plus \`.agents/skills/ui-ux-design-system/SKILL.md\`.
-2. Rewrite all enabled multilingual \`seed/*.json\` files first (purge demo brands; preserve \`company_info.logo\` if uploaded; align \`seed/nav_menu*.json\`${
+1. Full site build from this blueprint: follow SKILL Composition for structure/mood; Floor for hard gates; tokens for paint.
+2. Rewrite enabled multilingual \`seed/*.json\` first (purge demo brands; keep uploaded \`company_info.logo\`; align nav seeds${
     bp.contentSourceMode === 'materials' || (Array.isArray(bp.materialDocs) && bp.materialDocs.length)
       ? '; ground copy in `.webdesign/content-brief.md`'
       : ''
   }).
-3. Build Header/Footer (preserving uploaded logo), Hero, and remaining pages using \`brand-tokens.css\` and \`site-loader\`. Use \`webdesign_search_open_photos\` + \`[data-wd-slot]\` or \`WdSignatureFrame\` when photos are absent.
-4. Run delivery gates: \`npx astro check\`, \`webdesign_audit_ui_quality\` (\`includeRender=true\` only if render QA is needed), \`webdesign_audit_seo_geo\`, and \`webdesign_audit_cms_readiness\`. Fix Floor failures, then summarize changed files and preview paths.`;
+3. Build Header/Footer (logo), Hero per Composition hero preference, then remaining pages with \`brand-tokens.css\` + \`site-loader\`. Accept the SKILL photo deal (or \`webdesign_search_open_photos\` deal=true) + \`WdVisualSlot\` / \`[data-wd-slot]\` when photos are absent; paste the footer credits line once.
+4. Run delivery gates: \`npx astro check\`, \`webdesign_audit_ui_quality\` with \`includeRender=true\` when preview is up (geometry Floor: equal edges / edge-text / fold / collide), \`webdesign_audit_seo_geo\`, \`webdesign_audit_cms_readiness\`. Fix Floor failures (≤2 rounds); summarize changed files and preview paths.`;
 }
 
 function buildUpdateBuildPrompt(
@@ -1184,16 +1306,19 @@ function buildUpdateBuildPrompt(
   return `INCREMENTAL UPDATE for "${bp.displayName || siteKey}" (type: \`${siteTypeSpec.id}\`, dir: \`${siteKey}\`).
 Reply in the user's UI language; keep code/paths in English. Do NOT rebuild from scratch — apply blueprint deltas surgically and preserve unrelated user edits.
 
+[AUTHORITY]
+- Material: \`brand-tokens.css\` / \`data-theme="brand"\` (re-compiled if colors changed).
+- Composition + Floor: \`.agents/skills/site-build-blueprint/SKILL.md\` — sole aesthetic brief; do not reopen competing layout essays.
+
 [UPDATED DELTA SUMMARY]
 - **Topic**: ${bp.topic || '(unchanged)'}
 - **Brand Logo**: ${b.resolvedLogo ? `**MUST PRESERVE** \`${b.resolvedLogo}\` in Header/Footer & \`seed/company_info.json\`.` : '(unchanged)'}
-- **Visual System**: \`brand-tokens.css\` re-compiled (primary \`${bp.primaryColor}\`, accent \`${bp.accentColor}\`, surface \`${bp.surfaceMode || 'light'}\`, font \`${b.visualContract.fontPairing}\`). Hero/Banner remains unconstrained (gallery/video/media-stage allowed).${b.stylePackLine}${b.layoutLine || ''}
 - **Locales & Nav**: \`${bp.locales.join(', ')}\` · ${b.moduleList}${b.refLine}
 
 [EXECUTION STEPS]
-1. Read \`.agents/skills/site-build-blueprint/SKILL.md\` and diff against current \`seed/*.json\`, styles, and pages.
-2. Apply only needed seed/layout deltas while keeping \`enabledModules\` ↔ \`collections.contract.ts\` ↔ \`seed/*.json\` in sync and zero 404.
-3. If this turn is a broad blueprint update (full), run delivery gates: \`npx astro check\`, \`webdesign_audit_ui_quality\` (\`includeRender\` only when render QA is needed), \`webdesign_audit_seo_geo\`, \`webdesign_audit_cms_readiness\`. If the user only asked for a narrow delta, stay light: change what is needed and stop. Report only changed files.`;
+1. Read site-build-blueprint SKILL (Material / Composition / Floor) and diff against current seed/styles/pages.
+2. Apply only needed seed/layout deltas; keep modules ↔ contract ↔ seed in sync; zero 404.
+3. If this turn is a broad blueprint update (full), run delivery gates and fix Floor failures. If the user only asked for a narrow delta, stay light. Report only changed files.`;
 }
 
 /**
@@ -1212,7 +1337,7 @@ export function normalizePipelineMode(raw) {
 function buildPipelineContractBlock(pipelineMode) {
   if (pipelineMode === 'full') {
     return `\n[PIPELINE: full | FORCED by user]
-Execute the full delivery pipeline this turn. You may read needed skills, edit broadly, and run \`npx astro check\` plus \`webdesign_audit_*\` as appropriate. Use \`includeRender=true\` only when render QA is warranted — not merely because the preview server is running. Do not downgrade to a light no-gate pass.`;
+Execute the full delivery pipeline this turn. You may read needed skills, edit broadly, and run \`npx astro check\` plus \`webdesign_audit_*\`. When a preview URL is available, run \`webdesign_audit_ui_quality\` with \`includeRender=true\` and fix Floor failures (≤2 rounds). Do not downgrade to a light no-gate pass.`;
   }
   if (pipelineMode === 'light') {
     return `\n[PIPELINE: light | FORCED by user]
@@ -1223,7 +1348,7 @@ Execute only the light pipeline. Edit the targeted files/copy/skin and stop. Do 
 2) State your choice in one short line, then execute that pipeline only.
 3) Prefer \`light\` for localized copy/style/single-component edits, picked-element tweaks, and "is it fixed?" / confirm-only questions — change what is needed (or confirm) and stop; do NOT habitually run delivery gates.
 4) Prefer \`full\` for first/rebuild-from-blueprint, site-wide structural or theme overhauls, explicit gate/audit asks, or CMS/deploy delivery.
-5) On \`full\`, use \`includeRender=true\` only when render QA is warranted — not merely because preview is running.
+5) On \`full\` with a live preview URL, run \`includeRender=true\` and fix geometry Floor fails (≤2 rounds). Skip render only when preview is down or the turn is light.
 6) When the request is already satisfied with no further edits, end immediately.`;
 }
 

@@ -173,13 +173,24 @@ export const OPEN_PHOTO_LIBRARY = [
 
 /**
  * 按行业、站点类型或关键词检索匹配的开源合规摄影建议（最多返回 limit 条）。
+ * @param {{ industryId?: string, siteType?: string, query?: string, limit?: number, excludeIds?: string[] }} opts
  */
-export function searchOpenPhotos({ industryId = '', siteType = 'b2b', query = '', limit = 4 } = {}) {
+export function searchOpenPhotos({
+  industryId = '',
+  siteType = 'b2b',
+  query = '',
+  limit = 4,
+  excludeIds = [],
+} = {}) {
   const tokens = [industryId, siteType, ...String(query || '').toLowerCase().split(/[\s,，、/|]+/)]
     .map((s) => String(s || '').trim().toLowerCase())
     .filter(Boolean);
+  const exclude = new Set(
+    (Array.isArray(excludeIds) ? excludeIds : []).map((id) => String(id || '').trim()).filter(Boolean),
+  );
 
   const scored = OPEN_PHOTO_LIBRARY.map((item) => {
+    if (exclude.has(item.id)) return { item, score: -1 };
     let score = 0;
     const hay = `${item.id} ${item.title} ${item.tags.join(' ')}`.toLowerCase();
     for (const tk of tokens) {
@@ -187,9 +198,55 @@ export function searchOpenPhotos({ industryId = '', siteType = 'b2b', query = ''
       else if (hay.includes(tk)) score += 2;
     }
     return { item, score };
-  });
+  }).filter((s) => s.score >= 0);
 
   scored.sort((a, b) => b.score - a.score);
   const picked = scored.filter((s) => s.score > 0).slice(0, limit).map((s) => s.item);
-  return picked.length > 0 ? picked : OPEN_PHOTO_LIBRARY.slice(0, Math.min(limit, 3));
+  if (picked.length > 0) return picked;
+
+  const fallback = OPEN_PHOTO_LIBRARY.filter((p) => !exclude.has(p.id)).slice(
+    0,
+    Math.min(limit, 3),
+  );
+  return fallback.length ? fallback : OPEN_PHOTO_LIBRARY.slice(0, Math.min(limit, 3));
+}
+
+/**
+ * Taste-style photo deal: pick a diverse set for the trade, avoid repeats, return deal meta.
+ * Prefer this for first-build composition; agent should take the deal rather than re-shopping.
+ */
+export function dealOpenPhotos({
+  industryId = '',
+  siteType = 'b2b',
+  query = '',
+  limit = 4,
+  excludeIds = [],
+} = {}) {
+  const photos = searchOpenPhotos({
+    industryId,
+    siteType,
+    query,
+    limit: Math.min(10, Math.max(1, Number(limit) || 4)),
+    excludeIds,
+  });
+  return {
+    deal: true,
+    count: photos.length,
+    photos,
+    creditsLine: formatPhotoCreditsLine(photos),
+    guidance:
+      'Accept this photo deal for stand-in imagery. Prefer client photos when available. Place each credit once in a footer expandable line or WdVisualSlot credit — never invent local image paths; never pass stand-ins off as the client\'s own room/staff/product.',
+  };
+}
+
+/** Single footer credit line from photos actually used. */
+export function formatPhotoCreditsLine(photos = []) {
+  const list = Array.isArray(photos) ? photos.filter(Boolean) : [];
+  if (!list.length) return '';
+  const parts = list.map((p) => {
+    const title = String(p.title || p.id || 'Photo').trim();
+    const credit = String(p.credit || p.license || 'open license').trim();
+    return `${title} (${credit})`;
+  });
+  return `Photo credits: ${parts.join(' · ')}`;
 }

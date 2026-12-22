@@ -105,7 +105,7 @@ import {
   SURFACE_TEXTURE_PRESETS,
 } from './server/visual-system.mjs';
 import { listStylePacks } from './server/style-packs.mjs';
-import { searchOpenPhotos } from './server/photo-library.mjs';
+import { dealOpenPhotos, searchOpenPhotos } from './server/photo-library.mjs';
 
 ensureHome();
 writeFileSync(pidPath(), String(process.pid), 'utf8');

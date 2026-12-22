@@ -1,11 +1,11 @@
 ---
 name: ui-ux-design-system
-description: 商业旗舰级前端 UI/UX 审美与反“AI 廉价味”可执行设计规范（对标 Stripe / Linear / Vercel；门禁分档借鉴 Hallmark Floor/Reflex/Finish）。在设计、重构或美化任何 Astro 站点页面、配色与组件前必读。
+description: 商业旗舰级 UI/UX 门禁与反“AI 廉价味”参考（Floor/Reflex/Finish）。有 site-build-blueprint 时以蓝图 Material→Composition→Floor 为唯一美学权威；本技能作澄清与审计对照，非首轮平行必读。
 ---
 
 # 商业旗舰级 UI/UX 设计系统与可执行交付标准
 
-本规范的目标是确保首轮构建出来的网站就具备**一线商业品牌官网水准**，严禁交出简陋的默认骨架或廉价 AI 模板。
+本规范是 **Floor / Reflex / Finish 门禁与工艺参考**。当站点已写入 `site-build-blueprint/SKILL.md` 时：**Material（tokens）→ Composition → Floor** 以蓝图为准；不要把本节与 `modern-layout-archetypes` 当作第二套首轮美学 brief 平行执行。
 
 ## 0. Content vs Skin
 
@@ -16,7 +16,7 @@ description: 商业旗舰级前端 UI/UX 审美与反“AI 廉价味”可执行
 
 - 首页章节**结构**在 Astro；章节文案来自 seed/loader（启用 `content_block` 时用 `loadContentBlocks()`）。
 - 静态期保持 `dataSource: "mock"`；写齐 seed 后即可一键 CMS 灌入。
-- **按站点类型选节奏**：先读 `site-build-blueprint` + 模板 `agentBuildGuide` + `modern-layout-archetypes`；**禁止**把 B2B 产品/案例首页硬套到 news/blog/forum/qa。
+- **按站点类型选节奏**：优先读 `site-build-blueprint` 的 **Composition（homepage rhythm）**；仅在蓝图缺失或 Floor 失败需澄清时再查 `modern-layout-archetypes`。**禁止**把 B2B 七段式硬套到 news/blog/forum/qa。
 
 ## 1. 门禁分档（Floor / Reflex / Finish）
 
@@ -55,29 +55,31 @@ description: 商业旗舰级前端 UI/UX 审美与反“AI 廉价味”可执行
 | 物理缓动 | `--wd-ease-out` · `--wd-dur-micro/short/long` · `.wd-card-interactive` | 借鉴 Emil Kowalski 动效法则：仅动画 `transform` / `opacity` / `colors`，严禁 `transition-all` |
 | 摄影材质槽 | `[data-wd-slot]` / `WdVisualSlot.astro` / `WdSignatureFrame.astro` | 缺实拍图时可调 `webdesign_search_open_photos` 选用 Wikimedia 开源合规摄影（页脚署名），套 `[data-wd-slot]` 施加主题色调滤镜；或用 `WdSignatureFrame` 呈现精密指标展台 |
 
-## 3. 构建节奏（Hero-first）
+## 3. 构建节奏（参考；有蓝图时以 Composition 为准）
 
-1. 先检查预编译的 `brand-tokens.css` 与 Header，再**单独完成首屏 Hero**（品牌名英雄级可见；标题不过压品牌；一句支撑 + 主 CTA；**必须完整落入 1280×800 首屏折叠线内**）。
-2. 再铺其余章节；章节节奏跟站点类型与蓝图防趋同变体签，不把 B2B 七段式硬套到所有站点。
-3. 缺实拍图时严禁编造本地图片路径或盗链商业图库；优先使用 `webdesign_search_open_photos` 合规摄影 + `[data-wd-slot]` 或 `WdSignatureFrame`。
+1. 先消费预编译 `brand-tokens.css` 与 Header，再按蓝图 **Composition · Hero preference** 完成首屏（品牌英雄级可见；H1 + 一句支撑 + 主 CTA；**落入 1280×800 折叠线**）。
+2. 章节节奏跟蓝图 Composition 的 homepage rhythm + 防趋同变体签；不要另开一套类型七段式。
+3. 缺实拍图：`webdesign_search_open_photos` + `[data-wd-slot]` / `WdSignatureFrame`；禁止虚构本地路径。
 
-### 3.1 B2B / Landing（content_block 时 ≥6 段）
-顶栏 → Hero(`hero`) → 信任指标 → Bento(`features`) → 产品/案例或证言（实体 loader）→ FAQ → 收口 CTA(`cta`)。
+类型节奏细则已编入蓝图 Composition；下列仅作无蓝图时的兜底摘要：
+
+### 3.1 B2B / Landing
+Sticky nav → Hero → trust → bento → cases/specs → FAQ → CTA + footer。
 
 ### 3.2 News / Affiliate
-- **News**：头条 + 快讯 + 频道 + 深度列表。
-- **Affiliate**：方法论 Hero + 对比矩阵 + 单品/榜单 + FAQ。
+- **News**：头条矩阵 + 快讯 + 频道 + 列表。
+- **Affiliate**：方法论 Hero + 对比矩阵 + 单品 + FAQ（外链 `rel=sponsored`）。
 
 ### 3.3 Blog / QA / Forum
-跟随 `modern-layout-archetypes` 与类型 checklist；实体必须 loader 取数。
+无蓝图时再查 `modern-layout-archetypes`；实体走 loader。
 
 ## 4. 交付门禁（仅完整链路 / 上线前）
 
 边聊边改默认跟本回合 **pipeline**（自动判定或用户强制）：**light** 改完即停；**full** 或上线前再跑下列门禁。
 
 1. `npx astro check`
-2. `webdesign_audit_ui_quality`（Floor 必须全过；仅 full 且确需渲染体检时传 `includeRender=true` / `includeCraft=true`——**不要**仅因预览在跑就开浏览器双视口）
+2. `webdesign_audit_ui_quality`（Floor 必须全过；**full + 预览可用时**传 `includeRender=true`，几何 Floor 含 equal-edges / edge-text / fold / collide；Floor 失败 ≤2 轮修复。`includeCraft=true` 可选）
 3. `webdesign_audit_seo_geo`
 4. `webdesign_audit_cms_readiness`
 5. 有参考站且本回合为 full 构建时：`webdesign_inspect_reference_site` → 阅读 `designBrief.actionablePrompt`（含 `suggestedStylePack` 时优先对齐风格包而非抄站）
-6. 若蓝图激活了风格包：阅读 `.agents/skills/site-build-blueprint/DESIGN.md`；`webdesign_audit_ui_quality` 的 Finish 档含风格包符合度（不挡上线）
+6. 风格包：`DESIGN.md` 仅为 mood 摘要；美学权威仍是蓝图 Composition + tokens。Finish 档含风格包符合度（不挡上线）

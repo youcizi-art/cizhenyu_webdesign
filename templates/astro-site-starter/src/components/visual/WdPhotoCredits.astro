@@ -1,0 +1,19 @@
+---
+/**
+ * Single footer line for open-license photo stand-ins.
+ * Prefer one site-wide credit block over per-image captions when many Wikimedia frames are used.
+ */
+interface Props {
+  credits?: string;
+  class?: string;
+}
+
+const { credits = '', class: className = '' } = Astro.props;
+const line = String(credits || '').trim();
+---
+
+{line ? (
+  <p class={`text-xs text-base-content/50 ${className}`.trim()} data-wd-photo-credits>
+    {line}
+  </p>
+) : null}
