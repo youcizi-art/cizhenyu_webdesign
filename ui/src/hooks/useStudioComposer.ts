@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  isAgentThinkingOn,
+  resolveThinkingOnEffort,
   useAgentModelCatalog,
   type AgentCheckpointDiffResult,
   type AgentModelSelection,
+  type AgentPipelineMode,
   type AgentQueuedMessage,
   type AgentUploadedAttachment,
   type AgentWorkspaceFileItem,
 } from '@cizhenyu/workbench-embeds/agent-chat';
 import type { WorkspaceViewMode } from '../components/topbar/SitesTopBar';
-import type { AgentPipelineMode } from '@cizhenyu/workbench-embeds/agent-chat';
 import type { PickedElementInfo } from '../types/studio';
 import type { useSiteAgentStream } from './useSiteAgentStream';
 import { apiJson, type useSitesWorkspace } from './useSitesWorkspace';
@@ -109,8 +111,31 @@ export function useStudioComposer({
     [ws],
   );
 
+  /** 蓝图首次构建：若当前模型支持思考档，强制切到「思考开启」并同步 UI */
+  const enableThinkingForFirstBlueprintBuild = useCallback(() => {
+    const sel = modelSelectionRef.current;
+    if (!sel) return;
+    const hit = modelOptions.find((o) => o.provider === sel.provider && o.model === sel.model);
+    const efforts = Array.isArray(hit?.reasoningEfforts) ? hit!.reasoningEfforts! : [];
+    if (!efforts.length || isAgentThinkingOn(sel.reasoningEffort)) return;
+    const next: AgentModelSelection = {
+      ...sel,
+      reasoningEffort: resolveThinkingOnEffort(efforts),
+    };
+    modelSelectionRef.current = next;
+    setModelSelection(next);
+  }, [modelOptions, setModelSelection]);
+
   const handleSendChatPrompt = useCallback(
-    async (rawInput: string, options?: { forceNewSession?: boolean; bypassInstallGate?: boolean }) => {
+    async (
+      rawInput: string,
+      options?: {
+        forceNewSession?: boolean;
+        bypassInstallGate?: boolean;
+        /** 本轮覆盖思考档（不改 UI 持久选择时也可只用 ref） */
+        reasoningEffort?: string;
+      },
+    ) => {
       if (!ws.currentSite) return;
       const trimmed = rawInput.trim();
       if (!trimmed) return;
@@ -149,12 +174,16 @@ export function useStudioComposer({
       setAttachments([]);
       try {
         const sel = modelSelectionRef.current;
+        const effort =
+          (options?.reasoningEffort && String(options.reasoningEffort).trim()) ||
+          sel?.reasoningEffort ||
+          undefined;
         const res = await stream.startBuild({
           prompt: trimmed,
           agentId: ws.selectedAgentId,
           modelProvider: sel?.provider,
           modelId: sel?.model,
-          reasoningEffort: sel?.reasoningEffort || undefined,
+          reasoningEffort: effort,
           sessionId: options?.forceNewSession ? null : stream.activeSessionId,
           forceNewSession: Boolean(options?.forceNewSession),
           skipInstallGate: Boolean(options?.bypassInstallGate) && ws.currentSite.installStatus !== 'ready',
@@ -265,6 +294,10 @@ export function useStudioComposer({
       stream.startNewChat();
       const installReady = ws.currentSite?.installStatus === 'ready';
       const updateMode = Boolean(ws.currentSite?.hasBuiltOnce || stream.blueprint?.hasBuiltOnce);
+      // 蓝图会话首次构建默认开启思考模式（增量更新沿用用户当前开关）
+      if (!updateMode) {
+        enableThinkingForFirstBlueprintBuild();
+      }
       const engineLabel =
         ws.selectedAgentId === 'opencode_agent' ? 'OpenCode (CLI)' : 'DSH Agent (RPC)';
       if (!installReady) {
@@ -279,11 +312,19 @@ export function useStudioComposer({
         kind: 'info',
         text: updateMode
           ? `已使用 ${engineLabel} 创建新对话并启动增量更新构建。`
-          : `已使用 ${engineLabel} 自动创建新对话并启动站点构建。`,
+          : `已使用 ${engineLabel} 自动创建新对话并启动站点构建（默认开启思考）。`,
       });
       void handleSendChatPrompt(finalPrompt, { forceNewSession: true, bypassInstallGate: true });
     },
-    [ws, stream, handleSendChatPrompt, clearSetupMode, setViewMode, setPreviewOpen],
+    [
+      ws,
+      stream,
+      handleSendChatPrompt,
+      clearSetupMode,
+      setViewMode,
+      setPreviewOpen,
+      enableThinkingForFirstBlueprintBuild,
+    ],
   );
 
   const handleAskAgentFixInstall = useCallback(
