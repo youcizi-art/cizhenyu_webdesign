@@ -19,6 +19,8 @@ import {
   extractCollectionsFromContractTs,
   getSiteDetail,
   inspectSiteCmsContract,
+  persistCollectionsContract,
+  reconcileCollectionsWithSeed,
   setSiteDataSource,
 } from './server/site-manager.mjs';
 import {
@@ -272,15 +274,37 @@ async function callTool(name, args) {
       }
       const ctx = await getBridgeContextSafe();
       const detail = getSiteDetail(args.siteKey, ctx?.sitesDir || '');
+      const cmsOrigin = String(args.cmsOrigin || ctx?.cms?.origin || '').trim();
+      const reconciled = reconcileCollectionsWithSeed(
+        detail.path,
+        extractCollectionsFromContractTs(detail.path),
+      );
+      let bootstrapMissing = null;
+      if (reconciled.added.length) {
+        persistCollectionsContract(detail.path, reconciled.collections);
+        if (cmsOrigin) {
+          bootstrapMissing = await bootstrapSiteViaBridge({
+            siteKey: detail.namespace,
+            displayName: detail.displayName,
+            cmsOrigin,
+            siteOrigin: '',
+            skipExisting: true,
+            clearRebuild: false,
+            locales: detail.locales || [],
+            defaultLocale: detail.defaultLocale || '',
+            collections: reconciled.collections,
+          });
+        }
+      }
       const result = await injectSeedViaBridge({
         siteKey: detail.namespace,
         seedDir: join(detail.path, 'seed'),
-        cmsOrigin: args.cmsOrigin || ctx?.cms?.origin || '',
+        cmsOrigin,
         skipExisting: Boolean(args.skipExisting),
         locales: Array.isArray(args.locales) ? args.locales : undefined,
       });
       const site = setSiteDataSource(args.siteKey, 'cms', ctx?.sitesDir || '');
-      return { ok: true, result, site };
+      return { ok: true, result, site, reconciledCollections: reconciled.added, bootstrapMissing };
     }
     case 'deploy_publish_site': {
       if (args.confirm !== true) {
@@ -309,9 +333,16 @@ async function callTool(name, args) {
         if (!cmsOrigin) {
           throw new Error('CMS 部署需要已登录的 CMS 地址，请先在 Deploy 完成 CMS 登录');
         }
-        const collections = extractCollectionsFromContractTs(detail.path);
+        const reconciled = reconcileCollectionsWithSeed(
+          detail.path,
+          extractCollectionsFromContractTs(detail.path),
+        );
+        const collections = reconciled.collections;
         if (!collections.length) {
           throw new Error('未找到 collections.contract.ts 或契约为空，请先完成蓝图生成');
+        }
+        if (reconciled.added.length) {
+          persistCollectionsContract(detail.path, collections);
         }
         cmsBootstrap = await bootstrapSiteViaBridge({
           siteKey: detail.namespace,

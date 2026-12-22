@@ -83,6 +83,8 @@ import {
   getSiteInstallLog,
   inspectSiteCmsContract,
   listSites,
+  persistCollectionsContract,
+  reconcileCollectionsWithSeed,
   refreshSiteInjectedAssets,
   reinstallSiteTemplate,
   relocateStagedSiteLogo,
@@ -937,14 +939,41 @@ async function handleRequest(req, res) {
     if (subAction === 'inject-seed' && method === 'POST') {
       const body = await readJsonBody(req);
       const detail = getSiteDetail(siteKey, sitesDir);
+      const cmsOrigin = String(body.cmsOrigin || ctx?.cms?.origin || '').trim();
+      // Seed 有、契约无的集合（如 ui_strings）先补建表，避免 Deploy「缺失集合」阻断
+      const baseCols = extractCollectionsFromContractTs(detail.path);
+      const reconciled = reconcileCollectionsWithSeed(detail.path, baseCols);
+      let bootstrapMissing = null;
+      if (reconciled.added.length) {
+        persistCollectionsContract(detail.path, reconciled.collections);
+        if (cmsOrigin) {
+          bootstrapMissing = await bootstrapSiteViaBridge({
+            siteKey: detail.namespace,
+            displayName: detail.displayName,
+            cmsOrigin,
+            siteOrigin: body.siteOrigin || '',
+            skipExisting: true,
+            clearRebuild: false,
+            locales: detail.locales || [],
+            defaultLocale: detail.defaultLocale || '',
+            collections: reconciled.collections,
+          });
+        }
+      }
       const result = await injectSeedViaBridge({
         siteKey: detail.namespace,
         seedDir: join(detail.path, 'seed'),
-        cmsOrigin: body.cmsOrigin || ctx?.cms?.origin || '',
+        cmsOrigin,
         skipExisting: Boolean(body.skipExisting),
       });
       const site = setSiteDataSource(siteKey, 'cms', sitesDir);
-      sendJson(res, 200, { ok: true, result, site });
+      sendJson(res, 200, {
+        ok: true,
+        result,
+        site,
+        reconciledCollections: reconciled.added,
+        bootstrapMissing,
+      });
       return;
     }
 
@@ -966,13 +995,18 @@ async function handleRequest(req, res) {
     if (subAction === 'bootstrap-cms' && method === 'POST') {
       const body = await readJsonBody(req);
       const detail = getSiteDetail(siteKey, sitesDir);
-      const collections = extractCollectionsFromContractTs(detail.path);
+      const baseCollections = extractCollectionsFromContractTs(detail.path);
+      const reconciled = reconcileCollectionsWithSeed(detail.path, baseCollections);
+      const collections = reconciled.collections;
       if (!collections.length) {
         sendJson(res, 400, {
           ok: false,
           error: '未找到 collections.contract.ts 或契约为空，请先完成蓝图生成',
         });
         return;
+      }
+      if (reconciled.added.length) {
+        persistCollectionsContract(detail.path, collections);
       }
       const handoffPath = join(detail.path, '.webdesign', 'deploy-handoff.json');
       let handoff = null;
@@ -1084,13 +1118,18 @@ async function handleRequest(req, res) {
           });
           return;
         }
-        const collections = extractCollectionsFromContractTs(detail.path);
+        const baseCollections = extractCollectionsFromContractTs(detail.path);
+        const reconciled = reconcileCollectionsWithSeed(detail.path, baseCollections);
+        const collections = reconciled.collections;
         if (!collections.length) {
           sendJson(res, 400, {
             ok: false,
             error: '未找到 collections.contract.ts 或契约为空，请先完成蓝图生成后再 CMS 上线',
           });
           return;
+        }
+        if (reconciled.added.length) {
+          persistCollectionsContract(detail.path, collections);
         }
         cmsBootstrap = await bootstrapSiteViaBridge({
           siteKey: detail.namespace,

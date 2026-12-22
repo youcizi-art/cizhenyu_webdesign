@@ -780,6 +780,14 @@ export function extractCollectionsFromContractTs(siteDir) {
   return blocks;
 }
 
+export {
+  inferCmsFieldsFromSeedDoc,
+  listSeedCollectionDocs,
+  persistCollectionsContract,
+  reconcileCollectionsWithSeed,
+  syncContractAndModulesFromSeed,
+} from './cms-seed-reconcile.mjs';
+
 export function inspectSiteCmsContract(siteKeyRaw, sitesDirOverride = '') {
   const detail = getSiteDetail(siteKeyRaw, sitesDirOverride);
   const collections = extractCollectionsFromContractTs(detail.path);

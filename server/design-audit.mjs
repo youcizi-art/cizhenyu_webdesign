@@ -4,6 +4,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { extractCollectionsFromContractTs } from './site-manager.mjs';
+import { listSeedCollectionDocs } from './cms-seed-reconcile.mjs';
 import { readTemplateManifest } from './template-registry.mjs';
 import { runBrowserRenderAudit } from './render-audit.mjs';
 import { auditStylePackConformance, suggestStylePackFromSignals } from './style-packs.mjs';
@@ -1012,6 +1013,19 @@ export function auditSiteCmsReadiness(siteDir, siteKey) {
     missingInContract.length
       ? `契约缺失：${missingInContract.slice(0, 8).join(', ')}`
       : 'enabledModules 与契约对齐',
+  );
+
+  // Generic: any seed logical missing from contract → Deploy「缺失集合」; compile/deploy auto-reconcile
+  const seedOnlyLogicals = listSeedCollectionDocs(siteDir)
+    .map((s) => s.logical)
+    .filter((logical) => logical && contractLogicals.size > 0 && !contractLogicals.has(logical));
+  push(
+    'seed-in-contract',
+    seedOnlyLogicals.length === 0 || contractLogicals.size === 0,
+    'seed/*.json 均可在契约中找到对应集合',
+    seedOnlyLogicals.length
+      ? `seed 孤儿集合：${seedOnlyLogicals.slice(0, 8).join(', ')} — 蓝图重编或部署 bootstrap/inject 会自动 reconcile（全站通用）`
+      : 'seed 与契约对齐',
   );
 
   const passed = checks.filter((c) => c.ok).length;

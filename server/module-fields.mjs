@@ -310,4 +310,11 @@ export const MODULE_FIELDS_MAP = {
   translation_fields: [
     { name: 'fields_json', label: '翻译字段配置', type: 'json', defaultValue: {} },
   ],
+  // Flat chrome keys are usually inferred from seed at deploy reconcile; these are compile-time stubs.
+  ui_strings: [
+    { name: 'primaryCta', label: '主 CTA', type: 'text', isListDisplay: true },
+    { name: 'contact', label: '联系', type: 'text' },
+    { name: 'readMore', label: '阅读更多', type: 'text' },
+    { name: 'status', label: '发布状态', type: 'select', options: ['draft', 'published'], defaultValue: 'published' },
+  ],
 };

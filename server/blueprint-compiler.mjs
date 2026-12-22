@@ -26,6 +26,7 @@ import {
 import { dealOpenPhotos, searchOpenPhotos } from './photo-library.mjs';
 import { buildStylePackDesignBrief, getStylePack } from './style-packs.mjs';
 import { buildMaterialsPromptBlock, rebuildContentBrief } from './doc-parse.mjs';
+import { syncContractAndModulesFromSeed } from './cms-seed-reconcile.mjs';
 
 const SKILL_SYNC_DIRS = [
   join('.dsh', 'skills', 'site-build-blueprint'),
@@ -1031,6 +1032,10 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
     syncAndResolvePublicLogo(siteDir, publicLogoUrl);
   }
   syncSeedManifestFromModules(siteDir, activeModules, bp.locales || ['en-US']);
+
+  // 2.7 Generic: any seed/*.json not in selected modules → merge into contract + enabledModules
+  // (covers Agent-invented collections on every site, not a single customer case)
+  syncContractAndModulesFromSeed(siteDir, contractList);
 
   // 4. Generate concise, English-only site-specific SKILL.md (user topic/materials kept verbatim)
   const industry = getIndustryPreset(bp.industryId);

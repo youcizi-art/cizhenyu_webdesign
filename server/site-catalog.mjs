@@ -511,6 +511,22 @@ export const SITE_MODULES = [
     locked: false,
     navItem: null,
   },
+  {
+    id: 'ui_strings',
+    logical: 'ui_strings',
+    modelSlug: 'ui_strings',
+    reuseGlobalModel: false,
+    name: '界面文案词条（Header/Footer/CTA）',
+    shortDesc: '站点 chrome 固定文案；seed/ui_strings.json 与契约必须同在，否则 CMS 灌数会因缺失集合失败',
+    group: 'core',
+    groupSubPath: 'settings',
+    presentationMode: 'single_form',
+    apiMode: 'public_read',
+    routeHint: 'Header / Footer / 通用 CTA 文案',
+    siteTypes: ['all'],
+    locked: false,
+    navItem: null,
+  },
 ];
 
 export const ALL_B2B_MODULE_IDS = SITE_MODULES.filter(
