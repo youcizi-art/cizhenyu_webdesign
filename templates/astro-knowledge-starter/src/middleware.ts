@@ -6,9 +6,9 @@ import {
 } from '@/core/cache/html-cache';
 import { envAsync, warmRuntimeEnv } from '@/core/cms/runtime-env';
 import {
-  buildLocalizedPath,
   getDefaultLocale,
   isSupportedLocale,
+  normalizeLocaleCode,
 } from '@/core/i18n/locale';
 
 /**
@@ -77,6 +77,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
       url.pathname === '/robots.txt' ||
       url.pathname === '/sitemap.xml' ||
       url.pathname === '/llms.txt' ||
+      url.pathname === '/rss.xml' ||
       url.pathname.startsWith('/.well-known/') ||
       url.pathname.startsWith('/_astro/') ||
       /\.[a-z0-9]{2,5}$/i.test(url.pathname);
@@ -84,15 +85,27 @@ export const onRequest = defineMiddleware(async (context, next) => {
     if (!bypassLocale) {
       const segs = url.pathname.split('/').filter(Boolean);
       const defLocale = getDefaultLocale();
-      if (segs.length === 0) {
-        return context.redirect(buildLocalizedPath(defLocale, '/') + url.search, 302);
-      }
-      if (!isSupportedLocale(segs[0])) {
-        return context.redirect(buildLocalizedPath(defLocale, url.pathname) + url.search, 302);
+      const first = segs[0] || '';
+      if (first && isSupportedLocale(first)) {
+        // /{defaultLocale}/... → 301 到无前缀规范路径（SEO 唯一入口）
+        if (normalizeLocaleCode(first) === defLocale) {
+          const rest = segs.slice(1);
+          const canonical = rest.length ? `/${rest.join('/')}` : '/';
+          return context.redirect(canonical + url.search, 301);
+        }
+        // 非默认语种前缀：放行
+      } else {
+        // 无语种前缀 → rewrite 到 /{defaultLocale}/...（浏览器 URL 仍为 /）
+        const suffix = segs.length ? `/${segs.join('/')}` : '';
+        const target = new URL(url.href);
+        target.pathname = `/${defLocale}${suffix}`;
+        context.locals.htmlCacheOwned = true;
+        return runWithHtmlCache(context, url, () => context.rewrite(target));
       }
     }
   }
 
+  
   if (context.locals.htmlCacheOwned) {
     return next();
   }

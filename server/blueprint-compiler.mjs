@@ -737,7 +737,7 @@ export function defaultBlueprintForSite(siteKey, siteCfg = {}, positioning = {})
     visualContract: normalizeVisualContract(siteCfg.brand?.visualContract || tplDefaults.visualContract, siteType.id),
     locales: defaultLocales,
     defaultLocale: siteCfg.defaultLocale || tplDefaults.defaultLocale || defaultLocales[0] || 'en-US',
-    routingMode: siteCfg.routingMode || tplDefaults.routingMode || 'prefix_always',
+    routingMode: siteCfg.routingMode || tplDefaults.routingMode || 'prefix_except_default',
     selectedModules: normalizeSelectedModules(modulesSource, siteType.id),
     enableCrmWidget: false,
     enableConversionDock:
@@ -977,7 +977,7 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
     theme: 'brand',
     defaultLocale: bp.defaultLocale,
     locales: bp.locales,
-    routingMode: bp.routingMode || existingCfg.routingMode || 'prefix_always',
+    routingMode: bp.routingMode || existingCfg.routingMode || 'prefix_except_default',
     enabledModules: bp.selectedModules,
     brand: {
       ...(existingCfg.brand || {}),

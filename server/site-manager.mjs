@@ -658,6 +658,9 @@ export function refreshSiteInjectedAssets(siteKeyRaw, sitesDirOverride = '') {
   const syncPairs = [
     ['src/core/dev/InlineEditorOverlay.astro', 'src/core/dev/InlineEditorOverlay.astro'],
     ['src/core/i18n/static-paths.ts', 'src/core/i18n/static-paths.ts'],
+    ['src/core/i18n/locale.ts', 'src/core/i18n/locale.ts'],
+    ['src/middleware.ts', 'src/middleware.ts'],
+    ['src/pages/index.astro', 'src/pages/index.astro'],
     ['src/components/CrmChatWidget.astro', 'src/components/CrmChatWidget.astro'],
     ['src/layouts/BaseLayout.astro', 'src/layouts/BaseLayout.astro'],
     ['astro.config.mjs', 'astro.config.mjs'],
@@ -672,6 +675,18 @@ export function refreshSiteInjectedAssets(siteKeyRaw, sitesDirOverride = '') {
     } catch {
       // ignore locked / read-only site files
     }
+  }
+  // SEO：默认语种无前缀（与模板 routingMode 对齐）
+  try {
+    const siteCfgFile = join(detail.path, 'src', 'data', 'site.config.json');
+    if (existsSync(siteCfgFile)) {
+      const siteCfg = readJsonSafe(siteCfgFile, {});
+      if (siteCfg.routingMode !== 'prefix_except_default') {
+        writeJsonPretty(siteCfgFile, { ...siteCfg, routingMode: 'prefix_except_default' });
+      }
+    }
+  } catch {
+    // ignore
   }
   return getSiteDetail(siteKeyRaw, sitesDirOverride);
 }

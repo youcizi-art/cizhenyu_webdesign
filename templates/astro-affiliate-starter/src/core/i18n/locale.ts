@@ -1,5 +1,8 @@
 /**
  * 多语言路径解析与 hreflang 生成器。
+ * 默认语种无前缀（prefix_except_default，对齐 cizhenyu_astro）：
+ * - 公开 URL：默认语种 `/about`，其它语种 `/zh-CN/about`
+ * - 内部页面仍在 pages/[locale]/...，由 middleware rewrite 接入
  */
 import { getSiteConfig } from '@/core/cms/runtime-env';
 
@@ -14,7 +17,9 @@ export function getDefaultLocale(): string {
   if (cfg.defaultLocale && locales.includes(cfg.defaultLocale)) {
     return cfg.defaultLocale;
   }
-  return locales[0];
+  if (locales.includes('en-US')) return 'en-US';
+  if (locales.includes('en')) return 'en';
+  return locales[0] || 'en-US';
 }
 
 export function isSupportedLocale(candidate: string | undefined): boolean {
@@ -28,10 +33,17 @@ export function normalizeLocaleCode(candidate: string | undefined): string {
   return hit || getDefaultLocale();
 }
 
+/** 公开路径：默认语种不加前缀 */
 export function buildLocalizedPath(locale: string, subPath = '/'): string {
   const clean = subPath.startsWith('/') ? subPath : `/${subPath}`;
-  if (clean === '/') return `/${locale}`;
-  return `/${locale}${clean.replace(/\/$/, '')}`;
+  const normalized = clean === '/' ? '/' : clean.replace(/\/$/, '');
+  const code = normalizeLocaleCode(locale);
+  const def = getDefaultLocale();
+  if (code === def) {
+    return normalized || '/';
+  }
+  if (normalized === '/') return `/${code}`;
+  return `/${code}${normalized}`;
 }
 
 export function stripLocaleFromPathname(pathname: string): {

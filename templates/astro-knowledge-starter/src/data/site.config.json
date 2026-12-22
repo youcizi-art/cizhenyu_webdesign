@@ -11,7 +11,7 @@
     "en-US",
     "zh-CN"
   ],
-  "routingMode": "prefix_always",
+  "routingMode": "prefix_except_default",
   "enabledModules": [
     "company_info",
     "nav_menu",

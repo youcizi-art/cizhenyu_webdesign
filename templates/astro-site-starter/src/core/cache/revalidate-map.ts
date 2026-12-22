@@ -61,7 +61,7 @@ export function normalizePathname(path: string): string {
 
 /**
  * 失效路径展开：补齐各语种前缀。
- * starter 统一使用 /{locale}/...；同时保留无前缀路径以便部署侧兼容。
+ * 默认语种公开路径无前缀；同时失效 /{locale}/... 以便 rewrite/旧链兼容。
  */
 export function expandPurgePaths(
   paths: string[],

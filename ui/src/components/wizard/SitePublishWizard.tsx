@@ -69,7 +69,7 @@ export interface SitePublishWizardProps {
   onRefreshContext?: () => Promise<unknown>;
   onRunAudit: (siteKey: string) => Promise<SiteAuditResponse>;
   onTriggerCmsSetupByAgent: () => void;
-  /** 关闭向导并把当前部署选项交给 Agent 执行 */
+  /** 关闭向导并把当前部署说明填入输入框（不自动发送） */
   onTriggerPublishByAgent: (brief: SitePublishAgentBrief) => void;
   onInjectSeed: (
     siteKey: string,
@@ -1511,7 +1511,7 @@ export function SitePublishWizard({
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  title="关闭向导，把当前部署选项交给 Agent 执行（比一键部署更稳）"
+                  title="关闭向导，把当前部署说明填入输入框，确认后再发给 Agent"
                   disabled={busy}
                   onClick={handoffToAgent}
                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-zinc-300/80 bg-white px-4 py-3 text-sm font-semibold text-zinc-800 transition hover:border-zinc-400 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-35"

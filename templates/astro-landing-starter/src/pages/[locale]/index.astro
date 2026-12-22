@@ -28,7 +28,7 @@ const [company, blocks, testimonials, faqs] = await Promise.all([
   title={`${company.name} — ${company.slogan}`}
   description={company.summary}
   locale={locale}
-  restPath={`/${locale}`}
+  restPath="/"
   company={company}
 >
   <LandingPageView

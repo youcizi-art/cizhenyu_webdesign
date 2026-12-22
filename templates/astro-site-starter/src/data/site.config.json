@@ -80,5 +80,6 @@
     "article",
     "faq",
     "inquiry"
-  ]
+  ],
+  "routingMode": "prefix_except_default"
 }

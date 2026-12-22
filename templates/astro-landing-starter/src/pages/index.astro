@@ -1,49 +1,8 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
-import LandingPageView from '@/components/LandingPageView.astro';
-import { getDefaultLocale } from '@/core/i18n/locale';
-import {
-  loadCompanyProfile,
-  loadContentBlocks,
-  loadFaqs,
-  loadTestimonials,
-} from '@/data/loaders/site-loader';
-
-const locale = getDefaultLocale();
-const [company, blocks, testimonials, faqs] = await Promise.all([
-  loadCompanyProfile(locale),
-  loadContentBlocks(locale),
-  loadTestimonials(locale),
-  loadFaqs(locale),
-]);
-
-const faqJsonLd =
-  faqs.length > 0
-    ? [
-        {
-          '@type': 'FAQPage',
-          mainEntity: faqs.map((f) => ({
-            '@type': 'Question',
-            name: f.question,
-            acceptedAnswer: { '@type': 'Answer', text: f.answer },
-          })),
-        },
-      ]
-    : [];
+/**
+ * 根路径由 middleware rewrite 到 /{defaultLocale}（浏览器仍显示 /）。
+ * 此处不再 redirect/rewrite，避免与 middleware 叠加成 302 死循环（SEO）。
+ */
+export const prerender = false;
+return new Response('Not Found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 ---
-<BaseLayout
-  title={`${company.name} — ${company.slogan}`}
-  description={company.summary}
-  locale={locale}
-  restPath="/"
-  company={company}
-  jsonLdNodes={faqJsonLd}
->
-  <LandingPageView
-    locale={locale}
-    company={company}
-    blocks={blocks}
-    testimonials={testimonials}
-    faqs={faqs}
-  />
-</BaseLayout>

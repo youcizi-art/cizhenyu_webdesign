@@ -396,15 +396,19 @@ export function useStudioComposer({
     if (!ws.currentSite) return;
     clearSetupMode();
     setViewMode('studio');
-    void handleSendChatPrompt(CMS_CRM_DEPLOY_AGENT_PROMPT(ws.currentSite.siteKey));
-  }, [ws.currentSite, handleSendChatPrompt, clearSetupMode, setViewMode]);
+    setPromptValue(CMS_CRM_DEPLOY_AGENT_PROMPT(ws.currentSite.siteKey));
+    ws.setNotice({
+      kind: 'info',
+      text: '建表说明已填入输入框，可修改后再发送给 Agent。',
+    });
+  }, [ws, clearSetupMode, setViewMode]);
 
   const handleTriggerPublishByAgent = useCallback(
     (brief: SitePublishAgentBrief) => {
       if (!ws.currentSite) return;
       clearSetupMode();
       setViewMode('studio');
-      void handleSendChatPrompt(
+      setPromptValue(
         SITE_PUBLISH_AGENT_PROMPT({
           ...brief,
           siteKey: brief.siteKey || ws.currentSite.siteKey,
@@ -413,10 +417,10 @@ export function useStudioComposer({
       );
       ws.setNotice({
         kind: 'info',
-        text: '已关闭上线向导，部署说明已交给 Agent，请在对话中查看执行进度。',
+        text: '已关闭上线向导，部署说明已填入输入框，可修改后再发送给 Agent。',
       });
     },
-    [ws, handleSendChatPrompt, clearSetupMode, setViewMode],
+    [ws, clearSetupMode, setViewMode],
   );
 
   const handleElementPicked = useCallback(

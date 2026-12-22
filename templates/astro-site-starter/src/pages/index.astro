@@ -1,5 +1,8 @@
 ---
-import { buildLocalizedPath, getDefaultLocale } from '@/core/i18n/locale';
-
-return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/'), 302);
+/**
+ * 根路径由 middleware rewrite 到 /{defaultLocale}（浏览器仍显示 /）。
+ * 此处不再 redirect/rewrite，避免与 middleware 叠加成 302 死循环（SEO）。
+ */
+export const prerender = false;
+return new Response('Not Found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 ---
