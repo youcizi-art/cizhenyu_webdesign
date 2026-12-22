@@ -191,6 +191,7 @@ export function App() {
             currentSiteType={setup.currentSiteType || null}
             currentIndustry={setup.currentIndustry}
             objectProjects={ws.bootstrap?.objectProjects || []}
+            existingSiteKeys={(ws.bootstrap?.sites || []).map((s) => s.siteKey)}
             crmLoggedIn={Boolean(ws.bootstrap?.context?.crm?.loggedIn)}
             uploadingLogo={setup.uploadingLogo}
             uploadingMaterial={setup.uploadingMaterial}

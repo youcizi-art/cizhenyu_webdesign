@@ -57,6 +57,8 @@ export interface SiteSetupWizardProps {
   currentSiteType: SiteTypeSpec | null;
   currentIndustry: B2bIndustryPreset | null;
   objectProjects: ObjectProjectSummary[];
+  /** 已有站点标识（新建时用于查重；与当前草稿冲突则禁止下一步） */
+  existingSiteKeys?: string[];
   crmLoggedIn: boolean;
   uploadingLogo: boolean;
   uploadingMaterial?: boolean;
@@ -97,6 +99,7 @@ export function SiteSetupWizard({
   currentSiteType,
   currentIndustry,
   objectProjects,
+  existingSiteKeys = [],
   crmLoggedIn,
   uploadingLogo,
   uploadingMaterial = false,
@@ -131,7 +134,13 @@ export function SiteSetupWizard({
 
   const cleanedKey = draft.siteKey.trim().toLowerCase();
   const keyLooksValid = /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(cleanedKey);
-  const canPassIdentity = mode === 'configure' ? true : Boolean(cleanedKey && keyLooksValid);
+  const existingKeySet = new Set(
+    (existingSiteKeys || []).map((k) => String(k || '').trim().toLowerCase()).filter(Boolean),
+  );
+  const keyAlreadyTaken =
+    mode === 'create' && Boolean(cleanedKey) && existingKeySet.has(cleanedKey);
+  const canPassIdentity =
+    mode === 'configure' ? true : Boolean(cleanedKey && keyLooksValid && !keyAlreadyTaken);
   const canPassTopic = Boolean(draft.topic.trim());
   const canPassType = Boolean(draft.siteType);
 
@@ -396,6 +405,11 @@ export function SiteSetupWizard({
                       </p>
                       {mode === 'create' && cleanedKey && !keyLooksValid ? (
                         <p className="mt-2 text-sm text-red-600">格式无效，例如 acme-dental</p>
+                      ) : null}
+                      {mode === 'create' && keyAlreadyTaken ? (
+                        <p className="mt-2 text-sm text-red-600" role="alert">
+                          站点标识「{cleanedKey}」已存在，请更换后再继续。
+                        </p>
                       ) : null}
                     </div>
                     <div>
