@@ -207,44 +207,54 @@ export function SitesTopBar({
               后台安装依赖中
             </span>
           )}
-        </div>
 
-        <div className="flex items-center gap-2">
           {currentSite && onSetContentMode && (
             <div
-              className={`flex ${ctrlH} items-center gap-1 rounded-full border border-zinc-300/80 bg-white/80 px-1`}
+              className={`ml-1 flex ${ctrlH} items-center gap-0.5 rounded-full border border-zinc-300/80 bg-white/90 p-0.5 shadow-sm`}
               title={
                 contentMode === 'live'
                   ? '直连线上：读写 CMS；完整同步仍靠更新部署'
                   : '本地：读写 seed；推上线用更新部署'
               }
+              role="group"
+              aria-label="内容数据模式"
             >
-              <Select
-                value={contentMode}
+              <span className="hidden pl-2 pr-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-400 sm:inline">
+                数据
+              </span>
+              <button
+                type="button"
                 disabled={Boolean(busyAction) || contentModeBusy}
-                onChange={(v) => {
-                  const next = v === 'live' ? 'live' : 'local';
-                  if (next === 'live' && !cmsLoggedIn) {
-                    return;
-                  }
-                  void onSetContentMode(currentSite.siteKey, next);
+                onClick={() => void onSetContentMode(currentSite.siteKey, 'local')}
+                className={`inline-flex ${ctrlH} cursor-pointer items-center rounded-full px-2.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 ${
+                  contentMode === 'local'
+                    ? 'bg-zinc-900 text-white shadow-sm'
+                    : 'text-zinc-600 hover:bg-zinc-100'
+                }`}
+              >
+                本地
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(busyAction) || contentModeBusy || !cmsLoggedIn}
+                title={cmsLoggedIn ? '直连线上 CMS' : '请先登录 CMS'}
+                onClick={() => {
+                  if (!cmsLoggedIn) return;
+                  void onSetContentMode(currentSite.siteKey, 'live');
                 }}
-                options={[
-                  { value: 'local', label: '本地' },
-                  {
-                    value: 'live',
-                    label: '直连线上',
-                    disabled: !cmsLoggedIn,
-                  },
-                ]}
-                variant="borderless"
-                className="wd-topbar-select w-[108px]"
-                styles={selectStyles}
-                popupMatchSelectWidth={false}
-              />
+                className={`inline-flex ${ctrlH} cursor-pointer items-center rounded-full px-2.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 ${
+                  contentMode === 'live'
+                    ? 'bg-zinc-900 text-white shadow-sm'
+                    : 'text-zinc-600 hover:bg-zinc-100'
+                }`}
+              >
+                直连
+              </button>
             </div>
           )}
+        </div>
 
+        <div className="flex items-center gap-2">
           <div className={`flex ${ctrlH} items-center gap-2 rounded-full border border-zinc-300/80 bg-white/80 pl-2.5 pr-1`}>
             <Bot className="h-5 w-5 shrink-0 text-zinc-700" strokeWidth={2} aria-hidden />
             <Select
