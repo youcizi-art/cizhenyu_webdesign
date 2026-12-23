@@ -236,7 +236,7 @@ async function sendOnce(auth, method, path, body, timeoutMs) {
   }
 }
 
-async function bridgeRequest(method, path, body = undefined, timeoutMs = 45000) {
+export async function bridgeRequest(method, path, body = undefined, timeoutMs = 45000) {
   const candidates = lastGoodAuth
     ? [lastGoodAuth, ...resolveBridgeCandidates().filter((c) => c.token !== lastGoodAuth.token)]
     : resolveBridgeCandidates();
