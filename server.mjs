@@ -1179,7 +1179,7 @@ async function handleRequest(req, res) {
         detail = setSiteDataSource(siteKey, 'cms', sitesDir);
       }
 
-      // cms → workers SSR+revalidate；static → 展示 pages / 论坛问答 workers（对齐 cizhenyu_astro）
+      // cms → workers；static → 展示 pages / 论坛问答 workers
       const { resolveDefaultDeployTarget } = await import('./server/site-types.mjs');
       const deployTarget = resolveDefaultDeployTarget(
         detail.siteType || '',
@@ -1213,7 +1213,7 @@ async function handleRequest(req, res) {
             body.overwriteDomainBindings != null
               ? Boolean(body.overwriteDomainBindings)
               : deployMode !== 'update',
-          // FrontendSite → /api/revalidate：仅 workers 运行时可用。pages 烤内容，改稿靠重建部署（与 mcp_launcher 一致）。
+          // cms+workers 才登记 FrontendSite
           syncCmsFrontendSite:
             publishMode === 'cms' &&
             Boolean(cmsOrigin) &&

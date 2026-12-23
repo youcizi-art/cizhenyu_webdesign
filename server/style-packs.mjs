@@ -444,7 +444,6 @@ export function buildStylePackDesignBrief(packOrId, bp = {}) {
       '## Hard rules (WebDesign)',
       '- Content in `seed/*.json`; Astro is skin/structure only.',
       '- No emoji-as-UI icons; use `@lucide/astro`.',
-      '- Display sites stay on Cloudflare Pages even when CMS-backed.',
     ];
     return `${lines.join('\n')}\n`;
   }
@@ -479,7 +478,6 @@ export function buildStylePackDesignBrief(packOrId, bp = {}) {
     '- Content in `seed/*.json`; Astro is skin/structure only.',
     '- Consume pre-compiled `brand-tokens.css` / `data-theme="brand"`; no scattered hex.',
     '- No emoji-as-UI icons; use `@lucide/astro`.',
-    '- Display sites stay on Cloudflare Pages even when CMS-backed.',
   ];
   return `${lines.join('\n')}\n`;
 }

@@ -38,7 +38,7 @@ Studio top bar can switch modes, or use **`webdesign_set_content_mode`** (`mode:
 3. switch dataSource: cms / Studio live;
 4. **Forbidden**: inventing a second static-only read path (direct file reads, live GET of raw seed JSON as primary path, etc.).
 
-**Cache (cizhenyu_astro model):** `publishMode=cms` **forces** `deployTarget=workers_static_assets` (SSR + edge HTML ~48h + FrontendSite → `/api/revalidate`). Edge HIT does not hit CMS; purge then MISS → SSR. `publishMode=static` showcase stays `pages` (bake + `_headers`). Each deploy bumps `HTML_CACHE_EPOCH` and `ensureHtmlCacheRules`. See `docs/DEPLOY_CACHE_BRIDGE.md`.
+**Cache:** cms → `workers_static_assets`（SSR + `/api/revalidate`）；static 展示站 → `pages`。详见 `docs/DEPLOY_CACHE_BRIDGE.md`。
 
 ## 1. Check Deploy environment context first
 Call `deploy_get_context` first:
@@ -78,4 +78,4 @@ After collections exist, do not hand-write per-row insert scripts:
 ## 5. One-shot build & publish to Cloudflare edge
 1. Before go-live (full delivery), run `npx astro check` and `webdesign_audit_seo_geo` to zero errors; do not apply this ritual to unrelated light edit turns.
 2. Confirm the target domain with the user (leave empty for default `*.workers.dev`, or pick a custom subdomain under `cf.zones`, e.g. `www.example.com`).
-3. Call **`deploy_publish_site`** (pass `siteKey`, `domain`, `confirm: true`, CMS mode): platform **forces `workers_static_assets`** for all cms publishes (showcase included — SSR + edge cache + FrontendSite `/api/revalidate`, aligned with cizhenyu_astro). After upload, Deploy sets env/bindings and registers FrontendSite. Pure static go-live uses `publishMode=static` → showcase `pages` bake; later upgrade the same `siteKey` with `publishMode=cms` (switches to workers).
+3. Call **`deploy_publish_site`**（`siteKey`、`domain`、`confirm: true`）：cms → workers + FrontendSite；static → pages。

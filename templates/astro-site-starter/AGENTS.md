@@ -51,9 +51,9 @@
 ## 5. 发布形态与升级（同一套站点）
 
 - **一种站点，两种发布**：页面 / loader 只走 `cmsFetchData`；`seed/**` 是可 inject 快照，不是线上可访问库。
-- **`publishMode=static`**：构建强制 mock（seed transport），`deployTarget=pages` 烤 HTML；改内容 → 改 seed → 再构建部署。
-- **`publishMode=cms`**：bootstrap + inject → **强制 `workers_static_assets`**（SSR + 边缘长缓存 + `/api/revalidate`，对齐 cizhenyu_astro）；运行时读 CMS（Binding 优先）。
-- **静态 → CMS**：同一 `siteKey` 再走 cms 发布即可（自动切 workers），**禁止**为静态另造第二套读法。
+- **`publishMode=static`**：mock 烤 HTML（`deployTarget=pages`）；改 seed 后重建部署。
+- **`publishMode=cms`**：inject 后 `workers_static_assets`（SSR + `/api/revalidate`）；运行时读 CMS。
+- **静态 → CMS**：同 `siteKey` 再 cms 发布即可；禁止另造第二套读法。
 
 ## 6. Agent 建站流程（建议）
 

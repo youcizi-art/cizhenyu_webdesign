@@ -480,7 +480,7 @@ export function SitePublishWizard({
   const configLocked = deployMode === 'update';
   const effectivePublishMode: 'static' | 'cms' =
     publishMode === 'static' && allowStaticDeploy ? 'static' : 'cms';
-  /** cms 发布强制 SSR workers（对齐 cizhenyu_astro）；static 展示站仍 pages */
+  /** cms → workers SSR；static 展示站 → pages */
   const effectiveDeployTarget =
     effectivePublishMode === 'cms'
       ? 'workers_static_assets'
@@ -988,7 +988,7 @@ export function SitePublishWizard({
                                 : 'text-zinc-500'
                             }`}
                           >
-                            建表灌 seed；强制 Workers SSR + 边缘长缓存，CMS 改稿经 /api/revalidate 更新（对齐 cizhenyu_astro）。
+                            建表灌 seed；Workers SSR + 边缘缓存；CMS 改稿经 /api/revalidate。
                           </p>
                         </button>
                       </div>

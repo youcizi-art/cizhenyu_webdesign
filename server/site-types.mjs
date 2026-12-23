@@ -2,21 +2,16 @@
  * 8 大站点类型定义：每种站点类型对应 templates/ 下独立完整的 Astro 模板目录。
  * 现有 B2B 模板 (astro-site-starter) 保持不变，其余站点类型逐一独立演进、互不牵连。
  *
- * deployTarget（与 publishMode 配合，对齐 cizhenyu_astro）：
- * - pages — 纯静态上线（publishMode=static）：构建期烤 HTML，改则重建上传
- * - workers_static_assets — SSR + 边缘长缓存 + /api/revalidate
- *   · publishMode=cms：展示站与论坛/问答一律走此目标（CMS 改稿可即时失效缓存）
- *   · forum/qa：类型默认即 workers（会员/互动需要运行时）
+ * deployTarget：
+ * - pages — publishMode=static（烤 HTML）
+ * - workers_static_assets — publishMode=cms（SSR + /api/revalidate）；forum/qa 类型默认亦 workers
  */
 
 export const DEPLOY_TARGET_PAGES = 'pages';
 export const DEPLOY_TARGET_WORKERS = 'workers_static_assets';
 
 /**
- * 按站点类型 + 发布形态解析部署目标。
- * - publishMode=cms → 强制 workers（忽略 site.config 里残留的 pages，避免烤死 HTML 无法 revalidate）
- * - publishMode=static → 展示站 pages；forum/qa 仍 workers
- * - 无 publishMode → 显式 override 或类型 defaultDeployTarget
+ * publishMode=cms → workers；static → 展示站 pages（forum/qa 仍 workers）；无 mode → override 或类型默认
  *
  * @param {string} siteTypeId
  * @param {string} [override]
@@ -54,7 +49,7 @@ export const SITE_TYPES = [
     description: '面向制造商、供应链与企业服务，内置 19 个标准 B2B 集合与行业预设，支持多语种、规格表与 CRM 询盘。',
     supportsIndustryPresets: true,
     supportsMembership: false,
-    /** 无 publishMode 时的默认；cms 发布由 resolveDefaultDeployTarget 强制 workers */
+    /** 无 publishMode 时的默认 */
     defaultDeployTarget: DEPLOY_TARGET_PAGES,
     recommendedTemplate: 'precision-industrial',
     defaultModules: [

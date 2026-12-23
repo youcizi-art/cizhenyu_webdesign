@@ -1,6 +1,6 @@
 /**
  * 多语言路径解析与 hreflang 生成器。
- * 默认语种无前缀（prefix_except_default，对齐 cizhenyu_astro）：
+ * 默认语种无前缀（prefix_except_default）：
  * - 公开 URL：默认语种 `/about`，其它语种 `/zh-CN/about`
  * - 内部页面仍在 pages/[locale]/...，由 middleware rewrite 接入
  */

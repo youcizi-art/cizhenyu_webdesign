@@ -818,7 +818,7 @@ export function inspectSiteCmsContract(siteKeyRaw, sitesDirOverride = '') {
 
 /**
  * 写入 site.config.json 的 dataSource（mock | cms）。
- * 切到 cms 时同步 deployTarget=workers_static_assets（SSR + revalidate，对齐 cizhenyu_astro）。
+ * 切到 cms 时同步 deployTarget=workers_static_assets。
  */
 export function setSiteDataSource(siteKeyRaw, dataSourceRaw, sitesDirOverride = '') {
   const detail = getSiteDetail(siteKeyRaw, sitesDirOverride);
@@ -1060,7 +1060,7 @@ export async function buildSiteForProduction(siteKeyRaw, sitesDirOverride = '', 
   let cmsOrigin = String(buildOptions.cmsOrigin || '').trim().replace(/\/$/, '');
   const publishMode = String(buildOptions.publishMode || '').trim(); // static | cms | ''
 
-  // cms → 强制 workers；static → 展示 pages / 论坛问答 workers；显式合法值可传入
+  // cms → workers；static → 展示 pages / 论坛问答 workers
   let deployTarget = String(buildOptions.deployTarget || '').trim();
   const siteTypeId = detail.siteType || bp.siteType || siteCfg.siteType || 'b2b';
   if (publishMode === 'cms' || publishMode === 'static') {

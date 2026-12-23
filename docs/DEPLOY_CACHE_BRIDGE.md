@@ -11,7 +11,7 @@ WebDesign 在调用 `POST /v1/pages/deploy-site` 时附带下列字段。Deploy�
 | `ensureHtmlCacheRules` | boolean | 为 true 时：绑定自定义域后幂等写入 Zone Cache Rules |
 | `env.HTML_CACHE_EPOCH` | string | 注入 Pages / Workers 项目环境变量（同 `pagesEnv` / `workersEnv` / `vars` 兼容键） |
 | `env.HTML_CACHE_TTL_SECONDS` | string | 可选，与 TTL 对齐 |
-| `syncCmsFrontendSite` | boolean | `publishMode=cms` 时平台强制 `workers_static_assets`，故一般为 true |
+| `syncCmsFrontendSite` | boolean | `publishMode=cms`（workers）时登记 FrontendSite webhook |
 
 Workers 运行时用 `HTML_CACHE_EPOCH` 作为 Cache API 键前缀；不 bump 则同 colo 可能继续命中旧 HTML 直至 TTL。
 

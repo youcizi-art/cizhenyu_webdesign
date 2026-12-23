@@ -1,5 +1,5 @@
 /**
- * 缓存 / revalidate 出口验收（对齐 cizhenyu_astro accept:cd 核心项）。
+ * 缓存 / revalidate 出口验收。
  *
  * 环境变量：
  * - SITE_BASE / REVALIDATE_SECRET / LOCALE

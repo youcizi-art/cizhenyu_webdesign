@@ -196,7 +196,7 @@ const TOOLS = [
   {
     name: 'deploy_publish_site',
     description:
-      '构建并部署（本地↔线上完整同步闸门）：publishMode=static|cms；deployMode=create|update。cms→强制 workers_static_assets（SSR+revalidate）；static 展示站→pages。更新时 CMS 增量；新建可 clearRebuild（需 confirm=true）。',
+      '构建并部署：publishMode=static|cms；deployMode=create|update。cms→workers；static 展示站→pages。更新时 CMS 增量；新建可 clearRebuild（需 confirm=true）。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -430,7 +430,7 @@ async function callTool(name, args) {
           deployTarget: deployTargetFinal,
           cmsOrigin: publishMode === 'cms' ? cmsOrigin : '',
           overwriteDomainBindings: deployMode !== 'update',
-          // FrontendSite webhook → /api/revalidate；仅 workers 运行时可用。pages 烤内容，改稿需重建部署。
+          // cms+workers 才登记 FrontendSite
           syncCmsFrontendSite:
             publishMode === 'cms' &&
             Boolean(cmsOrigin) &&

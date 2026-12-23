@@ -1,13 +1,11 @@
-# 边缘 HTML 缓存策略（对齐 cizhenyu_astro）
+# 边缘 HTML 缓存策略
 
 > 目标：Cloudflare 免费架构下支撑 **日 UV ≥ 15000**。  
 > 原则：**公开页长缓存落在边缘；CMS 变更时精准失效；MISS 时按 URL SSR（调 CMS），不把 UV 压力堆在算力上。**
 >
-> **发布形态 vs 产物目标（正交）：**
-> - `publishMode=static`：构建期 seed transport，内容烤进产物（展示站 `deployTarget=pages`）；改则重建上传；`seed/**` 不是线上库。
-> - `publishMode=cms`：**强制** `deployTarget=workers_static_assets`（对齐 cizhenyu_astro）：SSR + 边缘 HTML 长缓存 + `/api/revalidate`；HIT 不打 CMS；改内容 webhook 失效后 MISS→SSR。
-> - `deployTarget=pages` 仅用于纯静态上线；CMS 不再默认烤 HTML。
-> 禁止为静态另造第二套读法（直读文件 / 线上 GET 原始 seed JSON）。
+> - static → pages（烤 HTML）
+> - cms → workers_static_assets（SSR + /api/revalidate）
+> 禁止另造第二套读法。
 
 ## 正确链路（仅 workers 运行时）
 
