@@ -31,7 +31,6 @@ const REGISTRY: Record<string, SeedDocument> = {
   industry: industrySeed as unknown as SeedDocument,
   resource: resourceSeed as unknown as SeedDocument,
   nav_menu_item: navMenuItemSeed as unknown as SeedDocument,
-  inquiry: { collectionSlug: 'inquiry', items: [] },
 };
 
 /** 解析 `{ns}_{logical}` 或裸 `logical` → 注册表文档 */
@@ -45,8 +44,4 @@ export function getSeedDocument(slugOrLogical: string): SeedDocument | null {
     if (REGISTRY[candidate]) return REGISTRY[candidate];
   }
   return null;
-}
-
-export function listSeedLogicals(): string[] {
-  return Object.keys(REGISTRY);
 }

@@ -43,24 +43,6 @@
     "whatsapp": "",
     "email": ""
   },
-  "navigation": [
-    {
-      "key": "home",
-      "href": "/",
-      "labels": {
-        "en-US": "Home",
-        "zh-CN": "首页"
-      }
-    },
-    {
-      "key": "about",
-      "href": "/about",
-      "labels": {
-        "en-US": "About",
-        "zh-CN": "关于"
-      }
-    }
-  ],
   "customHeadScript": "",
   "deployTarget": "pages"
 }

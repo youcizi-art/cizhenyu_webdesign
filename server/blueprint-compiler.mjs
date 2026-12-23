@@ -236,7 +236,7 @@ function buildFloorRulesBlock() {
     '## Floor (non-negotiable)',
     '- **Content vs Skin**: business copy only in `seed/*.json`; Astro is structure/visual; load via `site-loader`.',
     '- **No starter demo brands** (PrecisionTech / FlowPulse / etc.); purge from seed and chrome.',
-    '- **Zero 404 nav**; `seed/nav_menu*.json` stays aligned with `site.config` navigation.',
+    '- **Zero 404 nav**; runtime nav reads `seed/nav_menu_item.json` only (not site.config.navigation).',
     '- **No emoji-as-UI**; use `@lucide/astro`.',
     '- **No scattered hex / neon purple-pink stacks**; consume `brand-tokens.css` / DaisyUI `brand` theme only.',
     '- **No broken images**; use real `seed/media`, `webdesign_search_open_photos` / photo deal + `[data-wd-slot]`, or geometric slots — never invent local image paths.',
@@ -336,7 +336,43 @@ function writeJsonPretty(file, value) {
 }
 
 /**
- * 将 site.config.navigation 同步为 CMS seed（nav_menu + nav_menu_item），保证三方同源。
+ * 从 seed/nav_menu_item.json 读出导航（运行时真源）。返回 [{ key, href, labels }]。
+ */
+export function readNavItemsFromSeed(siteDir) {
+  const file = join(siteDir, 'seed', 'nav_menu_item.json');
+  const doc = readJsonSafe(file, null);
+  const items = Array.isArray(doc?.items) ? doc.items : [];
+  const out = [];
+  for (const row of items) {
+    const localesMap = row?.locales && typeof row.locales === 'object' ? row.locales : {};
+    const labels = {};
+    let href = '/';
+    let key = '';
+    let sort = Number.MAX_SAFE_INTEGER;
+    for (const [loc, payload] of Object.entries(localesMap)) {
+      if (!payload || typeof payload !== 'object') continue;
+      const label = String(payload.label || '').trim();
+      if (label) labels[loc] = label;
+      const h = String(payload.href || '').trim();
+      if (h) href = h;
+      if (!key) key = String(payload.menu_key || '').trim();
+      const s = Number(payload.sort_order);
+      if (Number.isFinite(s) && s < sort) sort = s;
+    }
+    if (!Object.keys(labels).length) continue;
+    if (!key) {
+      const lgk = String(row.languageGroupKey || '');
+      const m = lgk.match(/nav-item-(.+)$/);
+      key = (m && m[1]) || href.replace(/^\//, '') || `nav_${out.length + 1}`;
+    }
+    out.push({ key, href, labels, _sort: sort === Number.MAX_SAFE_INTEGER ? out.length : sort });
+  }
+  out.sort((a, b) => a._sort - b._sort);
+  return out.map(({ key, href, labels }) => ({ key, href, labels }));
+}
+
+/**
+ * 将导航写入 CMS seed（nav_menu + nav_menu_item）。真源是 seed，不再回写 site.config.navigation。
  */
 export function syncNavigationSeeds(siteDir, ns, navItems, locales = ['en-US']) {
   const seedDir = join(siteDir, 'seed');
@@ -933,10 +969,19 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
   const siteCfgPath = join(siteDir, 'src', 'data', 'site.config.json');
   const existingCfg = readJsonSafe(siteCfgPath, {});
   const tplManifest = readTemplateManifest(siteDir);
-  const navItems =
-    bp.siteType === 'landing' && Array.isArray(existingCfg.navigation) && existingCfg.navigation.length > 0
-      ? existingCfg.navigation
-      : [{ key: 'home', href: '/', labels: { 'en-US': 'Home', 'zh-CN': '首页' } }];
+  // 导航真源 = seed/nav_menu_item；仅追加缺失模块项，避免 rematerialize 冲掉已定稿导航
+  let navItems = readNavItemsFromSeed(siteDir);
+  if (!navItems.length && Array.isArray(existingCfg.navigation) && existingCfg.navigation.length) {
+    // 一次性从旧 site.config.navigation 迁入（随后不再写回 config）
+    navItems = existingCfg.navigation.map((n) => ({
+      key: String(n?.key || '').trim() || 'nav',
+      href: String(n?.href || '/').trim() || '/',
+      labels: n?.labels && typeof n.labels === 'object' ? n.labels : { 'en-US': String(n?.key || 'Nav') },
+    }));
+  }
+  if (!navItems.length) {
+    navItems = [{ key: 'home', href: '/', labels: { 'en-US': 'Home', 'zh-CN': '首页' } }];
+  }
   if (bp.siteType !== 'landing') {
     for (const mod of activeModules) {
       if (mod.navItem && !navItems.some((n) => n.key === mod.navItem.key)) {
@@ -966,7 +1011,7 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
     false,
   );
 
-  writeJsonPretty(siteCfgPath, {
+  const nextSiteCfg = {
     ...existingCfg,
     siteKey: ns,
     siteType: bp.siteType,
@@ -1013,10 +1058,11 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
           },
         }
       : {}),
-    navigation: navItems,
-  });
+  };
+  delete nextSiteCfg.navigation;
+  writeJsonPretty(siteCfgPath, nextSiteCfg);
 
-  // 2.5 导航 seed 与 site.config.navigation 同源
+  // 2.5 导航写入 seed（唯一真源；不再写 site.config.navigation）
   syncNavigationSeeds(siteDir, ns, navItems, bp.locales || ['en-US']);
 
   // 2.6 按启用模块脚手架缺失的 public_read seed（含 content_block），并写完整 manifest

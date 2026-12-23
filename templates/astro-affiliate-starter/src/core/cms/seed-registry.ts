@@ -41,7 +41,3 @@ export function getSeedDocument(slugOrLogical: string): SeedDocument | null {
   }
   return null;
 }
-
-export function listSeedLogicals(): string[] {
-  return Object.keys(REGISTRY);
-}

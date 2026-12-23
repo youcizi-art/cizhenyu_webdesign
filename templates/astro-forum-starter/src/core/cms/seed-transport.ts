@@ -1,6 +1,6 @@
 /**
  * 本地 seed 数据源：响应形状与 CMS `/api/p` 公开接口同构。
- * 供 cmsFetchData / cmsSubmitForm 在 mock 模式下调用（等价 localhost 本地库）。
+ * 供 cmsFetchData / cmsSubmitForm 在 mock 模式下调用。
  */
 import { getDefaultLocale, normalizeLocaleCode } from '@/core/i18n/locale';
 import { getSeedDocument, type SeedDocument } from './seed-registry';
@@ -41,7 +41,7 @@ function flattenRows(doc: SeedDocument, locale: string): Array<Record<string, un
  * 例：`data/acme/settings/acme_company_info/single` → { slug: acme_company_info, single: true }
  * 例：`data/acme/content/acme_article` → { slug: acme_article, single: false }
  */
-export function parseDataResourcePath(resourcePath: string): {
+function parseDataResourcePath(resourcePath: string): {
   slug: string;
   single: boolean;
 } | null {
@@ -84,19 +84,19 @@ function paginate(
   };
 }
 
-/** 处理 GET data/* —— 返回 envelope.data（与 cmsFetchData 解包后一致） */
+/** 处理 GET data/*，返回 envelope.data（与 cmsFetchData 解包后一致） */
 export async function seedFetchData<T>(
   resourcePath: string,
   query?: Record<string, string | number | undefined>,
 ): Promise<T> {
   const parsed = parseDataResourcePath(resourcePath);
   if (!parsed) {
-    throw new Error(`本地 seed：无法解析路径 ${resourcePath}`);
+    throw new Error(`Local seed: cannot parse path ${resourcePath}`);
   }
   const doc = getSeedDocument(parsed.slug);
   if (!doc) {
     if (parsed.single) {
-      throw new Error(`本地 seed：未注册集合 ${parsed.slug}`);
+      throw new Error(`Local seed: collection not registered: ${parsed.slug}`);
     }
     return emptyList(resourcePath) as T;
   }
@@ -110,7 +110,7 @@ export async function seedFetchData<T>(
 
   if (parsed.single) {
     const row = published[0] || rows[0];
-    if (!row) throw new Error(`本地 seed：${parsed.slug} 无数据`);
+    if (!row) throw new Error(`Local seed: no data for ${parsed.slug}`);
     return row as T;
   }
 

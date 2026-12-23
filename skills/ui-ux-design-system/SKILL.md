@@ -24,7 +24,7 @@ description: 商业旗舰级 UI/UX 门禁与反“AI 廉价味”参考（Floor/
 
 ### 1.1 Floor（不可豁免）
 1. **严禁保留 starter 演示品牌**：清零 PrecisionTech / FlowPulse / PulseWire 等；首页章节达到类型最低数量。
-2. **导航零 404** + `seed/nav_menu*.json` 与 `site.config.json` 同源。
+2. **导航零 404**；运行时导航只认 `seed/nav_menu_item.json`（勿再用 `site.config.navigation`）。
 3. **严禁 Emoji 充当 UI 图标**（`@lucide/astro`）。
 4. **严禁紫粉霓虹渐变**；品牌色走 DaisyUI theme / CSS 变量。
 5. **零裂图**；缺图时用几何/参数卡等视觉占位，禁止虚构图片路径。

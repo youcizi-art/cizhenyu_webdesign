@@ -1,61 +1,61 @@
 ---
 name: cms-crm-deploy-workflow
-description: Ç°ºóÌ¨Êı¾İ¶Ô½Ó¡¢CMS ¼¯ºÏ×Ö¶ÎÔ¼Êø¡¢CRM ¹ÒÔØ¡¢Deploy Seed Êı¾İ×¢ÈëÓë Cloudflare ±ßÔµ²¿ÊğÈ«Á÷³Ì¹æ·¶¡£µ±ÓÃ»§ÒªÇó¶Ô½ÓºóÌ¨¡¢µ¼ÈëÊı¾İ»ò·¢²¼ÉÏÏßÊ±Ê¹ÓÃ¡£
+description: å‰åå°æ•°æ®å¯¹æ¥ã€CMS é›†åˆå­—æ®µçº¦æŸã€CRM æŒ‚è½½ã€Deploy Seed æ•°æ®æ³¨å…¥ä¸ Cloudflare è¾¹ç¼˜éƒ¨ç½²å…¨æµç¨‹è§„èŒƒã€‚å½“ç”¨æˆ·è¦æ±‚å¯¹æ¥åå°ã€å¯¼å…¥æ•°æ®æˆ–å‘å¸ƒä¸Šçº¿æ—¶ä½¿ç”¨ã€‚
 ---
 
-# CMS / CRM ¶Ô½Ó¡¢Seed ×¢ÈëÓë±ßÔµÉÏÏß¹¤×÷Á÷
+# CMS / CRM å¯¹æ¥ã€Seed æ³¨å…¥ä¸è¾¹ç¼˜ä¸Šçº¿å·¥ä½œæµ
 
-µ±ÓÃ»§ÔÚ¶Ô»°ÖĞ¶Ô¾²Ì¬Õ¾µãÂúÒâ£¬ÒªÇó¶Ô½ÓºóÌ¨ CMS¡¢ÅäÖÃ CRM »ò²¿ÊğÉÏÏßÊ±£¬ÇëÑÏ¸ñ°´ÒÔÏÂ¹æ·¶µ÷ÓÃÒÑ×¢ÈëµÄ **`cmsmcp`**¡¢**`crmmcp`** Óë **`webdesign`£¨º¬ `deploy_*`£©** MCP ¹¤¾ßÍê³É±Õ»·¡£
+å½“ç”¨æˆ·åœ¨å¯¹è¯ä¸­å¯¹é™æ€ç«™ç‚¹æ»¡æ„ï¼Œè¦æ±‚å¯¹æ¥åå° CMSã€é…ç½® CRM æˆ–éƒ¨ç½²ä¸Šçº¿æ—¶ï¼Œè¯·ä¸¥æ ¼æŒ‰ä»¥ä¸‹è§„èŒƒè°ƒç”¨å·²æ³¨å…¥çš„ **`cmsmcp`**ã€**`crmmcp`** ä¸ **`webdesign`ï¼ˆå« `deploy_*`ï¼‰** MCP å·¥å…·å®Œæˆé—­ç¯ã€‚
 
-## 0. ÄÚÈİÄ£Ê½£¨local / live£©
+## 0. å†…å®¹æ¨¡å¼ï¼ˆlocal / liveï¼‰
 
-Studio ¶¥À¸¿ÉÇĞ»»£¬Ò²¿ÉÓÃ **`webdesign_set_content_mode`**£¨`mode: local|live`£©£º
+Studio é¡¶æ å¯åˆ‡æ¢ï¼Œä¹Ÿå¯ç”¨ **`webdesign_set_content_mode`**ï¼ˆ`mode: local|live`ï¼‰ï¼š
 
-| Ä£Ê½ | `dataSource` | Agent Ğ´ÄÚÈİ | Ô¤ÀÀ¶Á£¨Í¬Ò» `cmsFetchData`£© |
+| æ¨¡å¼ | `dataSource` | Agent å†™å†…å®¹ | é¢„è§ˆè¯»ï¼ˆåŒä¸€ `cmsFetchData`ï¼‰ |
 | --- | --- | --- | --- |
-| **local** | `mock` | Ö»¸Ä `seed/**`£¨Ä¬ÈÏ£© | ±¾µØ seed transport£¨/api/p Í¬¹¹£© |
-| **live** | `cms` | Ö»¸ÄÏßÉÏ CMS / cmsmcp£¨Ä¬ÈÏ£© | ÓÅÏÈ CF Service Binding£»`PUBLIC_CMS_API_BASE` ¹«Íø¶µµ× |
+| **local** | `mock` | åªæ”¹ `seed/**`ï¼ˆé»˜è®¤ï¼‰ | æœ¬åœ° seed transportï¼ˆ/api/p åŒæ„ï¼‰ |
+| **live** | `cms` | åªæ”¹çº¿ä¸Š CMS / cmsmcpï¼ˆé»˜è®¤ï¼‰ | ä¼˜å…ˆ CF Service Bindingï¼›`PUBLIC_CMS_API_BASE` å…¬ç½‘å…œåº• |
 
-- **Ä¬ÈÏ½ûÖ¹Ë«Ğ´**£»½öµ±ÓÃ»§Ã÷È·ÒªÇó¡¸±¾µØºÍÏßÉÏ¶¼¸Ä¡¹Ê±²ÅÁ½²à¶¼¸Ä¡£
-- Êı¾İÖ»ÔÚÒ»²à´æÔÚ ¡ú Ö»¸ÄÄÇÒ»²à£¬²¢ËµÃ÷¡£
-- **ÍêÕûÍ¬²½**£¨seed + Ã½Ìå ¡ú CMS ¡ú ±ßÔµ£©= **`deploy_publish_site`**£¨`publishMode=cms`£¬`deployMode=update`£©£¬²»ÊÇÃ¿´Î±à¼­×Ô¶¯Í¬²½¡£
+- **é»˜è®¤ç¦æ­¢åŒå†™**ï¼›ä»…å½“ç”¨æˆ·æ˜ç¡®è¦æ±‚ã€Œæœ¬åœ°å’Œçº¿ä¸Šéƒ½æ”¹ã€æ—¶æ‰ä¸¤ä¾§éƒ½æ”¹ã€‚
+- æ•°æ®åªåœ¨ä¸€ä¾§å­˜åœ¨ â†’ åªæ”¹é‚£ä¸€ä¾§ï¼Œå¹¶è¯´æ˜ã€‚
+- **å®Œæ•´åŒæ­¥**ï¼ˆseed + åª’ä½“ â†’ CMS â†’ è¾¹ç¼˜ï¼‰= **`deploy_publish_site`**ï¼ˆ`publishMode=cms`ï¼Œ`deployMode=update`ï¼‰ï¼Œä¸æ˜¯æ¯æ¬¡ç¼–è¾‘è‡ªåŠ¨åŒæ­¥ã€‚
 
-## 1. ÏÈ²é Deploy »·¾³ÉÏÏÂÎÄ
-Ê×ÏÈµ÷ÓÃ `deploy_get_context`£º
-- ¼ì²é `cms.loggedIn` Óë `cms.origin`£¨ÈôÎ´µÇÂ¼£¬ÌáÊ¾ÓÃ»§ÔÚ Deploy ÖĞµÇÂ¼Ä¿±ê CMS£©£»
-- ¼ì²é `crm.loggedIn` Óë `crm.origin`£¨ÈôĞè¶Ô½Ó CRM£©£»
-- ¼ì²é `cf.authorized` Óë `cf.zones`£¨»ñÈ¡¿ÉÓÃµÄ Cloudflare ×Ô¶¨ÒåÓòÃûºó×º£©¡£
+## 1. å…ˆæŸ¥ Deploy ç¯å¢ƒä¸Šä¸‹æ–‡
+é¦–å…ˆè°ƒç”¨ `deploy_get_context`ï¼š
+- æ£€æŸ¥ `cms.loggedIn` ä¸ `cms.origin`ï¼ˆè‹¥æœªç™»å½•ï¼Œæç¤ºç”¨æˆ·åœ¨ Deploy ä¸­ç™»å½•ç›®æ ‡ CMSï¼‰ï¼›
+- æ£€æŸ¥ `crm.loggedIn` ä¸ `crm.origin`ï¼ˆè‹¥éœ€å¯¹æ¥ CRMï¼‰ï¼›
+- æ£€æŸ¥ `cf.authorized` ä¸ `cf.zones`ï¼ˆè·å–å¯ç”¨çš„ Cloudflare è‡ªå®šä¹‰åŸŸååç¼€ï¼‰ã€‚
 
-## 2. `cizhenyu_payload` Èı²ã×Ö¶ÎÌúÂÉÓë¼¯ºÏ½¨Ä£
-ÔÚĞŞ¸Ä¼¯ºÏ»ò½¨±íÇ°£¬±ØĞëÍ¬²½Î¬»¤ `src/data/contracts/collections.contract.ts` ²¢µ÷ÓÃ **`webdesign_validate_cms_contract`** Ğ£ÑéÍ¨¹ı£º
-- **ÃüÃû¿Õ¼ä¸ôÀë**£ºÉè `ns = siteKey.replace(/-/g, '_')`¡£ËùÓĞ¼¯ºÏ `slug` ±ØĞëÎª `{ns}_{logical}`£¨ÀıÈç `acme_product`¡¢`acme_company_info`¡¢`acme_inquiry`£©£¬µ¼º½·Ö×éÍ³Ò»¹ÒÔÚ `{ns}/settings|products|content|business` ÏÂ¡£
-- **ÓÅÏÈ¸´ÓÃÈ«¾Ö¹²ÏíÄ£ĞÍ**£º±ê×¼Ä£ĞÍ£¨`company_info`¡¢`b2b_product`¡¢`product_category`¡¢`article`¡¢`case_study`¡¢`industry`¡¢`faq`¡¢`page`¡¢`content_block`¡¢`nav_menu`¡¢`b2b_inquiry`¡¢`online_message`£©Ö±½Ó¸´ÓÃ£¬**ÑÏ½ûĞŞ¸ÄÒÑÓĞÈ«¾Ö¹²ÏíÄ£ĞÍ×Ö¶Î**¡£ÈôÈ·ĞèĞÂÔö×Ô¶¨ÒåÄ£ĞÍ£¬`modelSlug` ±ØĞëÒÔ `{ns}_` ¿ªÍ·£¨Èç `acme_timeline`£©¡£
-- **Èı²ã×Ö¶Î½û¼É**£º
-  1. **ÑÏ½û¶¨ÒåÏµÍ³±íÁĞÃû**£º`id`, `locale`, `language_group_key`, `created_at`, `updated_at`, `created_by`, `updated_by`¡£
-  2. **±£ÁôÄÜÁ¦×Ö¶ÎËø¶¨**£º¹«¿ª¶ÁÈ¡ÁĞ±í¼¯ºÏ£¨`apiMode: "public_read"`£©Ê¹ÓÃ `status`£¨`select`: `draft`/`published`£©Óë `sort_order`£¨`number`£©£»ÄäÃûÌá½»±íµ¥¼¯ºÏ£¨`apiMode: "submit_only"`£¬Èç `{ns}_inquiry`£©**ÑÏ½û°üº¬ `status` ×Ö¶Î**¡£
-  3. **ºÏ·¨×Ö¶ÎÀàĞÍ**£¨Óë CMS `MODEL_FIELD_TYPES` Ò»ÖÂ£©£º½öÏŞ `text`, `textarea`, `number`, `richtext`, `image`, `media`, `json`, `relation_single`, `relation_multi`, `reference`, `multi_image`, `multi_file`, `radio`, `select`, `multi_select`, `checkbox`¡£ÎğÊ¹ÓÃÒÑ·ÏÆú±ğÃû `file` / `boolean` / `date` / `relation`¡£
+## 2. `cizhenyu_payload` ä¸‰å±‚å­—æ®µé“å¾‹ä¸é›†åˆå»ºæ¨¡
+åœ¨ä¿®æ”¹é›†åˆæˆ–å»ºè¡¨å‰ï¼Œå¿…é¡»åŒæ­¥ç»´æŠ¤ `src/data/contracts/collections.contract.ts` å¹¶è°ƒç”¨ **`webdesign_validate_cms_contract`** æ ¡éªŒé€šè¿‡ï¼š
+- **å‘½åç©ºé—´éš”ç¦»**ï¼šè®¾ `ns = siteKey.replace(/-/g, '_')`ã€‚æ‰€æœ‰é›†åˆ `slug` å¿…é¡»ä¸º `{ns}_{logical}`ï¼ˆä¾‹å¦‚ `acme_product`ã€`acme_company_info`ã€`acme_inquiry`ï¼‰ï¼Œå¯¼èˆªåˆ†ç»„ç»Ÿä¸€æŒ‚åœ¨ `{ns}/settings|products|content|business` ä¸‹ã€‚
+- **ä¼˜å…ˆå¤ç”¨å…¨å±€å…±äº«æ¨¡å‹**ï¼šæ ‡å‡†æ¨¡å‹ï¼ˆ`company_info`ã€`b2b_product`ã€`product_category`ã€`article`ã€`case_study`ã€`industry`ã€`faq`ã€`page`ã€`content_block`ã€`nav_menu`ã€`b2b_inquiry`ã€`online_message`ï¼‰ç›´æ¥å¤ç”¨ï¼Œ**ä¸¥ç¦ä¿®æ”¹å·²æœ‰å…¨å±€å…±äº«æ¨¡å‹å­—æ®µ**ã€‚è‹¥ç¡®éœ€æ–°å¢è‡ªå®šä¹‰æ¨¡å‹ï¼Œ`modelSlug` å¿…é¡»ä»¥ `{ns}_` å¼€å¤´ï¼ˆå¦‚ `acme_timeline`ï¼‰ã€‚
+- **ä¸‰å±‚å­—æ®µç¦å¿Œ**ï¼š
+  1. **ä¸¥ç¦å®šä¹‰ç³»ç»Ÿè¡¨åˆ—å**ï¼š`id`, `locale`, `language_group_key`, `created_at`, `updated_at`, `created_by`, `updated_by`ã€‚
+  2. **ä¿ç•™èƒ½åŠ›å­—æ®µé”å®š**ï¼šå…¬å¼€è¯»å–åˆ—è¡¨é›†åˆï¼ˆ`apiMode: "public_read"`ï¼‰ä½¿ç”¨ `status`ï¼ˆ`select`: `draft`/`published`ï¼‰ä¸ `sort_order`ï¼ˆ`number`ï¼‰ï¼›åŒ¿åæäº¤è¡¨å•é›†åˆï¼ˆ`apiMode: "submit_only"`ï¼Œå¦‚ `{ns}_inquiry`ï¼‰**ä¸¥ç¦åŒ…å« `status` å­—æ®µ**ã€‚
+  3. **åˆæ³•å­—æ®µç±»å‹**ï¼ˆä¸ CMS `MODEL_FIELD_TYPES` ä¸€è‡´ï¼‰ï¼šä»…é™ `text`, `textarea`, `number`, `richtext`, `image`, `media`, `json`, `relation_single`, `relation_multi`, `reference`, `multi_image`, `multi_file`, `radio`, `select`, `multi_select`, `checkbox`ã€‚å‹¿ä½¿ç”¨å·²åºŸå¼ƒåˆ«å `file` / `boolean` / `date` / `relation`ã€‚
 
-### µ÷ÓÃ `cmsmcp` ÃİµÈ½¨±íË³Ğò£¨ÏòÓÃ»§È·ÈÏºó´« `confirm: true`£©
-1. `cms_nav_group_ensure`£º´´½¨ `{ns}` ¼°Æä×Ó·Ö×é£¨`settings`¡¢`products`¡¢`content`¡¢`business`£©¡£
-2. `cms_models_ensure`£º½öÔÚ´æÔÚ `{ns}_*` ×Ô¶¨ÒåĞÂÄ£ĞÍÊ±µ÷ÓÃ£¨»á×Ô¶¯Ìø¹ıÒÑ´æÔÚµÄÈ«¾ÖÄ£ĞÍ£©¡£
-3. `cms_collections_ensure`£º°´ÆõÔ¼´´½¨È«²¿ `{ns}_{logical}` ¼¯ºÏ²¢×Ô¶¯ÉèÖÃ `public_read` »ò `submit_only` ¹«¿ª²ßÂÔ¡£
+### è°ƒç”¨ `cmsmcp` å¹‚ç­‰å»ºè¡¨é¡ºåºï¼ˆå‘ç”¨æˆ·ç¡®è®¤åä¼  `confirm: true`ï¼‰
+1. `cms_nav_group_ensure`ï¼šåˆ›å»º `{ns}` åŠå…¶å­åˆ†ç»„ï¼ˆ`settings`ã€`products`ã€`content`ã€`business`ï¼‰ã€‚
+2. `cms_models_ensure`ï¼šä»…åœ¨å­˜åœ¨ `{ns}_*` è‡ªå®šä¹‰æ–°æ¨¡å‹æ—¶è°ƒç”¨ï¼ˆä¼šè‡ªåŠ¨è·³è¿‡å·²å­˜åœ¨çš„å…¨å±€æ¨¡å‹ï¼‰ã€‚
+3. `cms_collections_ensure`ï¼šæŒ‰å¥‘çº¦åˆ›å»ºå…¨éƒ¨ `{ns}_{logical}` é›†åˆå¹¶è‡ªåŠ¨è®¾ç½® `public_read` æˆ– `submit_only` å…¬å¼€ç­–ç•¥ã€‚
 
-## 3. Ò»¼üµ÷ÓÃ Deploy ¹àÈë `seed/` ¶àÓïÖÖ³õÊ¼Êı¾İÓëÃ½Ìå
-¼¯ºÏ´´½¨Íê³Éºó£¬ÎŞĞèÊÖĞ´ÖğÌõ²åÈë½Å±¾£º
+## 3. ä¸€é”®è°ƒç”¨ Deploy çŒå…¥ `seed/` å¤šè¯­ç§åˆå§‹æ•°æ®ä¸åª’ä½“
+é›†åˆåˆ›å»ºå®Œæˆåï¼Œæ— éœ€æ‰‹å†™é€æ¡æ’å…¥è„šæœ¬ï¼š
 
-> ²¿ÊğÁ´Â·»áÔÚ bootstrap/inject Ç°×Ô¶¯ `reconcileCollectionsWithSeed`£º°Ñ `seed/*.json` ÓĞ¡¢ÆõÔ¼Ã»ÓĞµÄ¼¯ºÏ£¨Èç Agent ×Ô½¨µÄ `ui_strings`£©²¹½ø½¨±íÇåµ¥²¢Ğ´»Ø `collections.contract.ts`£¬±ÜÃâ Deploy¡¸È±Ê§¼¯ºÏ¡¹×è¶Ï¡£
+> éƒ¨ç½²é“¾è·¯ä¼šåœ¨ bootstrap/inject å‰è‡ªåŠ¨ `reconcileCollectionsWithSeed`ï¼šæŠŠ `seed/*.json` æœ‰ã€å¥‘çº¦æ²¡æœ‰çš„é›†åˆï¼ˆå¦‚ Agent è‡ªå»ºçš„ `ui_strings`ï¼‰è¡¥è¿›å»ºè¡¨æ¸…å•å¹¶å†™å› `collections.contract.ts`ï¼Œé¿å… Deployã€Œç¼ºå¤±é›†åˆã€é˜»æ–­ã€‚
 
-1. È·ÈÏÕ¾µã¸ùÄ¿Â¼ `seed/seed.manifest.json` µÄ `locales` Óë `seedOrder` ÍêÕû°üº¬ÁËËùÓĞ `seed/*.json` ÎÄ¼ş£¨×¢ÒâÕ¹Ê¾ÀàÌõÄ¿Ğèº¬ `"status": "published"`£¬Í¼Æ¬¿É·Å `seed/media/` ²¢ÔÚ JSON ÖĞÒıÓÃÏà¶ÔÂ·¾¶£©¡£
-2. µ÷ÓÃ **`deploy_inject_seed`**£¨´« `siteKey` Óë `confirm: true`£©£ºDeploy Ô­ÉúÒıÇæ»á×Ô¶¯½« `seed/media/*` ÉÏ´«ÖÁ CMS R2 ´æ´¢¡¢½« `b2b_*` ÖØĞ´Îª `{ns}_*`¡¢½âÎö `__BY_SLUG__` ¹ØÁª²¢ÃİµÈÅúÁ¿Ğ´ÈëÈ«²¿ÓïÖÖÊı¾İ£¡
-3. ×¢Èë³É¹¦ºóÕ¾µã»áÇĞµ½Ö±Á¬Ä£Ê½£¨`dataSource: "cms"`£©£»Ò²¿ÉÓÃ `webdesign_set_content_mode`£¨`mode: live`£©»ò Studio ¶¥À¸ÇĞ»»¡£±¾µØ¸Ä¸åÇëÇĞ»Ø `local`¡£È·±£ loader Â·¾¶¶ÔÆë `/api/p/data/{ns}/{subGroup}/{ns}_{logical}`¡£
+1. ç¡®è®¤ç«™ç‚¹æ ¹ç›®å½• `seed/seed.manifest.json` çš„ `locales` ä¸ `seedOrder` å®Œæ•´åŒ…å«äº†æ‰€æœ‰ `seed/*.json` æ–‡ä»¶ï¼ˆæ³¨æ„å±•ç¤ºç±»æ¡ç›®éœ€å« `"status": "published"`ï¼Œå›¾ç‰‡å¯æ”¾ `seed/media/` å¹¶åœ¨ JSON ä¸­å¼•ç”¨ç›¸å¯¹è·¯å¾„ï¼‰ã€‚
+2. è°ƒç”¨ **`deploy_inject_seed`**ï¼ˆä¼  `siteKey` ä¸ `confirm: true`ï¼‰ï¼šDeploy åŸç”Ÿå¼•æ“ä¼šè‡ªåŠ¨å°† `seed/media/*` ä¸Šä¼ è‡³ CMS R2 å­˜å‚¨ã€å°† `b2b_*` é‡å†™ä¸º `{ns}_*`ã€è§£æ `__BY_SLUG__` å…³è”å¹¶å¹‚ç­‰æ‰¹é‡å†™å…¥å…¨éƒ¨è¯­ç§æ•°æ®ï¼
+3. æ³¨å…¥æˆåŠŸåç«™ç‚¹ä¼šåˆ‡åˆ°ç›´è¿æ¨¡å¼ï¼ˆ`dataSource: "cms"`ï¼‰ï¼›ä¹Ÿå¯ç”¨ `webdesign_set_content_mode`ï¼ˆ`mode: live`ï¼‰æˆ– Studio é¡¶æ åˆ‡æ¢ã€‚æœ¬åœ°æ”¹ç¨¿è¯·åˆ‡å› `local`ã€‚ç¡®ä¿ loader è·¯å¾„å¯¹é½ `/api/p/data/{ns}/{subGroup}/{ns}_{logical}`ã€‚
 
-## 4. Áô×Ê±íµ¥Óë CRM ¶Ô½Ó£¨°´ÓÃ»§¾ö²ß¶şÑ¡Ò»»ò×éºÏ£©
-- **·½°¸ A£¨Ä¬ÈÏÄÚÖÃ£¬ÁãÍâ²¿ÒÀÀµ£©**£ºÊ¹ÓÃ CMS Ô­Éú `{ns}_inquiry` ¼¯ºÏ£¬Ç°¶Ë `InquiryForm.astro` Í¨¹ı `/api/inquiry` Ìá½»ÖÁ `/api/p/submit/{ns}/business/{ns}_inquiry`¡£
-- **·½°¸ B£¨¹ÒÔØ CRM ÔÚÏß¿Í·ş/ÏßË÷×é¼ş£©**£º`enableCrmWidget` Îª**Î¨Ò»¿ª¹Ø**£¨Í¬×ª»¯ Dock£©£¬Èı´¦Í¬Ô´¡ª¡ªÀ¶Í¼¡¢Ô¤ÀÀ¡¸²¿¼ş¿ª¹Ø¡¹¡¢²¿ÊğÒ³¡£ÈÎÒâ½×¶Î¹´Ñ¡¶¼»á rematerialize `site.config.crmWidget`£»`CrmChatWidget.astro` °´ `enabled`+`origin` ×¢Èë¹Ù·½Èı¶Î½Å±¾£»¹Ø±ÕÔò²»Êä³ö¡¢²»µÇ¼ÇÓòÃû¡£
-  - **²¿ÊğÆÚµÇ¼Ç**£º½öµ±¹Ò¼şÒÑÆôÓÃÊ±³öÏÖ¡¸ĞÂ½¨¼à²âÕ¾ / ×·¼Óµ½ÒÑÓĞÕ¾ / Ìø¹ı¡¹£»ÉÏÏß³É¹¦ºóÓÃ×îÖÕ hostname µ÷ CRM `/api/admin/sites`£¨Ê§°Ü²»»Ø¹ö CF£¬¿É `POST .../crm-register` ÖØÊÔ£©¡£Agent ÓÃ `crm_site_create` / `crm_site_domain_add`£¨`confirm:true`£©¡£
-  - ÈÕ³£¿Í»§²éÑ¯Óë¸ú½ø¼ÌĞøÓÃ `crmmcp` ¿Í»§/¸ú½ø¹¤¾ß¡£
+## 4. ç•™èµ„è¡¨å•ä¸ CRM å¯¹æ¥ï¼ˆæŒ‰ç”¨æˆ·å†³ç­–äºŒé€‰ä¸€æˆ–ç»„åˆï¼‰
+- **æ–¹æ¡ˆ Aï¼ˆé»˜è®¤å†…ç½®ï¼Œé›¶å¤–éƒ¨ä¾èµ–ï¼‰**ï¼šä½¿ç”¨ CMS åŸç”Ÿ `{ns}_inquiry` é›†åˆï¼Œå‰ç«¯ `InquiryForm.astro` é€šè¿‡ `/api/inquiry` æäº¤è‡³ `/api/p/submit/{ns}/business/{ns}_inquiry`ã€‚
+- **æ–¹æ¡ˆ Bï¼ˆæŒ‚è½½ CRM åœ¨çº¿å®¢æœ/çº¿ç´¢ç»„ä»¶ï¼‰**ï¼š`enableCrmWidget` ä¸º**å”¯ä¸€å¼€å…³**ï¼ˆåŒè½¬åŒ– Dockï¼‰ï¼Œä¸‰å¤„åŒæºâ€”â€”è“å›¾ã€é¢„è§ˆã€Œéƒ¨ä»¶å¼€å…³ã€ã€éƒ¨ç½²é¡µã€‚ä»»æ„é˜¶æ®µå‹¾é€‰éƒ½ä¼š rematerialize `site.config.crmWidget`ï¼›**Ã¤Â¸ÂÃ¥Â¾Â—Ã¨Â¦Â†Ã§Â›Â–Ã¥Â·Â²Ã¥Â®ÂšÃ§Â¨Â¿Ã§ÂšÂ„ `seed/nav_menu*`**Ã¯Â¼ÂˆÃ§Â‰Â©Ã¥ÂŒÂ–Ã¥ÂÂªÃ¨Â¿Â½Ã¥ÂŠÂ Ã§Â¼ÂºÃ¥Â¤Â±Ã¦Â¨Â¡Ã¥ÂÂ—Ã¥Â¯Â¼Ã¨ÂˆÂªÃ©Â¡Â¹Ã¯Â¼Â‰Ã¯Â¼Â›`CrmChatWidget.astro` æŒ‰ `enabled`+`origin` æ³¨å…¥å®˜æ–¹ä¸‰æ®µè„šæœ¬ï¼›å…³é—­åˆ™ä¸è¾“å‡ºã€ä¸ç™»è®°åŸŸåã€‚
+  - **éƒ¨ç½²æœŸç™»è®°**ï¼šä»…å½“æŒ‚ä»¶å·²å¯ç”¨æ—¶å‡ºç°ã€Œæ–°å»ºç›‘æµ‹ç«™ / è¿½åŠ åˆ°å·²æœ‰ç«™ / è·³è¿‡ã€ï¼›ä¸Šçº¿æˆåŠŸåç”¨æœ€ç»ˆ hostname è°ƒ CRM `/api/admin/sites`ï¼ˆå¤±è´¥ä¸å›æ»š CFï¼Œå¯ `POST .../crm-register` é‡è¯•ï¼‰ã€‚Agent ç”¨ `crm_site_create` / `crm_site_domain_add`ï¼ˆ`confirm:true`ï¼‰ã€‚
+  - æ—¥å¸¸å®¢æˆ·æŸ¥è¯¢ä¸è·Ÿè¿›ç»§ç»­ç”¨ `crmmcp` å®¢æˆ·/è·Ÿè¿›å·¥å…·ã€‚
 
-## 5. Ò»¼ü¹¹½¨²¢·¢²¼µ½ Cloudflare ±ßÔµÍøÂç
-1. ÉÏÏß·¢²¼Ç°£¨ÍêÕû½»¸¶£©Ö´ĞĞ `npx astro check` Óë `webdesign_audit_seo_geo` È·±£Áã´íÎó£»Îğ°Ñ¸ÃÒÇÊ½Ì×ÓÃµ½ÎŞ¹ØµÄÇáÁ¿¸ÄÕ¾»ØºÏ¡£
-2. ÏòÓÃ»§È·ÈÏÄ¿±êÓòÃû£¨¿ÉÁô¿ÕÊ¹ÓÃÄ¬ÈÏ `*.workers.dev`£¬»òÑ¡ÓÃ `cf.zones` ÏÂµÄ×Ô¶¨Òå×ÓÓòÃûÈç `www.example.com`£©¡£
-3. µ÷ÓÃ **`deploy_publish_site`**£¨´« `siteKey`¡¢`domain`¡¢`confirm: true`£¬CMS Ä£Ê½£©£º**Õ¹Ê¾Õ¾ÈÔÓÃ `pages`**£¨¹¹½¨ÆÚ×¢Èë `PUBLIC_CMS_API_BASE` À­ CMS ¶¨¸å£©£»½öÂÛÌ³/ÎÊ´ğµÈÀàĞÍÓÃ `workers_static_assets`¡£Deploy ÉÏ´«ºóÅäÖÃ `SITE_KEY` / `PUBLIC_CMS_API_BASE`¡¢°ó¶¨ÓòÃû²¢µÇ¼Ç `FrontendSite`¡£´¿¾²Ì¬ÉÏÏß×ß `publishMode=static`£¨seed/Agent£¬²»½Ó CMS£©¡£
+## 5. ä¸€é”®æ„å»ºå¹¶å‘å¸ƒåˆ° Cloudflare è¾¹ç¼˜ç½‘ç»œ
+1. ä¸Šçº¿å‘å¸ƒå‰ï¼ˆå®Œæ•´äº¤ä»˜ï¼‰æ‰§è¡Œ `npx astro check` ä¸ `webdesign_audit_seo_geo` ç¡®ä¿é›¶é”™è¯¯ï¼›å‹¿æŠŠè¯¥ä»ªå¼å¥—ç”¨åˆ°æ— å…³çš„è½»é‡æ”¹ç«™å›åˆã€‚
+2. å‘ç”¨æˆ·ç¡®è®¤ç›®æ ‡åŸŸåï¼ˆå¯ç•™ç©ºä½¿ç”¨é»˜è®¤ `*.workers.dev`ï¼Œæˆ–é€‰ç”¨ `cf.zones` ä¸‹çš„è‡ªå®šä¹‰å­åŸŸåå¦‚ `www.example.com`ï¼‰ã€‚
+3. è°ƒç”¨ **`deploy_publish_site`**ï¼ˆä¼  `siteKey`ã€`domain`ã€`confirm: true`ï¼ŒCMS æ¨¡å¼ï¼‰ï¼š**å±•ç¤ºç«™ä»ç”¨ `pages`**ï¼ˆæ„å»ºæœŸæ³¨å…¥ `PUBLIC_CMS_API_BASE` æ‹‰ CMS å®šç¨¿ï¼‰ï¼›ä»…è®ºå›/é—®ç­”ç­‰ç±»å‹ç”¨ `workers_static_assets`ã€‚Deploy ä¸Šä¼ åé…ç½® `SITE_KEY` / `PUBLIC_CMS_API_BASE`ã€ç»‘å®šåŸŸåå¹¶ç™»è®° `FrontendSite`ã€‚çº¯é™æ€ä¸Šçº¿èµ° `publishMode=static`ï¼ˆseed/Agentï¼Œä¸æ¥ CMSï¼‰ã€‚

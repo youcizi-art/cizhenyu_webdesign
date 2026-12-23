@@ -6,7 +6,6 @@ import docPageSeed from '@seed/doc_page.json';
 import questionSeed from '@seed/question.json';
 import answerSeed from '@seed/answer.json';
 import entitySeed from '@seed/entity.json';
-import faqSeed from '@seed/faq.json';
 import navMenuItemSeed from '@seed/nav_menu_item.json';
 
 export type SeedEntry = {
@@ -25,7 +24,6 @@ const REGISTRY: Record<string, SeedDocument> = {
   question: questionSeed as unknown as SeedDocument,
   answer: answerSeed as unknown as SeedDocument,
   entity: entitySeed as unknown as SeedDocument,
-  faq: faqSeed as unknown as SeedDocument,
   nav_menu_item: navMenuItemSeed as unknown as SeedDocument,
 };
 
@@ -40,8 +38,4 @@ export function getSeedDocument(slugOrLogical: string): SeedDocument | null {
     if (REGISTRY[candidate]) return REGISTRY[candidate];
   }
   return null;
-}
-
-export function listSeedLogicals(): string[] {
-  return Object.keys(REGISTRY);
 }

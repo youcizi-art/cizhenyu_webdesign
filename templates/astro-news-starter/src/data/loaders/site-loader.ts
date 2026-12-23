@@ -208,14 +208,12 @@ export async function submitNewsletterSubscriber(payload: {
   name?: string;
   source?: string;
 }): Promise<{ ok: boolean; msg: string; mode: 'mock' | 'cms' }> {
-  if (getDataSourceMode() === 'mock') {
-    return { ok: true, mode: 'mock', msg: 'Subscribed to daily briefing (preview mode).' };
-  }
+  const mode = getDataSourceMode();
   const res = await cmsSubmitForm('business', 'subscriber', {
     name: payload.name?.trim() || 'Briefing Subscriber',
     email: payload.email.trim(),
     message: 'Daily briefing subscription',
     source: payload.source || 'news',
   });
-  return { ...res, mode: 'cms' };
+  return { ...res, mode };
 }

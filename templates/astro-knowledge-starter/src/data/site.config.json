@@ -45,40 +45,6 @@
     "whatsapp": "",
     "email": ""
   },
-  "navigation": [
-    {
-      "key": "home",
-      "href": "/",
-      "labels": {
-        "en-US": "Overview",
-        "zh-CN": "首页"
-      }
-    },
-    {
-      "key": "docs",
-      "href": "/docs",
-      "labels": {
-        "en-US": "Docs",
-        "zh-CN": "知识文档"
-      }
-    },
-    {
-      "key": "questions",
-      "href": "/questions",
-      "labels": {
-        "en-US": "Q&A",
-        "zh-CN": "问答广场"
-      }
-    },
-    {
-      "key": "glossary",
-      "href": "/glossary",
-      "labels": {
-        "en-US": "Glossary",
-        "zh-CN": "术语词典"
-      }
-    }
-  ],
   "customHeadScript": "",
   "deployTarget": "workers_static_assets"
 }

@@ -48,40 +48,6 @@
     "whatsapp": "",
     "email": ""
   },
-  "navigation": [
-    {
-      "key": "home",
-      "href": "/",
-      "labels": {
-        "en-US": "Headlines",
-        "zh-CN": "头条"
-      }
-    },
-    {
-      "key": "flash",
-      "href": "/flash",
-      "labels": {
-        "en-US": "Newsflash",
-        "zh-CN": "7×24 快讯"
-      }
-    },
-    {
-      "key": "articles",
-      "href": "/articles",
-      "labels": {
-        "en-US": "In-Depth",
-        "zh-CN": "深度报道"
-      }
-    },
-    {
-      "key": "about",
-      "href": "/about",
-      "labels": {
-        "en-US": "Masthead",
-        "zh-CN": "关于编辑部"
-      }
-    }
-  ],
   "customHeadScript": "",
   "deployTarget": "pages"
 }

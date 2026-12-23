@@ -4,7 +4,7 @@ import GeoAnswer from '@/core/geo/GeoAnswer.astro';
 import SpecTable from '@/core/geo/SpecTable.astro';
 import InquiryForm from '@/components/InquiryForm.astro';
 import WdMedia from '@/core/dev/WdMedia.astro';
-import { getDataSourceMode, getSiteOrigin } from '@/core/cms/runtime-env';
+import { getSiteOrigin } from '@/core/cms/runtime-env';
 import { buildLocalizedPath, normalizeLocaleCode } from '@/core/i18n/locale';
 import { buildBreadcrumbJsonLd, buildProductJsonLd } from '@/core/seo/schema-org';
 import { loadCompanyProfile, loadProductBySlug, loadProducts } from '@/data/loaders/site-loader';
@@ -79,7 +79,7 @@ const jsonLdNodes = [
           <WdMedia
             src={product.cover}
             alt={product.title}
-            source={getDataSourceMode() === 'cms' ? 'cms' : 'seed'}
+            source="content"
             field="product.cover"
             class="w-full max-h-[420px] object-cover"
             loading="eager"

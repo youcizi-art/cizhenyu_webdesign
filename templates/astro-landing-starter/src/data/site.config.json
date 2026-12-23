@@ -41,40 +41,6 @@
     "whatsapp": "",
     "email": ""
   },
-  "navigation": [
-    {
-      "key": "features",
-      "href": "#features",
-      "labels": {
-        "en-US": "Features",
-        "zh-CN": "核心能力"
-      }
-    },
-    {
-      "key": "testimonials",
-      "href": "#testimonials",
-      "labels": {
-        "en-US": "Results",
-        "zh-CN": "客户成果"
-      }
-    },
-    {
-      "key": "pricing",
-      "href": "#pricing",
-      "labels": {
-        "en-US": "Pricing",
-        "zh-CN": "方案价格"
-      }
-    },
-    {
-      "key": "faq",
-      "href": "#faq",
-      "labels": {
-        "en-US": "FAQ",
-        "zh-CN": "常见问答"
-      }
-    }
-  ],
   "customHeadScript": "",
   "deployTarget": "pages"
 }

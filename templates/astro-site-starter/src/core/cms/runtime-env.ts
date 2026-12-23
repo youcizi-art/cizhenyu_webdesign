@@ -28,11 +28,6 @@ export type SiteConfigShape = {
     allowSearch?: boolean;
     disallowTraining?: boolean;
   };
-  navigation?: Array<{
-    key: string;
-    href: string;
-    labels: Record<string, string>;
-  }>;
   customHeadScript?: string;
   /** CRM 官方挂件开关（与 conversionDock 同模式，由 CrmChatWidget 读取） */
   crmWidget?: { enabled?: boolean; origin?: string; siteId?: string };

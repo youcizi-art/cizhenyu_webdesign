@@ -44,24 +44,6 @@
     "whatsapp": "",
     "email": ""
   },
-  "navigation": [
-    {
-      "key": "home",
-      "href": "/",
-      "labels": {
-        "en-US": "Discussions",
-        "zh-CN": "讨论广场"
-      }
-    },
-    {
-      "key": "forum",
-      "href": "/forum",
-      "labels": {
-        "en-US": "All Threads",
-        "zh-CN": "全部帖子"
-      }
-    }
-  ],
   "customHeadScript": "",
   "deployTarget": "workers_static_assets"
 }

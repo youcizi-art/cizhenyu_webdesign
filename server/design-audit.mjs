@@ -301,27 +301,38 @@ export function auditSiteUiQuality(siteDir, siteKey) {
   const auditRules = tplManifest?.auditRules || {};
   const missingRoutes = [];
   const siteCfgPath = join(siteDir, 'src', 'data', 'site.config.json');
-  if (existsSync(siteCfgPath)) {
+  const navMenuSeed = join(siteDir, 'seed', 'nav_menu.json');
+  const navItemSeed = join(siteDir, 'seed', 'nav_menu_item.json');
+  const navHrefsFor404 = [];
+  if (existsSync(navItemSeed)) {
     try {
-      const cfg = JSON.parse(readFileSync(siteCfgPath, 'utf8'));
-      const navs = Array.isArray(cfg?.navigation) ? cfg.navigation : [];
-      for (const item of navs) {
-        const rawHref = String(item?.href || '').trim();
-        if (!rawHref || rawHref.startsWith('#') || /^https?:\/\//i.test(rawHref)) continue;
-        const href = rawHref.split('#')[0].split('?')[0].replace(/^\/+|\/+$/g, '');
-        if (!href) continue;
-        const candidates = [
-          join(siteDir, 'src', 'pages', '[locale]', `${href}.astro`),
-          join(siteDir, 'src', 'pages', '[locale]', href, 'index.astro'),
-          join(siteDir, 'src', 'pages', `${href}.astro`),
-          join(siteDir, 'src', 'pages', href, 'index.astro'),
-        ];
-        if (!candidates.some((p) => existsSync(p))) {
-          missingRoutes.push(`/${href}`);
+      const itemSeed = JSON.parse(readFileSync(navItemSeed, 'utf8'));
+      const seedItems = Array.isArray(itemSeed?.items) ? itemSeed.items : [];
+      for (const row of seedItems) {
+        const locales = row?.locales && typeof row.locales === 'object' ? row.locales : {};
+        for (const loc of Object.values(locales)) {
+          const rawHref = String(loc?.href || '').trim();
+          if (!rawHref || rawHref.startsWith('#') || /^https?:\/\//i.test(rawHref)) continue;
+          navHrefsFor404.push(rawHref);
         }
       }
     } catch {
       // ignore
+    }
+  }
+  const seen404 = new Set();
+  for (const rawHref of navHrefsFor404) {
+    const href = rawHref.split('#')[0].split('?')[0].replace(/^\/+|\/+$/g, '');
+    if (!href || seen404.has(href)) continue;
+    seen404.add(href);
+    const candidates = [
+      join(siteDir, 'src', 'pages', '[locale]', `${href}.astro`),
+      join(siteDir, 'src', 'pages', '[locale]', href, 'index.astro'),
+      join(siteDir, 'src', 'pages', `${href}.astro`),
+      join(siteDir, 'src', 'pages', href, 'index.astro'),
+    ];
+    if (!candidates.some((p) => existsSync(p))) {
+      missingRoutes.push(`/${href}`);
     }
   }
   push(
@@ -329,14 +340,12 @@ export function auditSiteUiQuality(siteDir, siteKey) {
     missingRoutes.length === 0,
     '导航栏目零 404 路由完整性校验',
     missingRoutes.length === 0
-      ? 'site.config.json 中全部导航栏目均已具备对应页面路由，无 404 死链'
+      ? 'seed/nav_menu_item.json 中全部导航栏目均已具备对应页面路由，无 404 死链'
       : `以下导航栏目缺失对应页面文件导致 404：${missingRoutes.join('、')}，请立即在 src/pages/ 下补齐`,
     'floor',
   );
 
-  // 5.5) 导航 seed 与 site.config.navigation 同源
-  const navMenuSeed = join(siteDir, 'seed', 'nav_menu.json');
-  const navItemSeed = join(siteDir, 'seed', 'nav_menu_item.json');
+  // 5.5) 导航 seed 就绪（运行时唯一真源）
   const hasNavSeeds = existsSync(navMenuSeed) && existsSync(navItemSeed);
   let navSeedAligned = hasNavSeeds;
   let navSeedDetail = hasNavSeeds
@@ -344,40 +353,20 @@ export function auditSiteUiQuality(siteDir, siteKey) {
     : '缺少 seed/nav_menu.json 或 seed/nav_menu_item.json';
   if (hasNavSeeds) {
     try {
-      const cfg = existsSync(siteCfgPath)
-        ? JSON.parse(readFileSync(siteCfgPath, 'utf8'))
-        : {};
-      const navs = Array.isArray(cfg?.navigation) ? cfg.navigation : [];
       const itemSeed = JSON.parse(readFileSync(navItemSeed, 'utf8'));
       const seedItems = Array.isArray(itemSeed?.items) ? itemSeed.items : [];
-      const seedHrefs = new Set();
-      for (const row of seedItems) {
-        const locales = row?.locales && typeof row.locales === 'object' ? row.locales : {};
-        for (const loc of Object.values(locales)) {
-          const href = String(loc?.href || '').trim();
-          if (href) seedHrefs.add(href);
-        }
-      }
-      const missingInSeed = [];
-      for (const item of navs) {
-        const href = String(item?.href || '').trim();
-        if (!href || href.startsWith('#') || /^https?:\/\//i.test(href)) continue;
-        if (!seedHrefs.has(href) && !seedHrefs.has(href.replace(/\/$/, '') || '/')) {
-          missingInSeed.push(href);
-        }
-      }
-      if (missingInSeed.length) {
+      if (!seedItems.length) {
         navSeedAligned = false;
-        navSeedDetail = `site.config.navigation 有链接未出现在 seed/nav_menu_item.json：${missingInSeed.join('、')}`;
+        navSeedDetail = 'seed/nav_menu_item.json 存在但 items 为空';
       } else {
-        navSeedDetail = `导航 seed 与 site.config.navigation 对齐（${navs.length} 项）`;
+        navSeedDetail = `导航 seed 就绪（${seedItems.length} 项）`;
       }
     } catch (e) {
       navSeedAligned = false;
       navSeedDetail = `导航 seed 解析失败：${e instanceof Error ? e.message : String(e)}`;
     }
   }
-  push('nav-seed-aligned', navSeedAligned, '导航 seed 与配置同源', navSeedDetail, 'floor');
+  push('nav-seed-aligned', navSeedAligned, '导航 seed 就绪', navSeedDetail, 'floor');
 
   // 6) 首页视觉重构、章节密度与“模板演示品牌清零”强校验（防止 Agent 直接拿演示模板当完成品交差）
   const customHomeRel = typeof auditRules.homepageFile === 'string' ? auditRules.homepageFile.trim() : '';
@@ -1107,7 +1096,7 @@ export function scanLaunchReadiness(siteDir, siteKey) {
       level: 'warning',
       file: 'seed/nav_menu.json',
       title: '缺少导航 seed（nav_menu / nav_menu_item）',
-      suggestion: '请重新编译蓝图或补齐 seed/nav_menu.json 与 seed/nav_menu_item.json，保证与 site.config.navigation 同源后再上线。',
+      suggestion: '请重新编译蓝图或补齐 seed/nav_menu.json 与 seed/nav_menu_item.json（运行时导航唯一真源）后再上线。',
     });
   } else {
     const manPath = join(siteDir, 'seed', 'seed.manifest.json');

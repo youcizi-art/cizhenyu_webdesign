@@ -1,7 +1,7 @@
 ---
 import { Globe, Layers } from '@lucide/astro';
 import { buildLocalizedPath, getSupportedLocales } from '@/core/i18n/locale';
-import { getDataSourceMode, getResolvedSiteConfig } from '@/core/cms/runtime-env';
+import { getResolvedSiteConfig } from '@/core/cms/runtime-env';
 import { loadNavItems } from '@/data/loaders/site-loader';
 import WdMedia from '@/core/dev/WdMedia.astro';
 
@@ -19,7 +19,6 @@ const locales = getSupportedLocales();
 const siteCfg = getResolvedSiteConfig() as Record<string, any>;
 const brandLogo = String(siteCfg.brand?.logo || '').trim();
 const contentLogo = String(companyLogo || '').trim();
-const dataSource = getDataSourceMode();
 ---
 <header class="sticky top-0 z-40 border-b border-base-200 bg-base-100/90 backdrop-blur">
   <div class="navbar max-w-6xl mx-auto px-4 sm:px-6">
@@ -41,7 +40,7 @@ const dataSource = getDataSourceMode();
           <WdMedia
             src={contentLogo}
             alt={companyName}
-            source={dataSource === 'cms' ? 'cms' : 'seed'}
+            source="content"
             field="company_info.logo"
             class="size-8 rounded-lg object-contain"
             loading="eager"

@@ -1,7 +1,7 @@
 /**
  * CMS 公开接口客户端（单一读入口）：
- * - mock：seed 本地数据源（/api/p 同构）
- * - cms：同账户优先 Service Binding 内网；PUBLIC_CMS_API_BASE 公网兜底
+ * - mock：本地 seed 数据源（与 /api/p 同构）
+ * - cms：同账户优先 Service Binding 内网；PUBLIC_CMS_API_BASE 为公网兜底
  */
 import { envAsync, envSync, getCloudflareEnv, getDataSourceMode, getSiteKey } from './runtime-env';
 import { seedFetchData, seedSubmitForm } from './seed-transport';
@@ -38,8 +38,8 @@ export function clearInflightCache(): void {
 }
 
 /**
- * 不用 AbortSignal.timeout：Windows 上 Astro 并行预渲染大量 abort 会触发
- * `UV_HANDLE_CLOSING` 断言硬崩（退出码 3221226505）。
+ * Avoid AbortSignal.timeout: on Windows, Astro parallel prerender + many aborts
+ * can hard-crash with UV_HANDLE_CLOSING (exit code 3221226505).
  */
 async function fetchNoAbort(
   fetcher: CmsFetcher,
@@ -52,7 +52,7 @@ async function fetchNoAbort(
     return await Promise.race([
       fetcher.fetch(input, init),
       new Promise<Response>((_, reject) => {
-        timer = setTimeout(() => reject(new Error(`CMS 请求超时 (${timeoutMs}ms)`)), timeoutMs);
+        timer = setTimeout(() => reject(new Error(`CMS request timeout (${timeoutMs}ms)`)), timeoutMs);
       }),
     ]);
   } finally {
@@ -74,7 +74,7 @@ async function hasServiceBinding(): Promise<boolean> {
  * 3. 有 Service Binding（或显式 service）→ 内网（默认优先）
  * 4. 有 PUBLIC_CMS_API_BASE → 公网兜底
  */
-export async function resolveTransport(): Promise<Transport> {
+async function resolveTransport(): Promise<Transport> {
   const mode = getDataSourceMode();
   const raw =
     (await envAsync('CMS_TRANSPORT')).toLowerCase() ||
@@ -92,7 +92,7 @@ export async function resolveTransport(): Promise<Transport> {
 async function resolveFetcher(): Promise<{ fetcher: CmsFetcher; base: string }> {
   const transport = await resolveTransport();
   if (transport === 'seed') {
-    throw new Error('seed transport 不应走 HTTP fetcher');
+    throw new Error('seed transport must not use HTTP fetcher');
   }
   if (transport === 'service') {
     const cf = await getCloudflareEnv();
@@ -101,16 +101,16 @@ async function resolveFetcher(): Promise<{ fetcher: CmsFetcher; base: string }> 
     if (binding && typeof binding.fetch === 'function') {
       return { fetcher: binding, base: 'https://cms.internal' };
     }
-    // binding 不可用时降级公网兜底
+    // binding 不可用时降级到公网兜底
     const apiBase = (await envAsync('PUBLIC_CMS_API_BASE')).replace(/\/$/, '').trim();
     if (apiBase) {
       return { fetcher: { fetch: globalThis.fetch.bind(globalThis) }, base: apiBase };
     }
-    throw new Error('未配置 CMS Service Binding，且无 PUBLIC_CMS_API_BASE 兜底');
+    throw new Error('CMS Service Binding missing, and no PUBLIC_CMS_API_BASE fallback');
   }
   const apiBase = (await envAsync('PUBLIC_CMS_API_BASE')).replace(/\/$/, '').trim();
   if (!apiBase) {
-    throw new Error('未配置 PUBLIC_CMS_API_BASE 或 CMS Service Binding');
+    throw new Error('PUBLIC_CMS_API_BASE or CMS Service Binding is required');
   }
   return { fetcher: { fetch: globalThis.fetch.bind(globalThis) }, base: apiBase };
 }
@@ -188,10 +188,10 @@ export async function cmsFetchData<T>(
     );
     const body = (await res.json().catch(() => null)) as PublicEnvelope<T> | null;
     if (!body || typeof body !== 'object') {
-      throw new Error(`CMS 响应格式无效 (HTTP ${res.status})`);
+      throw new Error(`Invalid CMS response (HTTP ${res.status})`);
     }
     if (!res.ok || body.status >= 400 || body.data === null) {
-      throw new Error(body.msg || body.error || `CMS 请求失败 (HTTP ${res.status})`);
+      throw new Error(body.msg || body.error || `CMS request failed (HTTP ${res.status})`);
     }
     return body.data;
   })();
@@ -236,7 +236,7 @@ export async function cmsSubmitForm(
   if (!res.ok || (body && body.status >= 400)) {
     return {
       ok: false,
-      msg: body?.msg || body?.error || `提交失败 (HTTP ${res.status})`,
+      msg: body?.msg || body?.error || `Submit failed (HTTP ${res.status})`,
     };
   }
   return { ok: true, msg: body?.msg || 'Submitted' };
