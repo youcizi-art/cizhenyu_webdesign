@@ -15,9 +15,18 @@
             "secondaryCta": "View Pricing",
             "secondaryUrl": "#pricing",
             "metrics": [
-              { "value": "< 50ms", "label": "Global TTFB" },
-              { "value": "3.4x", "label": "Avg. Conversion Lift" },
-              { "value": "100%", "label": "UTM Attribution Rate" }
+              {
+                "value": "< 50ms",
+                "label": "Global TTFB"
+              },
+              {
+                "value": "3.4x",
+                "label": "Avg. Conversion Lift"
+              },
+              {
+                "value": "100%",
+                "label": "UTM Attribution Rate"
+              }
             ]
           },
           "status": "published"
@@ -33,9 +42,18 @@
             "secondaryCta": "查看方案价格",
             "secondaryUrl": "#pricing",
             "metrics": [
-              { "value": "< 50ms", "label": "全球首字节响应" },
-              { "value": "3.4x", "label": "平均线索转化提升" },
-              { "value": "100%", "label": "UTM 投放参数留存" }
+              {
+                "value": "< 50ms",
+                "label": "全球首字节响应"
+              },
+              {
+                "value": "3.4x",
+                "label": "平均线索转化提升"
+              },
+              {
+                "value": "100%",
+                "label": "UTM 投放参数留存"
+              }
             ]
           },
           "status": "published"
@@ -51,10 +69,22 @@
           "subtitle": "Focused interactive islands paired with zero-JS static sections keep your Lighthouse score near 100.",
           "extra_json": {
             "items": [
-              { "title": "Zero-Redirect Root Routing", "desc": "Default locale serves directly at / so ad clicks never lose UTM parameters or wait on 302 hops." },
-              { "title": "Interactive Pricing Island", "desc": "Instant monthly/annual billing switch with transparent savings highlights and direct lead prefill." },
-              { "title": "Automatic UTM Lead Capture", "desc": "Captures utm_source, utm_campaign, and gclid automatically and writes structured leads straight into CMS." },
-              { "title": "Edge HTML Caching", "desc": "Served globally via Cloudflare Workers with instant webhook revalidation whenever copy updates." }
+              {
+                "title": "Zero-Redirect Root Routing",
+                "desc": "Default locale serves directly at / so ad clicks never lose UTM parameters or wait on 302 hops."
+              },
+              {
+                "title": "Interactive Pricing Island",
+                "desc": "Instant monthly/annual billing switch with transparent savings highlights and direct lead prefill."
+              },
+              {
+                "title": "Automatic UTM Lead Capture",
+                "desc": "Captures utm_source, utm_campaign, and gclid automatically and writes structured leads straight into CMS."
+              },
+              {
+                "title": "Edge HTML Caching",
+                "desc": "Served globally via Cloudflare with rebuild-based updates for pages deploys."
+              }
             ]
           },
           "status": "published"
@@ -65,10 +95,22 @@
           "subtitle": "静态零 JS 章节与按需加载的 React 交互岛屿结合，兼顾极致首屏速度与顺滑转化体验。",
           "extra_json": {
             "items": [
-              { "title": "根路径零重定向直出", "desc": "默认语种直接响应 / 根路径，广告投放点击零跳转损耗，UTM 追踪参数完整保留。" },
-              { "title": "动态计价交互岛屿", "desc": "月付/年付一键切换实时计算折扣，支持直接跳转留资区并带上所选方案意图。" },
-              { "title": "UTM 投放归因自动采集", "desc": "自动捕获 URL 中的 utm_source、utm_campaign、gclid 并随线索表单同步写入后台。" },
-              { "title": "全球边缘 HTML 缓存", "desc": "依托 Cloudflare Workers 边缘加速，文案修改后通过 Webhook 秒级刷新缓存。" }
+              {
+                "title": "根路径零重定向直出",
+                "desc": "默认语种直接响应 / 根路径，广告投放点击零跳转损耗，UTM 追踪参数完整保留。"
+              },
+              {
+                "title": "动态计价交互岛屿",
+                "desc": "月付/年付一键切换实时计算折扣，支持直接跳转留资区并带上所选方案意图。"
+              },
+              {
+                "title": "UTM 投放归因自动采集",
+                "desc": "自动捕获 URL 中的 utm_source、utm_campaign、gclid 并随线索表单同步写入后台。"
+              },
+              {
+                "title": "全球边缘 HTML 缓存",
+                "desc": "展示站 pages 部署内容烤进产物；改稿后重建部署即可刷新。"
+              }
             ]
           },
           "status": "published"
@@ -99,67 +141,90 @@
           "block_key": "pricing",
           "title": "Simple, transparent pricing",
           "subtitle": "Switch between monthly and annual billing anytime.",
+          "extra_json": {
+            "saveLabel": "Save 20%",
+            "monthlyLabel": "Monthly",
+            "annualLabel": "Annual",
+            "popularLabel": "Most Popular",
+            "perMonthLabel": "/ month",
+            "tiers": [
+              {
+                "id": "starter",
+                "name": "Launch",
+                "desc": "Ideal for product launches, waitlists, and single campaigns.",
+                "monthlyPrice": 29,
+                "annualPrice": 23,
+                "cta": "Get Started",
+                "features": [
+                  "Global edge delivery (<50ms)",
+                  "UTM-attributed lead capture",
+                  "Built-in SEO & /llms.txt",
+                  "Custom domain & SSL"
+                ]
+              },
+              {
+                "id": "growth",
+                "name": "Growth",
+                "desc": "Built for paid acquisition teams running multi-locale funnels.",
+                "monthlyPrice": 79,
+                "annualPrice": 63,
+                "highlight": true,
+                "cta": "Book Growth Demo",
+                "features": [
+                  "Everything in Launch",
+                  "Multi-locale landing variants",
+                  "Instant CMS copy updates",
+                  "Webhook lead automation",
+                  "Priority onboarding"
+                ]
+              }
+            ]
+          },
           "status": "published"
         },
         "zh-CN": {
           "block_key": "pricing",
           "title": "清晰透明的方案价格",
           "subtitle": "按需选择月付或年付，随时可无损升级。",
-          "status": "published"
-        }
-      }
-    },
-    {
-      "languageGroupKey": "cta-closing",
-      "locales": {
-        "en-US": {
-          "block_key": "cta",
-          "title": "Ready to launch your next campaign?",
-          "subtitle": "Drop your details below. UTM campaign parameters are captured automatically.",
-          "cta_label": "Get Started",
-          "cta_url": "#get-started",
-          "status": "published"
-        },
-        "zh-CN": {
-          "block_key": "cta",
-          "title": "准备好启动你的高转化首发页了吗？",
-          "subtitle": "留下你的联系信息，我们将同步记录你的来源渠道并尽快安排专属对接。",
-          "cta_label": "立即预约体验",
-          "cta_url": "#get-started",
-          "status": "published"
-        }
-      }
-    },
-    {
-      "languageGroupKey": "testimonials-heading",
-      "locales": {
-        "en-US": {
-          "block_key": "testimonials",
-          "title": "Proven results from launch teams",
-          "subtitle": "",
-          "status": "published"
-        },
-        "zh-CN": {
-          "block_key": "testimonials",
-          "title": "真实增长团队的转化成果",
-          "subtitle": "",
-          "status": "published"
-        }
-      }
-    },
-    {
-      "languageGroupKey": "pricing-heading",
-      "locales": {
-        "en-US": {
-          "block_key": "pricing",
-          "title": "Simple, transparent pricing",
-          "subtitle": "Switch between monthly and annual billing anytime.",
-          "status": "published"
-        },
-        "zh-CN": {
-          "block_key": "pricing",
-          "title": "清晰透明的方案价格",
-          "subtitle": "按需选择月付或年付，随时可无损升级。",
+          "extra_json": {
+            "saveLabel": "立省 20%",
+            "monthlyLabel": "按月付费",
+            "annualLabel": "按年付费",
+            "popularLabel": "最受欢迎",
+            "perMonthLabel": "/ 月",
+            "tiers": [
+              {
+                "id": "starter",
+                "name": "启航版",
+                "desc": "适合新品首发、活动报名与个人验证页",
+                "monthlyPrice": 29,
+                "annualPrice": 23,
+                "cta": "选择启航版",
+                "features": [
+                  "全球边缘零延迟加速",
+                  "UTM 渠道归因表单",
+                  "自动 SEO 与 /llms.txt",
+                  "自定义域名与 SSL"
+                ]
+              },
+              {
+                "id": "growth",
+                "name": "增长旗舰版",
+                "desc": "适合持续广告投放与多语种增长团队",
+                "monthlyPrice": 79,
+                "annualPrice": 63,
+                "highlight": true,
+                "cta": "预约增长版演示",
+                "features": [
+                  "包含启航版全部能力",
+                  "多语种落地页同步管理",
+                  "CMS 实时文案热更新",
+                  "Webhook 自动化线索流",
+                  "专属增长顾问支持"
+                ]
+              }
+            ]
+          },
           "status": "published"
         }
       }

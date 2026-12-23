@@ -3,13 +3,13 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
 import { loadCompanyProfile } from '@/data/loaders/site-loader';
 import { localeStaticPaths, PRERENDER_STATIC } from '@/core/i18n/static-paths';
-export const prerender = PRERENDER_STATIC;
 
+export const prerender = PRERENDER_STATIC;
 export const getStaticPaths = localeStaticPaths;
 
 const rawLocale = Astro.params.locale || getDefaultLocale();
 if (!isSupportedLocale(rawLocale)) {
-  return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/glossary'), 302);
+  return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/'), 302);
 }
 const locale = rawLocale;
 const isZh = locale.toLowerCase().startsWith('zh');
@@ -17,20 +17,23 @@ const company = await loadCompanyProfile(locale);
 ---
 <BaseLayout
   title={`${isZh ? '行业术语词典' : 'Technical Glossary'} | ${company.name}`}
-  description={isZh ? '核心行业术语、技术标准与专业概念定义。' : 'Key standards, engineering definitions, and domain terminology.'}
+  description={company.seo_description || company.summary}
   locale={locale}
   restPath="/glossary"
   company={company}
+  robots="noindex,follow"
 >
   <section class="mx-auto max-w-5xl px-4 py-14 sm:px-6 space-y-6">
     <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">
       {isZh ? '行业术语词典' : 'Technical Glossary'}
     </h1>
     <p class="max-w-3xl text-base leading-relaxed text-base-content/75">
-      {isZh ? '核心行业术语、技术标准与专业概念定义。' : 'Key standards, engineering definitions, and domain terminology.'}
+      {isZh
+        ? '本页为占位路由，尚未绑定 CMS 词条集合。请在启用术语模块并写入 seed 后再对外开放索引。'
+        : 'Placeholder route — not bound to a CMS glossary collection yet. Keep noindex until content is seeded.'}
     </p>
-    <div class="rounded-2xl border border-base-300 bg-base-100 p-8 text-sm text-base-content/75">
-      {company.summary}
-    </div>
+    <p class="text-sm text-base-content/65">
+      <a class="link link-primary" href={buildLocalizedPath(locale, '/')}>{isZh ? '返回首页' : 'Back to home'}</a>
+    </p>
   </section>
 </BaseLayout>

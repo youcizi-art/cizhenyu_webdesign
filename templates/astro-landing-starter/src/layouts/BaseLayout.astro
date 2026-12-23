@@ -5,6 +5,7 @@ import LandingHeader from '@/components/LandingHeader.astro';
 import LandingFooter from '@/components/LandingFooter.astro';
 import CrmChatWidget from '@/components/CrmChatWidget.astro';
 import { applyCacheHeaders } from '@/core/cache/http';
+import { buildLocalizedPath } from '@/core/i18n/locale';
 import { getDisplayName, getResolvedSiteConfig } from '@/core/cms/runtime-env';
 import type { CompanyProfile } from '@/data/loaders/site-loader';
 import '@/styles/global.css';
@@ -44,6 +45,8 @@ const ga4Id = String(analytics.ga4Id || '').trim();
 const googleVerify = String(analytics.googleSiteVerification || '').trim();
 const bingVerify = String(analytics.bingSiteVerification || '').trim();
 
+const canonicalPath = buildLocalizedPath(locale, restPath);
+
 if (noStore) {
   Astro.response.headers.set('Cache-Control', 'private, no-store');
   Astro.response.headers.set('CDN-Cache-Control', 'no-store');
@@ -70,7 +73,7 @@ if (noStore) {
     <SeoHead
       title={title}
       description={description}
-      canonicalPath={restPath}
+      canonicalPath={canonicalPath}
       restPath={restPath}
       locale={locale}
       siteName={siteName}

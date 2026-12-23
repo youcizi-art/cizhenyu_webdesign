@@ -1,29 +1,47 @@
 ﻿---
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
-import { loadCompanyProfile, loadResources } from '@/data/loaders/site-loader';
+import { buildLocalizedPath, normalizeLocaleCode } from '@/core/i18n/locale';
+import { loadCompanyProfile, loadContentBlocks, loadResources } from '@/data/loaders/site-loader';
 import { localeStaticPaths, PRERENDER_STATIC } from '@/core/i18n/static-paths';
-export const prerender = PRERENDER_STATIC;
 
+/** /downloads 与 /resources 同源 resource 集合；文案共用 page_resources */
+export const prerender = PRERENDER_STATIC;
 export const getStaticPaths = localeStaticPaths;
 
-const rawLocale = Astro.params.locale || getDefaultLocale();
-if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/downloads'), 302);
-const locale = rawLocale;
+const locale = normalizeLocaleCode(Astro.params.locale);
 const isZh = locale.toLowerCase().startsWith('zh');
-const [company, resources] = await Promise.all([loadCompanyProfile(locale), loadResources(locale)]);
+const [company, resources, blocks] = await Promise.all([
+  loadCompanyProfile(locale),
+  loadResources(locale),
+  loadContentBlocks(locale),
+]);
+const page = blocks.page_resources;
+const h1 = page?.title || (isZh ? '资料与选型手册下载' : 'Downloads & Technical Manuals');
+const lead = page?.subtitle || company.summary;
 ---
-<BaseLayout title={`${isZh ? '资料与手册下载' : 'Downloads & Resources'} | ${company.name}`} description={company.summary} locale={locale} restPath="/downloads" company={company}>
+<BaseLayout
+  title={`${h1} | ${company.name}`}
+  description={company.seo_description || lead}
+  locale={locale}
+  restPath="/downloads"
+  company={company}
+>
   <section class="mx-auto max-w-5xl px-4 py-14 sm:px-6">
-    <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">{isZh ? '资料与选型手册下载' : 'Downloads & Technical Manuals'}</h1>
+    <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">{h1}</h1>
+    {lead ? <p class="mt-3 max-w-2xl text-base text-base-content/75">{lead}</p> : null}
     <div class="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2">
-      {resources.map((res) => (
-        <div class="rounded-2xl border border-base-300 bg-base-100 p-6 space-y-2">
-          <div class="badge badge-outline badge-sm">{res.file_type || 'PDF'}</div>
-          <h2 class="text-lg font-bold">{res.title}</h2>
-          <p class="text-sm text-base-content/75">{res.summary}</p>
-        </div>
-      ))}
+      {resources.map((res) => {
+        const href = res.file_url?.startsWith('http')
+          ? res.file_url
+          : buildLocalizedPath(locale, res.file_url || '/contact');
+        return (
+          <a href={href} class="rounded-2xl border border-base-300 bg-base-100 p-6 space-y-2 transition hover:border-primary">
+            <div class="badge badge-outline badge-sm">{res.file_type || 'PDF'}</div>
+            <h2 class="text-lg font-bold">{res.title}</h2>
+            <p class="text-sm text-base-content/75">{res.summary}</p>
+          </a>
+        );
+      })}
     </div>
   </section>
 </BaseLayout>

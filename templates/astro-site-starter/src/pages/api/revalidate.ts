@@ -15,6 +15,7 @@ import {
 } from '@/core/cms/runtime-env';
 import { getDefaultLocale, getSupportedLocales } from '@/core/i18n/locale';
 
+/** pages 静态构建会把本路由烤成 GET JSON；POST 失效仅 workers 运行时有效 */
 export const prerender = import.meta.env.CIZHENYU_IS_PAGES === '1';
 
 type Body = {

@@ -15,10 +15,22 @@
             "secondaryCta": "Explore Products",
             "secondaryUrl": "/products",
             "metrics": [
-              { "value": "15+ Years", "label": "Precision Manufacturing" },
-              { "value": "ISO 9001", "label": "Certified Quality System" },
-              { "value": "48 Hours", "label": "Rapid Sample Turnaround" },
-              { "value": "30+ Countries", "label": "Global Export Network" }
+              {
+                "value": "15+ Years",
+                "label": "Precision Manufacturing"
+              },
+              {
+                "value": "ISO 9001",
+                "label": "Certified Quality System"
+              },
+              {
+                "value": "48 Hours",
+                "label": "Rapid Sample Turnaround"
+              },
+              {
+                "value": "30+ Countries",
+                "label": "Global Export Network"
+              }
             ]
           },
           "status": "published"
@@ -34,10 +46,22 @@
             "secondaryCta": "浏览产品中心",
             "secondaryUrl": "/products",
             "metrics": [
-              { "value": "15+ Years", "label": "精密制造经验" },
-              { "value": "ISO 9001", "label": "国际质量体系" },
-              { "value": "48 Hours", "label": "快速工程打样" },
-              { "value": "30+ Countries", "label": "全球交付覆盖" }
+              {
+                "value": "15+ Years",
+                "label": "精密制造经验"
+              },
+              {
+                "value": "ISO 9001",
+                "label": "国际质量体系"
+              },
+              {
+                "value": "48 Hours",
+                "label": "快速工程打样"
+              },
+              {
+                "value": "30+ Countries",
+                "label": "全球交付覆盖"
+              }
             ]
           },
           "status": "published"
@@ -128,6 +152,224 @@
           "cta_label": "立即提交询盘",
           "cta_url": "/contact",
           "status": "published"
+        }
+      }
+    },
+    {
+      "languageGroupKey": "b2b-block-home-sections",
+      "locales": {
+        "en-US": {
+          "block_key": "home_sections",
+          "title": "Home section titles",
+          "extra_json": {
+            "casesTitle": "Customer Case Studies",
+            "articlesTitle": "Engineering Insights",
+            "faqTitle": "Frequently Asked Questions",
+            "allCases": "All Cases",
+            "allArticles": "All Insights",
+            "allProducts": "All Products",
+            "viewSpecs": "View Specifications"
+          },
+          "status": "published"
+        },
+        "zh-CN": {
+          "block_key": "home_sections",
+          "title": "首页楼层标题",
+          "extra_json": {
+            "casesTitle": "标杆客户落地案例",
+            "articlesTitle": "技术洞察与选型指南",
+            "faqTitle": "常见采购与技术问答",
+            "allCases": "更多案例",
+            "allArticles": "全部资讯",
+            "allProducts": "查看全部产品",
+            "viewSpecs": "查看技术参数"
+          },
+          "status": "published"
+        }
+      }
+    },
+    {
+      "languageGroupKey": "b2b-page-products",
+      "locales": {
+        "en-US": {
+          "block_key": "page_products",
+          "status": "published",
+          "title": "Products & Solutions",
+          "subtitle": "Engineered equipment with full specs and OEM customization.",
+          "extra_json": {
+            "badge": "",
+            "cta_label": "Inspect Specs"
+          }
+        },
+        "zh-CN": {
+          "block_key": "page_products",
+          "status": "published",
+          "title": "产品中心",
+          "subtitle": "规格齐全、支持 OEM 定制的核心产品与设备。",
+          "extra_json": {
+            "cta_label": "查看详情与参数"
+          }
+        }
+      }
+    },
+    {
+      "languageGroupKey": "b2b-page-articles",
+      "locales": {
+        "en-US": {
+          "block_key": "page_articles",
+          "status": "published",
+          "title": "Application Notes & Insights",
+          "subtitle": "Engineering guides and selection notes for buyers.",
+          "extra_json": {
+            "cta_label": "Read Article"
+          }
+        },
+        "zh-CN": {
+          "block_key": "page_articles",
+          "status": "published",
+          "title": "技术资讯与选型指南",
+          "subtitle": "面向采购与工程团队的技术洞察与选型文章。",
+          "extra_json": {
+            "cta_label": "阅读全文"
+          }
+        }
+      }
+    },
+    {
+      "languageGroupKey": "b2b-page-cases",
+      "locales": {
+        "en-US": {
+          "block_key": "page_cases",
+          "status": "published",
+          "title": "Case Studies",
+          "subtitle": "Explore how global partners overcome bottlenecks and achieve measurable growth.",
+          "extra_json": {
+            "badge": "Proven Client Outcomes",
+            "cta_label": "Read Full Case"
+          }
+        },
+        "zh-CN": {
+          "block_key": "page_cases",
+          "status": "published",
+          "title": "客户成功案例",
+          "subtitle": "深入剖析真实客户背景、核心挑战、技术实施方案与可量化的业务增长结果。",
+          "extra_json": {
+            "badge": "标杆案例与量化成果",
+            "cta_label": "阅读完整案例"
+          }
+        }
+      }
+    },
+    {
+      "languageGroupKey": "b2b-page-faq",
+      "locales": {
+        "en-US": {
+          "block_key": "page_faq",
+          "status": "published",
+          "title": "Frequently Asked Questions",
+          "subtitle": "Clear answers on capability, delivery, and OEM programs.",
+          "extra_json": {
+            "badge": "Knowledge Base",
+            "cta_label": "Still Have Questions? Contact Us"
+          }
+        },
+        "zh-CN": {
+          "block_key": "page_faq",
+          "status": "published",
+          "title": "常见问题解答",
+          "subtitle": "关于交付能力、定制与采购流程的权威解答。",
+          "extra_json": {
+            "badge": "权威解答 · 透明交付",
+            "cta_label": "还有其他问题？直接联系顾问"
+          }
+        }
+      }
+    },
+    {
+      "languageGroupKey": "b2b-page-contact",
+      "locales": {
+        "en-US": {
+          "block_key": "page_contact",
+          "status": "published",
+          "title": "Contact Our Engineering & Sales Team",
+          "subtitle": "Share your specs for a technical quote."
+        },
+        "zh-CN": {
+          "block_key": "page_contact",
+          "status": "published",
+          "title": "联系工程与商务团队",
+          "subtitle": "提交规格需求，获取技术方案与报价。"
+        }
+      }
+    },
+    {
+      "languageGroupKey": "b2b-page-industries",
+      "locales": {
+        "en-US": {
+          "block_key": "page_industries",
+          "status": "published",
+          "title": "Industry Solutions",
+          "subtitle": "Tailored approaches for each vertical.",
+          "extra_json": {
+            "badge": "Vertical Expertise",
+            "cta_label": "Explore Solution"
+          }
+        },
+        "zh-CN": {
+          "block_key": "page_industries",
+          "status": "published",
+          "title": "行业解决方案",
+          "subtitle": "面向各细分行业的定制化解决方案。",
+          "extra_json": {
+            "badge": "垂直场景深度赋能",
+            "cta_label": "查看方案详情"
+          }
+        }
+      }
+    },
+    {
+      "languageGroupKey": "b2b-page-resources",
+      "locales": {
+        "en-US": {
+          "block_key": "page_resources",
+          "status": "published",
+          "title": "Resources & Downloads",
+          "subtitle": "Datasheets, whitepapers, and technical manuals.",
+          "extra_json": {
+            "badge": "Technical Library",
+            "cta_label": "Access Resource"
+          }
+        },
+        "zh-CN": {
+          "block_key": "page_resources",
+          "status": "published",
+          "title": "资料下载中心",
+          "subtitle": "选型手册、白皮书与技术文档下载。",
+          "extra_json": {
+            "badge": "资料下载与文档中心",
+            "cta_label": "立即获取资料"
+          }
+        }
+      }
+    },
+    {
+      "languageGroupKey": "b2b-block-case-cta",
+      "locales": {
+        "en-US": {
+          "block_key": "case_cta",
+          "status": "published",
+          "title": "Ready for Similar Results?",
+          "subtitle": "Talk to our specialists for a tailored roadmap.",
+          "cta_label": "Request Consultation",
+          "cta_url": "/contact"
+        },
+        "zh-CN": {
+          "block_key": "case_cta",
+          "status": "published",
+          "title": "希望复制同类增长成果？",
+          "subtitle": "联系我们的方案专家获取针对您业务的定制评估报告。",
+          "cta_label": "立即预约评估",
+          "cta_url": "/contact"
         }
       }
     }

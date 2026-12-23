@@ -1,26 +1,53 @@
 ﻿---
+import { ArrowRight } from '@lucide/astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
-import { loadCompanyProfile, loadIndustries } from '@/data/loaders/site-loader';
+import { buildLocalizedPath, normalizeLocaleCode } from '@/core/i18n/locale';
+import { loadCompanyProfile, loadContentBlocks, loadIndustries } from '@/data/loaders/site-loader';
 import { localeStaticPaths, PRERENDER_STATIC } from '@/core/i18n/static-paths';
-export const prerender = PRERENDER_STATIC;
 
+/** /solutions 与 /industries 同源 industry 集合；文案共用 page_industries */
+export const prerender = PRERENDER_STATIC;
 export const getStaticPaths = localeStaticPaths;
 
-const rawLocale = Astro.params.locale || getDefaultLocale();
-if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/solutions'), 302);
-const locale = rawLocale;
+const locale = normalizeLocaleCode(Astro.params.locale);
 const isZh = locale.toLowerCase().startsWith('zh');
-const [company, industries] = await Promise.all([loadCompanyProfile(locale), loadIndustries(locale)]);
+const [company, industries, blocks] = await Promise.all([
+  loadCompanyProfile(locale),
+  loadIndustries(locale),
+  loadContentBlocks(locale),
+]);
+const page = blocks.page_industries;
+const pageExtra = (page?.extra_json || {}) as Record<string, string>;
+const h1 = page?.title || (isZh ? '行业解决方案' : 'Industry Solutions');
+const lead =
+  page?.subtitle ||
+  (isZh
+    ? '围绕不同行业的核心业务痛点与合规标准，提供可快速落地的全链路方案。'
+    : 'Purpose-built architectures addressing industry-specific requirements and growth targets.');
+const ctaLabel = pageExtra.cta_label || (isZh ? '查看方案详情' : 'Explore Solution');
 ---
-<BaseLayout title={`${isZh ? '行业解决方案' : 'Industry Solutions'} | ${company.name}`} description={company.summary} locale={locale} restPath="/solutions" company={company}>
+<BaseLayout
+  title={`${h1} | ${company.name}`}
+  description={company.seo_description || lead}
+  locale={locale}
+  restPath="/solutions"
+  company={company}
+>
   <section class="mx-auto max-w-6xl px-4 py-14 sm:px-6">
-    <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">{isZh ? '行业解决方案' : 'Industry Solutions'}</h1>
+    <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">{h1}</h1>
+    <p class="mt-3 max-w-2xl text-base text-base-content/75">{lead}</p>
     <div class="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
       {industries.map((ind) => (
-        <a href={buildLocalizedPath(locale, `/solutions/${ind.slug}`)} class="rounded-2xl border border-base-300 bg-base-100 p-6 transition hover:border-primary">
+        <a
+          href={buildLocalizedPath(locale, `/solutions/${ind.slug}`)}
+          class="rounded-2xl border border-base-300 bg-base-100 p-6 transition hover:border-primary"
+        >
           <h2 class="text-xl font-bold">{ind.title}</h2>
           <p class="mt-2 text-sm text-base-content/75">{ind.summary}</p>
+          <span class="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
+            {ctaLabel}
+            <ArrowRight class="size-3.5" />
+          </span>
         </a>
       ))}
     </div>

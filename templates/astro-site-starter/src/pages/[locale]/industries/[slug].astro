@@ -1,9 +1,11 @@
 ﻿---
 import { ArrowLeft, CheckCircle2, ShieldAlert } from '@lucide/astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import GeoAnswer from '@/core/geo/GeoAnswer.astro';
 import { buildLocalizedPath, normalizeLocaleCode } from '@/core/i18n/locale';
 import { loadCompanyProfile, loadIndustries, loadIndustryBySlug } from '@/data/loaders/site-loader';
 import { localeSlugStaticPaths, PRERENDER_STATIC } from '@/core/i18n/static-paths';
+
 export const prerender = PRERENDER_STATIC;
 
 export async function getStaticPaths() {
@@ -23,11 +25,13 @@ if (!item) {
 }
 ---
 <BaseLayout
-  title={`${item.title} | ${company.name}`}
-  description={item.summary}
+  title={item.seo_title || `${item.title} | ${company.name}`}
+  description={item.seo_description || item.summary}
   locale={locale}
   restPath={`/industries/${item.slug}`}
   company={company}
+  ogImage={item.og_image}
+  robots={item.robots_directive}
 >
   <article class="py-14 sm:py-20">
     <div class="max-w-4xl mx-auto px-4 sm:px-6">
@@ -41,6 +45,11 @@ if (!item) {
 
       <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight">{item.title}</h1>
       <p class="mt-4 text-lg text-base-content/75 leading-relaxed">{item.summary}</p>
+      {item.short_answer ? (
+        <div class="mt-6">
+          <GeoAnswer label={isZh ? '方案要点' : 'Solution Snapshot'} answer={item.short_answer} />
+        </div>
+      ) : null}
 
       <div class="mt-10 grid grid-cols-1 md:grid-cols-2 gap-6">
         {item.pain_points ? (

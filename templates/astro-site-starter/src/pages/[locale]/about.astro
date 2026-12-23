@@ -13,8 +13,8 @@ const isZh = locale.toLowerCase().startsWith('zh');
 const company = await loadCompanyProfile(locale);
 ---
 <BaseLayout
-  title={`${isZh ? '关于我们' : 'About Us'} | ${company.name}`}
-  description={company.summary}
+  title={company.seo_title || `${isZh ? '关于我们' : 'About Us'} | ${company.name}`}
+  description={company.seo_description || company.summary}
   locale={locale}
   restPath="/about"
   company={company}
@@ -23,5 +23,8 @@ const company = await loadCompanyProfile(locale);
     <h1 class="text-3xl sm:text-4xl font-bold tracking-tight">{company.name}</h1>
     <p class="text-lg text-base-content/75 leading-relaxed">{company.summary}</p>
     <GeoAnswer label={isZh ? '企业定位' : 'Company Overview'} answer={company.short_answer} />
+    {company.about_content ? (
+      <div class="prose prose-lg max-w-none" set:html={company.about_content} />
+    ) : null}
   </section>
 </BaseLayout>

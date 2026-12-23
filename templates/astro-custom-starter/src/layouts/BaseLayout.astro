@@ -2,6 +2,7 @@
 import SeoHead from '@/core/seo/SeoHead.astro';
 import InlineEditorOverlay from '@/core/dev/InlineEditorOverlay.astro';
 import { applyCacheHeaders } from '@/core/cache/http';
+import { buildLocalizedPath } from '@/core/i18n/locale';
 import { getDisplayName, getResolvedSiteConfig } from '@/core/cms/runtime-env';
 import { buildLocalizedPath, getSupportedLocales } from '@/core/i18n/locale';
 import { loadNavItems, type CompanyProfile } from '@/data/loaders/site-loader';
@@ -25,7 +26,7 @@ const daisyTheme = String(siteCfg.theme || 'corporate');
 const siteName = company.name || getDisplayName();
 const brandColor = String(siteCfg.brand?.primaryColor || '').trim();
 const googleFontsUrl = String(siteCfg.brand?.googleFontsUrl || '').trim();
-const canonicalPath = restPath === '/' ? `/${locale}` : `/${locale}${restPath}`;
+const canonicalPath = buildLocalizedPath(locale, restPath);
 const navItems = await loadNavItems(locale);
 const locales = getSupportedLocales();
 

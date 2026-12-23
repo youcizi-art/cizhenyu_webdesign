@@ -26,7 +26,7 @@ const [company, blocks, testimonials, faqs] = await Promise.all([
 ---
 <BaseLayout
   title={`${company.name} — ${company.slogan}`}
-  description={company.summary}
+  description={company.summary || company.short_answer}
   locale={locale}
   restPath="/"
   company={company}

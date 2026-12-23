@@ -2,7 +2,7 @@
   "collectionSlug": "b2b_nav_menu_item",
   "items": [
     {
-      "languageGroupKey": "b2b-nav-item-home",
+      "languageGroupKey": "custom-nav-home",
       "locales": {
         "en-US": {
           "label": "Home",
@@ -16,6 +16,69 @@
           "label": "首页",
           "href": "/",
           "sort_order": 0,
+          "status": "published",
+          "menu_location": "header",
+          "menu_key": "header"
+        }
+      }
+    },
+    {
+      "languageGroupKey": "custom-nav-articles",
+      "locales": {
+        "en-US": {
+          "label": "Articles",
+          "href": "/articles",
+          "sort_order": 10,
+          "status": "published",
+          "menu_location": "header",
+          "menu_key": "header"
+        },
+        "zh-CN": {
+          "label": "文章",
+          "href": "/articles",
+          "sort_order": 10,
+          "status": "published",
+          "menu_location": "header",
+          "menu_key": "header"
+        }
+      }
+    },
+    {
+      "languageGroupKey": "custom-nav-about",
+      "locales": {
+        "en-US": {
+          "label": "About",
+          "href": "/about",
+          "sort_order": 20,
+          "status": "published",
+          "menu_location": "header",
+          "menu_key": "header"
+        },
+        "zh-CN": {
+          "label": "关于",
+          "href": "/about",
+          "sort_order": 20,
+          "status": "published",
+          "menu_location": "header",
+          "menu_key": "header"
+        }
+      }
+    },
+    {
+      "languageGroupKey": "custom-nav-contact",
+      "locales": {
+        "en-US": {
+          "label": "Contact",
+          "href": "/contact",
+          "sort_order": 30,
+          "status": "published",
+          "menu_location": "header",
+          "menu_key": "header"
+        },
+        "zh-CN": {
+          "label": "联系",
+          "href": "/contact",
+          "sort_order": 30,
           "status": "published",
           "menu_location": "header",
           "menu_key": "header"

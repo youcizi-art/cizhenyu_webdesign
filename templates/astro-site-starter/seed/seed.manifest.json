@@ -14,6 +14,7 @@
     "faq.json",
     "case_study.json",
     "industry.json",
-    "resource.json"
+    "resource.json",
+    "page.json"
   ]
 }

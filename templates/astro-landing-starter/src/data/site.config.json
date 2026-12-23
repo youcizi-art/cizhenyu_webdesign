@@ -15,6 +15,8 @@
   "enabledModules": [
     "company_info",
     "content_block",
+    "nav_menu",
+    "nav_menu_item",
     "case_study",
     "faq",
     "inquiry"

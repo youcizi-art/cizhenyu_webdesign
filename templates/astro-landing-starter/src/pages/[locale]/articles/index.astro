@@ -1,35 +1,16 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
+/**
+ * 本模板未启用 article 模块；避免硬编码营销 stub 被索引。
+ * 有案例数据时引导到 /cases。
+ */
 import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
-import { loadCompanyProfile } from '@/data/loaders/site-loader';
 import { localeStaticPaths } from '@/core/i18n/static-paths';
 
 export const getStaticPaths = localeStaticPaths;
 
 const rawLocale = Astro.params.locale || getDefaultLocale();
 if (!isSupportedLocale(rawLocale)) {
-  return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/articles'), 302);
+  return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/cases'), 302);
 }
-const locale = rawLocale;
-const isZh = locale.toLowerCase().startsWith('zh');
-const company = await loadCompanyProfile(locale);
+return Astro.redirect(buildLocalizedPath(rawLocale, '/cases'), 302);
 ---
-<BaseLayout
-  title={`${isZh ? '动态与指南' : 'Updates & Guides'} | ${company.name}`}
-  description={isZh ? '产品首发动态与增长实践指南。' : 'Product launch notes and conversion best practices.'}
-  locale={locale}
-  restPath="/articles"
-  company={company}
->
-  <section class="mx-auto max-w-5xl px-4 py-14 sm:px-6 space-y-6">
-    <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">
-      {isZh ? '动态与指南' : 'Updates & Guides'}
-    </h1>
-    <p class="max-w-3xl text-base leading-relaxed text-base-content/75">
-      {isZh ? '产品首发动态与增长实践指南。' : 'Product launch notes and conversion best practices.'}
-    </p>
-    <div class="rounded-2xl border border-base-300 bg-base-100 p-8 text-sm text-base-content/75">
-      {company.summary}
-    </div>
-  </section>
-</BaseLayout>

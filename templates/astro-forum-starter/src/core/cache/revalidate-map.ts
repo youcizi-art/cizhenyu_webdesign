@@ -1,10 +1,11 @@
 export const COLLECTION_PATH_PREFIXES: Record<string, string[]> = {
-  company_info: ['/'],
+  company_info: ['/', '/about'],
   content_category: ['/', '/forum'],
   thread: ['/', '/forum'],
   reply: ['/forum'],
+  page: ['/', '/p'],
 };
-export const CHROME_EXTRA_PREFIXES = ['/', '/forum'] as const;
+export const CHROME_EXTRA_PREFIXES = ['/', '/forum', '/about'] as const;
 export function toTemplateCollectionSlug(slug: string): string | null {
   const raw = String(slug || '').trim().toLowerCase();
   for (const key of Object.keys(COLLECTION_PATH_PREFIXES)) if (raw === key || raw.endsWith(`_${key}`)) return key;

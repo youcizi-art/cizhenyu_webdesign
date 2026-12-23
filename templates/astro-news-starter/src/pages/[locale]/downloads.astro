@@ -1,35 +1,34 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
+import { buildLocalizedPath, normalizeLocaleCode } from '@/core/i18n/locale';
 import { loadCompanyProfile } from '@/data/loaders/site-loader';
 import { localeStaticPaths } from '@/core/i18n/static-paths';
 
 export const getStaticPaths = localeStaticPaths;
 
-const rawLocale = Astro.params.locale || getDefaultLocale();
-if (!isSupportedLocale(rawLocale)) {
-  return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/downloads'), 302);
-}
-const locale = rawLocale;
+const locale = normalizeLocaleCode(Astro.params.locale);
 const isZh = locale.toLowerCase().startsWith('zh');
 const company = await loadCompanyProfile(locale);
 ---
 <BaseLayout
   title={`${isZh ? '行业研究报告下载' : 'Industry Reports'} | ${company.name}`}
-  description={isZh ? '季度行业研究报告与专题白皮书下载中心。' : 'Downloadable quarterly briefings and research whitepapers.'}
+  description={company.summary}
   locale={locale}
   restPath="/downloads"
   company={company}
+  robots="noindex,follow"
 >
   <section class="mx-auto max-w-5xl px-4 py-14 sm:px-6 space-y-6">
     <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">
       {isZh ? '行业研究报告下载' : 'Industry Reports'}
     </h1>
     <p class="max-w-3xl text-base leading-relaxed text-base-content/75">
-      {isZh ? '季度行业研究报告与专题白皮书下载中心。' : 'Downloadable quarterly briefings and research whitepapers.'}
+      {isZh
+        ? '占位路由：本模板未启用 resource 资料集合。接入后请移除此 noindex。'
+        : 'Placeholder — resource module is not enabled on this template. Remove noindex after wiring downloads.'}
     </p>
-    <div class="rounded-2xl border border-base-300 bg-base-100 p-8 text-sm text-base-content/75">
-      {company.summary}
-    </div>
+    <p class="text-sm">
+      <a class="link link-primary" href={buildLocalizedPath(locale, '/')}>{isZh ? '返回首页' : 'Back to home'}</a>
+    </p>
   </section>
 </BaseLayout>

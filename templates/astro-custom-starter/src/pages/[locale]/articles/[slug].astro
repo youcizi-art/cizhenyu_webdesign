@@ -1,12 +1,13 @@
 ---
 import { ArrowLeft } from '@lucide/astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import GeoAnswer from '@/core/geo/GeoAnswer.astro';
 import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
-import { loadCompanyProfile } from '@/data/loaders/site-loader';
+import { loadArticleBySlug, loadArticles, loadCompanyProfile } from '@/data/loaders/site-loader';
 import { localeSlugStaticPaths } from '@/core/i18n/static-paths';
 
 export async function getStaticPaths() {
-  return localeSlugStaticPaths(async () => []);
+  return localeSlugStaticPaths((locale) => loadArticles(locale));
 }
 
 const rawLocale = Astro.params.locale || getDefaultLocale();
@@ -14,26 +15,69 @@ if (!isSupportedLocale(rawLocale)) {
   return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/articles'), 302);
 }
 const locale = rawLocale;
-const slug = decodeURIComponent(Astro.params.slug || 'overview');
+const slug = Astro.params.slug || '';
 const isZh = locale.toLowerCase().startsWith('zh');
-const company = await loadCompanyProfile(locale);
-const readableTitle = slug.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+const [company, article] = await Promise.all([
+  loadCompanyProfile(locale),
+  loadArticleBySlug(locale, slug),
+]);
+if (!article) {
+  return Astro.redirect(buildLocalizedPath(locale, '/articles'), 302);
+}
+
+const articleJsonLd = [
+  {
+    '@type': 'Article',
+    headline: article.title,
+    description: article.summary,
+    datePublished: article.published_at || undefined,
+    author: article.author ? { '@type': 'Person', name: article.author } : undefined,
+  },
+];
 ---
 <BaseLayout
-  title={`${readableTitle} | ${company.name}`}
-  description={company.summary}
+  title={`${article.seo_title || article.title} | ${company.name}`}
+  description={article.seo_description || article.summary || company.summary}
   locale={locale}
-  restPath={`/articles/${slug}`}
+  restPath={`/articles/${article.slug}`}
   company={company}
+  robots={article.robots_directive}
+  jsonLdNodes={articleJsonLd}
 >
-  <article class="mx-auto max-w-4xl px-4 py-14 sm:px-6 space-y-6">
-    <a href={buildLocalizedPath(locale, '/articles')} class="inline-flex items-center gap-1.5 text-sm text-base-content/65 hover:text-primary">
+  <article class="mx-auto max-w-3xl px-4 py-14 sm:px-6">
+    <a
+      href={buildLocalizedPath(locale, '/articles')}
+      class="inline-flex items-center gap-1.5 text-sm text-base-content/65 hover:text-primary"
+    >
       <ArrowLeft class="size-4" />
-      <span>{isZh ? '返回资讯文章' : 'Back to Articles'}</span>
+      <span>{isZh ? '返回文章列表' : 'Back to Articles'}</span>
     </a>
-    <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">{readableTitle}</h1>
-    <div class="prose prose-base max-w-none">
-      <p>{company.summary}</p>
-    </div>
+
+    <header class="mt-6 border-b border-base-300/70 pb-8">
+      <div class="flex flex-wrap items-center gap-3 text-xs text-base-content/60">
+        {article.published_at ? <time datetime={article.published_at}>{article.published_at}</time> : null}
+        {article.author ? (
+          <>
+            <span>·</span>
+            <span>{article.author}</span>
+          </>
+        ) : null}
+      </div>
+      <h1 class="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl leading-tight">{article.title}</h1>
+      {article.summary ? (
+        <p class="mt-4 text-lg leading-relaxed text-base-content/75">{article.summary}</p>
+      ) : null}
+    </header>
+
+    {article.short_answer ? (
+      <div class="mt-8">
+        <GeoAnswer
+          label={isZh ? '核心结论摘要' : 'Key Takeaway'}
+          answer={article.short_answer}
+        />
+      </div>
+    ) : null}
+
+    <div class="prose prose-lg mt-10 max-w-none" set:html={article.content} />
   </article>
 </BaseLayout>

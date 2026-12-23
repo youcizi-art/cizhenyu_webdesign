@@ -8,8 +8,15 @@ export const COLLECTION_PATH_PREFIXES: Record<string, string[]> = {
   product: ['/products'],
   b2b_article: ['/articles'],
   article: ['/articles'],
-  b2b_faq: ['/', '/articles'],
-  faq: ['/', '/articles'],
+  case_study: ['/', '/cases'],
+  industry: ['/', '/industries', '/solutions'],
+  resource: ['/resources', '/downloads'],
+  content_block: ['/'],
+  page: ['/p'],
+  nav_menu: ['/'],
+  nav_menu_item: ['/'],
+  b2b_faq: ['/', '/faq', '/articles'],
+  faq: ['/', '/faq', '/articles'],
   b2b_company_info: ['/', '/about', '/contact'],
   company_info: ['/', '/about', '/contact'],
   b2b_inquiry: [],
@@ -20,6 +27,12 @@ export const CHROME_EXTRA_PREFIXES = [
   '/',
   '/products',
   '/articles',
+  '/cases',
+  '/industries',
+  '/solutions',
+  '/resources',
+  '/downloads',
+  '/faq',
   '/about',
   '/contact',
 ] as const;
@@ -42,7 +55,10 @@ export function toTemplateCollectionSlug(slug: string): string | null {
 function isChromeCollection(templateSlug: string) {
   return (
     templateSlug === 'b2b_company_info' ||
-    templateSlug === 'company_info'
+    templateSlug === 'company_info' ||
+    templateSlug === 'nav_menu' ||
+    templateSlug === 'nav_menu_item' ||
+    templateSlug === 'content_block'
   );
 }
 

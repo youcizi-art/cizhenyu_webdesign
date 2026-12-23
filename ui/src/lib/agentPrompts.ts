@@ -76,7 +76,7 @@ export function SITE_PUBLISH_AGENT_PROMPT(brief: SitePublishAgentBrief): string 
     `1. 调用 deploy_get_context：确认 cf.authorized；若 publishMode=cms 还需 cms.loggedIn 与 cms.origin。`,
     `2. 可选：webdesign_audit_seo_geo / 上线门禁；有硬伤先修复再部署。`,
     brief.publishMode === 'cms'
-      ? `3. CMS 路径：校验 collections.contract.ts；需要时 cmsmcp 幂等建表；再 deploy_inject_seed（confirm:true；deployMode=update 时 skipExisting:true；clearRebuild 仅新建清空时为 true）。将 dataSource 设为 cms（直连模式）。**更新部署 = 本地 seed/媒体 → CMS → 边缘的完整同步闸门**。`
+      ? `3. CMS 路径：校验 collections.contract.ts；需要时 cmsmcp 幂等建表；再 deploy_inject_seed（confirm:true；deployMode=update 时 skipExisting:true；clearRebuild 仅新建清空时为 true）。将 dataSource 设为 cms（直连模式）。**更新部署 = 本地 seed/媒体 → CMS → 边缘的完整同步闸门**。展示站 pages：内容烤进产物，无运行时 revalidate；改内容靠本部署重建。`
       : `3. 纯静态路径（publishMode=static）：不要改 dataSource 为 cms，不要灌 CMS；构建强制 mock，经同一 cmsFetchData→seed transport 烤进产物。后续同 siteKey 可切 publishMode=cms 升级，禁止另造读法。`,
     `4. 调用 deploy_publish_site（confirm:true）并传入：`,
     `   - siteKey: ${brief.siteKey}`,

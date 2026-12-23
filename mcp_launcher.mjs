@@ -412,7 +412,11 @@ async function callTool(name, args) {
         deployTarget: built.deployTarget || deployTarget,
         cmsOrigin: publishMode === 'cms' ? cmsOrigin : '',
         overwriteDomainBindings: deployMode !== 'update',
-        syncCmsFrontendSite: publishMode === 'cms' && Boolean(cmsOrigin),
+        // FrontendSite webhook → /api/revalidate；仅 workers 运行时可用。pages 烤内容，改稿需重建部署。
+        syncCmsFrontendSite:
+          publishMode === 'cms' &&
+          Boolean(cmsOrigin) &&
+          (built.deployTarget || deployTarget) === 'workers_static_assets',
       });
       return {
         ok: true,

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Check } from 'lucide-react';
 
-interface PricingTier {
+export interface PricingTier {
   id: string;
   name: string;
   desc: string;
@@ -14,64 +14,50 @@ interface PricingTier {
 
 interface PricingToggleProps {
   locale: string;
+  tiers: PricingTier[];
+  saveLabel?: string;
+  monthlyLabel?: string;
+  annualLabel?: string;
+  popularLabel?: string;
+  perMonthLabel?: string;
 }
 
 /**
- * 单页落地页月付/年付动态计价交互岛屿（React 19 Island）
+ * 月付/年付计价岛屿：档位文案/价格由 seed content_block.pricing.extra_json.tiers 注入。
  */
-export function PricingToggle({ locale }: PricingToggleProps) {
+export function PricingToggle({
+  locale,
+  tiers,
+  saveLabel,
+  monthlyLabel,
+  annualLabel,
+  popularLabel,
+  perMonthLabel,
+}: PricingToggleProps) {
   const isZh = locale.toLowerCase().startsWith('zh');
   const [annual, setAnnual] = useState(true);
 
-  const tiers: PricingTier[] = isZh
-    ? [
-        {
-          id: 'starter',
-          name: '启航版',
-          desc: '适合新品首发、活动报名与个人验证页',
-          monthlyPrice: 29,
-          annualPrice: 23,
-          cta: '选择启航版',
-          features: ['全球边缘零延迟加速', 'UTM 渠道归因表单', '自动 SEO 与 /llms.txt', '自定义域名与 SSL'],
-        },
-        {
-          id: 'growth',
-          name: '增长旗舰版',
-          desc: '适合持续广告投放与多语种增长团队',
-          monthlyPrice: 79,
-          annualPrice: 63,
-          highlight: true,
-          cta: '预约增长版演示',
-          features: ['包含启航版全部能力', '多语种落地页同步管理', 'CMS 实时文案热更新', 'Webhook 自动化线索流', '专属增长顾问支持'],
-        },
-      ]
-    : [
-        {
-          id: 'starter',
-          name: 'Launch',
-          desc: 'Ideal for product launches, waitlists, and single campaigns.',
-          monthlyPrice: 29,
-          annualPrice: 23,
-          cta: 'Get Started',
-          features: ['Global edge delivery (<50ms)', 'UTM-attributed lead capture', 'Built-in SEO & /llms.txt', 'Custom domain & SSL'],
-        },
-        {
-          id: 'growth',
-          name: 'Growth',
-          desc: 'Built for paid acquisition teams running multi-locale funnels.',
-          monthlyPrice: 79,
-          annualPrice: 63,
-          highlight: true,
-          cta: 'Book Growth Demo',
-          features: ['Everything in Launch', 'Multi-locale landing variants', 'Instant CMS copy updates', 'Webhook lead automation', 'Priority onboarding'],
-        },
-      ];
+  const labels = {
+    monthly: monthlyLabel || (isZh ? '按月付费' : 'Monthly'),
+    annual: annualLabel || (isZh ? '按年付费' : 'Annual'),
+    save: saveLabel || (isZh ? '立省 20%' : 'Save 20%'),
+    popular: popularLabel || (isZh ? '最受欢迎' : 'Most Popular'),
+    perMonth: perMonthLabel || (isZh ? '/ 月' : '/ month'),
+  };
+
+  if (!tiers.length) {
+    return (
+      <p className="text-center text-sm text-base-content/65">
+        {isZh ? '价格方案尚未配置（请在 CMS / seed 的 pricing 区块填写 tiers）。' : 'Pricing tiers are not configured yet.'}
+      </p>
+    );
+  }
 
   return (
     <div className="space-y-8">
       <div className="flex items-center justify-center gap-3">
         <span className={`text-sm font-medium ${!annual ? 'text-base-content' : 'text-base-content/60'}`}>
-          {isZh ? '按月付费' : 'Monthly'}
+          {labels.monthly}
         </span>
         <button
           type="button"
@@ -89,11 +75,9 @@ export function PricingToggle({ locale }: PricingToggleProps) {
           />
         </button>
         <span className={`text-sm font-medium ${annual ? 'text-base-content' : 'text-base-content/60'}`}>
-          {isZh ? '按年付费' : 'Annual'}
+          {labels.annual}
         </span>
-        <span className="badge badge-primary badge-soft badge-sm font-semibold">
-          {isZh ? '立省 20%' : 'Save 20%'}
-        </span>
+        <span className="badge badge-primary badge-soft badge-sm font-semibold">{labels.save}</span>
       </div>
 
       <div className="mx-auto grid max-w-4xl grid-cols-1 gap-6 md:grid-cols-2">
@@ -110,14 +94,14 @@ export function PricingToggle({ locale }: PricingToggleProps) {
             >
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-xl font-bold">{tier.name}</h3>
-                {tier.highlight && (
-                  <span className="badge badge-primary badge-sm">{isZh ? '最受欢迎' : 'Most Popular'}</span>
-                )}
+                {tier.highlight ? (
+                  <span className="badge badge-primary badge-sm">{labels.popular}</span>
+                ) : null}
               </div>
               <p className="mt-2 text-sm text-base-content/70">{tier.desc}</p>
               <div className="mt-6 flex items-baseline gap-1">
                 <span className="text-4xl font-extrabold tracking-tight">${price}</span>
-                <span className="text-sm text-base-content/60">{isZh ? '/ 月' : '/ month'}</span>
+                <span className="text-sm text-base-content/60">{labels.perMonth}</span>
               </div>
               <ul className="mt-6 space-y-3 text-sm">
                 {tier.features.map((feat) => (

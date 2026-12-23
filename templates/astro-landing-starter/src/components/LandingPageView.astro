@@ -1,7 +1,7 @@
 ---
 import { ArrowRight, CheckCircle2, Layers, ShieldCheck, Sparkles, Zap } from '@lucide/astro';
 import GeoAnswer from '@/core/geo/GeoAnswer.astro';
-import { PricingToggle } from '@/components/PricingToggle';
+import { PricingToggle, type PricingTier } from '@/components/PricingToggle';
 import { LeadCaptureForm } from '@/components/LeadCaptureForm';
 import type {
   CompanyProfile,
@@ -26,10 +26,12 @@ const testimonialsBlock = blocks.testimonials;
 const pricingBlock = blocks.pricing;
 const ctaBlock = blocks.cta;
 const heroExtra = (hero?.extra_json || {}) as Record<string, any>;
+const pricingExtra = (pricingBlock?.extra_json || {}) as Record<string, any>;
 const metrics = Array.isArray(heroExtra.metrics) ? heroExtra.metrics : [];
 const featureItems = Array.isArray(featuresBlock?.extra_json?.items)
   ? (featuresBlock?.extra_json?.items as Array<{ title: string; desc: string }>)
   : [];
+const pricingTiers = (Array.isArray(pricingExtra.tiers) ? pricingExtra.tiers : []) as PricingTier[];
 const icons = [Zap, Layers, ShieldCheck, Sparkles];
 const ui = {
   aboutLabel: isZh ? `关于 ${company.name}` : `What is ${company.name}?`,
@@ -152,7 +154,16 @@ const ui = {
         {pricingBlock?.subtitle || ''}
       </p>
     </div>
-    <PricingToggle client:only="react" locale={locale} />
+    <PricingToggle
+      client:only="react"
+      locale={locale}
+      tiers={pricingTiers}
+      saveLabel={pricingExtra.saveLabel}
+      monthlyLabel={pricingExtra.monthlyLabel}
+      annualLabel={pricingExtra.annualLabel}
+      popularLabel={pricingExtra.popularLabel}
+      perMonthLabel={pricingExtra.perMonthLabel}
+    />
   </div>
 </section>
 

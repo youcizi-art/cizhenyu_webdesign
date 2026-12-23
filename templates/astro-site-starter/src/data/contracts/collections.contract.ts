@@ -116,6 +116,7 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = [
       { name: 'factory_area', label: '工厂面积', type: 'text' },
       { name: 'main_services', label: '主营服务', type: 'textarea' },
       { name: 'about_content', label: '公司简介(富文本)', type: 'richtext' },
+      { name: 'highlights', label: '关键指标', type: 'json', defaultValue: [] },
       ...SEO_SCHEMA_GEO_FIELDS.map((f) =>
         f.name === 'schema_type' ? { ...f, defaultValue: 'Organization' } : f
       ),
@@ -256,6 +257,179 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = [
       ...SEO_SCHEMA_GEO_FIELDS,
     ],
   },
+
+  {
+    logical: 'case_study',
+    name: '客户案例',
+    modelSlug: 'case_study',
+    reuseGlobalModel: true,
+    groupSubPath: 'content',
+    presentationMode: 'list',
+    apiMode: 'public_read',
+    fields: [
+      { name: 'title', label: '案例标题', type: 'text', required: true, isListDisplay: true },
+      { name: 'slug', label: 'URL Slug', type: 'text', isListDisplay: true },
+      { name: 'industry', label: '所属领域', type: 'text', isListDisplay: true },
+      { name: 'client_name', label: '客户名称', type: 'text', isListDisplay: true },
+      { name: 'cover', label: '封面', type: 'image' },
+      { name: 'summary', label: '摘要', type: 'textarea' },
+      { name: 'challenge', label: '项目挑战', type: 'richtext' },
+      { name: 'solution', label: '解决方案', type: 'richtext' },
+      { name: 'results', label: '量化成果', type: 'richtext' },
+      {
+        name: 'status',
+        label: '发布状态',
+        type: 'select',
+        options: ['draft', 'published'],
+        defaultValue: 'published',
+        isListDisplay: true,
+      },
+      ...SEO_SCHEMA_GEO_FIELDS.map((f) =>
+        f.name === 'schema_type' ? { ...f, defaultValue: 'Article' } : f
+      ),
+    ],
+  },
+  {
+    logical: 'industry',
+    name: '行业解决方案',
+    modelSlug: 'industry',
+    reuseGlobalModel: true,
+    groupSubPath: 'content',
+    presentationMode: 'list',
+    apiMode: 'public_read',
+    fields: [
+      { name: 'name', label: '行业名称', type: 'text', required: true, isListDisplay: true },
+      { name: 'slug', label: 'URL Slug', type: 'text', isListDisplay: true },
+      { name: 'cover', label: '封面', type: 'image' },
+      { name: 'summary', label: '摘要', type: 'textarea' },
+      { name: 'pain_points', label: '痛点剖析', type: 'richtext' },
+      { name: 'solution_overview', label: '方案概述', type: 'richtext' },
+      {
+        name: 'status',
+        label: '发布状态',
+        type: 'select',
+        options: ['draft', 'published'],
+        defaultValue: 'published',
+        isListDisplay: true,
+      },
+      ...SEO_SCHEMA_GEO_FIELDS.map((f) =>
+        f.name === 'schema_type' ? { ...f, defaultValue: 'WebPage' } : f
+      ),
+    ],
+  },
+  {
+    logical: 'resource',
+    name: '资料与手册',
+    modelSlug: 'resource',
+    reuseGlobalModel: true,
+    groupSubPath: 'content',
+    presentationMode: 'list',
+    apiMode: 'public_read',
+    fields: [
+      { name: 'title', label: '资料标题', type: 'text', required: true, isListDisplay: true },
+      { name: 'slug', label: 'URL Slug', type: 'text', isListDisplay: true },
+      {
+        name: 'resource_type',
+        label: '资料类型',
+        type: 'select',
+        options: ['catalog', 'whitepaper', 'manual', 'datasheet', 'certificate'],
+        defaultValue: 'catalog',
+        isListDisplay: true,
+      },
+      { name: 'cover', label: '封面图', type: 'image' },
+      { name: 'download_file', label: '下载文件', type: 'multi_file' },
+      { name: 'file_format', label: '文件格式', type: 'text' },
+      { name: 'summary', label: '摘要', type: 'textarea' },
+      {
+        name: 'status',
+        label: '发布状态',
+        type: 'select',
+        options: ['draft', 'published'],
+        defaultValue: 'published',
+        isListDisplay: true,
+      },
+      ...SEO_SCHEMA_GEO_FIELDS.map((f) =>
+        f.name === 'schema_type' ? { ...f, defaultValue: 'WebPage' } : f
+      ),
+    ],
+  },
+  {
+    logical: 'nav_menu',
+    name: '导航菜单',
+    modelSlug: 'nav_menu',
+    reuseGlobalModel: true,
+    groupSubPath: 'settings',
+    presentationMode: 'list',
+    apiMode: 'public_read',
+    fields: [
+      { name: 'name', label: '菜单名称', type: 'text', required: true, isListDisplay: true },
+      {
+        name: 'location',
+        label: '区域',
+        type: 'select',
+        options: ['header', 'footer', 'sidebar'],
+        defaultValue: 'header',
+        isListDisplay: true,
+      },
+      {
+        name: 'status',
+        label: '发布状态',
+        type: 'select',
+        options: ['draft', 'published'],
+        defaultValue: 'published',
+      },
+    ],
+  },
+  {
+    logical: 'nav_menu_item',
+    name: '导航菜单项',
+    modelSlug: 'nav_menu_item',
+    reuseGlobalModel: true,
+    groupSubPath: 'settings',
+    presentationMode: 'list',
+    apiMode: 'public_read',
+    fields: [
+      { name: 'label', label: '菜单文案', type: 'text', required: true, isListDisplay: true },
+      { name: 'href', label: '链接地址', type: 'text', required: true },
+      { name: 'sort_order', label: '排序', type: 'number', defaultValue: 0, isListDisplay: true },
+      {
+        name: 'status',
+        label: '发布状态',
+        type: 'select',
+        options: ['draft', 'published'],
+        defaultValue: 'published',
+      },
+    ],
+  },
+
+
+  {
+    logical: 'page',
+    name: '自定义专题页',
+    modelSlug: 'page',
+    reuseGlobalModel: true,
+    groupSubPath: 'content',
+    presentationMode: 'list',
+    apiMode: 'public_read',
+    fields: [
+      { name: 'title', label: '页面标题', type: 'text', required: true, isListDisplay: true },
+      { name: 'slug', label: 'URL Slug', type: 'text', isListDisplay: true },
+      { name: 'summary', label: '页面摘要', type: 'textarea' },
+      { name: 'content', label: '页面正文', type: 'richtext' },
+      {
+        name: 'status',
+        label: '发布状态',
+        type: 'select',
+        options: ['draft', 'published'],
+        defaultValue: 'published',
+        isListDisplay: true,
+      },
+      ...SEO_SCHEMA_GEO_FIELDS.map((f) =>
+        f.name === 'schema_type' ? { ...f, defaultValue: 'WebPage' } : f
+      ),
+    ],
+  },
+
   {
     /** 询盘字段对接另议；此处仅保留集合登记，避免 Agent 另起模型 */
     logical: 'inquiry',

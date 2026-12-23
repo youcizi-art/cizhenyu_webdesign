@@ -12,7 +12,7 @@ import {
   type PublicListPayload,
 } from '@/core/cms/client';
 import { getDataSourceMode } from '@/core/cms/runtime-env';
-import { normalizeLocaleCode } from '@/core/i18n/locale';
+import { buildLocalizedPath, normalizeLocaleCode } from '@/core/i18n/locale';
 
 export interface SeoFields {
   seo_title?: string;
@@ -22,6 +22,7 @@ export interface SeoFields {
   og_image?: string;
   schema_type?: string;
   schema_mapping?: unknown;
+  short_answer?: string;
 }
 
 export interface CompanyProfile extends SeoFields {
@@ -124,6 +125,16 @@ export interface ResourceItem {
   file_url?: string;
 }
 
+export interface PageItem extends SeoFields {
+  slug: string;
+  title: string;
+  summary: string;
+  content?: string;
+  languageGroupKey?: string;
+  updated_at?: string;
+  publishedAt?: string;
+}
+
 function parseSpecArray(raw: unknown): Array<{ label: string; value: string }> {
   if (Array.isArray(raw)) {
     return raw
@@ -173,6 +184,7 @@ function mapSeoFields(row: Record<string, unknown>): SeoFields {
     og_image: resolveMediaUrl(row.og_image) || undefined,
     schema_type: String(row.schema_type || '').trim() || undefined,
     schema_mapping: row.schema_mapping ?? undefined,
+    short_answer: String(row.short_answer || '').trim() || undefined,
   };
 }
 
@@ -404,6 +416,31 @@ export async function loadResources(locale: string): Promise<ResourceItem[]> {
   return rows.map(mapResourceRow);
 }
 
+function mapPageRow(row: Record<string, unknown>): PageItem {
+  return {
+    slug: String(row.slug || row.url_slug || row.id || ''),
+    title: String(row.title || ''),
+    summary: String(row.summary || row.excerpt || ''),
+    content: String(row.content || '').trim() || undefined,
+    languageGroupKey: String(row.languageGroupKey || row.language_group_key || row.slug || '').trim(),
+    updated_at: String(row.updated_at || row.updatedAt || '').trim() || undefined,
+    publishedAt: String(row.publishedAt || row.published_at || '').trim() || undefined,
+    ...mapSeoFields(row),
+  };
+}
+
+export async function loadPages(locale: string): Promise<PageItem[]> {
+  const rows = await fetchList('content', 'page', normalizeLocaleCode(locale));
+  return rows.map(mapPageRow).filter((p) => p.slug);
+}
+
+export async function loadPageBySlug(locale: string, slug: string): Promise<PageItem | null> {
+  const needle = String(slug || '').trim().toLowerCase();
+  if (!needle) return null;
+  const items = await loadPages(locale);
+  return items.find((p) => p.slug.toLowerCase() === needle) ?? null;
+}
+
 /** 导航：settings/nav_menu_item（本地 seed 或线上 CMS，同一客户端） */
 export async function loadNavItems(
   locale: string,
@@ -421,8 +458,12 @@ export async function loadNavItems(
     .sort((a, b) => a.sort - b.sort)
     .map((row) => {
       const sub =
-        row.hrefRaw === '/' ? '' : row.hrefRaw.startsWith('/') ? row.hrefRaw : `/${row.hrefRaw}`;
-      return { key: row.key, label: row.label, href: `/${loc}${sub}` };
+        row.hrefRaw === '/'
+          ? '/'
+          : row.hrefRaw.startsWith('/')
+            ? row.hrefRaw
+            : `/${row.hrefRaw}`;
+      return { key: row.key, label: row.label, href: buildLocalizedPath(loc, sub) };
     });
 }
 

@@ -2,22 +2,33 @@
 import { Download, FileText } from '@lucide/astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { buildLocalizedPath, normalizeLocaleCode } from '@/core/i18n/locale';
-import { loadCompanyProfile, loadResources } from '@/data/loaders/site-loader';
+import { loadCompanyProfile, loadContentBlocks, loadResources } from '@/data/loaders/site-loader';
 import { localeStaticPaths, PRERENDER_STATIC } from '@/core/i18n/static-paths';
-export const prerender = PRERENDER_STATIC;
 
+export const prerender = PRERENDER_STATIC;
 export const getStaticPaths = localeStaticPaths;
 
 const locale = normalizeLocaleCode(Astro.params.locale);
 const isZh = locale.toLowerCase().startsWith('zh');
-const [company, resources] = await Promise.all([
+const [company, resources, blocks] = await Promise.all([
   loadCompanyProfile(locale),
   loadResources(locale),
+  loadContentBlocks(locale),
 ]);
+const page = blocks.page_resources;
+const pageExtra = (page?.extra_json || {}) as Record<string, string>;
+const h1 = page?.title || (isZh ? '资料下载中心' : 'Resources & Downloads');
+const lead =
+  page?.subtitle ||
+  (isZh
+    ? '获取最新选型白皮书、规格参数手册与合规认证资料，助力高效采购评估。'
+    : 'Access up-to-date whitepapers, technical specifications, and evaluation checklists.');
+const badge = pageExtra.badge || (isZh ? '资料下载与文档中心' : 'Technical Library');
+const ctaLabel = pageExtra.cta_label || (isZh ? '立即获取资料' : 'Access Resource');
 ---
 <BaseLayout
-  title={`${isZh ? '资料与白皮书中心' : 'Resources & Downloads'} | ${company.name}`}
-  description={isZh ? `下载 ${company.name} 产品选型手册、白皮书与技术文档` : `Download technical datasheets, whitepapers, and brochures from ${company.name}`}
+  title={`${h1} | ${company.name}`}
+  description={company.seo_description || lead}
   locale={locale}
   restPath="/resources"
   company={company}
@@ -26,16 +37,10 @@ const [company, resources] = await Promise.all([
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary mb-4">
         <FileText class="size-3.5" />
-        <span>{isZh ? '资料下载与文档中心' : 'Technical Library'}</span>
+        <span>{badge}</span>
       </div>
-      <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight max-w-3xl">
-        {isZh ? '资料下载中心' : 'Resources & Downloads'}
-      </h1>
-      <p class="mt-4 text-base sm:text-lg text-base-content/70 max-w-2xl leading-relaxed">
-        {isZh
-          ? '获取最新选型白皮书、规格参数手册与合规认证资料，助力高效采购评估。'
-          : 'Access up-to-date whitepapers, technical specifications, and evaluation checklists.'}
-      </p>
+      <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight max-w-3xl">{h1}</h1>
+      <p class="mt-4 text-base sm:text-lg text-base-content/70 max-w-2xl leading-relaxed">{lead}</p>
     </div>
   </section>
 
@@ -63,7 +68,7 @@ const [company, resources] = await Promise.all([
               <div class="mt-6">
                 <a href={href} class="btn btn-sm btn-primary btn-outline gap-1.5 w-full">
                   <Download class="size-3.5" />
-                  <span>{isZh ? '立即获取资料' : 'Access Resource'}</span>
+                  <span>{ctaLabel}</span>
                 </a>
               </div>
             </article>

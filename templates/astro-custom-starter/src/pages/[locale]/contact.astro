@@ -21,15 +21,19 @@ const company = await loadCompanyProfile(locale);
   restPath="/contact"
   company={company}
 >
-  <section class="mx-auto max-w-5xl px-4 py-14 sm:px-6 space-y-6">
+  <section class="mx-auto max-w-3xl px-4 py-14 sm:px-6 space-y-6">
     <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">
       {isZh ? '联系我们' : 'Contact'}
     </h1>
-    <p class="max-w-3xl text-base leading-relaxed text-base-content/75">
+    <p class="max-w-2xl text-base leading-relaxed text-base-content/75">
       {isZh ? '欢迎与我们取得联系。' : 'Get in touch with our team.'}
     </p>
-    <div class="rounded-2xl border border-base-300 bg-base-100 p-8 text-sm text-base-content/75">
-      {company.summary}
-    </div>
+    {company.email ? (
+      <p class="text-base">
+        <a class="link link-primary font-medium" href={`mailto:${company.email}`}>{company.email}</a>
+      </p>
+    ) : (
+      <p class="text-sm text-base-content/70">{company.summary}</p>
+    )}
   </section>
 </BaseLayout>

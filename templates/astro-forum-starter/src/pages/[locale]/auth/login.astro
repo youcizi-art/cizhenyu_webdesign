@@ -12,7 +12,7 @@ const locale = rawLocale;
 const isZh = locale.toLowerCase().startsWith('zh');
 const company = await loadCompanyProfile(locale);
 ---
-<BaseLayout title={`${isZh ? '会员登录' : 'Sign In'} | ${company.name}`} description={company.summary} locale={locale} restPath="/auth/login" company={company} noStore>
+<BaseLayout title={`${isZh ? '会员登录' : 'Sign In'} | ${company.name}`} description={company.summary} locale={locale} restPath="/auth/login" company={company} robots="noindex,follow" noStore>
   <section class="mx-auto max-w-md px-4 py-20 sm:px-6">
     <div class="rounded-2xl border border-base-300 bg-base-100 p-8 shadow-sm">
       <h1 class="text-2xl font-extrabold">{isZh ? '登录社区参与讨论' : 'Sign in to Join Discussions'}</h1>

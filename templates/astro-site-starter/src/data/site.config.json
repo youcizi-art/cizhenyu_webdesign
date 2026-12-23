@@ -35,8 +35,12 @@
     "nav_menu",
     "nav_menu_item",
     "product",
+    "case_study",
+    "industry",
+    "resource",
     "article",
     "faq",
+    "page",
     "inquiry"
   ],
   "routingMode": "prefix_except_default"

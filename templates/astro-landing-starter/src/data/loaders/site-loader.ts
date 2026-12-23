@@ -123,7 +123,17 @@ export async function loadContentBlocks(locale: string): Promise<Record<string, 
 
 export async function loadTestimonials(locale: string): Promise<TestimonialItem[]> {
   const rows = await fetchList('content', 'case_study', normalizeLocaleCode(locale), 12);
-  return rows.map(mapTestimonialRow);
+  return rows.map(mapTestimonialRow).filter((row) => row.slug);
+}
+
+export async function loadTestimonialBySlug(
+  locale: string,
+  slug: string,
+): Promise<TestimonialItem | null> {
+  const needle = String(slug || '').trim().toLowerCase();
+  if (!needle) return null;
+  const items = await loadTestimonials(locale);
+  return items.find((item) => item.slug.toLowerCase() === needle) || null;
 }
 
 export async function loadFaqs(locale: string): Promise<FaqItem[]> {

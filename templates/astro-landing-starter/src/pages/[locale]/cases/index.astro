@@ -1,7 +1,8 @@
 ---
+import { ArrowRight } from '@lucide/astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
-import { loadCompanyProfile } from '@/data/loaders/site-loader';
+import { loadCompanyProfile, loadTestimonials } from '@/data/loaders/site-loader';
 import { localeStaticPaths } from '@/core/i18n/static-paths';
 
 export const getStaticPaths = localeStaticPaths;
@@ -12,24 +13,52 @@ if (!isSupportedLocale(rawLocale)) {
 }
 const locale = rawLocale;
 const isZh = locale.toLowerCase().startsWith('zh');
-const company = await loadCompanyProfile(locale);
+const [company, stories] = await Promise.all([
+  loadCompanyProfile(locale),
+  loadTestimonials(locale),
+]);
 ---
 <BaseLayout
   title={`${isZh ? '客户成果案例' : 'Customer Stories'} | ${company.name}`}
-  description={isZh ? '真实客户的增长转化落地成果。' : 'Verified growth outcomes from teams using our platform.'}
+  description={company.summary}
   locale={locale}
   restPath="/cases"
   company={company}
 >
-  <section class="mx-auto max-w-5xl px-4 py-14 sm:px-6 space-y-6">
-    <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">
-      {isZh ? '客户成果案例' : 'Customer Stories'}
-    </h1>
-    <p class="max-w-3xl text-base leading-relaxed text-base-content/75">
-      {isZh ? '真实客户的增长转化落地成果。' : 'Verified growth outcomes from teams using our platform.'}
-    </p>
-    <div class="rounded-2xl border border-base-300 bg-base-100 p-8 text-sm text-base-content/75">
-      {company.summary}
+  <section class="mx-auto max-w-5xl px-4 py-14 sm:px-6 space-y-8">
+    <div class="space-y-3">
+      <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">
+        {isZh ? '客户成果案例' : 'Customer Stories'}
+      </h1>
+      <p class="max-w-3xl text-base leading-relaxed text-base-content/75">
+        {company.summary}
+      </p>
     </div>
+
+    {stories.length === 0 ? (
+      <p class="text-sm text-base-content/65">
+        {isZh ? '暂无案例，请在 CMS / seed 的 case_study 中发布。' : 'No case studies yet. Publish items in case_study.'}
+      </p>
+    ) : (
+      <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+        {stories.map((story) => (
+          <a
+            href={buildLocalizedPath(locale, `/cases/${story.slug}`)}
+            class="group rounded-2xl border border-base-300 bg-base-100 p-6 transition hover:border-primary"
+          >
+            {story.metric ? (
+              <div class="badge badge-primary badge-soft badge-sm mb-3">{story.metric}</div>
+            ) : null}
+            <h2 class="text-lg font-bold tracking-tight group-hover:text-primary">{story.title}</h2>
+            <p class="mt-2 text-sm text-base-content/70">{story.client_name}</p>
+            <p class="mt-3 text-sm leading-relaxed text-base-content/75 line-clamp-3">{story.summary}</p>
+            <span class="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
+              {isZh ? '阅读案例' : 'Read story'}
+              <ArrowRight class="size-3.5" />
+            </span>
+          </a>
+        ))}
+      </div>
+    )}
   </section>
 </BaseLayout>

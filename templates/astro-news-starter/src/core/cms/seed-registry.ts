@@ -7,6 +7,7 @@ import contentCategorySeed from '@seed/content_category.json';
 import articleSeed from '@seed/article.json';
 import flashNewsSeed from '@seed/flash_news.json';
 import navMenuItemSeed from '@seed/nav_menu_item.json';
+import pageSeed from '@seed/page.json';
 
 export type SeedEntry = {
   languageGroupKey: string;
@@ -25,6 +26,7 @@ const REGISTRY: Record<string, SeedDocument> = {
   article: articleSeed as unknown as SeedDocument,
   flash_news: flashNewsSeed as unknown as SeedDocument,
   nav_menu_item: navMenuItemSeed as unknown as SeedDocument,
+  page: pageSeed as unknown as SeedDocument,
 };
 
 /** 解析 `{ns}_{logical}` 或裸 `logical` → 注册表文档 */

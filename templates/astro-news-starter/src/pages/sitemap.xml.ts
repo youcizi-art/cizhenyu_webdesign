@@ -2,7 +2,7 @@ import type { APIRoute } from 'astro';
 import { getSiteOrigin } from '@/core/cms/runtime-env';
 import { getDefaultLocale, getSupportedLocales } from '@/core/i18n/locale';
 import { buildSitemapResponse, type SitemapSourceItem } from '@/core/seo/sitemap-builder';
-import { loadArticles } from '@/data/loaders/site-loader';
+import { loadArticles, loadPages } from '@/data/loaders/site-loader';
 
 export const prerender = import.meta.env.CIZHENYU_IS_PAGES === '1';
 
@@ -21,10 +21,23 @@ export const GET: APIRoute = async ({ url }) => {
     ]) {
       raw.push({ restPath: sp.path, locale, groupKey: `static:${sp.path}`, priority: sp.priority, changefreq: sp.changefreq, robots: 'index,follow' });
     }
-    const articles = await loadArticles(locale).catch(() => []);
+    const [articles, pages] = await Promise.all([
+      loadArticles(locale).catch(() => []),
+      loadPages(locale).catch(() => []),
+    ]);
     for (const a of articles) {
       if (!a.slug) continue;
       raw.push({ restPath: `/articles/${a.slug}`, locale, groupKey: `article:${a.slug}`, priority: '0.8', changefreq: 'daily', lastmod: a.published_at, robots: 'index,follow' });
+    }
+    for (const page of pages) {
+      if (!page.slug) continue;
+      raw.push({
+        restPath: `/p/${page.slug}`,
+        locale,
+        groupKey: `page:${page.slug}`,
+        priority: '0.65',
+        robots: page.robots_directive || 'index,follow',
+      });
     }
   }
 

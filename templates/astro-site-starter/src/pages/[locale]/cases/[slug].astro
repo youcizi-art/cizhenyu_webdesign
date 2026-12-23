@@ -1,9 +1,16 @@
 ﻿---
 import { ArrowLeft, Building2, CheckCircle2 } from '@lucide/astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import GeoAnswer from '@/core/geo/GeoAnswer.astro';
 import { buildLocalizedPath, normalizeLocaleCode } from '@/core/i18n/locale';
-import { loadCaseStudies, loadCaseStudyBySlug, loadCompanyProfile } from '@/data/loaders/site-loader';
+import {
+  loadCaseStudies,
+  loadCaseStudyBySlug,
+  loadCompanyProfile,
+  loadContentBlocks,
+} from '@/data/loaders/site-loader';
 import { localeSlugStaticPaths, PRERENDER_STATIC } from '@/core/i18n/static-paths';
+
 export const prerender = PRERENDER_STATIC;
 
 export async function getStaticPaths() {
@@ -13,21 +20,32 @@ export async function getStaticPaths() {
 const locale = normalizeLocaleCode(Astro.params.locale);
 const isZh = locale.toLowerCase().startsWith('zh');
 const slug = String(Astro.params.slug || '');
-const [company, item] = await Promise.all([
+const [company, item, blocks] = await Promise.all([
   loadCompanyProfile(locale),
   loadCaseStudyBySlug(locale, slug),
+  loadContentBlocks(locale),
 ]);
 
 if (!item) {
   return Astro.redirect(buildLocalizedPath(locale, '/cases'));
 }
+
+const caseCta = blocks.case_cta;
+const ctaTitle = caseCta?.title || (isZh ? '希望复制同类增长成果？' : 'Ready for Similar Results?');
+const ctaSubtitle =
+  caseCta?.subtitle ||
+  (isZh ? '联系我们的方案专家获取针对您业务的定制评估报告。' : 'Talk to our specialists for a tailored roadmap.');
+const ctaLabel = caseCta?.cta_label || (isZh ? '立即预约评估' : 'Request Consultation');
+const ctaUrl = caseCta?.cta_url || '/contact';
 ---
 <BaseLayout
-  title={`${item.title} | ${company.name}`}
-  description={item.summary}
+  title={item.seo_title || `${item.title} | ${company.name}`}
+  description={item.seo_description || item.summary}
   locale={locale}
   restPath={`/cases/${item.slug}`}
   company={company}
+  ogImage={item.og_image}
+  robots={item.robots_directive}
 >
   <article class="py-14 sm:py-20">
     <div class="max-w-4xl mx-auto px-4 sm:px-6">
@@ -51,6 +69,11 @@ if (!item) {
 
       <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight">{item.title}</h1>
       <p class="mt-4 text-lg text-base-content/75 leading-relaxed">{item.summary}</p>
+      {item.short_answer ? (
+        <div class="mt-6">
+          <GeoAnswer label={isZh ? '案例要点' : 'Case Snapshot'} answer={item.short_answer} />
+        </div>
+      ) : null}
 
       {item.metrics?.length ? (
         <div class="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -89,13 +112,11 @@ if (!item) {
 
       <div class="mt-12 rounded-2xl bg-slate-900 text-white p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h3 class="text-xl font-bold">{isZh ? '希望复制同类增长成果？' : 'Ready for Similar Results?'}</h3>
-          <p class="mt-1 text-sm text-slate-300">
-            {isZh ? '联系我们的方案专家获取针对您业务的定制评估报告。' : 'Talk to our specialists for a tailored roadmap.'}
-          </p>
+          <h3 class="text-xl font-bold">{ctaTitle}</h3>
+          <p class="mt-1 text-sm text-slate-300">{ctaSubtitle}</p>
         </div>
-        <a href={buildLocalizedPath(locale, '/contact')} class="btn btn-primary shrink-0">
-          {isZh ? '立即预约评估' : 'Request Consultation'}
+        <a href={buildLocalizedPath(locale, ctaUrl)} class="btn btn-primary shrink-0">
+          {ctaLabel}
         </a>
       </div>
     </div>

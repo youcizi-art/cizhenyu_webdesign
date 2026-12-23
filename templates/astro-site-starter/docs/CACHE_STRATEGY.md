@@ -5,11 +5,12 @@
 >
 > **发布形态 vs 产物目标（正交）：**
 > - `publishMode=static`：构建期 `cmsFetchData`→seed transport，内容烤进产物；只上传 dist；`seed/**` 不是线上库。
-> - `publishMode=cms`：inject 后构建/运行读 CMS；展示站默认仍用 `deployTarget=pages`（构建期拉 CMS）。
-> - `deployTarget=workers_static_assets`：仅论坛/问答等需运行时 SSR 的类型；与是否接 CMS 无关。
-> 「按页更新」= purge 对应 URL 后 MISS 再生成，不是往静态桶补单个 html 文件。禁止为静态另造第二套读法（直读文件 / 线上 GET 原始 seed JSON）。
+> - `publishMode=cms` + **`deployTarget=pages`（B2B/展示站默认）**：构建期拉 CMS，HTML **烤进**产物。改 CMS 后须 **重建+再部署**；不登记 FrontendSite webhook；`/api/revalidate` 在静态产物上不可用。
+> - `publishMode=cms` + **`deployTarget=workers_static_assets`**：运行时 SSR + 真 `/api/revalidate`；CMS FrontendSite 可 webhook 失效缓存。
+> - `deployTarget` 跟站点类型走（展示=pages / 论坛问答=workers），与是否接 CMS 正交。
+> 禁止为静态另造第二套读法（直读文件 / 线上 GET 原始 seed JSON）。
 
-## 正确链路（CMS 对接站）
+## 正确链路（仅 workers 运行时）
 
 ```text
 访客 → Cloudflare 边缘
@@ -20,6 +21,13 @@
 编辑保存 → POST /api/revalidate（no-store）
   → Zone Purge + 清 Worker 回落缓存
   → 下一位访客对该路径 MISS → SSR → 再写入 48h
+```
+
+## 展示站 pages（static 或 cms 烤内容）
+
+```text
+改 seed 或 CMS → deploy_publish_site 重建 → 上传新 dist
+边缘靠 Cache Rules / 响应头（若 Deploy 配置）；无运行时 revalidate
 ```
 
 ## 前端职责

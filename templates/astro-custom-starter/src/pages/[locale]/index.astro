@@ -3,7 +3,7 @@ import { ArrowRight } from '@lucide/astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import GeoAnswer from '@/core/geo/GeoAnswer.astro';
 import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
-import { loadCompanyProfile, loadContentBlocks, loadPages } from '@/data/loaders/site-loader';
+import { loadArticles, loadCompanyProfile, loadContentBlocks, loadPages } from '@/data/loaders/site-loader';
 import { localeStaticPaths } from '@/core/i18n/static-paths';
 
 export const getStaticPaths = localeStaticPaths;
@@ -12,10 +12,11 @@ const rawLocale = Astro.params.locale || getDefaultLocale();
 if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/'), 302);
 const locale = rawLocale;
 const isZh = locale.toLowerCase().startsWith('zh');
-const [company, blocks, pages] = await Promise.all([
+const [company, blocks, pages, articles] = await Promise.all([
   loadCompanyProfile(locale),
   loadContentBlocks(locale),
   loadPages(locale),
+  loadArticles(locale),
 ]);
 const hero = blocks.hero;
 const cta = blocks.cta;
@@ -46,16 +47,39 @@ const heroExtra = (hero?.extra_json || {}) as { badge?: string };
     <GeoAnswer label={isZh ? '站点摘要' : 'Site Summary'} answer={company.short_answer || company.summary} />
   </section>
 
-  <section class="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-    <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
-      {pages.map((p) => (
-        <a href={buildLocalizedPath(locale, `/p/${p.slug}`)} class="rounded-2xl border border-base-300 bg-base-100 p-6 transition hover:border-primary">
-          <h2 class="text-xl font-bold">{p.title}</h2>
-          <p class="mt-2 text-sm text-base-content/75">{p.summary}</p>
+  {pages.length > 0 && (
+    <section class="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+      <h2 class="text-2xl font-extrabold tracking-tight">{isZh ? '专题页' : 'Pages'}</h2>
+      <div class="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">
+        {pages.map((p) => (
+          <a href={buildLocalizedPath(locale, `/p/${p.slug}`)} class="rounded-2xl border border-base-300 bg-base-100 p-6 transition hover:border-primary">
+            <h3 class="text-xl font-bold">{p.title}</h3>
+            <p class="mt-2 text-sm text-base-content/75">{p.summary}</p>
+          </a>
+        ))}
+      </div>
+    </section>
+  )}
+
+  {articles.length > 0 && (
+    <section class="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+      <div class="flex items-end justify-between gap-4">
+        <h2 class="text-2xl font-extrabold tracking-tight">{isZh ? '最新文章' : 'Latest Articles'}</h2>
+        <a href={buildLocalizedPath(locale, '/articles')} class="text-sm font-medium text-primary hover:underline">
+          {isZh ? '全部文章' : 'View all'}
         </a>
-      ))}
-    </div>
-  </section>
+      </div>
+      <div class="mt-6 divide-y divide-base-300/70">
+        {articles.slice(0, 5).map((art) => (
+          <a href={buildLocalizedPath(locale, `/articles/${art.slug}`)} class="block py-5 hover:text-primary">
+            <div class="text-xs text-base-content/55">{art.published_at}</div>
+            <h3 class="mt-1 text-lg font-bold">{art.title}</h3>
+            <p class="mt-1 text-sm text-base-content/75">{art.summary}</p>
+          </a>
+        ))}
+      </div>
+    </section>
+  )}
 
   {cta && (
     <section class="border-t border-base-300 bg-base-200/40 py-14">

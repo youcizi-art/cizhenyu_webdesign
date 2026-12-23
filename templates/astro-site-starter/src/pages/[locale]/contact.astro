@@ -3,28 +3,33 @@ import { Mail, MapPin, Phone } from '@lucide/astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import InquiryForm from '@/components/InquiryForm.astro';
 import { normalizeLocaleCode } from '@/core/i18n/locale';
-import { loadCompanyProfile } from '@/data/loaders/site-loader';
+import { loadCompanyProfile, loadContentBlocks } from '@/data/loaders/site-loader';
 import { localeStaticPaths, PRERENDER_STATIC } from '@/core/i18n/static-paths';
-export const prerender = PRERENDER_STATIC;
 
+export const prerender = PRERENDER_STATIC;
 export const getStaticPaths = localeStaticPaths;
 
 const locale = normalizeLocaleCode(Astro.params.locale);
 const isZh = locale.toLowerCase().startsWith('zh');
-const company = await loadCompanyProfile(locale);
+const [company, blocks] = await Promise.all([
+  loadCompanyProfile(locale),
+  loadContentBlocks(locale),
+]);
+const page = blocks.page_contact;
+const h1 = page?.title || (isZh ? '联系工程与商务团队' : 'Contact Our Engineering & Sales Team');
+const lead = page?.subtitle || '';
 ---
 <BaseLayout
-  title={`${isZh ? '联系我们' : 'Contact Us'} | ${company.name}`}
-  description={company.summary}
+  title={`${h1} | ${company.name}`}
+  description={company.seo_description || lead || company.summary}
   locale={locale}
   restPath="/contact"
   company={company}
 >
   <section class="max-w-5xl mx-auto px-4 sm:px-6 py-14 space-y-8">
     <div>
-      <h1 class="text-3xl sm:text-4xl font-bold tracking-tight">
-        {isZh ? '联系工程与商务团队' : 'Contact Our Engineering & Sales Team'}
-      </h1>
+      <h1 class="text-3xl sm:text-4xl font-bold tracking-tight">{h1}</h1>
+      {lead ? <p class="mt-3 text-base text-base-content/75 max-w-2xl">{lead}</p> : null}
       <div class="mt-4 flex flex-wrap gap-6 text-sm text-base-content/75">
         {company.email ? <span class="inline-flex items-center gap-1.5"><Mail class="size-4 text-primary" />{company.email}</span> : null}
         {company.phone ? <span class="inline-flex items-center gap-1.5"><Phone class="size-4 text-primary" />{company.phone}</span> : null}

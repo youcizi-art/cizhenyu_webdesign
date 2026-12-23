@@ -58,14 +58,15 @@ if (faqs.length > 0) {
   jsonLdNodes.push(buildFaqJsonLd(faqs));
 }
 
+const homeSections = (blocks.home_sections?.extra_json || {}) as Record<string, string>;
 const ui = {
-  viewSpecs: isZh ? '查看技术参数' : 'View Specifications',
-  allProducts: isZh ? '查看全部产品' : 'All Products',
-  allCases: isZh ? '更多案例' : 'All Cases',
-  allArticles: isZh ? '全部资讯' : 'All Insights',
-  casesTitle: isZh ? '标杆客户落地案例' : 'Customer Case Studies',
-  articlesTitle: isZh ? '技术洞察与选型指南' : 'Engineering Insights',
-  faqTitle: isZh ? '常见采购与技术问答' : 'Frequently Asked Questions',
+  viewSpecs: homeSections.viewSpecs || (isZh ? '查看技术参数' : 'View Specifications'),
+  allProducts: homeSections.allProducts || (isZh ? '查看全部产品' : 'All Products'),
+  allCases: homeSections.allCases || (isZh ? '更多案例' : 'All Cases'),
+  allArticles: homeSections.allArticles || (isZh ? '全部资讯' : 'All Insights'),
+  casesTitle: homeSections.casesTitle || (isZh ? '标杆客户落地案例' : 'Customer Case Studies'),
+  articlesTitle: homeSections.articlesTitle || (isZh ? '技术洞察与选型指南' : 'Engineering Insights'),
+  faqTitle: homeSections.faqTitle || (isZh ? '常见采购与技术问答' : 'Frequently Asked Questions'),
   clientFallback: isZh ? '合作客户' : 'Enterprise Client',
   aboutLabel: isZh ? `关于 ${company.name}` : `About ${company.name}`,
 };

@@ -1,7 +1,7 @@
 ---
 import { ArrowRight, Sparkles } from '@lucide/astro';
 import { getDefaultLocale, getSupportedLocales } from '@/core/i18n/locale';
-import { loadAnchorNavItems } from '@/data/loaders/site-loader';
+import { loadAnchorNavItems, loadContentBlocks } from '@/data/loaders/site-loader';
 
 interface Props {
   locale: string;
@@ -9,10 +9,18 @@ interface Props {
 }
 
 const { locale, companyName } = Astro.props;
-const navItems = await loadAnchorNavItems(locale);
+const [navItems, blocks] = await Promise.all([
+  loadAnchorNavItems(locale),
+  loadContentBlocks(locale),
+]);
 const locales = getSupportedLocales();
 const defLocale = getDefaultLocale();
 const isZh = locale.toLowerCase().startsWith('zh');
+const hero = blocks.hero;
+const cta = blocks.cta;
+const headerCtaLabel = hero?.cta_label || cta?.cta_label || (isZh ? '立即开始' : 'Get Started');
+const headerCtaHref = hero?.cta_url || cta?.cta_url || '#get-started';
+const linkItems = navItems.filter((item) => !String(item.href || '').startsWith('#get-started'));
 ---
 <header class="sticky top-0 z-40 border-b border-base-300/70 bg-base-100/85 backdrop-blur-md">
   <div class="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
@@ -24,7 +32,7 @@ const isZh = locale.toLowerCase().startsWith('zh');
     </a>
 
     <nav class="hidden items-center gap-6 md:flex" aria-label="Landing Navigation">
-      {navItems.map((item) => (
+      {linkItems.map((item) => (
         <a href={item.href} class="text-sm font-medium text-base-content/75 transition hover:text-primary">
           {item.label}
         </a>
@@ -46,8 +54,8 @@ const isZh = locale.toLowerCase().startsWith('zh');
           ))}
         </div>
       )}
-      <a href="#get-started" class="btn btn-primary btn-sm rounded-full px-4 gap-1.5">
-        <span>{isZh ? '立即开始' : 'Get Started'}</span>
+      <a href={headerCtaHref} class="btn btn-primary btn-sm rounded-full px-4 gap-1.5">
+        <span>{headerCtaLabel}</span>
         <ArrowRight class="size-3.5" />
       </a>
     </div>

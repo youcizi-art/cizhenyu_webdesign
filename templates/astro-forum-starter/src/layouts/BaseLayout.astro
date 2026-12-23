@@ -4,6 +4,7 @@ import InlineEditorOverlay from '@/core/dev/InlineEditorOverlay.astro';
 import ForumHeader from '@/components/ForumHeader.astro';
 import ForumFooter from '@/components/ForumFooter.astro';
 import { applyCacheHeaders } from '@/core/cache/http';
+import { buildLocalizedPath } from '@/core/i18n/locale';
 import { getDisplayName, getResolvedSiteConfig } from '@/core/cms/runtime-env';
 import type { CompanyProfile } from '@/data/loaders/site-loader';
 import '@/styles/global.css';
@@ -26,7 +27,7 @@ const daisyTheme = String(siteCfg.theme || 'corporate');
 const siteName = company.name || getDisplayName();
 const brandColor = String(siteCfg.brand?.primaryColor || '').trim();
 const googleFontsUrl = String(siteCfg.brand?.googleFontsUrl || '').trim();
-const canonicalPath = restPath === '/' ? `/${locale}` : `/${locale}${restPath}`;
+const canonicalPath = buildLocalizedPath(locale, restPath);
 
 if (noStore) {
   Astro.response.headers.set('Cache-Control', 'private, no-store');

@@ -1,0 +1,32 @@
+{
+  "collectionSlug": "page",
+  "items": [
+    {
+      "languageGroupKey": "page-oem-process",
+      "locales": {
+        "en-US": {
+          "title": "OEM / ODM Engagement Process",
+          "slug": "oem-process",
+          "summary": "How we scope, sample, and scale custom manufacturing programs with global buyers.",
+          "content": "<p>Our OEM workflow covers requirement intake, engineering review, sampling, pilot runs, and volume delivery with export documentation.</p><ol><li>Spec intake &amp; feasibility</li><li>Prototype / sample approval</li><li>Pilot production &amp; QC gates</li><li>Volume shipment &amp; after-sales</li></ol>",
+          "short_answer": "PrecisionTech runs a four-stage OEM process from spec intake to volume delivery with export-ready QC packs.",
+          "status": "published",
+          "seo_title": "OEM Process | PrecisionTech",
+          "seo_description": "OEM/ODM engagement stages for industrial buyers.",
+          "robots_directive": "index,follow"
+        },
+        "zh-CN": {
+          "title": "OEM / ODM 合作流程",
+          "slug": "oem-process",
+          "summary": "面向全球采购商的定制制造合作路径：需求评估、打样、试产与批量交付。",
+          "content": "<p>我们的 OEM 流程覆盖需求收集、工程评估、样品确认、试产与批量交付，并配套出口合规文件。</p><ol><li>规格评估与可行性</li><li>样品打样与确认</li><li>试产与质量门禁</li><li>批量出货与售后</li></ol>",
+          "short_answer": "PrecisionTech 提供从规格评估到批量交付的四阶段 OEM 合作流程，并配套出口质检文件。",
+          "status": "published",
+          "seo_title": "OEM 合作流程 | PrecisionTech",
+          "seo_description": "工业采购商 OEM/ODM 合作阶段说明。",
+          "robots_directive": "index,follow"
+        }
+      }
+    }
+  ]
+}

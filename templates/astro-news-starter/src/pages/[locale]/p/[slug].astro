@@ -1,39 +1,41 @@
 ---
 import { ArrowLeft } from '@lucide/astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
-import { loadCompanyProfile } from '@/data/loaders/site-loader';
+import { buildLocalizedPath, normalizeLocaleCode } from '@/core/i18n/locale';
+import { loadCompanyProfile, loadPageBySlug, loadPages } from '@/data/loaders/site-loader';
 import { localeSlugStaticPaths } from '@/core/i18n/static-paths';
 
 export async function getStaticPaths() {
-  return localeSlugStaticPaths(async () => []);
+  return localeSlugStaticPaths((locale) => loadPages(locale));
 }
 
-const rawLocale = Astro.params.locale || getDefaultLocale();
-if (!isSupportedLocale(rawLocale)) {
-  return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/'), 302);
-}
-const locale = rawLocale;
-const slug = decodeURIComponent(Astro.params.slug || 'overview');
+const locale = normalizeLocaleCode(Astro.params.locale);
 const isZh = locale.toLowerCase().startsWith('zh');
-const company = await loadCompanyProfile(locale);
-const readableTitle = slug.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+const slug = String(Astro.params.slug || '');
+const [company, page] = await Promise.all([
+  loadCompanyProfile(locale),
+  loadPageBySlug(locale, slug),
+]);
+if (!page) {
+  return Astro.redirect(buildLocalizedPath(locale, '/'), 302);
+}
 ---
 <BaseLayout
-  title={`${readableTitle} | ${company.name}`}
-  description={company.summary}
+  title={page.seo_title || `${page.title} | ${company.name}`}
+  description={page.seo_description || page.summary || company.summary}
   locale={locale}
-  restPath={`//${slug}`}
+  restPath={`/p/${page.slug}`}
   company={company}
+  ogImage={page.og_image}
+  robots={page.robots_directive}
 >
   <article class="mx-auto max-w-4xl px-4 py-14 sm:px-6 space-y-6">
     <a href={buildLocalizedPath(locale, '/')} class="inline-flex items-center gap-1.5 text-sm text-base-content/65 hover:text-primary">
       <ArrowLeft class="size-4" />
-      <span>{isZh ? '返回头条首页' : 'Back to Headlines'}</span>
+      <span>{isZh ? '返回首页' : 'Back to Home'}</span>
     </a>
-    <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">{readableTitle}</h1>
-    <div class="prose prose-base max-w-none">
-      <p>{company.summary}</p>
-    </div>
+    <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">{page.title}</h1>
+    {page.summary ? <p class="text-base text-base-content/75">{page.summary}</p> : null}
+    {page.content ? <div class="prose prose-base max-w-none" set:html={page.content} /> : null}
   </article>
 </BaseLayout>

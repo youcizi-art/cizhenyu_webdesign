@@ -2,11 +2,11 @@
 import { ArrowLeft } from '@lucide/astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
-import { loadCompanyProfile } from '@/data/loaders/site-loader';
+import { loadCompanyProfile, loadTestimonialBySlug, loadTestimonials } from '@/data/loaders/site-loader';
 import { localeSlugStaticPaths } from '@/core/i18n/static-paths';
 
 export async function getStaticPaths() {
-  return localeSlugStaticPaths(async () => []);
+  return localeSlugStaticPaths((locale) => loadTestimonials(locale));
 }
 
 const rawLocale = Astro.params.locale || getDefaultLocale();
@@ -14,16 +14,21 @@ if (!isSupportedLocale(rawLocale)) {
   return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/cases'), 302);
 }
 const locale = rawLocale;
-const slug = decodeURIComponent(Astro.params.slug || 'overview');
+const slug = decodeURIComponent(Astro.params.slug || '');
 const isZh = locale.toLowerCase().startsWith('zh');
-const company = await loadCompanyProfile(locale);
-const readableTitle = slug.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+const [company, story] = await Promise.all([
+  loadCompanyProfile(locale),
+  loadTestimonialBySlug(locale, slug),
+]);
+if (!story) {
+  return Astro.redirect(buildLocalizedPath(locale, '/cases'), 302);
+}
 ---
 <BaseLayout
-  title={`${readableTitle} | ${company.name}`}
-  description={company.summary}
+  title={`${story.title} | ${company.name}`}
+  description={story.summary}
   locale={locale}
-  restPath={`/cases/${slug}`}
+  restPath={`/cases/${story.slug}`}
   company={company}
 >
   <article class="mx-auto max-w-4xl px-4 py-14 sm:px-6 space-y-6">
@@ -31,9 +36,11 @@ const readableTitle = slug.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUp
       <ArrowLeft class="size-4" />
       <span>{isZh ? '返回客户案例' : 'Back to Cases'}</span>
     </a>
-    <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">{readableTitle}</h1>
+    {story.metric ? <div class="badge badge-primary badge-soft">{story.metric}</div> : null}
+    <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">{story.title}</h1>
+    <p class="text-sm font-medium text-base-content/70">{story.client_name}</p>
     <div class="prose prose-base max-w-none">
-      <p>{company.summary}</p>
+      <p>{story.summary}</p>
     </div>
   </article>
 </BaseLayout>

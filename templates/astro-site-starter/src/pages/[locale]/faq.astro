@@ -3,23 +3,34 @@ import { HelpCircle } from '@lucide/astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { buildLocalizedPath, normalizeLocaleCode } from '@/core/i18n/locale';
 import { buildFaqJsonLd } from '@/core/seo/schema-org';
-import { loadCompanyProfile, loadFaqs } from '@/data/loaders/site-loader';
+import { loadCompanyProfile, loadContentBlocks, loadFaqs } from '@/data/loaders/site-loader';
 import { localeStaticPaths, PRERENDER_STATIC } from '@/core/i18n/static-paths';
-export const prerender = PRERENDER_STATIC;
 
+export const prerender = PRERENDER_STATIC;
 export const getStaticPaths = localeStaticPaths;
 
 const locale = normalizeLocaleCode(Astro.params.locale);
 const isZh = locale.toLowerCase().startsWith('zh');
-const [company, faqs] = await Promise.all([
+const [company, faqs, blocks] = await Promise.all([
   loadCompanyProfile(locale),
   loadFaqs(locale),
+  loadContentBlocks(locale),
 ]);
+const page = blocks.page_faq;
+const pageExtra = (page?.extra_json || {}) as Record<string, string>;
+const h1 = page?.title || (isZh ? '常见问题解答' : 'Frequently Asked Questions');
+const lead =
+  page?.subtitle ||
+  (isZh
+    ? '汇总合作流程、交付标准、服务保障与技术支持等核心问题。'
+    : 'Clear answers on pricing, implementation timelines, compliance, and ongoing support.');
+const badge = pageExtra.badge || (isZh ? '权威解答 · 透明交付' : 'Knowledge Base');
+const ctaLabel = pageExtra.cta_label || (isZh ? '还有其他问题？直接联系顾问' : 'Still Have Questions? Contact Us');
 const jsonLdNodes = faqs.length > 0 ? [buildFaqJsonLd(faqs)] : [];
 ---
 <BaseLayout
-  title={`${isZh ? '常见问题 FAQ' : 'Frequently Asked Questions'} | ${company.name}`}
-  description={isZh ? `${company.name} 常见问题与专业解答` : `Frequently asked questions and technical answers from ${company.name}`}
+  title={`${h1} | ${company.name}`}
+  description={company.seo_description || lead}
   locale={locale}
   restPath="/faq"
   company={company}
@@ -29,16 +40,10 @@ const jsonLdNodes = faqs.length > 0 ? [buildFaqJsonLd(faqs)] : [];
     <div class="max-w-4xl mx-auto px-4 sm:px-6 text-center">
       <div class="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary mb-4">
         <HelpCircle class="size-3.5" />
-        <span>{isZh ? '权威解答 · 透明交付' : 'Knowledge Base'}</span>
+        <span>{badge}</span>
       </div>
-      <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight">
-        {isZh ? '常见问题解答' : 'Frequently Asked Questions'}
-      </h1>
-      <p class="mt-4 text-base sm:text-lg text-base-content/70 leading-relaxed">
-        {isZh
-          ? '汇总合作流程、交付标准、服务保障与技术支持等核心问题。'
-          : 'Clear answers on pricing, implementation timelines, compliance, and ongoing support.'}
-      </p>
+      <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight">{h1}</h1>
+      <p class="mt-4 text-base sm:text-lg text-base-content/70 leading-relaxed">{lead}</p>
     </div>
   </section>
 
@@ -56,7 +61,7 @@ const jsonLdNodes = faqs.length > 0 ? [buildFaqJsonLd(faqs)] : [];
 
       <div class="pt-8 text-center">
         <a href={buildLocalizedPath(locale, '/contact')} class="btn btn-primary px-7">
-          {isZh ? '还有其他问题？直接联系顾问' : 'Still Have Questions? Contact Us'}
+          {ctaLabel}
         </a>
       </div>
     </div>

@@ -5,6 +5,7 @@ import SiteHeader from '@/components/SiteHeader.astro';
 import SiteFooter from '@/components/SiteFooter.astro';
 import CrmChatWidget from '@/components/CrmChatWidget.astro';
 import { applyCacheHeaders } from '@/core/cache/http';
+import { buildLocalizedPath } from '@/core/i18n/locale';
 import { getDisplayName, getResolvedSiteConfig } from '@/core/cms/runtime-env';
 import type { CompanyProfile } from '@/data/loaders/site-loader';
 import '@/styles/global.css';
@@ -44,7 +45,7 @@ const customHeadScript = String(siteCfg.customHeadScript || '').trim();
 const siteName = company.name || getDisplayName();
 const brandColor = String(siteCfg.brand?.primaryColor || '').trim();
 const googleFontsUrl = String(siteCfg.brand?.googleFontsUrl || '').trim();
-const canonicalPath = restPath === '/' ? `/${locale}` : `/${locale}${restPath}`;
+const canonicalPath = buildLocalizedPath(locale, restPath);
 
 // 标准化零代码营销埋点槽位（GA4 / GTM / 站长验证）
 const analytics = (siteCfg.analytics || {}) as Record<string, string>;
@@ -58,7 +59,7 @@ const dock = (siteCfg.conversionDock || {}) as Record<string, any>;
 const dockEnabled = Boolean(dock.enabled);
 const dockWhatsapp = String(dock.whatsapp || '').trim();
 const dockEmail = String(dock.email || company.email || '').trim();
-const dockContactHref = `/${locale}/contact`;
+const dockContactHref = buildLocalizedPath(locale, '/contact');
 
 const isZhLocale = locale.toLowerCase().startsWith('zh');
 

@@ -1,7 +1,14 @@
 import type { APIRoute } from 'astro';
 import { getSiteOrigin } from '@/core/cms/runtime-env';
 import { buildLocalizedPath, getDefaultLocale, getSupportedLocales } from '@/core/i18n/locale';
-import { loadArticles, loadProducts } from '@/data/loaders/site-loader';
+import {
+  loadArticles,
+  loadCaseStudies,
+  loadIndustries,
+  loadPages,
+  loadProducts,
+  loadResources,
+} from '@/data/loaders/site-loader';
 
 export const prerender = import.meta.env.CIZHENYU_IS_PAGES === '1';
 
@@ -114,6 +121,12 @@ export const GET: APIRoute = async ({ url }) => {
     { path: '/', priority: '1.0' },
     { path: '/products', priority: '0.8' },
     { path: '/articles', priority: '0.8' },
+    { path: '/cases', priority: '0.8' },
+    { path: '/industries', priority: '0.7' },
+    { path: '/solutions', priority: '0.7' },
+    { path: '/resources', priority: '0.7' },
+    { path: '/downloads', priority: '0.7' },
+    { path: '/faq', priority: '0.7' },
     { path: '/about', priority: '0.8' },
     { path: '/contact', priority: '0.8' },
   ];
@@ -138,9 +151,13 @@ export const GET: APIRoute = async ({ url }) => {
       });
     }
 
-    const [products, articles] = await Promise.all([
+    const [products, articles, cases, industries, resources, pages] = await Promise.all([
       loadProducts(locale).catch(() => []),
       loadArticles(locale).catch(() => []),
+      loadCaseStudies(locale).catch(() => []),
+      loadIndustries(locale).catch(() => []),
+      loadResources(locale).catch(() => []),
+      loadPages(locale).catch(() => []),
     ]);
 
     for (const p of products) {
@@ -163,6 +180,50 @@ export const GET: APIRoute = async ({ url }) => {
         priority: '0.7',
         lastmod: entityLastmod(a),
         robots: a.robots_directive || 'index,follow',
+      });
+    }
+    for (const c of cases) {
+      if (!c.slug) continue;
+      raw.push({
+        restPath: `/cases/${c.slug}`,
+        locale,
+        groupKey: `case:${c.slug}`,
+        priority: '0.7',
+        lastmod: entityLastmod(c),
+        robots: c.robots_directive || 'index,follow',
+      });
+    }
+    for (const ind of industries) {
+      if (!ind.slug) continue;
+      raw.push({
+        restPath: `/industries/${ind.slug}`,
+        locale,
+        groupKey: `industry:${ind.slug}`,
+        priority: '0.65',
+        lastmod: entityLastmod(ind),
+        robots: ind.robots_directive || 'index,follow',
+      });
+      raw.push({
+        restPath: `/solutions/${ind.slug}`,
+        locale,
+        groupKey: `solution:${ind.slug}`,
+        priority: '0.65',
+        lastmod: entityLastmod(ind),
+        robots: ind.robots_directive || 'index,follow',
+      });
+    }
+    // resources are listed on /resources|/downloads index pages (no per-slug route yet)
+    void resources;
+
+    for (const page of pages) {
+      if (!page.slug) continue;
+      raw.push({
+        restPath: `/p/${page.slug}`,
+        locale,
+        groupKey: `page:${page.languageGroupKey || page.slug}`,
+        priority: '0.65',
+        lastmod: entityLastmod(page),
+        robots: page.robots_directive || 'index,follow',
       });
     }
   }

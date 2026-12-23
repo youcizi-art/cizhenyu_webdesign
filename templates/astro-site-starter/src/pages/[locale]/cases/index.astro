@@ -2,22 +2,33 @@
 import { ArrowRight, Award, Building2 } from '@lucide/astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { buildLocalizedPath, normalizeLocaleCode } from '@/core/i18n/locale';
-import { loadCaseStudies, loadCompanyProfile } from '@/data/loaders/site-loader';
+import { loadCaseStudies, loadCompanyProfile, loadContentBlocks } from '@/data/loaders/site-loader';
 import { localeStaticPaths, PRERENDER_STATIC } from '@/core/i18n/static-paths';
-export const prerender = PRERENDER_STATIC;
 
+export const prerender = PRERENDER_STATIC;
 export const getStaticPaths = localeStaticPaths;
 
 const locale = normalizeLocaleCode(Astro.params.locale);
 const isZh = locale.toLowerCase().startsWith('zh');
-const [company, cases] = await Promise.all([
+const [company, cases, blocks] = await Promise.all([
   loadCompanyProfile(locale),
   loadCaseStudies(locale),
+  loadContentBlocks(locale),
 ]);
+const page = blocks.page_cases;
+const pageExtra = (page?.extra_json || {}) as Record<string, string>;
+const h1 = page?.title || (isZh ? '客户成功案例' : 'Case Studies');
+const lead =
+  page?.subtitle ||
+  (isZh
+    ? '深入剖析真实客户背景、核心挑战、技术实施方案与可量化的业务增长结果。'
+    : 'Explore how global partners overcome operational bottlenecks and achieve measurable growth.');
+const badge = pageExtra.badge || (isZh ? '标杆案例与量化成果' : 'Proven Client Outcomes');
+const ctaLabel = pageExtra.cta_label || (isZh ? '阅读完整案例' : 'Read Full Case');
 ---
 <BaseLayout
-  title={`${isZh ? '客户案例' : 'Case Studies'} | ${company.name}`}
-  description={isZh ? `${company.name} 标杆客户落地案例与量化业务成果` : `Verified client outcomes and case studies by ${company.name}`}
+  title={`${h1} | ${company.name}`}
+  description={company.seo_description || lead}
   locale={locale}
   restPath="/cases"
   company={company}
@@ -26,16 +37,10 @@ const [company, cases] = await Promise.all([
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary mb-4">
         <Award class="size-3.5" />
-        <span>{isZh ? '标杆案例与量化成果' : 'Proven Client Outcomes'}</span>
+        <span>{badge}</span>
       </div>
-      <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight max-w-3xl">
-        {isZh ? '客户成功案例' : 'Case Studies'}
-      </h1>
-      <p class="mt-4 text-base sm:text-lg text-base-content/70 max-w-2xl leading-relaxed">
-        {isZh
-          ? '深入剖析真实客户背景、核心挑战、技术实施方案与可量化的业务增长结果。'
-          : 'Explore how global partners overcome operational bottlenecks and achieve measurable growth.'}
-      </p>
+      <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight max-w-3xl">{h1}</h1>
+      <p class="mt-4 text-base sm:text-lg text-base-content/70 max-w-2xl leading-relaxed">{lead}</p>
     </div>
   </section>
 
@@ -70,11 +75,8 @@ const [company, cases] = await Promise.all([
               ) : null}
             </div>
             <div class="mt-6">
-              <a
-                href={buildLocalizedPath(locale, `/cases/${c.slug}`)}
-                class="btn btn-sm btn-outline gap-1.5"
-              >
-                <span>{isZh ? '阅读完整案例' : 'Read Full Case'}</span>
+              <a href={buildLocalizedPath(locale, `/cases/${c.slug}`)} class="btn btn-sm btn-outline gap-1.5">
+                <span>{ctaLabel}</span>
                 <ArrowRight class="size-3.5" />
               </a>
             </div>

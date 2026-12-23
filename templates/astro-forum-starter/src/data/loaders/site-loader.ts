@@ -10,7 +10,7 @@ import {
   resolveMediaUrl,
   type PublicListPayload,
 } from '@/core/cms/client';
-import { normalizeLocaleCode } from '@/core/i18n/locale';
+import { buildLocalizedPath, normalizeLocaleCode } from '@/core/i18n/locale';
 
 export interface CompanyProfile {
   name: string;
@@ -19,6 +19,17 @@ export interface CompanyProfile {
   short_answer: string;
   email: string;
   logo?: string;
+  og_image?: string;
+  robots_directive?: string;
+}
+
+export interface ForumPageItem {
+  slug: string;
+  title: string;
+  summary: string;
+  content: string;
+  seo_title?: string;
+  seo_description?: string;
   og_image?: string;
   robots_directive?: string;
 }
@@ -133,6 +144,28 @@ export async function loadRepliesForThread(locale: string, targetSlug: string): 
   return rows.filter((r) => String(r.target_slug || '') === targetSlug).map(mapReplyRow);
 }
 
+function mapPageRow(row: Record<string, unknown>): ForumPageItem {
+  return {
+    slug: String(row.slug || ''),
+    title: String(row.title || ''),
+    summary: String(row.summary || ''),
+    content: String(row.content || ''),
+    seo_title: String(row.seo_title || '').trim() || undefined,
+    seo_description: String(row.seo_description || '').trim() || undefined,
+    og_image: resolveMediaUrl(row.og_image) || undefined,
+    robots_directive: String(row.robots_directive || '').trim() || undefined,
+  };
+}
+
+export async function loadPages(locale: string): Promise<ForumPageItem[]> {
+  const rows = await fetchList('content', 'page', normalizeLocaleCode(locale), 50);
+  return rows.map(mapPageRow).filter((p) => p.slug);
+}
+
+export async function loadPageBySlug(locale: string, slug: string): Promise<ForumPageItem | null> {
+  return (await loadPages(locale)).find((p) => p.slug === slug) ?? null;
+}
+
 /** 导航：settings/nav_menu_item（本地 seed 或线上 CMS，同一客户端） */
 export async function loadNavItems(
   locale: string,
@@ -150,7 +183,11 @@ export async function loadNavItems(
     .sort((a, b) => a.sort - b.sort)
     .map((row) => {
       const sub =
-        row.hrefRaw === '/' ? '' : row.hrefRaw.startsWith('/') ? row.hrefRaw : `/${row.hrefRaw}`;
-      return { key: row.key, label: row.label, href: `/${loc}${sub}` };
+        row.hrefRaw === '/'
+          ? '/'
+          : row.hrefRaw.startsWith('/')
+            ? row.hrefRaw
+            : `/${row.hrefRaw}`;
+      return { key: row.key, label: row.label, href: buildLocalizedPath(loc, sub) };
     });
 }

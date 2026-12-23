@@ -36,6 +36,8 @@ Studio 顶栏可切换，也可用 **`webdesign_set_content_mode`**（`mode: loc
 3. 切 dataSource: cms / Studio 直连；
 4. **禁止**为静态另造第二套读法（直读文件、线上 GET 原始 seed JSON 主路径等）。
 
+**缓存：** 展示站默认 `deployTarget=pages` → 内容烤进产物，改 CMS/seed 后须重建部署；FrontendSite `/api/revalidate` webhook **仅** `workers_static_assets` 登记。pages 上不要期望「后台一改就清缓存出新页」。
+
 ## 1. 先查 Deploy 环境上下文
 首先调用 `deploy_get_context`：
 - 检查 `cms.loggedIn` 与 `cms.origin`（若未登录，提示用户在 Deploy 中登录目标 CMS）；

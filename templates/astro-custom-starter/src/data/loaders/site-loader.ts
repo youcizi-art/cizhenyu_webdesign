@@ -10,7 +10,7 @@ import {
   resolveMediaUrl,
   type PublicListPayload,
 } from '@/core/cms/client';
-import { normalizeLocaleCode } from '@/core/i18n/locale';
+import { buildLocalizedPath, normalizeLocaleCode } from '@/core/i18n/locale';
 
 export interface CompanyProfile {
   name: string;
@@ -37,6 +37,23 @@ export interface CustomPageItem {
   title: string;
   summary: string;
   content: string;
+  seo_title?: string;
+  seo_description?: string;
+  og_image?: string;
+  robots_directive?: string;
+}
+
+export interface CustomArticle {
+  slug: string;
+  title: string;
+  author: string;
+  summary: string;
+  short_answer?: string;
+  content: string;
+  published_at: string;
+  seo_title?: string;
+  seo_description?: string;
+  robots_directive?: string;
 }
 
 function mapCompanyRow(row: Record<string, unknown>): CompanyProfile {
@@ -74,6 +91,25 @@ function mapPageRow(row: Record<string, unknown>): CustomPageItem {
     title: String(row.title || ''),
     summary: String(row.summary || ''),
     content: String(row.content || ''),
+    seo_title: String(row.seo_title || '').trim() || undefined,
+    seo_description: String(row.seo_description || '').trim() || undefined,
+    og_image: resolveMediaUrl(row.og_image) || undefined,
+    robots_directive: String(row.robots_directive || '').trim() || undefined,
+  };
+}
+
+function mapArticleRow(row: Record<string, unknown>): CustomArticle {
+  return {
+    slug: String(row.slug || row.url_slug || ''),
+    title: String(row.title || ''),
+    author: String(row.author || ''),
+    summary: String(row.summary || row.excerpt || ''),
+    short_answer: String(row.short_answer || '').trim() || undefined,
+    content: String(row.content || ''),
+    published_at: String(row.published_at || row.publishedAt || row.updated_at || '').slice(0, 10),
+    seo_title: String(row.seo_title || '').trim() || undefined,
+    seo_description: String(row.seo_description || '').trim() || undefined,
+    robots_directive: String(row.robots_directive || '').trim() || undefined,
   };
 }
 
@@ -120,6 +156,18 @@ export async function loadPageBySlug(locale: string, slug: string): Promise<Cust
   return (await loadPages(locale)).find((p) => p.slug === slug) ?? null;
 }
 
+export async function loadArticles(locale: string): Promise<CustomArticle[]> {
+  const rows = await fetchList('content', 'article', normalizeLocaleCode(locale), 60);
+  return rows
+    .map(mapArticleRow)
+    .filter((a) => a.slug)
+    .sort((a, b) => b.published_at.localeCompare(a.published_at));
+}
+
+export async function loadArticleBySlug(locale: string, slug: string): Promise<CustomArticle | null> {
+  return (await loadArticles(locale)).find((a) => a.slug === slug) ?? null;
+}
+
 /** 导航：settings/nav_menu_item（本地 seed 或线上 CMS，同一客户端） */
 export async function loadNavItems(
   locale: string,
@@ -137,7 +185,11 @@ export async function loadNavItems(
     .sort((a, b) => a.sort - b.sort)
     .map((row) => {
       const sub =
-        row.hrefRaw === '/' ? '' : row.hrefRaw.startsWith('/') ? row.hrefRaw : `/${row.hrefRaw}`;
-      return { key: row.key, label: row.label, href: `/${loc}${sub}` };
+        row.hrefRaw === '/'
+          ? '/'
+          : row.hrefRaw.startsWith('/')
+            ? row.hrefRaw
+            : `/${row.hrefRaw}`;
+      return { key: row.key, label: row.label, href: buildLocalizedPath(loc, sub) };
     });
 }

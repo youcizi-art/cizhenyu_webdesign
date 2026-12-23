@@ -27,21 +27,21 @@ const contentLogo = String(companyLogo || '').trim();
         class="inline-flex items-center gap-2.5 font-semibold text-base tracking-tight text-base-content hover:text-primary transition-colors"
         href={buildLocalizedPath(locale, '/')}
       >
-        {brandLogo ? (
-          <WdMedia
-            src={brandLogo}
-            alt={companyName}
-            source="static"
-            field="brand.logo"
-            class="size-8 rounded-lg object-contain"
-            loading="eager"
-          />
-        ) : contentLogo ? (
+        {contentLogo ? (
           <WdMedia
             src={contentLogo}
             alt={companyName}
             source="content"
             field="company_info.logo"
+            class="size-8 rounded-lg object-contain"
+            loading="eager"
+          />
+        ) : brandLogo ? (
+          <WdMedia
+            src={brandLogo}
+            alt={companyName}
+            source="static"
+            field="brand.logo"
             class="size-8 rounded-lg object-contain"
             loading="eager"
           />

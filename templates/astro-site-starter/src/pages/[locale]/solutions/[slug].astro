@@ -1,24 +1,37 @@
 ﻿---
-import { ArrowLeft } from '@lucide/astro';
+import { ArrowLeft, CheckCircle2, ShieldAlert } from '@lucide/astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
+import GeoAnswer from '@/core/geo/GeoAnswer.astro';
+import { buildLocalizedPath, normalizeLocaleCode } from '@/core/i18n/locale';
 import { loadCompanyProfile, loadIndustries, loadIndustryBySlug } from '@/data/loaders/site-loader';
 import { localeSlugStaticPaths, PRERENDER_STATIC } from '@/core/i18n/static-paths';
+
 export const prerender = PRERENDER_STATIC;
 
 export async function getStaticPaths() {
   return localeSlugStaticPaths((locale) => loadIndustries(locale));
 }
 
-const rawLocale = Astro.params.locale || getDefaultLocale();
-if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/solutions'), 302);
-const locale = rawLocale;
-const slug = Astro.params.slug || '';
+const locale = normalizeLocaleCode(Astro.params.locale);
 const isZh = locale.toLowerCase().startsWith('zh');
-const [company, item] = await Promise.all([loadCompanyProfile(locale), loadIndustryBySlug(locale, slug)]);
-if (!item) return Astro.redirect(buildLocalizedPath(locale, '/solutions'), 302);
+const slug = String(Astro.params.slug || '');
+const [company, item] = await Promise.all([
+  loadCompanyProfile(locale),
+  loadIndustryBySlug(locale, slug),
+]);
+if (!item) {
+  return Astro.redirect(buildLocalizedPath(locale, '/solutions'), 302);
+}
 ---
-<BaseLayout title={`${item.title} | ${company.name}`} description={item.summary} locale={locale} restPath={`/solutions/${item.slug}`} company={company}>
+<BaseLayout
+  title={item.seo_title || `${item.title} | ${company.name}`}
+  description={item.seo_description || item.summary}
+  locale={locale}
+  restPath={`/solutions/${item.slug}`}
+  company={company}
+  ogImage={item.og_image}
+  robots={item.robots_directive}
+>
   <article class="mx-auto max-w-4xl px-4 py-14 sm:px-6 space-y-6">
     <a href={buildLocalizedPath(locale, '/solutions')} class="inline-flex items-center gap-1.5 text-sm text-base-content/65 hover:text-primary">
       <ArrowLeft class="size-4" />
@@ -26,6 +39,34 @@ if (!item) return Astro.redirect(buildLocalizedPath(locale, '/solutions'), 302);
     </a>
     <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">{item.title}</h1>
     <p class="text-base text-base-content/75">{item.summary}</p>
-    <div class="prose prose-base max-w-none" set:html={item.content || item.solution || item.pain_points || ''} />
+    {item.short_answer ? (
+      <GeoAnswer label={isZh ? '方案要点' : 'Solution Snapshot'} answer={item.short_answer} />
+    ) : null}
+    <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+      {item.pain_points ? (
+        <section class="rounded-2xl border border-base-200 bg-base-100 p-6">
+          <h2 class="mb-2 inline-flex items-center gap-2 text-lg font-bold">
+            <ShieldAlert class="size-5 text-amber-600" />
+            <span>{isZh ? '行业核心痛点' : 'Key Pain Points'}</span>
+          </h2>
+          <p class="text-sm leading-relaxed text-base-content/80 sm:text-base">{item.pain_points}</p>
+        </section>
+      ) : null}
+      {item.solution ? (
+        <section class="rounded-2xl border border-primary/25 bg-primary/5 p-6">
+          <h2 class="mb-2 inline-flex items-center gap-2 text-lg font-bold text-primary">
+            <CheckCircle2 class="size-5" />
+            <span>{isZh ? '定制解决方案' : 'Recommended Approach'}</span>
+          </h2>
+          <p class="text-sm leading-relaxed text-base-content/85 sm:text-base">{item.solution}</p>
+        </section>
+      ) : null}
+    </div>
+    {item.content ? <div class="prose prose-base max-w-none" set:html={item.content} /> : null}
+    <div class="pt-4 text-center">
+      <a href={buildLocalizedPath(locale, '/contact')} class="btn btn-primary px-8">
+        {isZh ? '获取该行业专属方案报价' : 'Request Industry Proposal'}
+      </a>
+    </div>
   </article>
 </BaseLayout>

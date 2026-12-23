@@ -12,7 +12,7 @@ import {
   type PublicListPayload,
 } from '@/core/cms/client';
 import { getDataSourceMode } from '@/core/cms/runtime-env';
-import { normalizeLocaleCode } from '@/core/i18n/locale';
+import { buildLocalizedPath, normalizeLocaleCode } from '@/core/i18n/locale';
 
 export interface CompanyProfile {
   name: string;
@@ -181,6 +181,44 @@ export async function loadFlashNews(locale: string): Promise<FlashNewsItem[]> {
   return rows.map(mapFlashNewsRow);
 }
 
+export interface PageItem {
+  slug: string;
+  title: string;
+  summary: string;
+  content?: string;
+  short_answer?: string;
+  seo_title?: string;
+  seo_description?: string;
+  robots_directive?: string;
+  og_image?: string;
+}
+
+function mapPageRow(row: Record<string, unknown>): PageItem {
+  return {
+    slug: String(row.slug || row.url_slug || row.id || ''),
+    title: String(row.title || ''),
+    summary: String(row.summary || ''),
+    content: String(row.content || '').trim() || undefined,
+    short_answer: String(row.short_answer || '').trim() || undefined,
+    seo_title: String(row.seo_title || '').trim() || undefined,
+    seo_description: String(row.seo_description || '').trim() || undefined,
+    robots_directive: String(row.robots_directive || '').trim() || undefined,
+    og_image: resolveMediaUrl(row.og_image) || undefined,
+  };
+}
+
+export async function loadPages(locale: string): Promise<PageItem[]> {
+  const rows = await fetchList('content', 'page', normalizeLocaleCode(locale), 40);
+  return rows.map(mapPageRow).filter((p) => p.slug);
+}
+
+export async function loadPageBySlug(locale: string, slug: string): Promise<PageItem | null> {
+  const needle = String(slug || '').trim().toLowerCase();
+  if (!needle) return null;
+  const items = await loadPages(locale);
+  return items.find((p) => p.slug.toLowerCase() === needle) ?? null;
+}
+
 /** 导航：settings/nav_menu_item（本地 seed 或线上 CMS，同一客户端） */
 export async function loadNavItems(
   locale: string,
@@ -198,8 +236,12 @@ export async function loadNavItems(
     .sort((a, b) => a.sort - b.sort)
     .map((row) => {
       const sub =
-        row.hrefRaw === '/' ? '' : row.hrefRaw.startsWith('/') ? row.hrefRaw : `/${row.hrefRaw}`;
-      return { key: row.key, label: row.label, href: `/${loc}${sub}` };
+        row.hrefRaw === '/'
+          ? '/'
+          : row.hrefRaw.startsWith('/')
+            ? row.hrefRaw
+            : `/${row.hrefRaw}`;
+      return { key: row.key, label: row.label, href: buildLocalizedPath(loc, sub) };
     });
 }
 

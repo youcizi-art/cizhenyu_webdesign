@@ -1,7 +1,8 @@
 ---
 /**
- * 根路径由 middleware rewrite 到 /{defaultLocale}（浏览器仍显示 /）。
- * 此处不再 redirect/rewrite，避免与 middleware 叠加成 302 死循环（SEO）。
+ * 开发/workers：根路径由 middleware rewrite 到 /{defaultLocale}（浏览器仍显示 /）。
+ * pages 静态产物：build-with-target 写入 dist/_redirects（/ → /{defaultLocale}/ 200）。
+ * 此处不再 Astro redirect，避免与 middleware 叠加成 302 死循环。
  */
 export const prerender = false;
 return new Response('Not Found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });

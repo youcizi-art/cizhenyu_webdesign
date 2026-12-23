@@ -10,6 +10,7 @@ import caseStudySeed from '@seed/case_study.json';
 import industrySeed from '@seed/industry.json';
 import resourceSeed from '@seed/resource.json';
 import navMenuItemSeed from '@seed/nav_menu_item.json';
+import pageSeed from '@seed/page.json';
 
 export type SeedEntry = {
   languageGroupKey: string;
@@ -31,6 +32,7 @@ const REGISTRY: Record<string, SeedDocument> = {
   industry: industrySeed as unknown as SeedDocument,
   resource: resourceSeed as unknown as SeedDocument,
   nav_menu_item: navMenuItemSeed as unknown as SeedDocument,
+  page: pageSeed as unknown as SeedDocument,
 };
 
 /** 解析 `{ns}_{logical}` 或裸 `logical` → 注册表文档 */

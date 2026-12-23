@@ -1,6 +1,7 @@
 ---
+import { ArrowLeft } from '@lucide/astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
+import { buildLocalizedPath, normalizeLocaleCode } from '@/core/i18n/locale';
 import { loadCompanyProfile, loadPageBySlug, loadPages } from '@/data/loaders/site-loader';
 import { localeSlugStaticPaths } from '@/core/i18n/static-paths';
 
@@ -8,17 +9,36 @@ export async function getStaticPaths() {
   return localeSlugStaticPaths((locale) => loadPages(locale));
 }
 
-const rawLocale = Astro.params.locale || getDefaultLocale();
-if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/'), 302);
-const locale = rawLocale;
-const slug = Astro.params.slug || '';
-const [company, page] = await Promise.all([loadCompanyProfile(locale), loadPageBySlug(locale, slug)]);
-if (!page) return Astro.redirect(buildLocalizedPath(locale, '/'), 302);
+const locale = normalizeLocaleCode(Astro.params.locale);
+const isZh = locale.toLowerCase().startsWith('zh');
+const slug = String(Astro.params.slug || '');
+const [company, page] = await Promise.all([
+  loadCompanyProfile(locale),
+  loadPageBySlug(locale, slug),
+]);
+if (!page) {
+  return Astro.redirect(buildLocalizedPath(locale, '/'), 302);
+}
 ---
-<BaseLayout title={`${page.title} | ${company.name}`} description={page.summary} locale={locale} restPath={`/p/${page.slug}`} company={company}>
-  <article class="mx-auto max-w-3xl px-4 py-14 sm:px-6">
-    <h1 class="text-3xl font-extrabold">{page.title}</h1>
-    <p class="mt-3 text-base text-base-content/75">{page.summary}</p>
-    <div class="prose prose-lg mt-8 max-w-none" set:html={page.content} />
+<BaseLayout
+  title={page.seo_title || `${page.title} | ${company.name}`}
+  description={page.seo_description || page.summary || company.summary}
+  locale={locale}
+  restPath={`/p/${page.slug}`}
+  company={company}
+  ogImage={page.og_image}
+  robots={page.robots_directive}
+>
+  <article class="mx-auto max-w-4xl px-4 py-14 sm:px-6 space-y-6">
+    <a
+      href={buildLocalizedPath(locale, '/')}
+      class="inline-flex items-center gap-1.5 text-sm text-base-content/65 hover:text-primary"
+    >
+      <ArrowLeft class="size-4" />
+      <span>{isZh ? '返回首页' : 'Back to Home'}</span>
+    </a>
+    <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">{page.title}</h1>
+    {page.summary ? <p class="text-base text-base-content/75">{page.summary}</p> : null}
+    {page.content ? <div class="prose prose-base max-w-none" set:html={page.content} /> : null}
   </article>
 </BaseLayout>
