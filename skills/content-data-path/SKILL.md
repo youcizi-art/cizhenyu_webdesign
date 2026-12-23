@@ -1,80 +1,80 @@
 ---
 name: content-data-path
-description: 业务数据唯一落点（seed/CMS）与 Skin 接线规范。改文案、产品、文章、FAQ、集合字段、导航或首页叙事时必读；与 light/full pipeline 正交——轻量改数据也必须进 seed/CMS，禁止写入 HTML。
+description: Canonical landing path for business data (seed/CMS) and Skin wiring rules. Required when editing copy, products, articles, FAQs, collection fields, navigation, or homepage narrative; orthogonal to light/full pipeline — even light data edits must go into seed/CMS, never HTML.
 ---
 
-# 内容数据路径（Content data path）
+# Content Data Path
 
-## 0. 与 Pipeline 正交（先读）
+## 0. Orthogonal to Pipeline (read first)
 
-| 概念 | 管什么 |
+| Concept | Controls |
 | --- | --- |
-| **本规范** | 业务数据写到哪、页面怎么读 |
-| **light / full** | 本回合改多广、是否跑全套交付门禁 |
+| **This spec** | Where business data is written and how pages read it |
+| **light / full** | How wide this turn’s changes are, and whether full delivery gates run |
 
-- light **不豁免**本规范：改一句 slogan / 一条产品名，仍写入 `seed/**`（本地）或 CMS（直连）。
-- full **不替代**本规范：门禁再全，也不许把正文贴进 `.astro` 交差。
+- light **does not waive** this spec: changing one slogan / one product name still writes `seed/**` (local) or CMS (live).
+- full **does not replace** this spec: even a complete gate suite does not allow pasting body copy into `.astro` as a shortcut.
 
-## 1. 唯一路径
+## 1. Single path
 
 ```
-业务数据 → seed/**（mock）或 CMS（cms）
-        → site-loader（cmsFetchData）
-        → pages / components 只绑字段
+Business data → seed/** (mock) or CMS (cms)
+             → site-loader (cmsFetchData)
+             → pages / components bind fields only
 ```
 
-- `seed/**` = 可 inject 快照，**不是**第二套公开 API。
-- **禁止**：页面 `import` seed JSON；页面内营销数组当真源；为静态另造直读文件路径。
+- `seed/**` = injectable snapshot, **not** a second public API.
+- **Forbidden**: page `import` of seed JSON; marketing arrays in pages as source of truth; inventing a static-only file-read path.
 
 ## 2. Content vs Skin
 
-| 层 | 放哪里 | 可否硬编码 |
+| Layer | Where it lives | Hardcode? |
 | --- | --- | --- |
-| Content | `seed/*.json` / CMS；首页叙事优先 `content_block` | **禁止**大段业务/营销文案进 `.astro`/TSX |
-| Skin | `src/pages`、`components`、`styles` | 结构、节奏、token、短 UI chrome（如「提交」） |
+| Content | `seed/*.json` / CMS; homepage narrative prefers `content_block` | **Forbidden**: large business/marketing copy in `.astro`/TSX |
+| Skin | `src/pages`, `components`, `styles` | Structure, rhythm, tokens, short UI chrome (e.g. “Submit”) |
 
-## 3. 按任务怎么改
+## 3. How to edit by task
 
-### 3.1 改文案 / 实体数据
+### 3.1 Copy / entity data
 
-1. 确认内容模式：`mock` → 只改 `seed/**`；`cms` → 只改 CMS（默认禁止双写）。
-2. 找到对应集合文件（如 `seed/article.json`、`seed/content_block.json`、`seed/nav_menu_item.json`）。
-3. 改各 locale 字段；字段名必须已在 `collections.contract.ts`。
-4. 页面若尚未接线：在 loader map 字段，再在 Astro 使用 loader 返回值——**不要**把新文案写进页面字面量。
+1. Confirm content mode: `mock` → edit only `seed/**`; `cms` → edit only CMS (dual-write forbidden by default).
+2. Find the matching collection file (e.g. `seed/article.json`, `seed/content_block.json`, `seed/nav_menu_item.json`).
+3. Edit each locale field; field names must already exist in `collections.contract.ts`.
+4. If the page is not wired yet: map fields in the loader, then use loader return values in Astro — **do not** put new copy in page literals.
 
-### 3.2 改模型字段 / 加集合
+### 3.2 Model fields / new collections
 
-一体改齐，缺一不可：
+Change all of these together — none optional:
 
 1. `src/data/contracts/collections.contract.ts`
 2. `site.config.json` → `enabledModules`
 3. `seed/{logical}.json` + `seed.manifest.json`
-4. `site-loader.ts` 映射
-5. 需要时：路由 / sitemap / `revalidate-map` 前缀
+4. `site-loader.ts` mapping
+5. When needed: routes / sitemap / `revalidate-map` prefixes
 
-然后 `webdesign_validate_cms_contract`。禁止只在组件 props 发明字段。
+Then run `webdesign_validate_cms_contract`. Do not invent fields only in component props.
 
-### 3.3 改首页章节叙事
+### 3.3 Homepage section narrative
 
-- 启用 `content_block` 时：改 `seed/content_block.json` 的 `block_key`（如 hero/cta），首页 `loadContentBlocks()`。
-- **禁止**为省事在首页硬编码段落，或关掉 `content_block` 逃避接线。
+- When `content_block` is enabled: edit `block_key` entries in `seed/content_block.json` (e.g. hero/cta); homepage uses `loadContentBlocks()`.
+- **Forbidden**: hardcoding paragraphs on the homepage for convenience, or disabling `content_block` to avoid wiring.
 
-### 3.4 用户粘贴长文案
+### 3.4 User pastes long copy
 
-默认动作：**写入 seed/CMS** → 接线。禁止「先贴进 HTML 再以后迁移」。
+Default action: **write into seed/CMS** → wire up. Forbidden: “paste into HTML first, migrate later.”
 
-## 4. 禁止清单
+## 4. Forbidden list
 
-- 大段营销 / 双语三元式长串写在 pages 或 components
-- `import … from '../../seed/…'` 或 `fetch('/seed/…')` 作主读路径
-- 未改 contract 就在页面使用新字段名
-- 用 light「改完即停」当借口跳过 seed/CMS 写入
+- Long marketing / bilingual ternary strings in pages or components
+- `import … from '../../seed/…'` or `fetch('/seed/…')` as the primary read path
+- Using new field names in pages without updating the contract
+- Using light “stop after edit” as an excuse to skip seed/CMS writes
 
-## 5. 完成前自检（任何 pipeline）
+## 5. Pre-completion checklist (any pipeline)
 
-- [ ] 本回合新增/修改的业务句出现在 seed 或 CMS，而不是只在 HTML
-- [ ] modules ↔ contract ↔ seed(+manifest) 仍对齐
-- [ ] 读数仍只经 `cmsFetchData` / site-loader
-- [ ] 能指出：哪些文件是 Content，哪些是 Skin
+- [ ] New/changed business sentences this turn appear in seed or CMS, not only in HTML
+- [ ] modules ↔ contract ↔ seed(+manifest) still aligned
+- [ ] Reads still go only through `cmsFetchData` / site-loader
+- [ ] You can point to which files are Content and which are Skin
 
-`webdesign_audit_cms_readiness`：full / 上线前必跑；light 不强制，但**不能**用「没跑审计」掩盖数据写进了页面。
+`webdesign_audit_cms_readiness`: required for full / pre-launch; not forced for light, but you **must not** use “audit not run” to hide data written into pages.
