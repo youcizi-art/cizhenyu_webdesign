@@ -554,7 +554,23 @@ export function useSitesWorkspace() {
       try {
         const res = await apiJson<{
           ok: boolean;
-          deploy?: { siteUrl?: string; url?: string; pagesDevUrl?: string };
+          deploy?: {
+            siteUrl?: string;
+            url?: string;
+            pagesDevUrl?: string;
+            cmsRegistered?: boolean;
+            deployTarget?: string;
+          };
+          cache?: {
+            htmlCacheEpoch?: number;
+            ensureHtmlCacheRules?: boolean;
+            cacheRules?: {
+              ok?: boolean;
+              skipped?: boolean;
+              detail?: string;
+              results?: Array<{ ok?: boolean; skipped?: boolean; detail?: string; host?: string }>;
+            } | null;
+          };
           objectSync?: { objectProjectId?: string } | null;
           crmRegistration?: {
             ok?: boolean;
@@ -609,9 +625,31 @@ export function useSitesWorkspace() {
             crmTip = `；CRM 域名登记失败：${crm.error || '未知错误'}（可重试）`;
           }
         }
+        const warnTips: string[] = [];
+        const cacheRules = res.cache?.cacheRules;
+        if (cacheRules && cacheRules.ok === false) {
+          const failDetail =
+            cacheRules.detail ||
+            cacheRules.results?.find((r) => r.ok === false)?.detail ||
+            '请检查 Deploy 桥与 Zone Cache Rules 权限';
+          warnTips.push(`边缘 Cache Rules 未就绪：${failDetail}`);
+        }
+        if (
+          mode === 'cms' &&
+          res.deploy?.deployTarget === 'workers_static_assets' &&
+          res.deploy?.cmsRegistered === false
+        ) {
+          warnTips.push(
+            'CMS FrontendSite 未登记：改稿 webhook 不会即时刷缓存，请到 CMS 补登或在 Deploy 中按 URL 刷新',
+          );
+        }
+        const crmFailed = Boolean(crm && !crm.skipped && !crm.ok);
+        const hasWarn = warnTips.length > 0;
         setNotice({
-          kind: crm && !crm.skipped && !crm.ok ? 'error' : 'success',
-          text: `${url ? `站点已上线${modeTip}：${url}` : `站点已部署至 Cloudflare${modeTip}`}${objTip}${crmTip}`,
+          kind: crmFailed || hasWarn ? 'error' : 'success',
+          text: `${url ? `站点已上线${modeTip}：${url}` : `站点已部署至 Cloudflare${modeTip}`}${objTip}${crmTip}${
+            hasWarn ? `。注意：${warnTips.join('；')}` : ''
+          }`,
         });
         await loadBootstrap(true);
         return res;
