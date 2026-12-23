@@ -7,8 +7,8 @@
 export function CONTENT_MODE_HINT(dataSource: 'mock' | 'cms' | string): string {
   const live = dataSource === 'cms';
   return live
-    ? '当前为直连线上（live）：改内容默认写 CMS；勿默认双写 seed。完整同步用更新部署。'
-    : '当前为本地（local）：改内容默认写 seed；勿默认改线上。推上线用更新部署。';
+    ? '当前为直连线上（live）：改内容默认写 CMS；勿默认双写 seed。完整同步用更新部署。业务文案禁止写入 .astro/组件（与 light/full 无关，见 content-data-path）。'
+    : '当前为本地（local）：改内容默认写 seed；勿默认改线上。推上线用更新部署。业务文案禁止写入 .astro/组件（与 light/full 无关，见 content-data-path）。';
 }
 
 export function CMS_CRM_DEPLOY_AGENT_PROMPT(siteKey: string): string {

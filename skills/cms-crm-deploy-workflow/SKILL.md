@@ -9,6 +9,8 @@ description: 前后台数据对接、CMS 集合字段约束、CRM 挂载、Deplo
 
 ## 0. 内容模式（local / live）
 
+业务数据落点细则（与 light/full 正交）见 **`content-data-path`**：改文案/集合永远写 seed 或 CMS，禁止写入页面字面量。
+
 Studio 顶栏可切换，也可用 **`webdesign_set_content_mode`**（`mode: local|live`）：
 
 | 模式 | `dataSource` | Agent 写内容 | 预览读（同一 `cmsFetchData`） |

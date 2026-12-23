@@ -14,6 +14,7 @@ description: 商业旗舰级 UI/UX 门禁与反“AI 廉价味”参考（Floor/
 | **Content（业务文案）** | `seed/*.json`（叙事块走 `content_block`；产品/文章/FAQ 等走对应集合） | **禁止**大段营销双语串 |
 | **Skin（结构与视觉）** | `src/pages/**`、`src/components/**`、`src/styles/**` | 可以：章节节奏、栅格、动效、按钮标签等 UI chrome |
 
+- **与 pipeline 正交**：`light` / `full` 只控制改动面与是否跑全套门禁；**永不豁免**「业务数据进 seed/CMS」。细则见 `content-data-path`。
 - 首页章节**结构**在 Astro；章节文案来自 seed/loader（启用 `content_block` 时用 `loadContentBlocks()`）。
 - 静态期保持 `dataSource: "mock"`；写齐 seed 后即可一键 CMS 灌入。
 - **按站点类型选节奏**：优先读 `site-build-blueprint` 的 **Composition（homepage rhythm）**；仅在蓝图缺失或 Floor 失败需澄清时再查 `modern-layout-archetypes`。**禁止**把 B2B 七段式硬套到 news/blog/forum/qa。
@@ -75,7 +76,7 @@ Sticky nav → Hero → trust → bento → cases/specs → FAQ → CTA + footer
 
 ## 4. 交付门禁（仅完整链路 / 上线前）
 
-边聊边改默认跟本回合 **pipeline**（自动判定或用户强制）：**light** 改完即停；**full** 或上线前再跑下列门禁。
+边聊边改默认跟本回合 **pipeline**（自动判定或用户强制）：**light** 改完即停（**跳过门禁套件，不跳过 Content 落点**）；**full** 或上线前再跑下列门禁。
 
 1. `npx astro check`
 2. `webdesign_audit_ui_quality`（Floor 必须全过；**full + 预览可用时**传 `includeRender=true`，几何 Floor 含 equal-edges / edge-text / fold / collide；Floor 失败 ≤2 轮修复。`includeCraft=true` 可选）

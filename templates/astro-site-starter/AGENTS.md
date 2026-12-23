@@ -3,6 +3,18 @@
 本仓库是 **Deploy → Agent 建站** 的标准单站模板（**不走主题包**）。  
 目标：行业 UI/内容可改；缓存、SEO/GEO、sitemap、集合契约等底座不可发明。
 
+## 0. Content vs Skin（强制；与 light/full 正交）
+
+| 层 | 路径 | 规则 |
+| --- | --- | --- |
+| **Content** | `seed/**`（本地）或 CMS（直连） | 业务文案/产品/文章/FAQ/首页叙事（`content_block`）只写这里 |
+| **Skin** | `src/pages/**`、`src/components/**`、`src/styles/**` | 结构/视觉/短 UI chrome；经 `site-loader` 取数 |
+| **Contract** | `collections.contract.ts` + `enabledModules` + `seed` + `seed.manifest.json` | 三元组同步 |
+
+- **Pipeline 只管强度**：`light` = 小改、可不跑全套门禁；`full` = 交付门禁。**永不豁免**「业务数据进 seed/CMS」——轻量改 slogan 也进 seed，禁止写入 `.astro`/组件字面量。
+- 改文案、字段、集合时读 `content-data-path` skill。
+- **禁止**：页面 `import` seed；页面内 mock 数组当真源；只在 Astro props 发明字段。
+
 ## 1. 分层
 
 | 层 | 路径 | Agent |
@@ -45,13 +57,14 @@
 
 ## 6. Agent 建站流程（建议）
 
-1. 读本文件 + `docs/CACHE_STRATEGY.md` + 契约  
-2. 改 Skin + `seed/**`（`dataSource: mock` 时经同一 `cmsFetchData` 读出）  
+1. 读本文件 + `content-data-path` + `docs/CACHE_STRATEGY.md` + 契约  
+2. **先**写/改 `seed/**`（或 CMS），**再**改 Skin；`dataSource: mock` 时经同一 `cmsFetchData` 读出  
 3. 先静态上线：`publishMode=static`；要后台时同站 `publishMode=cms`（建表 + inject + 切 `dataSource: cms`）  
 4. 用 Deploy 的 CF/CMS 权限 build、deploy、清缓存、验收（`npm run accept:cache`）
 
 ## 7. 明确不要做
 
+- 把业务文案硬编码进 `.astro` / 组件（含「先 light 贴页面以后再迁」）
 - 拆掉 middleware HTML 缓存包装或删除 `CDN-Cache-Control`
 - 发明不在 CMS/契约中的 SEO 字段名
 - 把询盘密钥或 CF token 写进前端仓库  

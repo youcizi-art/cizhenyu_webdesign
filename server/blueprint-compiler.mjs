@@ -234,7 +234,7 @@ function siteTypeCompositionRhythm(siteTypeId) {
 function buildFloorRulesBlock() {
   return [
     '## Floor (non-negotiable)',
-    '- **Content vs Skin**: business copy only in `seed/*.json`; Astro is structure/visual; load via `site-loader`.',
+    '- **Content vs Skin**: business copy only in `seed/*.json` (local) or CMS (live); Astro is structure/visual; load via `site-loader`. **Orthogonal to pipeline**: light never exempts seed/CMS writes — a one-line slogan still goes in seed/CMS, never into `.astro`/component string literals.',
     '- **No starter demo brands** (PrecisionTech / FlowPulse / etc.); purge from seed and chrome.',
     '- **Zero 404 nav**; runtime nav reads `seed/nav_menu_item.json` only (not site.config.navigation).',
     '- **No emoji-as-UI**; use `@lucide/astro`.',
@@ -1204,7 +1204,7 @@ ${refSites.length > 0 ? '\n> Call `webdesign_inspect_reference_site` (or `firecr
 - **Photo deal** (accept these stand-ins when client photos are absent; call \`webdesign_search_open_photos\` with \`deal=true\` to refresh). Prefer client \`seed/media\` first. Use \`WdVisualSlot\` / \`[data-wd-slot]\`; never invent local paths; never claim stand-ins are the client's own room/staff/product.
 ${openPhotos.map((p) => `  - \`${p.id}\` · \`${p.title}\` (${p.license}): ${p.url} — credit: \`${p.credit}\``).join('\n')}
 ${photoCreditsLine ? `- **Footer credits line** (paste once): \`${photoCreditsLine}\`` : ''}
-- **Delivery gates**: for **full** / pre-ship — \`npx astro check\`, \`webdesign_audit_ui_quality\` with \`includeRender=true\` when preview URL is available (fix Floor fails ≤2 rounds), \`webdesign_audit_seo_geo\`, \`webdesign_audit_cms_readiness\`. **Light** turns skip this suite.
+- **Delivery gates**: for **full** / pre-ship — \`npx astro check\`, \`webdesign_audit_ui_quality\` with \`includeRender=true\` when preview URL is available (fix Floor fails ≤2 rounds), \`webdesign_audit_seo_geo\`, \`webdesign_audit_cms_readiness\`. **Light** turns skip this **gate suite** only — Content vs Skin / seed|CMS write path still always applies (see \`content-data-path\`).
 ${realMaterialsBlock}${objectResearchBlock}`;
 
   const designBriefMd = stylePack
@@ -1393,12 +1393,12 @@ Execute the full delivery pipeline this turn. You may read needed skills, edit b
   }
   if (pipelineMode === 'light') {
     return `\n[PIPELINE: light | FORCED by user]
-Execute only the light pipeline. Edit the targeted files/copy/skin and stop. Do not habitually run the full delivery gate suite (\`npx astro check\`, \`webdesign_audit_*\`, browser render audit) or read every skill. If the user text in THIS turn explicitly names one check, you may run that single check once — do not escalate into a full ship ritual. If nothing needs changing, confirm briefly and end.`;
+Execute only the light pipeline: small scope, finish and stop. Do not habitually run the full delivery gate suite (\`npx astro check\`, \`webdesign_audit_*\`, browser render audit) or read every skill. If the user text in THIS turn explicitly names one check, you may run that single check once — do not escalate into a full ship ritual. **Data path is unchanged**: any business copy/entity edit still goes to \`seed/**\` (local) or CMS (live); pages/components only bind loader fields — never paste marketing copy into \`.astro\`/TSX to "save time". If nothing needs changing, confirm briefly and end.`;
   }
   return `\n[PIPELINE: auto]
 1) From the user message (and pick/attachments), choose pipeline \`full\` or \`light\`.
 2) State your choice in one short line, then execute that pipeline only.
-3) Prefer \`light\` for localized copy/style/single-component edits, picked-element tweaks, and "is it fixed?" / confirm-only questions — change what is needed (or confirm) and stop; do NOT habitually run delivery gates.
+3) Prefer \`light\` for localized style/single-component edits, picked-element tweaks, small copy updates, and "is it fixed?" / confirm-only questions — change what is needed (or confirm) and stop; do NOT habitually run delivery gates. **If the turn edits business copy, still write seed/CMS** (Content vs Skin is orthogonal to light/full).
 4) Prefer \`full\` for first/rebuild-from-blueprint, site-wide structural or theme overhauls, explicit gate/audit asks, or CMS/deploy delivery.
 5) On \`full\` with a live preview URL, run \`includeRender=true\` and fix geometry Floor fails (≤2 rounds). Skip render only when preview is down or the turn is light.
 6) When the request is already satisfied with no further edits, end immediately.`;
@@ -1429,10 +1429,10 @@ export function wrapUserTurnPrompt({
       : `page ${pickedElement.pathname || activePreviewPath}`;
     const localeLine = pickedElement.locale ? `\n- UI locale: \`${pickedElement.locale}\`` : '';
     const pickWriteHint = isLive
-      ? 'Prefer updating the matching CMS/Payload field for copy (follow content mode); Astro skin for layout/style.'
-      : 'Prefer editing the matching seed JSON field for copy (all locales); Astro skin for layout/style.';
+      ? 'Copy edits: update the matching CMS/Payload field (follow content mode). Layout/style: Astro skin only.'
+      : 'Copy edits: update the matching seed JSON field (all locales). Layout/style: Astro skin only.';
     parts.push(
-      `\n[Picked element]\n- Location: \`${loc}\`\n- Tag: \`<${pickedElement.tag || 'element'}>\`${localeLine}\n- Page: \`${pickedElement.pathname || activePreviewPath || '/'}\`\n- Text: "${pickedElement.text || ''}"\n${pickWriteHint} Do not invent trademarks. Localized pick edits usually belong on the light pipeline.`,
+      `\n[Picked element]\n- Location: \`${loc}\`\n- Tag: \`<${pickedElement.tag || 'element'}>\`${localeLine}\n- Page: \`${pickedElement.pathname || activePreviewPath || '/'}\`\n- Text: "${pickedElement.text || ''}"\n${pickWriteHint} Never overwrite picked business text only inside the \`.astro\`/component literal. Do not invent trademarks. Small pick edits usually use the light pipeline (gates optional; seed/CMS write still required for copy).`,
     );
   } else if (activePreviewPath) {
     parts.push(`\n(Current preview route: \`${activePreviewPath}\`)`);
@@ -1452,7 +1452,7 @@ export function wrapUserTurnPrompt({
     : 'In local mode, business copy belongs in `seed/*.json` unless user asks for live/dual-write.';
 
   parts.push(
-    `\n[Headless studio rules]\n- Do not call tools that wait for human confirmation; implement as a senior web designer/architect.\n- No emoji-as-UI-icons; no references to missing local image paths.\n- ${contentWriteHint} Astro pages are skin/structure only.\n- Keep enabledModules ↔ collections.contract.ts ↔ seed+manifest in sync.\n- Follow the [PIPELINE] block above for gates and depth — do not invent a mandatory full-audit ritual on every turn.\n- Reply to the user in ${locale || "the user's UI language"}; keep code/paths in English.`,
+    `\n[Headless studio rules]\n- Do not call tools that wait for human confirmation; implement as a senior web designer/architect.\n- No emoji-as-UI-icons; no references to missing local image paths.\n- ${contentWriteHint} Astro pages are skin/structure only — **pipeline light/full never changes this**.\n- Keep enabledModules ↔ collections.contract.ts ↔ seed+manifest in sync.\n- Follow the [PIPELINE] block for gates and depth only; Content vs Skin is always on (see skill \`content-data-path\`).\n- Reply to the user in ${locale || "the user's UI language"}; keep code/paths in English.`,
   );
 
   parts.push(buildContentModePromptBlock(isLive ? 'live' : 'local'));

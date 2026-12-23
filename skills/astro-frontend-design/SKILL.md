@@ -1,29 +1,30 @@
 ---
 name: astro-frontend-design
-description: Astro v7 + Tailwind CSS v4 + DaisyUI v5 + Lucide 图标单站前端视觉设计与边聊边改规范。在创建或修改前端页面、主题配色、版式与演示内容时使用。
+description: Frontend visual design and chat-driven iteration rules for a single Astro v7 + Tailwind CSS v4 + DaisyUI v5 + Lucide site. Use when creating or editing frontend pages, theme colors, layout, or demo content.
 ---
 
-# Astro v7 + DaisyUI v5 前端视觉设计与交互规范
+# Astro v7 + DaisyUI v5 Frontend Visual Design & Interaction Spec
 
-当前工作区是由 **磁帧鱼 WebDesign Studio** 初始化的独立 **Astro v7 (`^7.4.12`) + `@astrojs/cloudflare` v14** 前端站点工程，已预装商业级设计体系：
+This workspace is a standalone **Astro v7 (`^7.4.12`) + `@astrojs/cloudflare` v14** frontend site initialized by **CiZhenYu WebDesign Studio**, with a commercial design stack preinstalled:
 - **Tailwind CSS v4 (`@tailwindcss/vite`)**
-- **DaisyUI v5（MIT 开源免费语义组件与主题引擎）**
-- **`@tailwindcss/typography`（`prose` 富文本出版级排版）**
-- **`@lucide/astro`（1500+ 套统一线条矢量图标，官方支持 Astro v7，编译期直出内联 SVG）**
+- **DaisyUI v5 (MIT semantic components and theme engine)**
+- **`@tailwindcss/typography` (`prose` publication-grade rich text)**
+- **`@lucide/astro` (1500+ consistent line icons, official Astro v7 support, compile-time inline SVG)**
 
-## 1. 先定主题，禁止手写散装 CSS
-- **全局样式入口**：`src/styles/global.css` 已启用 Tailwind v4、Typography 与 DaisyUI v5 多套内置主题（`corporate`、`business`、`light`、`nord`、`lofi`、`emerald`、`luxury`、`dim`）。
-- **快速切换行业气质**：在 `src/data/site.config.json` 修改 `"theme": "corporate"`（例如医疗/SaaS 用 `nord` 或 `corporate`、重工/硬件用 `business` 或 `dim`、高端品牌用 `luxury`、环保/能源用 `emerald`），`BaseLayout.astro` 会自动同步 `<html data-theme="...">`。
-- **定制品牌专属色板**：若用户给出了具体品牌主辅色，在 `src/styles/global.css` 中使用 DaisyUI v5 原生 CSS 主题块 `@plugin "daisyui/theme" { name: "brand"; default: true; --color-primary: ...; --color-secondary: ...; --color-base-100: ...; }` 统一覆盖，**不要在各个 `.astro` 页面中散落硬编码十六进制色值**。
+## 1. Set the theme first — no one-off scattered CSS
+- **Global style entry**: `src/styles/global.css` already enables Tailwind v4, Typography, and DaisyUI v5 built-in themes (`corporate`, `business`, `light`, `nord`, `lofi`, `emerald`, `luxury`, `dim`).
+- **Switch industry feel quickly**: change `"theme": "corporate"` in `src/data/site.config.json` (e.g. healthcare/SaaS → `nord` or `corporate`; heavy industry/hardware → `business` or `dim`; premium brand → `luxury`; green energy → `emerald`). `BaseLayout.astro` syncs `<html data-theme="...">` automatically.
+- **Custom brand palette**: if the user provides primary/secondary brand colors, override them once in `src/styles/global.css` with a DaisyUI v5 theme block `@plugin "daisyui/theme" { name: "brand"; default: true; --color-primary: ...; --color-secondary: ...; --color-base-100: ...; }`. **Do not scatter hardcoded hex values across `.astro` pages.**
 
-## 2. 组件、排版与图标规范（拒绝“丑陋 AI 味”）
-- **优先使用 DaisyUI 语义组件 + Tailwind 布局**：导航栏 `navbar`、首屏 `hero`、指标卡 `stats`、内容卡片 `card`、按钮 `btn btn-primary/outline/ghost`、标签 `badge`、折叠 FAQ `collapse collapse-arrow`、规格表 `table table-zebra`、表单 `input input-bordered` / `textarea textarea-bordered`。
-- **富文本统一套 `prose`**：产品详细介绍、文章正文、关于我们等长文本区域统一加 `class="prose prose-lg max-w-none"`，确保标题层级、段落间距、列表与引用美观协调。
-- **图标统一用 `@lucide/astro`**：直接 `import { ArrowRight, ShieldCheck, Factory, Mail } from '@lucide/astro';`，渲染 `<ShieldCheck class="size-5 text-primary" />`。**严禁使用 Emoji 充当界面图标，也不要手写粗糙的 `<svg>` 路径。**
-- **克制的视觉层次与留白**：合理使用 `max-w-6xl mx-auto px-4 sm:px-6` 与 `py-16 sm:py-24` 呼吸留白；避免刺眼的高饱和紫蓝霓虹渐变与堆砌阴影；全面适配移动端响应式。
+## 2. Components, typography & icons (reject “ugly AI look”)
+- **Prefer DaisyUI semantic components + Tailwind layout**: nav `navbar`, hero `hero`, metrics `stats`, content `card`, buttons `btn btn-primary/outline/ghost`, tags `badge`, FAQ `collapse collapse-arrow`, specs `table table-zebra`, forms `input input-bordered` / `textarea textarea-bordered`.
+- **Rich text always uses `prose`**: product detail copy, article body, about-us long text → `class="prose prose-lg max-w-none"` so heading levels, spacing, lists, and quotes stay coherent.
+- **Icons only via `@lucide/astro`**: `import { ArrowRight, ShieldCheck, Factory, Mail } from '@lucide/astro';`, render `<ShieldCheck class="size-5 text-primary" />`. **Never use emoji as UI icons, and do not hand-write crude `<svg>` paths.**
+- **Restrained hierarchy and whitespace**: use `max-w-6xl mx-auto px-4 sm:px-6` and `py-16 sm:py-24` breathing room; avoid loud purple-blue neon gradients and stacked shadows; fully responsive for mobile.
 
-## 3. 边聊边改与同构 `seed/` 数据约定
-- **静态期保持 `dataSource: "mock"`**：多语种文案/产品/文章/FAQ 维护在 `seed/*.json`（配图 `seed/media/`）。页面只经 `site-loader` → `cmsFetchData`；mock 时走本地 seed transport（与 `/api/p` 同构），切 `cms` 后同一客户端改读 CMS（Binding 优先）。`seed/**` 是可 inject 快照，不是线上库。发布用 `publishMode=static|cms`（与内容模式正交）；静态烤进产物，升级同 siteKey 走 cms，禁止另造读法。`deploy_inject_seed` 将 seed 作集合实例迁入 CMS。
-- **数据诚实铁律**：用户提供真实参数时准确录入；未提供时生成克制专业的行业演示文案，**严禁捏造虚假认证编号、客户证言或销量排名**。
-- **React 交互岛屿铁律（防 Cloudflare SSR 双实例报错）**：凡使用 `useState`、`useEffect` 等 React Hooks 的 `.tsx` 交互组件，在 `.astro` 页面中挂载时**必须使用 `client:only="react"`**（严禁使用 `client:load` / `client:visible`，否则在 Astro v7 + `@astrojs/cloudflare` v14 开发态 workerd SSR 中会因双 React 实例触发 `Cannot read properties of null (reading 'useState')`）。静态展示内容请直接用 `.astro` 组件服务端渲染。
-- **修改后自检**：仅在本回合判定/强制为 **完整链路（full）** 或用户点名检查时，再运行 `npx astro check` / `webdesign_audit_seo_geo`。局部文案与样式等 **轻量改动（light）** 改完即停，禁止为自检仪式空跑全套门禁。
+## 3. Chat-driven edits & isomorphic `seed/` data rules
+- **Data landing (orthogonal to light/full)**: business copy/entities go only in `seed/**` (local) or CMS (live); pages bind fields via `site-loader` → `cmsFetchData`. **Even a one-line light copy change goes into seed/CMS** — never hardcode into `.astro`/components for convenience. For copy, fields, or collections, read `content-data-path`.
+- **Keep `dataSource: "mock"` during the static phase**: multilingual copy/products/articles/FAQs live in `seed/*.json` (images in `seed/media/`). Mock uses local seed transport (isomorphic with `/api/p`); after switching to `cms`, the same client reads CMS (Binding preferred). `seed/**` is an injectable snapshot, not a live store. Publish with `publishMode=static|cms` (orthogonal to content mode); static bakes into the build; upgrade the same siteKey via cms — do not invent a second read path. `deploy_inject_seed` migrates seed as collection instances into CMS.
+- **Data honesty rule**: enter real parameters when the user provides them; when missing, write restrained professional industry demo copy. **Never invent fake certification numbers, testimonials, or sales rankings.**
+- **React island rule (prevent Cloudflare SSR dual-instance errors)**: any `.tsx` interactive component using React Hooks (`useState`, `useEffect`, etc.) **must** mount with `client:only="react"` in `.astro` pages (**never** `client:load` / `client:visible` — otherwise Astro v7 + `@astrojs/cloudflare` v14 workerd SSR can hit dual React instances and `Cannot read properties of null (reading 'useState')`). Static display content should use server-rendered `.astro` components.
+- **Post-edit self-check**: run `npx astro check` / `webdesign_audit_seo_geo` only when this turn is classified/forced as **full pipeline** or the user explicitly asks. For **light**, stop after the edit — do not force the full gate suite — but **Content must still land in seed/CMS**; gates may be skipped, data landing may not.
