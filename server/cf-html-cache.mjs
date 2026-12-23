@@ -180,7 +180,7 @@ export async function ensureZoneHtmlCacheRules({
     ok: false,
     skipped: true,
     detail:
-      'Deploy 桥暂无 ensure-cache-rules 端点；已在部署 payload 请求 ensureHtmlCacheRules。请升级 Deploy 或依赖 dist/_headers。',
+      'ensure-cache-rules 未成功（Deploy 未运行/旧版二进制/凭证缺 Cache Rules 权限，或桥不可达）。部署 payload 已带 ensureHtmlCacheRules；可依赖 dist/_headers，或升级/重启 Deploy 后重试。',
     requested: payload,
   };
 }

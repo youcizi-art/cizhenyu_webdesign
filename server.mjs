@@ -1179,7 +1179,7 @@ async function handleRequest(req, res) {
         detail = setSiteDataSource(siteKey, 'cms', sitesDir);
       }
 
-      // deployTarget 按站点类型（展示 pages / 论坛问答 workers）；CMS 只决定构建期是否注入 PUBLIC_CMS_API_BASE
+      // cms → workers SSR+revalidate；static → 展示 pages / 论坛问答 workers（对齐 cizhenyu_astro）
       const { resolveDefaultDeployTarget } = await import('./server/site-types.mjs');
       const deployTarget = resolveDefaultDeployTarget(
         detail.siteType || '',
@@ -1187,6 +1187,7 @@ async function handleRequest(req, res) {
           handoff?.deployTarget ||
           detail.deployTarget ||
           '',
+        publishMode,
       );
       const built = await buildSiteForProduction(siteKey, sitesDir, {
         publishMode,

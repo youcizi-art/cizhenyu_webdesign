@@ -4,10 +4,9 @@
 > 原则：**公开页长缓存落在边缘；CMS 变更时精准失效；MISS 时按 URL SSR（调 CMS），不把 UV 压力堆在算力上。**
 >
 > **发布形态 vs 产物目标（正交）：**
-> - `publishMode=static`：构建期 `cmsFetchData`→seed transport，内容烤进产物；只上传 dist；`seed/**` 不是线上库。
-> - `publishMode=cms` + **`deployTarget=pages`（B2B/展示站默认）**：构建期拉 CMS，HTML **烤进**产物。改 CMS 后须 **重建+再部署**；不登记 FrontendSite webhook；`/api/revalidate` 在静态产物上不可用。
-> - `publishMode=cms` + **`deployTarget=workers_static_assets`**：运行时 SSR + 真 `/api/revalidate`；CMS FrontendSite 可 webhook 失效缓存。
-> - `deployTarget` 跟站点类型走（展示=pages / 论坛问答=workers），与是否接 CMS 正交。
+> - `publishMode=static`：构建期 seed transport，内容烤进产物（展示站 `deployTarget=pages`）；改则重建上传；`seed/**` 不是线上库。
+> - `publishMode=cms`：**强制** `deployTarget=workers_static_assets`（对齐 cizhenyu_astro）：SSR + 边缘 HTML 长缓存 + `/api/revalidate`；HIT 不打 CMS；改内容 webhook 失效后 MISS→SSR。
+> - `deployTarget=pages` 仅用于纯静态上线；CMS 不再默认烤 HTML。
 > 禁止为静态另造第二套读法（直读文件 / 线上 GET 原始 seed JSON）。
 
 ## 正确链路（仅 workers 运行时）
@@ -18,15 +17,16 @@
   └─ MISS → 运行时 SSR（调 CMS API）→ 写回边缘长缓存
        └─ Worker Cache API 仅作同 colo 回落
 
-编辑保存 → POST /api/revalidate（no-store）
-  → Zone Purge + 清 Worker 回落缓存（HTML_CACHE_EPOCH 世代键）
+编辑保存 → CMS webhook POST /api/revalidate（collections + paths 详情/列表）
+  → Zone Purge：优先 files / prefixes（页级），非整 host
+  → 清 Worker 回落缓存（HTML_CACHE_EPOCH 世代键）
   → 下一位访客对该路径 MISS → SSR → 再写入 48h
 ```
 
-## 展示站 pages（static 或 cms 烤内容）
+## 纯静态 pages（仅 publishMode=static）
 
 ```text
-改 seed 或 CMS → deploy_publish_site 重建 → 上传新 dist
+改 seed → deploy_publish_site 重建 → 上传新 dist
   ├─ dist/_headers：公开 HTML 48h；/api/* no-store（构建脚本写入）
   ├─ 每次部署 bump HTML_CACHE_EPOCH（WebDesign → Deploy env 注入）
   └─ 自定义域：Zone Cache Rules（Deploy ensureHtmlCacheRules / 桥 /v1/cf/ensure-cache-rules）

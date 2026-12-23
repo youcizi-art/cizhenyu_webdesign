@@ -196,7 +196,7 @@ const TOOLS = [
   {
     name: 'deploy_publish_site',
     description:
-      '构建并部署（本地↔线上完整同步闸门）：publishMode=static|cms；deployMode=create|update。CMS 更新部署=灌 seed/媒体 + 重建 + 边缘发布。deployTarget 按站点类型；更新时 CMS 增量数据；新建可 clearRebuild（需 confirm=true）。',
+      '构建并部署（本地↔线上完整同步闸门）：publishMode=static|cms；deployMode=create|update。cms→强制 workers_static_assets（SSR+revalidate）；static 展示站→pages。更新时 CMS 增量；新建可 clearRebuild（需 confirm=true）。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -216,7 +216,7 @@ const TOOLS = [
         publishMode: {
           type: 'string',
           enum: ['static', 'cms'],
-          description: 'static=按 seed 构建；cms=建表灌 seed 并在构建期拉 CMS（展示站仍 pages）',
+          description: 'static=按 seed 烤 pages；cms=建表灌 seed + workers SSR（边缘缓存+revalidate）',
         },
         deployMode: {
           type: 'string',
@@ -402,6 +402,7 @@ async function callTool(name, args) {
       const deployTarget = resolveDefaultDeployTarget(
         detail.siteType || '',
         args.deployTarget || detail.deployTarget || '',
+        publishMode,
       );
       const built = await buildSiteForProduction(args.siteKey, sitesDir, {
         publishMode,

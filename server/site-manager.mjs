@@ -818,7 +818,7 @@ export function inspectSiteCmsContract(siteKeyRaw, sitesDirOverride = '') {
 
 /**
  * 写入 site.config.json 的 dataSource（mock | cms）。
- * 不改 deployTarget：展示站 CMS 仍走 pages；仅 forum/qa 等类型默认 workers。
+ * 切到 cms 时同步 deployTarget=workers_static_assets（SSR + revalidate，对齐 cizhenyu_astro）。
  */
 export function setSiteDataSource(siteKeyRaw, dataSourceRaw, sitesDirOverride = '') {
   const detail = getSiteDetail(siteKeyRaw, sitesDirOverride);
@@ -826,10 +826,14 @@ export function setSiteDataSource(siteKeyRaw, dataSourceRaw, sitesDirOverride = 
   const siteCfgFile = join(detail.path, 'src', 'data', 'site.config.json');
   const siteCfg = readJsonSafe(siteCfgFile, {});
   const prev = siteCfg.dataSource || 'mock';
-  if (prev === next) {
+  const patch = { ...siteCfg, dataSource: next };
+  if (next === 'cms') {
+    patch.deployTarget = 'workers_static_assets';
+  }
+  if (prev === next && siteCfg.deployTarget === patch.deployTarget) {
     return getSiteDetail(siteKeyRaw, sitesDirOverride);
   }
-  writeJsonPretty(siteCfgFile, { ...siteCfg, dataSource: next });
+  writeJsonPretty(siteCfgFile, patch);
   return getSiteDetail(siteKeyRaw, sitesDirOverride);
 }
 
@@ -1056,17 +1060,23 @@ export async function buildSiteForProduction(siteKeyRaw, sitesDirOverride = '', 
   let cmsOrigin = String(buildOptions.cmsOrigin || '').trim().replace(/\/$/, '');
   const publishMode = String(buildOptions.publishMode || '').trim(); // static | cms | ''
 
-  // deployTarget 只跟站点类型走（展示站 pages / 论坛问答 workers），与是否接 CMS 无关
+  // cms → 强制 workers；static → 展示 pages / 论坛问答 workers；显式合法值可传入
   let deployTarget = String(buildOptions.deployTarget || '').trim();
-  if (deployTarget !== DEPLOY_TARGET_PAGES && deployTarget !== DEPLOY_TARGET_WORKERS) {
+  const siteTypeId = detail.siteType || bp.siteType || siteCfg.siteType || 'b2b';
+  if (publishMode === 'cms' || publishMode === 'static') {
     deployTarget = resolveDefaultDeployTarget(
-      detail.siteType || bp.siteType || siteCfg.siteType || 'b2b',
+      siteTypeId,
+      deployTarget || bp.deployTarget || siteCfg.deployTarget || detail.deployTarget || '',
+      publishMode,
+    );
+  } else if (deployTarget !== DEPLOY_TARGET_PAGES && deployTarget !== DEPLOY_TARGET_WORKERS) {
+    deployTarget = resolveDefaultDeployTarget(
+      siteTypeId,
       bp.deployTarget || siteCfg.deployTarget || detail.deployTarget || '',
     );
   }
 
-  // publishMode 与 deployTarget 正交：static|cms 决定构建读数；pages|workers 决定产物形态。
-  // CMS 展示站仍用 pages + 构建期注入 PUBLIC_CMS_API_BASE（与原 Deploy 一致）。
+  // publishMode 决定读数；deployTarget 决定产物（cms 展示站 = SSR + 边缘缓存，非烤 HTML）
   let useCmsData =
     publishMode === 'static'
       ? false
@@ -1139,6 +1149,19 @@ export async function buildSiteForProduction(siteKeyRaw, sitesDirOverride = '', 
       `deployTarget=workers_static_assets 但缺少 dist/server/entry.mjs；请用 Workers 构建后重试`,
     );
   }
+
+  // 回写 site.config，避免残留 pages 误导下次发布 / Studio
+  if (siteCfg.deployTarget !== deployTarget) {
+    try {
+      writeJsonPretty(join(detail.path, 'src', 'data', 'site.config.json'), {
+        ...siteCfg,
+        deployTarget,
+      });
+    } catch {
+      // 非致命
+    }
+  }
+
   return {
     ok: true,
     siteKey: detail.siteKey,

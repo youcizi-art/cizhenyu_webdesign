@@ -1,7 +1,7 @@
 /**
  * 灵感风格包（inspired by awesome-design-md 类 DESIGN.md 语汇）：
  * 只映射到本工程 visualContract / 主辅色 / surfaceMode，不 vendoring 第三方原文，
- * 不使用专有字体与商标资产。展示站 CMS 仍走 pages，与风格包无关。
+ * 不使用专有字体与商标资产。CMS 发布走 workers SSR，与风格包无关。
  */
 import { resolveFontPairing } from './visual-system.mjs';
 

@@ -1,6 +1,6 @@
 # Deploy ↔ WebDesign：HTML 缓存桥契约
 
-WebDesign 在调用 `POST /v1/pages/deploy-site` 时附带下列字段。Deploy 桌面端应识别并执行；未实现的端点会被 WebDesign 事后再试一次（失败不阻断部署）。
+WebDesign 在调用 `POST /v1/pages/deploy-site` 时附带下列字段。Deploy（`cizhenyu_deploy`）已实现：注入 `HTML_CACHE_EPOCH` / TTL、按 `ensureHtmlCacheRules` 写 Zone Cache Rules、`syncCmsFrontendSite` 仅 workers、以及桥端点 `POST /v1/cf/ensure-cache-rules`（`/v1/pages/ensure-cache-rules` 别名）。WebDesign 部署后仍会再调一次该端点（失败不阻断部署）。
 
 ## 1. 部署 payload（每次发布）
 
@@ -11,7 +11,7 @@ WebDesign 在调用 `POST /v1/pages/deploy-site` 时附带下列字段。Deploy 
 | `ensureHtmlCacheRules` | boolean | 为 true 时：绑定自定义域后幂等写入 Zone Cache Rules |
 | `env.HTML_CACHE_EPOCH` | string | 注入 Pages / Workers 项目环境变量（同 `pagesEnv` / `workersEnv` / `vars` 兼容键） |
 | `env.HTML_CACHE_TTL_SECONDS` | string | 可选，与 TTL 对齐 |
-| `syncCmsFrontendSite` | boolean | **仅** `deployTarget=workers_static_assets` 且 cms 时为 true |
+| `syncCmsFrontendSite` | boolean | `publishMode=cms` 时平台强制 `workers_static_assets`，故一般为 true |
 
 Workers 运行时用 `HTML_CACHE_EPOCH` 作为 Cache API 键前缀；不 bump 则同 colo 可能继续命中旧 HTML 直至 TTL。
 
@@ -46,6 +46,8 @@ Body：
 ```
 
 行为：按 `description` 幂等创建或更新；`*.pages.dev` / `*.workers.dev` 可直接 `{ ok: true, skipped: true }`。
+
+CMS 改稿 → FrontendSite webhook → 站点 `/api/revalidate`：带 `collections` + 详情/列表 `paths`；Zone 侧优先 **files / prefixes**（非整 host）。
 
 别名：`POST /v1/pages/ensure-cache-rules`（WebDesign 会依次尝试）。
 

@@ -228,34 +228,11 @@ function matchesPath(key: string, patterns: string[]) {
   });
 }
 
-async function purgeCloudflareZone(options: {
-  files: string[];
-  hosts?: string[];
-}) {
-  const zoneId = (await envAsync('CF_ZONE_ID')).trim();
-  const token = (await envAsync('CF_API_TOKEN')).trim();
-  if (!zoneId || !token) {
-    return {
-      ok: false,
-      skipped: true,
-      detail: 'CF_ZONE_ID/CF_API_TOKEN 未配置（Pages 需写入 secret 才能 Zone Purge）',
-    };
-  }
-  const purgeEverything = options.files.includes('/*');
-  const hosts = (options.hosts || []).map((h) => h.trim().toLowerCase()).filter(Boolean);
-  let payload: Record<string, unknown>;
-  if (purgeEverything) {
-    payload = { purge_everything: true };
-  } else if (hosts.length) {
-    payload = { hosts };
-  } else {
-    const files = options.files.filter((item) => item.startsWith('http'));
-    if (!files.length) {
-      return { ok: false, skipped: true, detail: '无绝对 URL / hosts 可供 CF purge' };
-    }
-    payload = { files };
-  }
-
+async function postZonePurge(
+  zoneId: string,
+  token: string,
+  payload: Record<string, unknown>,
+) {
   const res = await fetch(`https://api.cloudflare.com/client/v4/zones/${zoneId}/purge_cache`, {
     method: 'POST',
     headers: {
@@ -269,12 +246,71 @@ async function purgeCloudflareZone(options: {
     | null;
   if (!res.ok || !body?.success) {
     return {
-      ok: false,
+      ok: false as const,
       skipped: false,
       detail: body?.errors?.[0]?.message || `CF purge HTTP ${res.status}`,
     };
   }
-  return { ok: true, skipped: false, detail: 'purged' };
+  return { ok: true as const, skipped: false, detail: 'purged' };
+}
+
+/**
+ * Zone 清除：优先 files / prefixes（页级），仅 purge=all 才 purge_everything。
+ * 不再因「多条 path」退化为整 host 清除。
+ */
+async function purgeCloudflareZone(options: {
+  files: string[];
+  prefixes?: string[];
+  purgeEverything?: boolean;
+}) {
+  const zoneId = (await envAsync('CF_ZONE_ID')).trim();
+  const token = (await envAsync('CF_API_TOKEN')).trim();
+  if (!zoneId || !token) {
+    return {
+      ok: false,
+      skipped: true,
+      detail: 'CF_ZONE_ID/CF_API_TOKEN 未配置（需写入 secret 才能 Zone Purge）',
+    };
+  }
+
+  if (options.purgeEverything || options.files.includes('/*')) {
+    return postZonePurge(zoneId, token, { purge_everything: true });
+  }
+
+  const files = options.files.filter((item) => item.startsWith('http'));
+  const prefixes = (options.prefixes || []).filter((item) => item.startsWith('http'));
+  if (!files.length && !prefixes.length) {
+    return { ok: false, skipped: true, detail: '无绝对 URL / prefix 可供 CF purge' };
+  }
+
+  const notes: string[] = [];
+  // CF files 单次约 100；Free prefix 限流更严，分批
+  for (let i = 0; i < files.length; i += 100) {
+    const chunk = files.slice(i, i + 100);
+    const r = await postZonePurge(zoneId, token, { files: chunk });
+    if (!r.ok) return r;
+    notes.push(`files:${chunk.length}`);
+  }
+  for (let i = 0; i < prefixes.length; i += 100) {
+    const chunk = prefixes.slice(i, i + 100);
+    const r = await postZonePurge(zoneId, token, { prefixes: chunk });
+    if (!r.ok) return r;
+    notes.push(`prefixes:${chunk.length}`);
+  }
+  return { ok: true, skipped: false, detail: notes.join('+') || 'purged' };
+}
+
+function sectionRootPrefixes(): Set<string> {
+  const roots = new Set<string>();
+  for (const list of Object.values(COLLECTION_PATH_PREFIXES)) {
+    for (const p of list) {
+      if (p && p !== '/') roots.add(p);
+    }
+  }
+  for (const p of CHROME_EXTRA_PREFIXES) {
+    if (p && p !== '/') roots.add(p);
+  }
+  return roots;
 }
 
 export async function purgeHtmlPaths(options: {
@@ -293,14 +329,10 @@ export async function purgeHtmlPaths(options: {
   let usedCacheApi = false;
   let usedMemory = false;
   const origin = String(options.siteOrigin || '').replace(/\/$/, '');
+  const purgeEverything = patterns.includes('/*');
 
-  const singleExact =
-    !patterns.includes('/*') &&
-    patterns.length === 1 &&
-    !patterns[0]!.endsWith('/*');
-  const broadPurge = patterns.includes('/*') || !singleExact;
-
-  if (broadPurge) {
+  // 进程内：仅 /* 才整表清空；否则按前缀/精确匹配删
+  if (purgeEverything) {
     deleted += MEMORY.size;
     MEMORY.clear();
     usedMemory = true;
@@ -318,10 +350,10 @@ export async function purgeHtmlPaths(options: {
   const cachesApi = getGlobalCaches();
   if (cachesApi?.default) {
     usedCacheApi = true;
-    if (broadPurge) {
+    if (purgeEverything) {
       await bumpCacheApiPurgeGeneration(cachesApi.default);
     }
-    const toDelete = patterns.includes('/*')
+    const toDelete = purgeEverything
       ? siteDocumentPaths(options.locales)
       : [
           ...patterns.filter((p) => p !== '/*'),
@@ -341,23 +373,23 @@ export async function purgeHtmlPaths(options: {
     }
   }
 
-  const cfFiles = patterns.includes('/*')
+  const sectionRoots = sectionRootPrefixes();
+  const pathOnly = patterns.filter((item) => item !== '/*');
+  const cfFiles = purgeEverything
     ? ['/*']
-    : patterns
-        .filter((item) => item !== '/*')
-        .map((item) => (origin ? `${origin}${item}` : item));
+    : pathOnly.map((item) => (origin ? `${origin}${item}` : item));
+  // 列表根路径额外走 prefix，清掉 /products/* 等子页（单文件 purge 清不掉子 URL）
+  const cfPrefixes =
+    !purgeEverything && origin
+      ? pathOnly
+          .filter((p) => sectionRoots.has(p))
+          .map((p) => `${origin}${p}`)
+      : [];
 
-  let hosts: string[] | undefined;
-  if (!patterns.includes('/*') && origin && !singleExact) {
-    try {
-      hosts = [new URL(origin).host];
-    } catch {
-      hosts = undefined;
-    }
-  }
   const cloudflare = await purgeCloudflareZone({
     files: cfFiles,
-    hosts,
+    prefixes: cfPrefixes,
+    purgeEverything,
   });
 
   const mode: PurgeResult['mode'] =

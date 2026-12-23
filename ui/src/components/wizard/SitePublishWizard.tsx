@@ -480,6 +480,13 @@ export function SitePublishWizard({
   const configLocked = deployMode === 'update';
   const effectivePublishMode: 'static' | 'cms' =
     publishMode === 'static' && allowStaticDeploy ? 'static' : 'cms';
+  /** cms 发布强制 SSR workers（对齐 cizhenyu_astro）；static 展示站仍 pages */
+  const effectiveDeployTarget =
+    effectivePublishMode === 'cms'
+      ? 'workers_static_assets'
+      : site.deployTarget === 'workers_static_assets'
+        ? 'workers_static_assets'
+        : 'pages';
 
   const crmRegistrationPayload = useMemo(() => {
     if (!crmEnabled) return { mode: 'skip' as const };
@@ -534,7 +541,10 @@ export function SitePublishWizard({
       publishMode: mode,
       deployMode,
       clearRebuild: mode === 'cms' && deployMode === 'create' && cmsCreatePolicy === 'clear',
-      deployTarget: site.deployTarget || 'pages',
+      deployTarget:
+        mode === 'cms'
+          ? 'workers_static_assets'
+          : site.deployTarget || 'pages',
       domain: resolvedDomain || undefined,
       projectName: projectName.trim() || `site-${site.siteKey}`,
       syncObject,
@@ -574,11 +584,11 @@ export function SitePublishWizard({
       {
         label: '产物形态',
         value:
-          site.deployTarget === 'workers_static_assets'
-            ? 'Workers Static Assets（论坛/问答等）'
-            : effectivePublishMode === 'cms'
-              ? 'Cloudflare Pages（展示站 · 构建期拉 CMS）'
-              : 'Cloudflare Pages（展示站 · seed 静态）',
+          effectiveDeployTarget === 'workers_static_assets'
+            ? effectivePublishMode === 'cms'
+              ? 'Workers SSR + 边缘缓存（CMS · /api/revalidate）'
+              : 'Workers Static Assets'
+            : 'Cloudflare Pages（纯静态烤 HTML）',
       },
       {
         label: '项目名',
@@ -588,7 +598,7 @@ export function SitePublishWizard({
         label: '域名',
         value: effectiveHostnames.length
           ? effectiveHostnames.join(', ')
-          : site.deployTarget === 'workers_static_assets'
+          : effectiveDeployTarget === 'workers_static_assets'
             ? '默认 *.workers.dev'
             : '默认 *.pages.dev',
       },
@@ -629,9 +639,9 @@ export function SitePublishWizard({
       effectiveHostnames,
       syncObject,
       effectivePublishMode,
+      effectiveDeployTarget,
       deployMode,
       cmsCreatePolicy,
-      site.deployTarget,
       showCrmControls,
       crmWidgetOn,
       crmEnabled,
@@ -978,7 +988,7 @@ export function SitePublishWizard({
                                 : 'text-zinc-500'
                             }`}
                           >
-                            建表灌 seed 并作为本地→线上同步路径；展示站仍走 Pages（构建期拉 CMS），论坛/问答才用 Workers。
+                            建表灌 seed；强制 Workers SSR + 边缘长缓存，CMS 改稿经 /api/revalidate 更新（对齐 cizhenyu_astro）。
                           </p>
                         </button>
                       </div>
@@ -1136,18 +1146,18 @@ export function SitePublishWizard({
 
                     <div className="rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3 text-xs text-zinc-600">
                       <span className="font-medium text-zinc-800">产物形态：</span>
-                      {site.deployTarget === 'workers_static_assets'
-                        ? 'Workers Static Assets（论坛/问答等）'
-                        : effectivePublishMode === 'cms'
-                          ? 'Cloudflare Pages（展示站 · 构建期拉 CMS）'
-                          : 'Cloudflare Pages（展示站 · seed 静态）'}
+                      {effectiveDeployTarget === 'workers_static_assets'
+                        ? effectivePublishMode === 'cms'
+                          ? 'Workers SSR + 边缘长缓存（CMS 改稿 → /api/revalidate）'
+                          : 'Workers Static Assets'
+                        : 'Cloudflare Pages（纯静态烤 HTML）'}
                     </div>
 
                     <div className="space-y-3">
                       <div className="flex flex-wrap items-end justify-between gap-2">
                         <label className="block text-xs font-medium text-zinc-600">
                           主域名（选填，留空使用默认{' '}
-                          {site.deployTarget === 'workers_static_assets'
+                          {effectiveDeployTarget === 'workers_static_assets'
                             ? '*.workers.dev'
                             : '*.pages.dev'}
                           ）
@@ -1223,7 +1233,9 @@ export function SitePublishWizard({
                     <div>
                       <label className="mb-1.5 block text-xs font-medium text-zinc-600">
                         Cloudflare 项目名
-                        {site.deployTarget === 'workers_static_assets' ? '（Worker）' : '（Pages）'}
+                        {effectiveDeployTarget === 'workers_static_assets'
+                          ? '（Worker）'
+                          : '（Pages）'}
                       </label>
                       <input
                         value={projectName}
