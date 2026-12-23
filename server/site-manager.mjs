@@ -9,11 +9,12 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { generateSiteAgentsMd, validateCmsContract } from './platform-spec.mjs';
 import {
   defaultBlueprintForSite,
@@ -691,6 +692,42 @@ export function refreshSiteInjectedAssets(siteKeyRaw, sitesDirOverride = '') {
   return getSiteDetail(siteKeyRaw, sitesDirOverride);
 }
 
+function scheduleTrashCleanup(trashDir) {
+  if (!trashDir) return;
+  const run = () => {
+    try {
+      rmSync(trashDir, { recursive: true, force: true, maxRetries: 8, retryDelay: 400 });
+    } catch {
+      if (process.platform === 'win32') {
+        spawnSync('cmd.exe', ['/d', '/s', '/c', `rd /s /q "${trashDir}"`], {
+          windowsHide: true,
+          timeout: 30000,
+        });
+      }
+    }
+  };
+  setTimeout(run, 800);
+  setTimeout(run, 4000);
+}
+
+/**
+ * 删除失败时把站点根改名旁路，立刻腾出 siteKey，后台再清垃圾目录。
+ * @returns {string|null} trash 路径；改名失败则 null
+ */
+function evacuateLockedSiteDir(siteDir, sitesRoot, siteKey) {
+  const parent = dirname(siteDir);
+  if (resolve(parent) !== resolve(sitesRoot)) return null;
+  const trashName = `.trash-${siteKey}-${process.pid}-${Date.now()}`;
+  const trashDir = join(sitesRoot, trashName);
+  try {
+    renameSync(siteDir, trashDir);
+  } catch {
+    return null;
+  }
+  scheduleTrashCleanup(trashDir);
+  return trashDir;
+}
+
 export async function deleteSiteProject(siteKeyRaw, sitesDirOverride = '') {
   const siteKey = sanitizeSiteKey(siteKeyRaw);
   const sitesRoot = resolve(resolveSitesRoot(sitesDirOverride));
@@ -711,8 +748,8 @@ export async function deleteSiteProject(siteKeyRaw, sitesDirOverride = '') {
     // ignore
   }
 
-  // 等待 Windows 异步回收刚关闭的 fs.watch / 子进程目录句柄，避免立即删除报 EPERM
-  await new Promise((r) => setTimeout(r, 450));
+  // 等待 Windows 异步回收刚关闭的 fs.watch / Agent cwd 句柄
+  await new Promise((r) => setTimeout(r, 500));
 
   // Windows 下 .git 对象与部分目录可能带只读/ACL 限制：先清只读位并复位当前用户写权限
   if (process.platform === 'win32') {
@@ -727,29 +764,41 @@ export async function deleteSiteProject(siteKeyRaw, sitesDirOverride = '') {
   }
 
   let lastErr = null;
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
       rmSync(siteDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 350 });
       if (!existsSync(siteDir)) break;
     } catch (err) {
       lastErr = err;
-      if (process.platform === 'win32' && existsSync(siteDir)) {
-        if (attempt === 0) {
-          normalizeSiteFilesystemAccess(siteDir, { deep: true });
-          await new Promise((r) => setTimeout(r, 400));
+      if (existsSync(siteDir)) {
+        // 再解除一轮占用（Agent 可能刚被拉起 / 句柄滞后）
+        killOrphanProcessesForSite(siteKey, siteDir);
+        await new Promise((r) => setTimeout(r, 350 + attempt * 250));
+        if (process.platform === 'win32') {
+          if (attempt === 0) {
+            normalizeSiteFilesystemAccess(siteDir, { deep: true });
+          }
+          spawnSync('cmd.exe', ['/d', '/s', '/c', `rd /s /q "${siteDir}"`], {
+            windowsHide: true,
+            timeout: 20000,
+          });
         }
-        spawnSync('cmd.exe', ['/d', '/s', '/c', `rd /s /q "${siteDir}"`], {
-          windowsHide: true,
-          timeout: 20000,
-        });
       }
     }
   }
 
   if (existsSync(siteDir)) {
+    const trash = evacuateLockedSiteDir(siteDir, sitesRoot, siteKey);
+    if (trash) {
+      return {
+        deleted: siteKey,
+        path: siteDir.replace(/\\/g, '/'),
+        deferredCleanup: trash.replace(/\\/g, '/'),
+      };
+    }
     const rawMsg = lastErr instanceof Error ? lastErr.message : String(lastErr || '权限被拒绝或目录被占用');
     throw new Error(
-      `物理删除目录失败（可能有终端、编辑器或后台进程正在占用 ${siteDir}，请关闭后重试）：${rawMsg}`,
+      `物理删除目录失败（已尝试结束占用进程仍失败）：${rawMsg}`,
     );
   }
   return { deleted: siteKey, path: siteDir.replace(/\\/g, '/') };

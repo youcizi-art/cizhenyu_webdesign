@@ -18,7 +18,10 @@ import {
 } from 'node:fs';
 import { createConnection, createServer as createNetServer } from 'node:net';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { ensureHome, homeDir, sanitizeSiteKey } from './paths.mjs';
+
+const KILL_SITE_LOCKERS_PS1 = fileURLToPath(new URL('./kill-site-lockers.ps1', import.meta.url));
 
 /** @type {Map<string, { pid: number, port: number, url: string, siteDir: string, child: import('node:child_process').ChildProcess }>} */
 const previewJobs = new Map();
@@ -86,7 +89,10 @@ function killPidTree(pid, child = null) {
 }
 
 /**
- * 精准清理指定站点目录残留的孤儿 astro / workerd 进程（按站点路径匹配，绝不误杀其他程序）。
+ * 精准清理指定站点目录残留的孤儿进程。
+ * - 命令行含站点绝对路径的 node / workerd
+ * - Windows：工作目录（cwd）落在站点目录下的 Agent/预览/运行时（如 dsh web 以站点为 cwd）
+ * 不杀 Cursor / 资源管理器 / 杀毒 / Deploy 本体。
  */
 export function killOrphanProcessesForSite(siteKey, siteDir) {
   const persisted = readPersistedPreviews();
@@ -95,18 +101,44 @@ export function killOrphanProcessesForSite(siteKey, siteDir) {
     removePreviewPid(siteKey);
   }
 
-  if (process.platform === 'win32' && siteDir) {
-    const normPath = siteDir.replace(/\//g, '\\').replace(/'/g, "''");
-    // NOTE: 显式排除当前服务自身 PID，防止任何边界情况下误杀 WebDesign 主进程
-    const psScript = `Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne ${process.pid} -and $_.CommandLine -and $_.CommandLine.IndexOf('${normPath}', [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -and ($_.Name -ieq 'node.exe' -or $_.Name -ieq 'workerd.exe') } | ForEach-Object { taskkill /PID $_.ProcessId /T /F 2>$null | Out-Null }`;
+  if (!siteDir) return;
+
+  if (process.platform === 'win32') {
     try {
-      spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', psScript], {
-        windowsHide: true,
-        timeout: 6000,
-      });
+      spawnSync(
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-ExecutionPolicy',
+          'Bypass',
+          '-File',
+          KILL_SITE_LOCKERS_PS1,
+          '-SiteDir',
+          siteDir,
+          '-ExcludePid',
+          String(process.pid),
+        ],
+        { windowsHide: true, timeout: 12000 },
+      );
     } catch {
       // ignore
     }
+    return;
+  }
+
+  // 非 Windows：仍按命令行路径粗粒度回收 node
+  try {
+    spawnSync(
+      'bash',
+      [
+        '-lc',
+        `pgrep -af node | grep -F ${JSON.stringify(siteDir)} | awk '{print $1}' | xargs -r kill -9`,
+      ],
+      { timeout: 5000 },
+    );
+  } catch {
+    // ignore
   }
 }
 
