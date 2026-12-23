@@ -20,6 +20,22 @@ Studio 顶栏可切换，也可用 **`webdesign_set_content_mode`**（`mode: loc
 - 数据只在一侧存在 → 只改那一侧，并说明。
 - **完整同步**（seed + 媒体 → CMS → 边缘）= **`deploy_publish_site`**（`publishMode=cms`，`deployMode=update`），不是每次编辑自动同步。
 
+
+## 0.1 发布形态（static / cms）——同一套站点，两种发布
+
+**原则**：页面 / loader 只走 `cmsFetchData`；`seed/**` 永远是可 inject 快照，**不是**线上可访问库。静态与 CMS 只是 Deploy `publishMode`，不是两套站点代码。
+
+| publishMode | 构建读数 | Deploy 做什么 | 线上改内容 |
+| --- | --- | --- | --- |
+| **static** | 强制 PUBLIC_DATA_SOURCE=mock（seed transport），内容烤进产物 | 只上传 dist，不 inject、不登记 FrontendSite | 改 seed 后**重新构建部署** |
+| **cms** | bootstrap+灌 seed 后 PUBLIC_DATA_SOURCE=cms（Binding 优先 / api 兜底） | inject + 上传 dist + 对接 CMS | 改 CMS（+缓存失效） |
+
+**静态 → CMS 升级**（同一 siteKey，不重写页面）：
+1. seed / 契约已定稿；
+2. deploy_publish_site（publishMode=cms）：建模型集合 + inject + 再构建；
+3. 切 dataSource: cms / Studio 直连；
+4. **禁止**为静态另造第二套读法（直读文件、线上 GET 原始 seed JSON 主路径等）。
+
 ## 1. 先查 Deploy 环境上下文
 首先调用 `deploy_get_context`：
 - 检查 `cms.loggedIn` 与 `cms.origin`（若未登录，提示用户在 Deploy 中登录目标 CMS）；
@@ -51,11 +67,11 @@ Studio 顶栏可切换，也可用 **`webdesign_set_content_mode`**（`mode: loc
 
 ## 4. 留资表单与 CRM 对接（按用户决策二选一或组合）
 - **方案 A（默认内置，零外部依赖）**：使用 CMS 原生 `{ns}_inquiry` 集合，前端 `InquiryForm.astro` 通过 `/api/inquiry` 提交至 `/api/p/submit/{ns}/business/{ns}_inquiry`。
-- **方案 B（挂载 CRM 在线客服/线索组件）**：`enableCrmWidget` 为**唯一开关**（同转化 Dock），三处同源——蓝图、预览「部件开关」、部署页。任意阶段勾选都会 rematerialize `site.config.crmWidget`；**ä¸å¾è¦çå·²å®ç¨¿ç `seed/nav_menu*`**ï¼ç©ååªè¿½å ç¼ºå¤±æ¨¡åå¯¼èªé¡¹ï¼ï¼`CrmChatWidget.astro` 按 `enabled`+`origin` 注入官方三段脚本；关闭则不输出、不登记域名。
+- **方案 B（挂载 CRM 在线客服/线索组件）**：`enableCrmWidget` 为**唯一开关**（同转化 Dock），三处同源——蓝图、预览「部件开关」、部署页。任意阶段勾选都会 rematerialize `site.config.crmWidget`；**不得覆盖已定稿的 `seed/nav_menu*`**（物化只追加缺失模块导航项）；`CrmChatWidget.astro` 按 `enabled`+`origin` 注入官方三段脚本；关闭则不输出、不登记域名。
   - **部署期登记**：仅当挂件已启用时出现「新建监测站 / 追加到已有站 / 跳过」；上线成功后用最终 hostname 调 CRM `/api/admin/sites`（失败不回滚 CF，可 `POST .../crm-register` 重试）。Agent 用 `crm_site_create` / `crm_site_domain_add`（`confirm:true`）。
   - 日常客户查询与跟进继续用 `crmmcp` 客户/跟进工具。
 
 ## 5. 一键构建并发布到 Cloudflare 边缘网络
 1. 上线发布前（完整交付）执行 `npx astro check` 与 `webdesign_audit_seo_geo` 确保零错误；勿把该仪式套用到无关的轻量改站回合。
 2. 向用户确认目标域名（可留空使用默认 `*.workers.dev`，或选用 `cf.zones` 下的自定义子域名如 `www.example.com`）。
-3. 调用 **`deploy_publish_site`**（传 `siteKey`、`domain`、`confirm: true`，CMS 模式）：**展示站仍用 `pages`**（构建期注入 `PUBLIC_CMS_API_BASE` 拉 CMS 定稿）；仅论坛/问答等类型用 `workers_static_assets`。Deploy 上传后配置 `SITE_KEY` / `PUBLIC_CMS_API_BASE`、绑定域名并登记 `FrontendSite`。纯静态上线走 `publishMode=static`（seed/Agent，不接 CMS）。
+3. 调用 **`deploy_publish_site`**（传 `siteKey`、`domain`、`confirm: true`，CMS 模式）：**展示站仍用 `pages`**（构建期注入 `PUBLIC_CMS_API_BASE` 拉 CMS 定稿）；仅论坛/问答等类型用 `workers_static_assets`。Deploy 上传后配置 `SITE_KEY` / `PUBLIC_CMS_API_BASE`、绑定域名并登记 `FrontendSite`。纯静态上线走 `publishMode=static`（构建期经同一 `cmsFetchData` 读 seed，内容烤进产物；不接 CMS，后续同一 `siteKey` 可切 `publishMode=cms` 升级）。

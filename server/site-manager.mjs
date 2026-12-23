@@ -1065,7 +1065,8 @@ export async function buildSiteForProduction(siteKeyRaw, sitesDirOverride = '', 
     );
   }
 
-  // 数据源与产物目标正交：CMS 展示站 = pages 构建 + 构建期注入 PUBLIC_CMS_API_BASE（与原 Deploy 一致）
+  // publishMode 与 deployTarget 正交：static|cms 决定构建读数；pages|workers 决定产物形态。
+  // CMS 展示站仍用 pages + 构建期注入 PUBLIC_CMS_API_BASE（与原 Deploy 一致）。
   let useCmsData =
     publishMode === 'static'
       ? false
@@ -1090,7 +1091,7 @@ export async function buildSiteForProduction(siteKeyRaw, sitesDirOverride = '', 
   if (useCmsData) {
     if (!cmsOrigin) {
       throw new Error(
-        'CMS 构建缺少 PUBLIC_CMS_API_BASE：请先在顶栏登录 CMS，或改用「纯静态部署」（按 seed 构建）',
+        'CMS 构建缺少 PUBLIC_CMS_API_BASE：请先在顶栏登录 CMS，或改用 publishMode=static（同一 cmsFetchData→seed transport，内容烤进产物）',
       );
     }
     buildEnv.PUBLIC_CMS_API_BASE = cmsOrigin;
@@ -1101,7 +1102,7 @@ export async function buildSiteForProduction(siteKeyRaw, sitesDirOverride = '', 
       buildEnv.PUBLIC_MEDIA_BASE = String(buildOptions.mediaBase).trim().replace(/\/$/, '');
     }
   } else {
-    // 纯静态：强制 mock，避免 config 残留 dataSource=cms 却未注入 API Base
+    // publishMode=static：强制 mock（seed transport），与 cms 共用 loader；避免 config 残留 cms 却无 API Base
     buildEnv.PUBLIC_DATA_SOURCE = 'mock';
   }
 

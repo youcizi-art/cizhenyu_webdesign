@@ -23,7 +23,7 @@ description: Astro v7 + Tailwind CSS v4 + DaisyUI v5 + Lucide 图标单站前端
 - **克制的视觉层次与留白**：合理使用 `max-w-6xl mx-auto px-4 sm:px-6` 与 `py-16 sm:py-24` 呼吸留白；避免刺眼的高饱和紫蓝霓虹渐变与堆砌阴影；全面适配移动端响应式。
 
 ## 3. 边聊边改与同构 `seed/` 数据约定
-- **静态期保持 `dataSource: "mock"`**：多语种文案/产品/文章/FAQ 维护在 `seed/*.json`（配图 `seed/media/`）。页面只经 `site-loader` → `cmsFetchData`；mock 时走本地 seed transport（与 `/api/p` 同构），上线切 `cms` 后同一客户端改读 CMS（同账户优先 Service Binding）。`deploy_inject_seed` 将 seed 作集合实例迁入 CMS。
+- **静态期保持 `dataSource: "mock"`**：多语种文案/产品/文章/FAQ 维护在 `seed/*.json`（配图 `seed/media/`）。页面只经 `site-loader` → `cmsFetchData`；mock 时走本地 seed transport（与 `/api/p` 同构），切 `cms` 后同一客户端改读 CMS（Binding 优先）。`seed/**` 是可 inject 快照，不是线上库。发布用 `publishMode=static|cms`（与内容模式正交）；静态烤进产物，升级同 siteKey 走 cms，禁止另造读法。`deploy_inject_seed` 将 seed 作集合实例迁入 CMS。
 - **数据诚实铁律**：用户提供真实参数时准确录入；未提供时生成克制专业的行业演示文案，**严禁捏造虚假认证编号、客户证言或销量排名**。
 - **React 交互岛屿铁律（防 Cloudflare SSR 双实例报错）**：凡使用 `useState`、`useEffect` 等 React Hooks 的 `.tsx` 交互组件，在 `.astro` 页面中挂载时**必须使用 `client:only="react"`**（严禁使用 `client:load` / `client:visible`，否则在 Astro v7 + `@astrojs/cloudflare` v14 开发态 workerd SSR 中会因双 React 实例触发 `Cannot read properties of null (reading 'useState')`）。静态展示内容请直接用 `.astro` 组件服务端渲染。
 - **修改后自检**：仅在本回合判定/强制为 **完整链路（full）** 或用户点名检查时，再运行 `npx astro check` / `webdesign_audit_seo_geo`。局部文案与样式等 **轻量改动（light）** 改完即停，禁止为自检仪式空跑全套门禁。

@@ -3,7 +3,11 @@
 > 目标：Cloudflare 免费架构下支撑 **日 UV ≥ 15000**。  
 > 原则：**公开页长缓存落在边缘；CMS 变更时精准失效；MISS 时按 URL SSR（调 CMS），不把 UV 压力堆在算力上。**
 >
-> **双路径：** 纯静态（`deployTarget=pages`）无运行时、不接 CMS；**CMS 对接**必须用带 `entry.mjs` 的 `workers_static_assets` 产物（展示站长缓存策略，不是论坛全动态）。「按页更新」= purge 对应 URL 后 MISS 再生成，不是往静态桶补单个 html 文件。
+> **发布形态 vs 产物目标（正交）：**
+> - `publishMode=static`：构建期 `cmsFetchData`→seed transport，内容烤进产物；只上传 dist；`seed/**` 不是线上库。
+> - `publishMode=cms`：inject 后构建/运行读 CMS；展示站默认仍用 `deployTarget=pages`（构建期拉 CMS）。
+> - `deployTarget=workers_static_assets`：仅论坛/问答等需运行时 SSR 的类型；与是否接 CMS 无关。
+> 「按页更新」= purge 对应 URL 后 MISS 再生成，不是往静态桶补单个 html 文件。禁止为静态另造第二套读法（直读文件 / 线上 GET 原始 seed JSON）。
 
 ## 正确链路（CMS 对接站）
 

@@ -36,16 +36,24 @@
 - `.well-known/ard.json` / `ai-catalog.json` 未启用时必须真 404（勿回落 HTML）
 - Cloudflare 控制台可再开 AI Crawl Control / Bot Preference Sync 做强制（与模板偏好一致）
 
-## 5. Agent 建站流程（建议）
+## 5. 发布形态与升级（同一套站点）
+
+- **一种站点，两种发布**：页面 / loader 只走 `cmsFetchData`；`seed/**` 是可 inject 快照，不是线上可访问库。
+- **`publishMode=static`**：构建强制 mock（seed transport），内容进产物；只上传 `dist`。改内容 → 改 seed → 再构建部署。
+- **`publishMode=cms`**：bootstrap + inject seed → 构建/运行读 CMS（Service Binding 优先，`PUBLIC_CMS_API_BASE` 兜底）。
+- **静态 → CMS**：同一 `siteKey` 再走 cms 发布即可，**禁止**为静态另造第二套读法。
+
+## 6. Agent 建站流程（建议）
 
 1. 读本文件 + `docs/CACHE_STRATEGY.md` + 契约  
-2. 改 Skin + `seed/**`（本地数据源；`dataSource: mock` 时经同一 `cmsFetchData` 读出）  
-3. 上线：Deploy 建模型/集合 + `seed_inject` 灌实例 → `dataSource: cms`（同账户优先 Service Binding）  
+2. 改 Skin + `seed/**`（`dataSource: mock` 时经同一 `cmsFetchData` 读出）  
+3. 先静态上线：`publishMode=static`；要后台时同站 `publishMode=cms`（建表 + inject + 切 `dataSource: cms`）  
 4. 用 Deploy 的 CF/CMS 权限 build、deploy、清缓存、验收（`npm run accept:cache`）
 
-## 6. 明确不要做
+## 7. 明确不要做
 
 - 拆掉 middleware HTML 缓存包装或删除 `CDN-Cache-Control`
 - 发明不在 CMS/契约中的 SEO 字段名
 - 把询盘密钥或 CF token 写进前端仓库  
 - 用主题包目录 `src/ui/themes/*` 假设（本模板单站工程）
+- 为静态站单独直读文件 / 线上 GET 原始 seed JSON 作为主数据路径（与 CMS 分叉）

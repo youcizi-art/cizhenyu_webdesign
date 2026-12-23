@@ -1081,7 +1081,7 @@ export function scanLaunchReadiness(siteDir, siteKey) {
           level: 'info',
           file: 'src/data/site.config.json',
           title: '当前数据源仍为本地静态模式 (mock)',
-          suggestion: '如希望通过后台 CMS 管理内容，请先执行「由 Agent 建表并切 CMS」再发布上线；纯静态展示站可直接发布。',
+          suggestion: '如希望通过后台 CMS 管理内容，请先 publishMode=cms（建表+inject）再发布；纯展示可 publishMode=static（同一 loader，改 seed 后重建）。',
         });
       }
     } catch {

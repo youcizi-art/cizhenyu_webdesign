@@ -1,6 +1,10 @@
 /**
  * 内容读写模式：local（mock/seed）vs live（cms 直连）。
  * 写目标跟随当前模式；双写仅当用户显式要求；完整对齐靠更新部署。
+ *
+ * 与 Deploy publishMode（static|cms）正交：Studio 的 local/live 管「现在改哪边」；
+ * publishMode 管「这次怎么发」。页面读数始终经 cmsFetchData（mock→seed transport / cms→Binding|HTTP）。
+ * seed/** 是可 inject 快照，不是线上可访问库；禁止为 static 另造第二套读法。
  */
 import { getBridgeContextSafe } from './bridge-client.mjs';
 
@@ -95,6 +99,6 @@ export function buildContentModePromptBlock(modeOrDataSource) {
 - Current Studio mode is **local**: content reads/writes target \`seed/*.json\` (+ \`seed/media/\`). Do **not** call cmsmcp entity writes or change live CMS data unless the user explicitly asks for live/online edits or dual-write.
 - Do **not** dual-write by default. Dual-write only when the user clearly asks for both sides.
 - If a record exists only locally, update seed only. If the user points at online-only data while in local mode, ask to switch to live or pull via update deploy — do not invent a second truth.
-- To push local drafts online, use **update deploy** (\`deploy_publish_site\` publishMode=cms, deployMode=update).
+- To push local drafts online, use **update deploy** (\`deploy_publish_site\` publishMode=cms, deployMode=update). Static-only sites use publishMode=static (same loader; bake seed at build); upgrade later with publishMode=cms on the same siteKey — never invent a second read path.
 - Reply briefly which side you changed (local seed / live CMS / both).`;
 }
