@@ -7,6 +7,7 @@
  */
 import { envAsync, envSync } from '@/core/cms/runtime-env';
 import {
+  CHROME_EXTRA_PREFIXES,
   COLLECTION_PATH_PREFIXES,
   expandPurgePaths,
   normalizePathname,
@@ -198,12 +199,10 @@ export async function putCachedHtml(url: URL, response: Response) {
 }
 
 function siteDocumentPaths(locales: string[]) {
-  const prefixes = new Set<string>(['/']);
+  // Derive from this template's revalidate-map only — no B2B-hardcoded /products|/articles.
+  const prefixes = new Set<string>(['/', ...CHROME_EXTRA_PREFIXES]);
   for (const list of Object.values(COLLECTION_PATH_PREFIXES)) {
     for (const p of list) prefixes.add(p);
-  }
-  for (const p of ['/about', '/contact', '/products', '/articles']) {
-    prefixes.add(p);
   }
   const out = new Set<string>();
   for (const prefix of prefixes) {

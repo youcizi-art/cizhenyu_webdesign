@@ -19,7 +19,7 @@
        └─ Worker Cache API 仅作同 colo 回落
 
 编辑保存 → POST /api/revalidate（no-store）
-  → Zone Purge + 清 Worker 回落缓存
+  → Zone Purge + 清 Worker 回落缓存（HTML_CACHE_EPOCH 世代键）
   → 下一位访客对该路径 MISS → SSR → 再写入 48h
 ```
 
@@ -27,29 +27,36 @@
 
 ```text
 改 seed 或 CMS → deploy_publish_site 重建 → 上传新 dist
-边缘靠 Cache Rules / 响应头（若 Deploy 配置）；无运行时 revalidate
+  ├─ dist/_headers：公开 HTML 48h；/api/* no-store（构建脚本写入）
+  ├─ 每次部署 bump HTML_CACHE_EPOCH（WebDesign → Deploy env 注入）
+  └─ 自定义域：Zone Cache Rules（Deploy ensureHtmlCacheRules / 桥 /v1/cf/ensure-cache-rules）
+边缘 HIT 不依赖 middleware（pages 静态无 middleware）
 ```
 
 ## 前端职责
 
 1. TTL：`site.config.json` → `cache.revalidateSeconds`，默认 **172800（48h）**，最低 **86400（24h）**
-2. 响应头：`Cache-Control: public, s-maxage=…, stale-while-revalidate=…` + `CDN-Cache-Control` + `Cache-Tag`
-3. `POST /api/revalidate`：校验 secret；支持 `collections` / `paths` / `purge=all|chrome`
-4. 验收看 **`cf-cache-status: HIT`**，且 Pages Function 调用 ≪ PV  
-   仅有 `X-HTML-Cache: HIT` 而 Function 仍涨 = 只命中 Worker 回落，边缘未达标
+2. 响应头：`Cache-Control: public, s-maxage=…, stale-while-revalidate=…` + `CDN-Cache-Control` + `Cache-Tag`  
+   - **workers**：`BaseLayout` → `applyCacheHeaders`  
+   - **pages**：构建写入 `dist/_headers`（同上语义）
+3. `POST /api/revalidate`：校验 secret；支持 `collections` / `paths` / `purge=all|chrome`（**仅 workers**）
+4. 验收：`npm run accept:cache`（`ACCEPT_CACHE_MODE=pages|workers|auto`）  
+   看 **`cf-cache-status: HIT`**；仅有 `X-HTML-Cache: HIT` 而 Function 仍涨 = 只命中 Worker 回落
 
-## 部署侧 Cache Rules（必需）
+## 部署侧 Cache Rules（自定义域必需）
 
-自定义域绑定时应由部署工具写入：
+自定义域绑定时应由 **Deploy**（或 WebDesign 部署后桥调用）幂等写入：
 
 | description | 作用 |
 | --- | --- |
 | `cizhenyu-deploy:api:{host}` | `/api/*` → 不缓存 |
 | `cizhenyu-deploy:html:{host}` | 公开 GET → 边缘 48h |
 
-`*.pages.dev` 跳过 Zone Rules，依赖响应头 + Worker 回落。
+`*.pages.dev` / `*.workers.dev` 跳过 Zone Rules，依赖 `_headers` / 运行时响应头。
 
-生产需写入 Pages：`CF_ZONE_ID`、`CF_API_TOKEN`、`REVALIDATE_SECRET`。
+生产需写入项目环境变量：`CF_ZONE_ID`、`CF_API_TOKEN`、`REVALIDATE_SECRET`、**`HTML_CACHE_EPOCH`（每次部署递增）**。
+
+WebDesign 部署 payload 会带：`htmlCacheEpoch`、`ensureHtmlCacheRules: true`、`env.HTML_CACHE_EPOCH`（见仓库 `docs/DEPLOY_CACHE_BRIDGE.md`）。
 
 ## AI 爬虫偏好（与 SEO/GEO 联动）
 
@@ -65,6 +72,9 @@
 ## 本地验收
 
 ```bash
-npm run accept:cache
-# 或：SITE_BASE=https://www.example.com REVALIDATE_SECRET=... npm run accept:cache
+# workers
+ACCEPT_CACHE_MODE=workers SITE_BASE=https://www.example.com REVALIDATE_SECRET=... npm run accept:cache
+
+# pages（不强制 POST revalidate）
+ACCEPT_CACHE_MODE=pages SITE_BASE=https://www.example.com npm run accept:cache
 ```

@@ -19,7 +19,7 @@ This project already ships a production SEO, GEO, and edge HTML cache foundation
 3. **AI index file `/llms.txt`**: keep `src/pages/llms.txt.ts` outputting company positioning, core product summaries, and canonical links.
 
 ## 3. Edge cache & streaming pitfalls
-- `src/middleware.ts` uses `await response.arrayBuffer()` to read HTML and write 48h `CDN-Cache-Control` plus Worker Cache API, with `src/pages/api/revalidate.ts` for precise purge on CMS updates. Do not rewrite the middleware to an unsafe streaming `response.clone()` pattern.
+- `src/middleware.ts` uses `await response.arrayBuffer()` to read HTML and write 48h `CDN-Cache-Control` plus Worker Cache API, with `src/pages/api/revalidate.ts` for precise purge on CMS updates (**runtime only when `deployTarget=workers_static_assets`**; showcase `pages` bakes HTML — rebuild to refresh). Do not rewrite the middleware to an unsafe streaming `response.clone()` pattern.
 
 ## 4. Deterministic self-check tools
 On **full pipeline**, when adding/heavily changing routes or pages, or before go-live, call MCP tool **`webdesign_audit_seo_geo`** (pass current `siteKey`), scan, and fix to 100%. Local copy/style **light edits** do not need this gate every turn.

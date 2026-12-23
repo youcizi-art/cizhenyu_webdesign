@@ -921,38 +921,77 @@ export function auditSiteCmsReadiness(siteDir, siteKey) {
     );
   }
 
-  const pagePaths = [
+  // 扫描首页/关于 + components（堵住「文案丢组件」）
+  const hardcodeScanRoots = [
     join(siteDir, 'src', 'pages', '[locale]', 'index.astro'),
     join(siteDir, 'src', 'pages', 'index.astro'),
     join(siteDir, 'src', 'pages', '[locale]', 'about.astro'),
-    join(siteDir, 'src', 'components', 'LandingPageView.astro'),
   ].filter((p) => existsSync(p));
+  const componentFiles = walkFiles(join(siteDir, 'src', 'components'), [
+    '.astro',
+    '.tsx',
+    '.jsx',
+  ]).slice(0, 80);
+  const pagePaths = [...new Set([...hardcodeScanRoots, ...componentFiles])];
 
   let denseHits = 0;
+  let monoHits = 0;
   const denseExamples = [];
-  const bilingualRe = /isZh\s*\?\s*(['"`])([\s\S]*?)\1\s*:\s*(['"`])([\s\S]*?)\3/g;
+  const monoExamples = [];
+  // isZh ? … : …  以及 locale…startsWith('zh') ? … : …
+  const bilingualRes = [
+    /isZh\s*\?\s*(['"`])([\s\S]*?)\1\s*:\s*(['"`])([\s\S]*?)\3/g,
+    /startsWith\(\s*['"]zh['"]\s*\)\s*\?\s*(['"`])([\s\S]*?)\1\s*:\s*(['"`])([\s\S]*?)\3/g,
+  ];
+  // 长中文单语字面量（≥28 字），排除插值/URL/chrome
+  const monoZhRe = /(['"`])([\u4e00-\u9fff][^'"`]{27,})\1/g;
+  const looksLikeCodeOrPath = (s) =>
+    /\$\{|https?:\/\/|\/[a-z0-9_-]+\/|className|class=|import |from ['"]/i.test(s);
+
   for (const pagePath of pagePaths) {
     const raw = readFileSync(pagePath, 'utf8');
-    let m;
-    while ((m = bilingualRe.exec(raw)) !== null) {
-      const a = String(m[2] || '').trim();
-      const b = String(m[4] || '').trim();
-      if (a.length < 24 && b.length < 24) continue;
-      if (UI_CHROME_ALLOW_RE.test(a) && UI_CHROME_ALLOW_RE.test(b) && a.length < 40 && b.length < 40) {
-        continue;
+    for (const bilingualRe of bilingualRes) {
+      bilingualRe.lastIndex = 0;
+      let m;
+      while ((m = bilingualRe.exec(raw)) !== null) {
+        const a = String(m[2] || '').trim();
+        const b = String(m[4] || '').trim();
+        if (a.length < 24 && b.length < 24) continue;
+        if (UI_CHROME_ALLOW_RE.test(a) && UI_CHROME_ALLOW_RE.test(b) && a.length < 40 && b.length < 40) {
+          continue;
+        }
+        if (a.includes('${') || b.includes('${')) continue;
+        denseHits += 1;
+        if (denseExamples.length < 3) denseExamples.push(a.slice(0, 48));
       }
-      if (a.includes('${') || b.includes('${')) continue;
-      denseHits += 1;
-      if (denseExamples.length < 3) denseExamples.push(a.slice(0, 48));
+    }
+    monoZhRe.lastIndex = 0;
+    let mm;
+    while ((mm = monoZhRe.exec(raw)) !== null) {
+      const s = String(mm[2] || '').trim();
+      if (looksLikeCodeOrPath(s)) continue;
+      if (UI_CHROME_ALLOW_RE.test(s) && s.length < 40) continue;
+      // 已计入双语分支的串不再重复计
+      if (denseExamples.some((ex) => s.startsWith(ex) || ex.startsWith(s.slice(0, 24)))) continue;
+      monoHits += 1;
+      if (monoExamples.length < 3) monoExamples.push(s.slice(0, 48));
     }
   }
   push(
     'no-hardcoded-marketing-density',
     denseHits <= 2,
-    '首页/关于页无高密度硬编码营销双语文案',
+    '页面/组件无高密度硬编码营销双语文案',
     denseHits <= 2
-      ? `检测到 ${denseHits} 处长双语串（允许少量 UI chrome）`
+      ? `检测到 ${denseHits} 处长双语串（允许少量 UI chrome；已扫 ${pagePaths.length} 个文件）`
       : `检测到 ${denseHits} 处疑似硬编码营销文案（例：${denseExamples.join(' / ')}），请迁入 seed/content_block`,
+  );
+  push(
+    'no-hardcoded-monolingual-zh-density',
+    monoHits <= 3,
+    '页面/组件无高密度硬编码中文营销单语串',
+    monoHits <= 3
+      ? `检测到 ${monoHits} 处长中文字面量（≥28 字；允许少量）`
+      : `检测到 ${monoHits} 处疑似硬编码中文文案（例：${monoExamples.join(' / ')}），请迁入 seed/content_block`,
   );
 
   const contractLogicals = new Set(

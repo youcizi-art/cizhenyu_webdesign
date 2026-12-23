@@ -37,16 +37,13 @@ export const CHROME_EXTRA_PREFIXES = [
   '/contact',
 ] as const;
 
-const TEMPLATE_KEYS = Object.keys(COLLECTION_PATH_PREFIXES).sort(
-  (a, b) => b.length - a.length
-);
-
-/** ycz_me_product / b2b_product / product → 规范键 */
 export function toTemplateCollectionSlug(slug: string): string | null {
   const raw = String(slug || '').trim().toLowerCase();
   if (!raw) return null;
   if (COLLECTION_PATH_PREFIXES[raw]) return raw;
-  for (const key of TEMPLATE_KEYS) {
+  // longest key first — avoid `page` matching before `nav_menu_item`-style suffixes incorrectly
+  const keys = Object.keys(COLLECTION_PATH_PREFIXES).sort((a, b) => b.length - a.length);
+  for (const key of keys) {
     if (raw === key || raw.endsWith(`_${key}`)) return key;
   }
   return null;

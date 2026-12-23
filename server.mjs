@@ -41,6 +41,10 @@ import {
   navigateDeployUi,
 } from './server/bridge-client.mjs';
 import {
+  attachDeployCacheFields,
+  ensureCacheRulesAfterDeploy,
+} from './server/cf-html-cache.mjs';
+import {
   ensureCrmWidgetPreviewBinding,
   listCrmSites,
   registerCrmHostnameAfterDeploy,
@@ -1189,26 +1193,60 @@ async function handleRequest(req, res) {
         cmsOrigin: publishMode === 'cms' ? cmsOrigin : '',
         deployTarget,
       });
-      const deployed = await deployStandaloneSiteViaBridge({
-        siteKey: detail.namespace,
-        displayName: detail.displayName || handoff?.displayName || detail.siteKey,
-        distDir: built.distDir,
-        domain,
-        hostnames,
-        projectName,
-        deployTarget: built.deployTarget || deployTarget || undefined,
-        cmsOrigin: publishMode === 'cms' ? cmsOrigin : '',
-        cmsWorkerName:
-          publishMode === 'static'
-            ? undefined
-            : String(body.cmsWorkerName || handoff?.cmsWorkerName || '').trim() || undefined,
-        overwriteDomainBindings:
-          body.overwriteDomainBindings != null
-            ? Boolean(body.overwriteDomainBindings)
-            : deployMode !== 'update',
-        // 静态：不登记 FrontendSite；CMS：有 cmsOrigin 即强制对接
-        syncCmsFrontendSite: publishMode === 'cms' && Boolean(cmsOrigin),
-      });
+      const deployTargetFinal = built.deployTarget || deployTarget || undefined;
+      const cachePayload = attachDeployCacheFields(
+        {
+          siteKey: detail.namespace,
+          displayName: detail.displayName || handoff?.displayName || detail.siteKey,
+          distDir: built.distDir,
+          domain,
+          hostnames,
+          projectName,
+          deployTarget: deployTargetFinal,
+          cmsOrigin: publishMode === 'cms' ? cmsOrigin : '',
+          cmsWorkerName:
+            publishMode === 'static'
+              ? undefined
+              : String(body.cmsWorkerName || handoff?.cmsWorkerName || '').trim() || undefined,
+          overwriteDomainBindings:
+            body.overwriteDomainBindings != null
+              ? Boolean(body.overwriteDomainBindings)
+              : deployMode !== 'update',
+          // FrontendSite → /api/revalidate：仅 workers 运行时可用。pages 烤内容，改稿靠重建部署（与 mcp_launcher 一致）。
+          syncCmsFrontendSite:
+            publishMode === 'cms' &&
+            Boolean(cmsOrigin) &&
+            deployTargetFinal === 'workers_static_assets',
+        },
+        {
+          siteDir: detail.path,
+          siteKey: detail.namespace || detail.siteKey,
+          ttlSeconds: (() => {
+            try {
+              const cfg = JSON.parse(
+                readFileSync(join(detail.path, 'src', 'data', 'site.config.json'), 'utf8'),
+              );
+              return Number(cfg?.cache?.revalidateSeconds) || undefined;
+            } catch {
+              return undefined;
+            }
+          })(),
+        },
+      );
+      const deployed = await deployStandaloneSiteViaBridge(cachePayload);
+      let cacheRules = null;
+      try {
+        cacheRules = await ensureCacheRulesAfterDeploy({
+          domain,
+          hostnames,
+          ttlSeconds: cachePayload.htmlCacheTtlSeconds,
+        });
+      } catch (err) {
+        cacheRules = {
+          ok: false,
+          detail: err instanceof Error ? err.message : String(err),
+        };
+      }
       let objectSync = null;
       if (body.syncObject !== false) {
         try {
@@ -1301,6 +1339,11 @@ async function handleRequest(req, res) {
         ok: true,
         build: built,
         deploy: deployed,
+        cache: {
+          htmlCacheEpoch: cachePayload.htmlCacheEpoch,
+          ensureHtmlCacheRules: true,
+          cacheRules,
+        },
         objectSync,
         handoff,
         cmsBootstrap,

@@ -30,7 +30,7 @@ Studio top bar can switch modes, or use **`webdesign_set_content_mode`** (`mode:
 | publishMode | Build reads | What Deploy does | Live content edits |
 | --- | --- | --- | --- |
 | **static** | Force PUBLIC_DATA_SOURCE=mock (seed transport); content baked into the artifact | Upload dist only; no inject, no FrontendSite registration | After seed changes, **rebuild and redeploy** |
-| **cms** | After bootstrap+seed inject, PUBLIC_DATA_SOURCE=cms (Binding preferred / api fallback) | inject + upload dist + wire CMS | Edit CMS (+ cache invalidate) |
+| **cms** | After bootstrap+seed inject, PUBLIC_DATA_SOURCE=cms (Binding preferred / api fallback) | inject + upload dist + wire CMS | **pages**: edit CMS then **rebuild/redeploy**. **workers**: edit CMS (+ `/api/revalidate` webhook) |
 
 **Static → CMS upgrade** (same siteKey, no page rewrite):
 1. seed / contract are finalized;
@@ -38,7 +38,7 @@ Studio top bar can switch modes, or use **`webdesign_set_content_mode`** (`mode:
 3. switch dataSource: cms / Studio live;
 4. **Forbidden**: inventing a second static-only read path (direct file reads, live GET of raw seed JSON as primary path, etc.).
 
-**Cache:** showcase sites default to `deployTarget=pages` → content baked into the artifact; after CMS/seed changes you must rebuild/redeploy. FrontendSite `/api/revalidate` webhook is registered **only** for `workers_static_assets`. On pages, do not expect “edit backend → instant cache-cleared new page.”
+**Cache:** showcase sites default to `deployTarget=pages` → content baked into the artifact (`dist/_headers` + rebuild/redeploy). FrontendSite `/api/revalidate` webhook is registered **only** for `workers_static_assets`. Each deploy bumps `HTML_CACHE_EPOCH` and requests `ensureHtmlCacheRules` (custom-domain Zone Rules). See `docs/DEPLOY_CACHE_BRIDGE.md`. On pages, do not expect “edit backend → instant cache-cleared new page.”
 
 ## 1. Check Deploy environment context first
 Call `deploy_get_context` first:
@@ -78,4 +78,4 @@ After collections exist, do not hand-write per-row insert scripts:
 ## 5. One-shot build & publish to Cloudflare edge
 1. Before go-live (full delivery), run `npx astro check` and `webdesign_audit_seo_geo` to zero errors; do not apply this ritual to unrelated light edit turns.
 2. Confirm the target domain with the user (leave empty for default `*.workers.dev`, or pick a custom subdomain under `cf.zones`, e.g. `www.example.com`).
-3. Call **`deploy_publish_site`** (pass `siteKey`, `domain`, `confirm: true`, CMS mode): **showcase sites still use `pages`** (build-time inject `PUBLIC_CMS_API_BASE` to pull CMS finals); only forum/qa-type sites use `workers_static_assets`. After upload, Deploy configures `SITE_KEY` / `PUBLIC_CMS_API_BASE`, binds the domain, and registers `FrontendSite`. Pure static go-live uses `publishMode=static` (build reads seed via the same `cmsFetchData`, content baked into the artifact; no CMS; later upgrade the same `siteKey` with `publishMode=cms`).
+3. Call **`deploy_publish_site`** (pass `siteKey`, `domain`, `confirm: true`, CMS mode): **showcase sites still use `pages`** (build-time inject `PUBLIC_CMS_API_BASE` to pull CMS finals); only forum/qa-type sites use `workers_static_assets`. After upload, Deploy configures `SITE_KEY` / `PUBLIC_CMS_API_BASE` and binds the domain. **Registers `FrontendSite` webhook only when `deployTarget=workers_static_assets`** (pages bake content — no live revalidate). Pure static go-live uses `publishMode=static` (build reads seed via the same `cmsFetchData`, content baked into the artifact; no CMS; later upgrade the same `siteKey` with `publishMode=cms`).

@@ -1,5 +1,7 @@
 export const COLLECTION_PATH_PREFIXES: Record<string, string[]> = {
   company_info: ['/', '/about'],
+  nav_menu: ['/'],
+  nav_menu_item: ['/'],
   content_block: ['/'],
   offer: ['/', '/reviews', '/roundups'],
   roundup: ['/', '/roundups'],
@@ -11,7 +13,11 @@ export const CHROME_EXTRA_PREFIXES = ['/', '/reviews', '/roundups', '/articles',
 
 export function toTemplateCollectionSlug(slug: string): string | null {
   const raw = String(slug || '').trim().toLowerCase();
-  for (const key of Object.keys(COLLECTION_PATH_PREFIXES)) {
+  if (!raw) return null;
+  if (COLLECTION_PATH_PREFIXES[raw]) return raw;
+  // longest key first — avoid `page` matching before `nav_menu_item`-style suffixes incorrectly
+  const keys = Object.keys(COLLECTION_PATH_PREFIXES).sort((a, b) => b.length - a.length);
+  for (const key of keys) {
     if (raw === key || raw.endsWith(`_${key}`)) return key;
   }
   return null;

@@ -14,6 +14,11 @@ import {
   injectSeedViaBridge,
 } from './server/bridge-client.mjs';
 import {
+  attachDeployCacheFields,
+  ensureCacheRulesAfterDeploy,
+} from './server/cf-html-cache.mjs';
+import { readFileSync } from 'node:fs';
+import {
   auditSiteSeoGeo,
   buildSiteForProduction,
   extractCollectionsFromContractTs,
@@ -403,21 +408,53 @@ async function callTool(name, args) {
         cmsOrigin: publishMode === 'cms' ? cmsOrigin : '',
         deployTarget,
       });
-      const deployed = await deployStandaloneSiteViaBridge({
-        siteKey: detail.namespace,
-        displayName: detail.displayName,
-        distDir: built.distDir,
-        domain: String(args.domain || '').trim(),
-        projectName: String(args.projectName || '').trim(),
-        deployTarget: built.deployTarget || deployTarget,
-        cmsOrigin: publishMode === 'cms' ? cmsOrigin : '',
-        overwriteDomainBindings: deployMode !== 'update',
-        // FrontendSite webhook → /api/revalidate；仅 workers 运行时可用。pages 烤内容，改稿需重建部署。
-        syncCmsFrontendSite:
-          publishMode === 'cms' &&
-          Boolean(cmsOrigin) &&
-          (built.deployTarget || deployTarget) === 'workers_static_assets',
-      });
+      const deployTargetFinal = built.deployTarget || deployTarget;
+      let ttlSeconds;
+      try {
+        const cfg = JSON.parse(
+          readFileSync(join(detail.path, 'src', 'data', 'site.config.json'), 'utf8'),
+        );
+        ttlSeconds = Number(cfg?.cache?.revalidateSeconds) || undefined;
+      } catch {
+        ttlSeconds = undefined;
+      }
+      const domain = String(args.domain || '').trim();
+      const cachePayload = attachDeployCacheFields(
+        {
+          siteKey: detail.namespace,
+          displayName: detail.displayName,
+          distDir: built.distDir,
+          domain,
+          projectName: String(args.projectName || '').trim(),
+          deployTarget: deployTargetFinal,
+          cmsOrigin: publishMode === 'cms' ? cmsOrigin : '',
+          overwriteDomainBindings: deployMode !== 'update',
+          // FrontendSite webhook → /api/revalidate；仅 workers 运行时可用。pages 烤内容，改稿需重建部署。
+          syncCmsFrontendSite:
+            publishMode === 'cms' &&
+            Boolean(cmsOrigin) &&
+            deployTargetFinal === 'workers_static_assets',
+        },
+        {
+          siteDir: detail.path,
+          siteKey: detail.namespace || detail.siteKey,
+          ttlSeconds,
+        },
+      );
+      const deployed = await deployStandaloneSiteViaBridge(cachePayload);
+      let cacheRules = null;
+      try {
+        cacheRules = await ensureCacheRulesAfterDeploy({
+          domain,
+          hostnames: Array.isArray(args.hostnames) ? args.hostnames : [],
+          ttlSeconds: cachePayload.htmlCacheTtlSeconds,
+        });
+      } catch (err) {
+        cacheRules = {
+          ok: false,
+          detail: err instanceof Error ? err.message : String(err),
+        };
+      }
       return {
         ok: true,
         publishMode,
@@ -425,6 +462,11 @@ async function callTool(name, args) {
         clearRebuild,
         build: built,
         deploy: deployed,
+        cache: {
+          htmlCacheEpoch: cachePayload.htmlCacheEpoch,
+          ensureHtmlCacheRules: true,
+          cacheRules,
+        },
         cmsBootstrap,
         cmsSeedInject,
         site: detail,
