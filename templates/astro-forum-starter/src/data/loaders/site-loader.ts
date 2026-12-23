@@ -1,16 +1,16 @@
-import companySeed from '@seed/company_info.json';
-import categorySeed from '@seed/content_category.json';
-import threadSeed from '@seed/thread.json';
-import replySeed from '@seed/reply.json';
-import navMenuItemSeed from '@seed/nav_menu_item.json';
-import { cmsFetchData, collectionFullPath, normalizeEntityRow, resolveMediaUrl, type PublicListPayload } from '@/core/cms/client';
-import { getDataSourceMode, getSiteConfig } from '@/core/cms/runtime-env';
-import { getDefaultLocale, normalizeLocaleCode } from '@/core/i18n/locale';
-
-interface SeedDocument {
-  collectionSlug: string;
-  items: Array<{ languageGroupKey: string; locales: Record<string, Record<string, unknown>> }>;
-}
+/**
+ * 站点数据入口（单一路径）：
+ * 一律经 cmsFetchData。
+ * mock → seed 本地数据源；cms → Service Binding（优先）或 PUBLIC_CMS_API_BASE 兜底。
+ */
+import {
+  cmsFetchData,
+  collectionFullPath,
+  normalizeEntityRow,
+  resolveMediaUrl,
+  type PublicListPayload,
+} from '@/core/cms/client';
+import { normalizeLocaleCode } from '@/core/i18n/locale';
 
 export interface CompanyProfile {
   name: string;
@@ -48,19 +48,8 @@ export interface ForumReply {
   created_date: string;
 }
 
-function extractSeedRows(doc: SeedDocument, locale: string): Array<Record<string, unknown>> {
-  const code = normalizeLocaleCode(locale);
-  const def = getDefaultLocale();
-  return (doc.items || []).map((item) => ({
-    languageGroupKey: item.languageGroupKey,
-    ...(item.locales?.[code] ?? item.locales?.[def] ?? Object.values(item.locales || {})[0] ?? {}),
-  }));
-}
-
-export async function loadCompanyProfile(locale: string): Promise<CompanyProfile> {
-  const loc = normalizeLocaleCode(locale);
-  const row = extractSeedRows(companySeed as unknown as SeedDocument, loc)[0] || {};
-  const fallback: CompanyProfile = {
+function mapCompanyRow(row: Record<string, unknown>): CompanyProfile {
+  return {
     name: String(row.company_name || row.name || 'CraftCircle Forum'),
     slogan: String(row.slogan || ''),
     summary: String(row.summary || ''),
@@ -70,39 +59,69 @@ export async function loadCompanyProfile(locale: string): Promise<CompanyProfile
     og_image: resolveMediaUrl(row.og_image) || undefined,
     robots_directive: String(row.robots_directive || '').trim() || undefined,
   };
-  if (getDataSourceMode() === 'mock') return fallback;
-  const raw = await cmsFetchData<Record<string, unknown>>(`data/${collectionFullPath('settings', 'company_info')}/single`, { locale: loc });
-  const cmsRow = normalizeEntityRow<Record<string, unknown>>(raw);
-  return { ...fallback, name: String(cmsRow.company_name || fallback.name) };
+}
+
+function mapBoardRow(row: Record<string, unknown>): ForumBoard {
+  return {
+    slug: String(row.slug || ''),
+    name: String(row.name || ''),
+    sort_order: Number(row.sort_order) || 0,
+  };
+}
+
+function mapThreadRow(row: Record<string, unknown>): ForumThread {
+  return {
+    slug: String(row.slug || ''),
+    title: String(row.title || ''),
+    category_slug: String(row.category_slug || 'general'),
+    author_name: String(row.author_name || 'Member'),
+    content: String(row.content || ''),
+    is_pinned: Boolean(row.is_pinned),
+    reply_count: Number(row.reply_count) || 0,
+    created_date: String(row.created_date || '2026-04-14'),
+  };
+}
+
+function mapReplyRow(row: Record<string, unknown>, idx: number): ForumReply {
+  return {
+    id: String(row.id || idx),
+    target_slug: String(row.target_slug || ''),
+    author_name: String(row.author_name || 'Member'),
+    content: String(row.content || ''),
+    created_date: String(row.created_date || '2026-04-14'),
+  };
+}
+
+async function fetchList(
+  group: string,
+  logical: string,
+  locale: string,
+  pageSize = 50,
+): Promise<Array<Record<string, unknown>>> {
+  const path = collectionFullPath(group, logical);
+  const payload = await cmsFetchData<PublicListPayload>(`data/${path}`, {
+    locale,
+    page: 1,
+    pageSize,
+  });
+  return (payload.list || []).map((item) => normalizeEntityRow(item));
+}
+
+export async function loadCompanyProfile(locale: string): Promise<CompanyProfile> {
+  const loc = normalizeLocaleCode(locale);
+  const path = collectionFullPath('settings', 'company_info');
+  const raw = await cmsFetchData<Record<string, unknown>>(`data/${path}/single`, { locale: loc });
+  return mapCompanyRow(normalizeEntityRow(raw));
 }
 
 export async function loadBoards(locale: string): Promise<ForumBoard[]> {
-  const loc = normalizeLocaleCode(locale);
-  const rows =
-    getDataSourceMode() === 'mock'
-      ? extractSeedRows(categorySeed as unknown as SeedDocument, loc)
-      : ((await cmsFetchData<PublicListPayload>(`data/${collectionFullPath('content', 'content_category')}`, { locale: loc, page: 1, pageSize: 20 })).list || []).map((x) => normalizeEntityRow(x));
-  return rows.map((r) => ({ slug: String(r.slug || ''), name: String(r.name || ''), sort_order: Number(r.sort_order) || 0 })).sort((a, b) => a.sort_order - b.sort_order);
+  const rows = await fetchList('content', 'content_category', normalizeLocaleCode(locale), 20);
+  return rows.map(mapBoardRow).sort((a, b) => a.sort_order - b.sort_order);
 }
 
 export async function loadThreads(locale: string): Promise<ForumThread[]> {
-  const loc = normalizeLocaleCode(locale);
-  const rows =
-    getDataSourceMode() === 'mock'
-      ? extractSeedRows(threadSeed as unknown as SeedDocument, loc)
-      : ((await cmsFetchData<PublicListPayload>(`data/${collectionFullPath('community', 'thread')}`, { locale: loc, page: 1, pageSize: 60 })).list || []).map((x) => normalizeEntityRow(x));
-  return rows
-    .map((r) => ({
-      slug: String(r.slug || ''),
-      title: String(r.title || ''),
-      category_slug: String(r.category_slug || 'general'),
-      author_name: String(r.author_name || 'Member'),
-      content: String(r.content || ''),
-      is_pinned: Boolean(r.is_pinned),
-      reply_count: Number(r.reply_count) || 0,
-      created_date: String(r.created_date || '2026-04-14'),
-    }))
-    .sort((a, b) => Number(b.is_pinned) - Number(a.is_pinned));
+  const rows = await fetchList('community', 'thread', normalizeLocaleCode(locale), 60);
+  return rows.map(mapThreadRow).sort((a, b) => Number(b.is_pinned) - Number(a.is_pinned));
 }
 
 export async function loadThreadBySlug(locale: string, slug: string): Promise<ForumThread | null> {
@@ -110,40 +129,17 @@ export async function loadThreadBySlug(locale: string, slug: string): Promise<Fo
 }
 
 export async function loadRepliesForThread(locale: string, targetSlug: string): Promise<ForumReply[]> {
+  const rows = await fetchList('community', 'reply', normalizeLocaleCode(locale), 100);
+  return rows.filter((r) => String(r.target_slug || '') === targetSlug).map(mapReplyRow);
+}
+
+/** 导航：settings/nav_menu_item（本地 seed 或线上 CMS，同一客户端） */
+export async function loadNavItems(
+  locale: string,
+): Promise<Array<{ key: string; label: string; href: string }>> {
   const loc = normalizeLocaleCode(locale);
-  const rows =
-    getDataSourceMode() === 'mock'
-      ? extractSeedRows(replySeed as unknown as SeedDocument, loc)
-      : ((await cmsFetchData<PublicListPayload>(`data/${collectionFullPath('community', 'reply')}`, { locale: loc, page: 1, pageSize: 100 })).list || []).map((x) => normalizeEntityRow(x));
+  const rows = await fetchList('settings', 'nav_menu_item', loc);
   return rows
-    .filter((r) => String(r.target_slug || '') === targetSlug)
-    .map((r, idx) => ({
-      id: String(r.id || idx),
-      target_slug: String(r.target_slug || ''),
-      author_name: String(r.author_name || 'Member'),
-      content: String(r.content || ''),
-      created_date: String(r.created_date || '2026-04-14'),
-    }));
-}
-
-function navItemsFromConfig(locale: string): Array<{ key: string; label: string; href: string }> {
-  const cfg = getSiteConfig();
-  const loc = normalizeLocaleCode(locale);
-  return (cfg.navigation || []).map((item) => {
-    const labels = item.labels as Record<string, string>;
-    const label = labels[loc] || labels['en-US'] || Object.values(labels)[0] || item.key;
-    const sub = item.href === '/' ? '' : item.href;
-    return {
-      key: item.key,
-      label,
-      href: `/${loc}${sub}`,
-    };
-  });
-}
-
-function navItemsFromSeed(locale: string): Array<{ key: string; label: string; href: string }> {
-  const loc = normalizeLocaleCode(locale);
-  const rows = extractSeedRows(navMenuItemSeed as unknown as SeedDocument, loc)
     .map((row) => ({
       key: String(row.menu_key || row.href || row.label || '').trim() || 'nav',
       label: String(row.label || '').trim(),
@@ -151,26 +147,10 @@ function navItemsFromSeed(locale: string): Array<{ key: string; label: string; h
       sort: Number(row.sort_order ?? 0),
     }))
     .filter((row) => row.label)
-    .sort((a, b) => a.sort - b.sort);
-  return rows.map((row) => {
-    const sub = row.hrefRaw === '/' ? '' : row.hrefRaw.startsWith('/') ? row.hrefRaw : `/${row.hrefRaw}`;
-    return {
-      key: row.key,
-      label: row.label,
-      href: `/${loc}${sub}`,
-    };
-  });
-}
-
-/**
- * 导航单源：mock 优先读 seed/nav_menu_item；空则回退 site.config.navigation。
- * CMS 同步模式下仍同步可读 seed/config。
- */
-export function loadNavItems(locale: string): Array<{ key: string; label: string; href: string }> {
-  if (getDataSourceMode() === 'mock') {
-    const fromSeed = navItemsFromSeed(locale);
-    return fromSeed.length ? fromSeed : navItemsFromConfig(locale);
-  }
-  const fromSeed = navItemsFromSeed(locale);
-  return fromSeed.length ? fromSeed : navItemsFromConfig(locale);
+    .sort((a, b) => a.sort - b.sort)
+    .map((row) => {
+      const sub =
+        row.hrefRaw === '/' ? '' : row.hrefRaw.startsWith('/') ? row.hrefRaw : `/${row.hrefRaw}`;
+      return { key: row.key, label: row.label, href: `/${loc}${sub}` };
+    });
 }

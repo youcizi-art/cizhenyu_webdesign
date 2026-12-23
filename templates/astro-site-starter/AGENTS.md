@@ -8,9 +8,10 @@
 | 层 | 路径 | Agent |
 | --- | --- | --- |
 | Platform | `src/core/**`、`src/middleware.ts`、`src/pages/robots.txt.ts`、`src/pages/sitemap.xml.ts`、`src/pages/llms.txt.ts`、`src/pages/api/revalidate.ts`、`src/pages/.well-known/**`、`src/data/contracts/**` | **禁止改语义**；扩展须先对齐 CMS 全局模型 |
-| Data entry | `src/data/loaders/site-loader.ts` | 只映射契约已声明字段；禁止页面直连杂乱 `fetch` |
+| Data entry | `src/data/loaders/site-loader.ts` | 只经 `cmsFetchData` 映射契约字段；禁止页面直连杂乱 `fetch` |
+| CMS client | `src/core/cms/client.ts` + `seed-transport.ts` | mock→本地 seed；cms→Service Binding 优先，`PUBLIC_CMS_API_BASE` 兜底 |
 | Skin | `src/components/**`、`src/layouts/**`（须保留 `applyCacheHeaders`）、`src/pages/[locale]/**` 视觉、`src/styles/**` | 可按行业重构 |
-| Content | `seed/**`、文案与导航标签 | 可改；字段名 ∈ `collections.contract.ts` |
+| Content | `seed/**`（本地动态数据源，可 inject） | 可改；字段名 ∈ `collections.contract.ts` |
 | Config | `src/data/site.config.json` + Deploy Pages env | 生产真源优先 env（见下） |
 
 ## 2. 字段与模型
@@ -38,8 +39,8 @@
 ## 5. Agent 建站流程（建议）
 
 1. 读本文件 + `docs/CACHE_STRATEGY.md` + 契约  
-2. 改 Skin + `seed/**`（行业内容）  
-3. 需要 CMS 时：`PUBLIC_DATA_SOURCE=cms` 或 Deploy `seed_inject`  
+2. 改 Skin + `seed/**`（本地数据源；`dataSource: mock` 时经同一 `cmsFetchData` 读出）  
+3. 上线：Deploy 建模型/集合 + `seed_inject` 灌实例 → `dataSource: cms`（同账户优先 Service Binding）  
 4. 用 Deploy 的 CF/CMS 权限 build、deploy、清缓存、验收（`npm run accept:cache`）
 
 ## 6. 明确不要做

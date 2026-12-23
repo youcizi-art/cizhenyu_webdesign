@@ -26,7 +26,7 @@ const siteName = company.name || getDisplayName();
 const brandColor = String(siteCfg.brand?.primaryColor || '').trim();
 const googleFontsUrl = String(siteCfg.brand?.googleFontsUrl || '').trim();
 const canonicalPath = restPath === '/' ? `/${locale}` : `/${locale}${restPath}`;
-const navItems = loadNavItems(locale);
+const navItems = await loadNavItems(locale);
 const locales = getSupportedLocales();
 
 if (noStore) {

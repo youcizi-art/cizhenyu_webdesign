@@ -131,7 +131,9 @@ export function getDisplayName(fallback = ''): string {
 }
 
 /**
- * 判断当前数据源模式：环境变量 PUBLIC_DATA_SOURCE 优先，否则读 site.config.json。
+ * 数据源模式（环境变量 PUBLIC_DATA_SOURCE 优先，否则 site.config.json）：
+ * - mock：本地 seed 数据源（经 cmsFetchData → seed transport）
+ * - cms：后端 CMS（优先 Service Binding 内网，PUBLIC_CMS_API_BASE 兜底）
  */
 export function getDataSourceMode(): 'mock' | 'cms' {
   const override = envSync('PUBLIC_DATA_SOURCE').toLowerCase();

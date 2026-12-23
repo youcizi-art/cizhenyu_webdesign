@@ -1,15 +1,16 @@
-import companySeed from '@seed/company_info.json';
-import contentBlockSeed from '@seed/content_block.json';
-import pageSeed from '@seed/page.json';
-import navMenuItemSeed from '@seed/nav_menu_item.json';
-import { cmsFetchData, collectionFullPath, normalizeEntityRow, resolveMediaUrl, type PublicListPayload } from '@/core/cms/client';
-import { getDataSourceMode, getSiteConfig } from '@/core/cms/runtime-env';
-import { getDefaultLocale, normalizeLocaleCode } from '@/core/i18n/locale';
-
-interface SeedDocument {
-  collectionSlug: string;
-  items: Array<{ languageGroupKey: string; locales: Record<string, Record<string, unknown>> }>;
-}
+/**
+ * 站点数据入口（单一路径）：
+ * 一律经 cmsFetchData。
+ * mock → seed 本地数据源；cms → Service Binding（优先）或 PUBLIC_CMS_API_BASE 兜底。
+ */
+import {
+  cmsFetchData,
+  collectionFullPath,
+  normalizeEntityRow,
+  resolveMediaUrl,
+  type PublicListPayload,
+} from '@/core/cms/client';
+import { normalizeLocaleCode } from '@/core/i18n/locale';
 
 export interface CompanyProfile {
   name: string;
@@ -38,19 +39,8 @@ export interface CustomPageItem {
   content: string;
 }
 
-function extractSeedRows(doc: SeedDocument, locale: string): Array<Record<string, unknown>> {
-  const code = normalizeLocaleCode(locale);
-  const def = getDefaultLocale();
-  return (doc.items || []).map((item) => ({
-    languageGroupKey: item.languageGroupKey,
-    ...(item.locales?.[code] ?? item.locales?.[def] ?? Object.values(item.locales || {})[0] ?? {}),
-  }));
-}
-
-export async function loadCompanyProfile(locale: string): Promise<CompanyProfile> {
-  const loc = normalizeLocaleCode(locale);
-  const row = extractSeedRows(companySeed as unknown as SeedDocument, loc)[0] || {};
-  const fallback: CompanyProfile = {
+function mapCompanyRow(row: Record<string, unknown>): CompanyProfile {
+  return {
     name: String(row.company_name || row.name || 'Custom Studio Site'),
     slogan: String(row.slogan || ''),
     summary: String(row.summary || ''),
@@ -60,81 +50,83 @@ export async function loadCompanyProfile(locale: string): Promise<CompanyProfile
     og_image: resolveMediaUrl(row.og_image) || undefined,
     robots_directive: String(row.robots_directive || '').trim() || undefined,
   };
-  if (getDataSourceMode() === 'mock') return fallback;
-  const raw = await cmsFetchData<Record<string, unknown>>(`data/${collectionFullPath('settings', 'company_info')}/single`, { locale: loc });
-  const cmsRow = normalizeEntityRow<Record<string, unknown>>(raw);
-  return { ...fallback, name: String(cmsRow.company_name || fallback.name) };
+}
+
+function mapContentBlockRow(row: Record<string, unknown>): ContentBlockItem | null {
+  const key = String(row.block_key || '').trim();
+  if (!key) return null;
+  return {
+    block_key: key,
+    title: String(row.title || ''),
+    subtitle: String(row.subtitle || ''),
+    cta_label: String(row.cta_label || '').trim() || undefined,
+    cta_url: String(row.cta_url || '').trim() || undefined,
+    extra_json:
+      row.extra_json && typeof row.extra_json === 'object'
+        ? (row.extra_json as Record<string, unknown>)
+        : undefined,
+  };
+}
+
+function mapPageRow(row: Record<string, unknown>): CustomPageItem {
+  return {
+    slug: String(row.slug || ''),
+    title: String(row.title || ''),
+    summary: String(row.summary || ''),
+    content: String(row.content || ''),
+  };
+}
+
+async function fetchList(
+  group: string,
+  logical: string,
+  locale: string,
+  pageSize = 50,
+): Promise<Array<Record<string, unknown>>> {
+  const path = collectionFullPath(group, logical);
+  const payload = await cmsFetchData<PublicListPayload>(`data/${path}`, {
+    locale,
+    page: 1,
+    pageSize,
+  });
+  return (payload.list || []).map((item) => normalizeEntityRow(item));
+}
+
+export async function loadCompanyProfile(locale: string): Promise<CompanyProfile> {
+  const loc = normalizeLocaleCode(locale);
+  const path = collectionFullPath('settings', 'company_info');
+  const raw = await cmsFetchData<Record<string, unknown>>(`data/${path}/single`, { locale: loc });
+  return mapCompanyRow(normalizeEntityRow(raw));
 }
 
 export async function loadContentBlocks(locale: string): Promise<Record<string, ContentBlockItem>> {
   const loc = normalizeLocaleCode(locale);
-  let rows: Array<Record<string, unknown>> = [];
-  if (getDataSourceMode() === 'mock') {
-    rows = extractSeedRows(contentBlockSeed as unknown as SeedDocument, loc);
-  } else {
-    const path = collectionFullPath('content', 'content_block');
-    const payload = await cmsFetchData<PublicListPayload>(`data/${path}`, {
-      locale: loc,
-      page: 1,
-      pageSize: 30,
-    });
-    rows = (payload.list || []).map((item) => normalizeEntityRow(item));
-  }
+  const rows = await fetchList('content', 'content_block', loc, 30);
   const map: Record<string, ContentBlockItem> = {};
   for (const r of rows) {
-    const key = String(r.block_key || '').trim();
-    if (!key) continue;
-    map[key] = {
-      block_key: key,
-      title: String(r.title || ''),
-      subtitle: String(r.subtitle || ''),
-      cta_label: String(r.cta_label || '').trim() || undefined,
-      cta_url: String(r.cta_url || '').trim() || undefined,
-      extra_json:
-        r.extra_json && typeof r.extra_json === 'object'
-          ? (r.extra_json as Record<string, unknown>)
-          : undefined,
-    };
+    const item = mapContentBlockRow(r);
+    if (!item) continue;
+    map[item.block_key] = item;
   }
   return map;
 }
 
 export async function loadPages(locale: string): Promise<CustomPageItem[]> {
-  const loc = normalizeLocaleCode(locale);
-  const rows =
-    getDataSourceMode() === 'mock'
-      ? extractSeedRows(pageSeed as unknown as SeedDocument, loc)
-      : ((await cmsFetchData<PublicListPayload>(`data/${collectionFullPath('content', 'page')}`, { locale: loc, page: 1, pageSize: 50 })).list || []).map((x) => normalizeEntityRow(x));
-  return rows.map((r) => ({
-    slug: String(r.slug || ''),
-    title: String(r.title || ''),
-    summary: String(r.summary || ''),
-    content: String(r.content || ''),
-  }));
+  const rows = await fetchList('content', 'page', normalizeLocaleCode(locale), 50);
+  return rows.map(mapPageRow);
 }
 
 export async function loadPageBySlug(locale: string, slug: string): Promise<CustomPageItem | null> {
   return (await loadPages(locale)).find((p) => p.slug === slug) ?? null;
 }
 
-function navItemsFromConfig(locale: string): Array<{ key: string; label: string; href: string }> {
-  const cfg = getSiteConfig();
+/** 导航：settings/nav_menu_item（本地 seed 或线上 CMS，同一客户端） */
+export async function loadNavItems(
+  locale: string,
+): Promise<Array<{ key: string; label: string; href: string }>> {
   const loc = normalizeLocaleCode(locale);
-  return (cfg.navigation || []).map((item) => {
-    const labels = item.labels as Record<string, string>;
-    const label = labels[loc] || labels['en-US'] || Object.values(labels)[0] || item.key;
-    const sub = item.href === '/' ? '' : item.href;
-    return {
-      key: item.key,
-      label,
-      href: `/${loc}${sub}`,
-    };
-  });
-}
-
-function navItemsFromSeed(locale: string): Array<{ key: string; label: string; href: string }> {
-  const loc = normalizeLocaleCode(locale);
-  const rows = extractSeedRows(navMenuItemSeed as unknown as SeedDocument, loc)
+  const rows = await fetchList('settings', 'nav_menu_item', loc);
+  return rows
     .map((row) => ({
       key: String(row.menu_key || row.href || row.label || '').trim() || 'nav',
       label: String(row.label || '').trim(),
@@ -142,26 +134,10 @@ function navItemsFromSeed(locale: string): Array<{ key: string; label: string; h
       sort: Number(row.sort_order ?? 0),
     }))
     .filter((row) => row.label)
-    .sort((a, b) => a.sort - b.sort);
-  return rows.map((row) => {
-    const sub = row.hrefRaw === '/' ? '' : row.hrefRaw.startsWith('/') ? row.hrefRaw : `/${row.hrefRaw}`;
-    return {
-      key: row.key,
-      label: row.label,
-      href: `/${loc}${sub}`,
-    };
-  });
-}
-
-/**
- * 导航单源：mock 优先读 seed/nav_menu_item；空则回退 site.config.navigation。
- * CMS 同步模式下仍同步可读 seed/config。
- */
-export function loadNavItems(locale: string): Array<{ key: string; label: string; href: string }> {
-  if (getDataSourceMode() === 'mock') {
-    const fromSeed = navItemsFromSeed(locale);
-    return fromSeed.length ? fromSeed : navItemsFromConfig(locale);
-  }
-  const fromSeed = navItemsFromSeed(locale);
-  return fromSeed.length ? fromSeed : navItemsFromConfig(locale);
+    .sort((a, b) => a.sort - b.sort)
+    .map((row) => {
+      const sub =
+        row.hrefRaw === '/' ? '' : row.hrefRaw.startsWith('/') ? row.hrefRaw : `/${row.hrefRaw}`;
+      return { key: row.key, label: row.label, href: `/${loc}${sub}` };
+    });
 }

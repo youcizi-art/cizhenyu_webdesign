@@ -10,7 +10,7 @@ interface Props {
 }
 
 const { locale, restPath, companyName } = Astro.props;
-const navItems = loadNavItems(locale);
+const navItems = await loadNavItems(locale);
 const locales = getSupportedLocales();
 ---
 <header class="sticky top-0 z-40 border-b border-base-300 bg-base-100/95 backdrop-blur-md">

@@ -1,6 +1,6 @@
 /**
- * è¿è¡Œæ—¶ç¯å¢ƒå˜é‡è¯»å–ï¼šä¼˜å…ˆ Cloudflare Workers/Pages runtime envï¼Œå…¶æ¬¡ import.meta.envï¼Œ
- * å†æ¬¡ site.config.jsonã€‚Deploy æ³¨å…¥çš„ PUBLIC_* / SITE_KEY ä¸ºç”Ÿäº§çœŸæºã€‚
+ * ÔËĞĞÊ±»·¾³±äÁ¿¶ÁÈ¡£ºÓÅÏÈ Cloudflare Workers/Pages runtime env£¬Æä´Î import.meta.env£¬
+ * ÔÙ´Î site.config.json¡£Deploy ×¢ÈëµÄ PUBLIC_* / SITE_KEY ÎªÉú²úÕæÔ´¡£
  */
 import siteConfig from '@/data/site.config.json';
 
@@ -32,7 +32,7 @@ export type SiteConfigShape = {
     labels: Record<string, string>;
   }>;
   customHeadScript?: string;
-  /** CRM å®˜æ–¹æŒ‚ä»¶å¼€å…³ï¼ˆä¸ conversionDock åŒæ¨¡å¼ï¼Œç”± CrmChatWidget è¯»å–ï¼‰ */
+  /** CRM ¹Ù·½¹Ò¼ş¿ª¹Ø£¨Óë conversionDock Í¬Ä£Ê½£¬ÓÉ CrmChatWidget ¶ÁÈ¡£© */
   crmWidget?: { enabled?: boolean; origin?: string; siteId?: string };
 };
 
@@ -80,18 +80,18 @@ export async function getCloudflareEnv(): Promise<EnvMap | null> {
   return loadCloudflareEnv();
 }
 
-/** åŸå§‹ JSONï¼ˆä¸å« env è¦†ç›–ï¼‰ */
+/** Ô­Ê¼ JSON£¨²»º¬ env ¸²¸Ç£© */
 export function getSiteConfig(): SiteConfigShape {
   return siteConfig as SiteConfigShape;
 }
 
 /**
- * Deploy / Pages env è¦†ç›–åçš„ç«™ç‚¹é…ç½®ã€‚
- * - SITE_KEY â†’ siteKey
- * - PUBLIC_SITE_DISPLAY_NAME â†’ displayName
- * - PUBLIC_BRAND_TAGLINE / PRIMARY_COLOR â†’ brand
- * - PUBLIC_THEME â†’ themeï¼ˆDaisyUI data-theme åï¼Œéä¸»é¢˜åŒ…ï¼‰
- * - PUBLIC_SITE_URL â†’ siteOrigin
+ * Deploy / Pages env ¸²¸ÇºóµÄÕ¾µãÅäÖÃ¡£
+ * - SITE_KEY ¡ú siteKey
+ * - PUBLIC_SITE_DISPLAY_NAME ¡ú displayName
+ * - PUBLIC_BRAND_TAGLINE / PRIMARY_COLOR ¡ú brand
+ * - PUBLIC_THEME ¡ú theme£¨DaisyUI data-theme Ãû£¬·ÇÖ÷Ìâ°ü£©
+ * - PUBLIC_SITE_URL ¡ú siteOrigin
  */
 export function getResolvedSiteConfig(): SiteConfigShape {
   const base = getSiteConfig();
@@ -129,7 +129,9 @@ export function getDisplayName(fallback = ''): string {
 }
 
 /**
- * åˆ¤æ–­å½“å‰æ•°æ®æºæ¨¡å¼ï¼šç¯å¢ƒå˜é‡ PUBLIC_DATA_SOURCE ä¼˜å…ˆï¼Œå¦åˆ™è¯» site.config.jsonã€‚
+ * Êı¾İÔ´Ä£Ê½£¨»·¾³±äÁ¿ PUBLIC_DATA_SOURCE ÓÅÏÈ£¬·ñÔò site.config.json£©£º
+ * - mock£º±¾µØ seed Êı¾İÔ´£¨¾­ cmsFetchData ¡ú seed transport£©
+ * - cms£ººó¶Ë CMS£¨ÓÅÏÈ Service Binding ÄÚÍø£¬PUBLIC_CMS_API_BASE ¶µµ×£©
  */
 export function getDataSourceMode(): 'mock' | 'cms' {
   const override = envSync('PUBLIC_DATA_SOURCE').toLowerCase();

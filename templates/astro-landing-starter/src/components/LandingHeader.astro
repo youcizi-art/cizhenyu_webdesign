@@ -9,7 +9,7 @@ interface Props {
 }
 
 const { locale, companyName } = Astro.props;
-const navItems = loadAnchorNavItems(locale);
+const navItems = await loadAnchorNavItems(locale);
 const locales = getSupportedLocales();
 const defLocale = getDefaultLocale();
 const isZh = locale.toLowerCase().startsWith('zh');

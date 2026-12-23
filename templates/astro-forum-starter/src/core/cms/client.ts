@@ -1,7 +1,10 @@
 /**
- * cizhenyu_payload 公开接口客户端（支持 Service Binding 与 HTTP 双通道 + 请求级去重 + _seo/_geo 扁平展开）。
+ * CMS 公开接口客户端（单一读入口）：
+ * - mock：seed 本地数据源（/api/p 同构）
+ * - cms：同账户优先 Service Binding 内网；PUBLIC_CMS_API_BASE 公网兜底
  */
-import { envAsync, envSync, getCloudflareEnv, getSiteKey } from './runtime-env';
+import { envAsync, envSync, getCloudflareEnv, getDataSourceMode, getSiteKey } from './runtime-env';
+import { seedFetchData, seedSubmitForm } from './seed-transport';
 
 export interface PublicEnvelope<T> {
   status: number;
@@ -24,6 +27,8 @@ export interface PublicListPayload<T = Record<string, unknown>> {
 type CmsFetcher = {
   fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 };
+
+type Transport = 'seed' | 'service' | 'http';
 
 const inflightCache = new Map<string, Promise<unknown>>();
 const DEFAULT_TIMEOUT_MS = 15000;
@@ -55,22 +60,40 @@ async function fetchNoAbort(
   }
 }
 
-async function resolveTransport(): Promise<'http' | 'service'> {
-  const apiBase = (await envAsync('PUBLIC_CMS_API_BASE')).replace(/\/$/, '').trim();
+async function hasServiceBinding(): Promise<boolean> {
+  const cf = await getCloudflareEnv();
+  const bindingName = (await envAsync('CMS_SERVICE_BINDING')) || 'CMS';
+  const binding = cf?.[bindingName] as CmsFetcher | undefined;
+  return Boolean(binding && typeof binding.fetch === 'function');
+}
+
+/**
+ * transport 选择：
+ * 1. mock / CMS_TRANSPORT=seed → 本地 seed
+ * 2. 显式 http + API base → 公网
+ * 3. 有 Service Binding（或显式 service）→ 内网（默认优先）
+ * 4. 有 PUBLIC_CMS_API_BASE → 公网兜底
+ */
+export async function resolveTransport(): Promise<Transport> {
+  const mode = getDataSourceMode();
   const raw =
     (await envAsync('CMS_TRANSPORT')).toLowerCase() ||
     (await envAsync('PUBLIC_CMS_TRANSPORT')).toLowerCase();
-  if (raw === 'service') return 'service';
+  if (mode === 'mock' || raw === 'seed') return 'seed';
+
+  const apiBase = (await envAsync('PUBLIC_CMS_API_BASE')).replace(/\/$/, '').trim();
   if (raw === 'http' && apiBase) return 'http';
-  if (!apiBase) {
-    const cf = await getCloudflareEnv();
-    if (cf && cf.CMS) return 'service';
-  }
-  return 'http';
+  if (raw === 'service') return 'service';
+  if (await hasServiceBinding()) return 'service';
+  if (apiBase) return 'http';
+  return 'service';
 }
 
 async function resolveFetcher(): Promise<{ fetcher: CmsFetcher; base: string }> {
   const transport = await resolveTransport();
+  if (transport === 'seed') {
+    throw new Error('seed transport 不应走 HTTP fetcher');
+  }
   if (transport === 'service') {
     const cf = await getCloudflareEnv();
     const bindingName = (await envAsync('CMS_SERVICE_BINDING')) || 'CMS';
@@ -78,6 +101,12 @@ async function resolveFetcher(): Promise<{ fetcher: CmsFetcher; base: string }> 
     if (binding && typeof binding.fetch === 'function') {
       return { fetcher: binding, base: 'https://cms.internal' };
     }
+    // binding 不可用时降级公网兜底
+    const apiBase = (await envAsync('PUBLIC_CMS_API_BASE')).replace(/\/$/, '').trim();
+    if (apiBase) {
+      return { fetcher: { fetch: globalThis.fetch.bind(globalThis) }, base: apiBase };
+    }
+    throw new Error('未配置 CMS Service Binding，且无 PUBLIC_CMS_API_BASE 兜底');
   }
   const apiBase = (await envAsync('PUBLIC_CMS_API_BASE')).replace(/\/$/, '').trim();
   if (!apiBase) {
@@ -116,6 +145,7 @@ export function resolveMediaUrl(rawUrl: unknown): string {
   if (str.startsWith('http://') || str.startsWith('https://') || str.startsWith('data:')) {
     return str;
   }
+  if (getDataSourceMode() === 'mock') return str;
   const mediaBase = (envSync('PUBLIC_MEDIA_BASE') || envSync('PUBLIC_CMS_API_BASE')).replace(/\/$/, '');
   if (!mediaBase) return str;
   return `${mediaBase}${str.startsWith('/') ? '' : '/'}${str}`;
@@ -131,8 +161,12 @@ export function collectionFullPath(groupSubPath: string, logical: string): strin
 
 export async function cmsFetchData<T>(
   resourcePath: string,
-  query?: Record<string, string | number | undefined>
+  query?: Record<string, string | number | undefined>,
 ): Promise<T> {
+  if ((await resolveTransport()) === 'seed') {
+    return seedFetchData<T>(resourcePath, query);
+  }
+
   const { fetcher, base } = await resolveFetcher();
   const prefix = ((await envAsync('PUBLIC_CMS_API_PREFIX')) || '/api/p').replace(/\/$/, '');
   const url = new URL(`${prefix}/${resourcePath.replace(/^\//, '')}`, `${base}/`);
@@ -173,8 +207,12 @@ export async function cmsFetchData<T>(
 export async function cmsSubmitForm(
   groupSubPath: string,
   logical: string,
-  payload: Record<string, unknown>
+  payload: Record<string, unknown>,
 ): Promise<{ ok: boolean; msg: string }> {
+  if ((await resolveTransport()) === 'seed') {
+    return seedSubmitForm(groupSubPath, logical, payload);
+  }
+
   const { fetcher, base } = await resolveFetcher();
   const prefix = ((await envAsync('PUBLIC_CMS_API_PREFIX')) || '/api/p').replace(/\/$/, '');
   const fullPath = collectionFullPath(groupSubPath, logical);

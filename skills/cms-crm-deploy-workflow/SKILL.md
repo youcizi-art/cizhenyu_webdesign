@@ -11,10 +11,10 @@ description: 前后台数据对接、CMS 集合字段约束、CRM 挂载、Deploy Seed 数据注入与 
 
 Studio 顶栏可切换，也可用 **`webdesign_set_content_mode`**（`mode: local|live`）：
 
-| 模式 | `dataSource` | Agent 写内容 | 预览 |
+| 模式 | `dataSource` | Agent 写内容 | 预览读（同一 `cmsFetchData`） |
 | --- | --- | --- | --- |
-| **local** | `mock` | 只改 `seed/**`（默认） | 读 seed |
-| **live** | `cms` | 只改线上 CMS / cmsmcp（默认） | 注入 `PUBLIC_CMS_API_BASE` 拉 CMS |
+| **local** | `mock` | 只改 `seed/**`（默认） | 本地 seed transport（/api/p 同构） |
+| **live** | `cms` | 只改线上 CMS / cmsmcp（默认） | 优先 CF Service Binding；`PUBLIC_CMS_API_BASE` 公网兜底 |
 
 - **默认禁止双写**；仅当用户明确要求「本地和线上都改」时才两侧都改。
 - 数据只在一侧存在 → 只改那一侧，并说明。

@@ -1,17 +1,8 @@
 /**
- * 双模数据加载器（页面唯一调用的数据入口）：
- * - dataSource = "mock" 时直接读取根目录 `seed/*.json`（与 Deploy `seed_inject` 完全同构，静态定稿后零转换一键灌入 CMS）
- * - dataSource = "cms" 时自动请求 cizhenyu_payload 公开接口 `/api/p/*`
+ * 站点数据入口（单一路径）：
+ * 一律经 cmsFetchData / cmsSubmitForm。
+ * mock → seed 本地数据源；cms → Service Binding（优先）或 PUBLIC_CMS_API_BASE 兜底。
  */
-import companySeed from '@seed/company_info.json';
-import contentBlockSeed from '@seed/content_block.json';
-import productSeed from '@seed/product.json';
-import articleSeed from '@seed/article.json';
-import faqSeed from '@seed/faq.json';
-import caseStudySeed from '@seed/case_study.json';
-import industrySeed from '@seed/industry.json';
-import resourceSeed from '@seed/resource.json';
-import navMenuItemSeed from '@seed/nav_menu_item.json';
 import {
   cmsFetchData,
   cmsSubmitForm,
@@ -20,18 +11,8 @@ import {
   resolveMediaUrl,
   type PublicListPayload,
 } from '@/core/cms/client';
-import { envSync, getDataSourceMode, getSiteConfig } from '@/core/cms/runtime-env';
-import { getDefaultLocale, normalizeLocaleCode } from '@/core/i18n/locale';
-
-interface SeedEntry {
-  languageGroupKey: string;
-  locales: Record<string, Record<string, unknown>>;
-}
-
-interface SeedDocument {
-  collectionSlug: string;
-  items: SeedEntry[];
-}
+import { getDataSourceMode } from '@/core/cms/runtime-env';
+import { normalizeLocaleCode } from '@/core/i18n/locale';
 
 export interface SeoFields {
   seo_title?: string;
@@ -69,12 +50,10 @@ export interface ProductItem extends SeoFields {
   sku?: string;
   brand?: string;
   tagline?: string;
-  /** 兼容 seed；CMS 分类走 taxonomy_ids */
   category_label?: string;
   summary: string;
   short_answer?: string;
   cover?: string;
-  /** CMS 字段 description；seed 可用 content */
   content?: string;
   spec_data?: Array<{ label: string; value: string }>;
   languageGroupKey?: string;
@@ -145,22 +124,6 @@ export interface ResourceItem {
   file_url?: string;
 }
 
-function pickSeedLocaleRow(
-  localesMap: Record<string, Record<string, unknown>>,
-  locale: string
-): Record<string, unknown> {
-  const code = normalizeLocaleCode(locale);
-  const def = getDefaultLocale();
-  return localesMap[code] ?? localesMap[def] ?? Object.values(localesMap)[0] ?? {};
-}
-
-function extractSeedRows(doc: SeedDocument, locale: string): Array<Record<string, unknown>> {
-  return (doc.items || []).map((item) => ({
-    languageGroupKey: item.languageGroupKey,
-    ...pickSeedLocaleRow(item.locales || {}, locale),
-  }));
-}
-
 function parseSpecArray(raw: unknown): Array<{ label: string; value: string }> {
   if (Array.isArray(raw)) {
     return raw
@@ -213,39 +176,33 @@ function mapSeoFields(row: Record<string, unknown>): SeoFields {
   };
 }
 
-function mapCompanyRow(
-  row: Record<string, unknown>,
-  fallback?: Partial<CompanyProfile>
-): CompanyProfile {
-  const companyName = String(row.company_name || row.name || fallback?.name || 'Site');
+function mapCompanyRow(row: Record<string, unknown>): CompanyProfile {
+  const companyName = String(row.company_name || row.name || 'Site');
   return {
     name: companyName,
     company_name: companyName,
-    slogan: String(row.slogan || fallback?.slogan || ''),
-    summary: String(row.summary || fallback?.summary || ''),
-    short_answer: String(row.short_answer || row.summary || fallback?.short_answer || ''),
-    email: String(row.email || fallback?.email || ''),
-    phone: String(row.phone || fallback?.phone || ''),
-    address: String(row.address || fallback?.address || ''),
-    country: String(row.country || fallback?.country || '').trim() || undefined,
-    website: String(row.website || fallback?.website || '').trim() || undefined,
-    founding_date: String(row.founding_date || fallback?.founding_date || '').trim() || undefined,
-    social_profiles: row.social_profiles ?? fallback?.social_profiles,
-    logo: resolveMediaUrl(row.logo) || fallback?.logo,
-    footer_logo: resolveMediaUrl(row.footer_logo) || fallback?.footer_logo,
-    about_content: String(row.about_content || fallback?.about_content || '').trim() || undefined,
+    slogan: String(row.slogan || ''),
+    summary: String(row.summary || ''),
+    short_answer: String(row.short_answer || row.summary || ''),
+    email: String(row.email || ''),
+    phone: String(row.phone || ''),
+    address: String(row.address || ''),
+    country: String(row.country || '').trim() || undefined,
+    website: String(row.website || '').trim() || undefined,
+    founding_date: String(row.founding_date || '').trim() || undefined,
+    social_profiles: row.social_profiles,
+    logo: resolveMediaUrl(row.logo) || undefined,
+    footer_logo: resolveMediaUrl(row.footer_logo) || undefined,
+    about_content: String(row.about_content || '').trim() || undefined,
     highlights: Array.isArray(row.highlights)
       ? (row.highlights as Array<{ metric: string; label: string }>)
-      : fallback?.highlights,
+      : undefined,
     ...mapSeoFields(row),
   };
 }
 
 function mapProductRow(row: Record<string, unknown>): ProductItem {
-  const cover =
-    resolveMediaUrl(row.cover) ||
-    firstImageUrl(row.images) ||
-    '';
+  const cover = resolveMediaUrl(row.cover) || firstImageUrl(row.images) || '';
   return {
     slug: String(row.slug || row.url_slug || row.id || ''),
     title: String(row.title || ''),
@@ -283,145 +240,12 @@ function mapArticleRow(row: Record<string, unknown>): ArticleItem {
   };
 }
 
-/**
- * CMS 模式优先公开 API。
- * - 开发环境或显式 PUBLIC_CMS_SEED_FALLBACK=1：失败回退 seed（便于本地）
- * - 生产 CMS 对接：失败上抛，避免用 seed 冒充线上 CMS 内容
- */
-async function withCmsFallback<T>(label: string, cmsFn: () => Promise<T>, seedFn: () => T): Promise<T> {
-  if (getDataSourceMode() === 'mock') return seedFn();
-  try {
-    return await cmsFn();
-  } catch (err) {
-    const allowFallback =
-      Boolean(import.meta.env.DEV) || envSync('PUBLIC_CMS_SEED_FALLBACK') === '1';
-    const msg = err instanceof Error ? err.message : String(err);
-    if (allowFallback) {
-      console.warn(`[site-loader] ${label} CMS 失败，回退 seed: ${msg}`);
-      return seedFn();
-    }
-    throw err;
-  }
-}
-
-export async function loadCompanyProfile(locale: string): Promise<CompanyProfile> {
-  const loc = normalizeLocaleCode(locale);
-  const seedRows = extractSeedRows(companySeed as unknown as SeedDocument, loc);
-  const mockFallback = mapCompanyRow(seedRows[0] || {});
-  return withCmsFallback(
-    'company_info',
-    async () => {
-      const path = collectionFullPath('settings', 'company_info');
-      const raw = await cmsFetchData<Record<string, unknown>>(`data/${path}/single`, { locale: loc });
-      return mapCompanyRow(normalizeEntityRow<Record<string, unknown>>(raw), mockFallback);
-    },
-    () => mockFallback,
-  );
-}
-
-export async function loadContentBlocks(locale: string): Promise<Record<string, ContentBlockItem>> {
-  const loc = normalizeLocaleCode(locale);
-  const toMap = (rows: Array<Record<string, unknown>>) => {
-    const map: Record<string, ContentBlockItem> = {};
-    for (const r of rows) {
-      const key = String(r.block_key || '').trim();
-      if (!key) continue;
-      map[key] = {
-        block_key: key,
-        title: String(r.title || ''),
-        subtitle: String(r.subtitle || ''),
-        cta_label: String(r.cta_label || '').trim() || undefined,
-        cta_url: String(r.cta_url || '').trim() || undefined,
-        extra_json:
-          r.extra_json && typeof r.extra_json === 'object'
-            ? (r.extra_json as Record<string, unknown>)
-            : undefined,
-      };
-    }
-    return map;
-  };
-  return withCmsFallback(
-    'content_block',
-    async () => {
-      const path = collectionFullPath('content', 'content_block');
-      const payload = await cmsFetchData<PublicListPayload>(`data/${path}`, {
-        locale: loc,
-        page: 1,
-        pageSize: 30,
-      });
-      return toMap((payload.list || []).map((item) => normalizeEntityRow(item)));
-    },
-    () => toMap(extractSeedRows(contentBlockSeed as unknown as SeedDocument, loc)),
-  );
-}
-
-export async function loadProducts(locale: string): Promise<ProductItem[]> {
-  const loc = normalizeLocaleCode(locale);
-  return withCmsFallback(
-    'product',
-    async () => {
-      const path = collectionFullPath('products', 'product');
-      const payload = await cmsFetchData<PublicListPayload>(`data/${path}`, {
-        locale: loc,
-        page: 1,
-        pageSize: 50,
-      });
-      return (payload.list || []).map((item) => mapProductRow(normalizeEntityRow(item)));
-    },
-    () => extractSeedRows(productSeed as unknown as SeedDocument, loc).map(mapProductRow),
-  );
-}
-
-export async function loadProductBySlug(locale: string, slug: string): Promise<ProductItem | null> {
-  const items = await loadProducts(locale);
-  return items.find((p) => p.slug === slug) ?? null;
-}
-
-export async function loadArticles(locale: string): Promise<ArticleItem[]> {
-  const loc = normalizeLocaleCode(locale);
-  return withCmsFallback(
-    'article',
-    async () => {
-      const path = collectionFullPath('content', 'article');
-      const payload = await cmsFetchData<PublicListPayload>(`data/${path}`, {
-        locale: loc,
-        page: 1,
-        pageSize: 50,
-      });
-      return (payload.list || []).map((item) => mapArticleRow(normalizeEntityRow(item)));
-    },
-    () => extractSeedRows(articleSeed as unknown as SeedDocument, loc).map(mapArticleRow),
-  );
-}
-
-export async function loadArticleBySlug(locale: string, slug: string): Promise<ArticleItem | null> {
-  const items = await loadArticles(locale);
-  return items.find((a) => a.slug === slug) ?? null;
-}
-
 function mapFaqRow(row: Record<string, unknown>): FaqItem {
   return {
     question: String(row.question || row.title || ''),
     answer: String(row.answer || row.content || ''),
     short_answer: String(row.short_answer || '').trim() || undefined,
   };
-}
-
-export async function loadFaqs(locale: string): Promise<FaqItem[]> {
-  const loc = normalizeLocaleCode(locale);
-  return withCmsFallback(
-    'faq',
-    async () => {
-      const path = collectionFullPath('content', 'faq');
-      const payload = await cmsFetchData<PublicListPayload>(`data/${path}`, {
-        locale: loc,
-        page: 1,
-        pageSize: 50,
-      });
-      return (payload.list || []).map((item) => mapFaqRow(normalizeEntityRow(item)));
-    },
-    () => extractSeedRows(faqSeed as unknown as SeedDocument, loc).map(mapFaqRow),
-  );
 }
 
 function mapCaseStudyRow(row: Record<string, unknown>): CaseStudyItem {
@@ -441,28 +265,6 @@ function mapCaseStudyRow(row: Record<string, unknown>): CaseStudyItem {
   };
 }
 
-export async function loadCaseStudies(locale: string): Promise<CaseStudyItem[]> {
-  const loc = normalizeLocaleCode(locale);
-  return withCmsFallback(
-    'case_study',
-    async () => {
-      const path = collectionFullPath('content', 'case_study');
-      const payload = await cmsFetchData<PublicListPayload>(`data/${path}`, {
-        locale: loc,
-        page: 1,
-        pageSize: 50,
-      });
-      return (payload.list || []).map((item) => mapCaseStudyRow(normalizeEntityRow(item)));
-    },
-    () => extractSeedRows(caseStudySeed as unknown as SeedDocument, loc).map(mapCaseStudyRow),
-  );
-}
-
-export async function loadCaseStudyBySlug(locale: string, slug: string): Promise<CaseStudyItem | null> {
-  const items = await loadCaseStudies(locale);
-  return items.find((c) => c.slug === slug) ?? null;
-}
-
 function mapIndustryRow(row: Record<string, unknown>): IndustryItem {
   return {
     slug: String(row.slug || row.url_slug || row.id || ''),
@@ -474,28 +276,6 @@ function mapIndustryRow(row: Record<string, unknown>): IndustryItem {
     content: String(row.content || '').trim() || undefined,
     ...mapSeoFields(row),
   };
-}
-
-export async function loadIndustries(locale: string): Promise<IndustryItem[]> {
-  const loc = normalizeLocaleCode(locale);
-  return withCmsFallback(
-    'industry',
-    async () => {
-      const path = collectionFullPath('content', 'industry');
-      const payload = await cmsFetchData<PublicListPayload>(`data/${path}`, {
-        locale: loc,
-        page: 1,
-        pageSize: 50,
-      });
-      return (payload.list || []).map((item) => mapIndustryRow(normalizeEntityRow(item)));
-    },
-    () => extractSeedRows(industrySeed as unknown as SeedDocument, loc).map(mapIndustryRow),
-  );
-}
-
-export async function loadIndustryBySlug(locale: string, slug: string): Promise<IndustryItem | null> {
-  const items = await loadIndustries(locale);
-  return items.find((i) => i.slug === slug) ?? null;
 }
 
 function firstMediaUrl(raw: unknown): string {
@@ -530,41 +310,107 @@ function mapResourceRow(row: Record<string, unknown>): ResourceItem {
   };
 }
 
-export async function loadResources(locale: string): Promise<ResourceItem[]> {
-  const loc = normalizeLocaleCode(locale);
-  return withCmsFallback(
-    'resource',
-    async () => {
-      const path = collectionFullPath('content', 'resource');
-      const payload = await cmsFetchData<PublicListPayload>(`data/${path}`, {
-        locale: loc,
-        page: 1,
-        pageSize: 50,
-      });
-      return (payload.list || []).map((item) => mapResourceRow(normalizeEntityRow(item)));
-    },
-    () => extractSeedRows(resourceSeed as unknown as SeedDocument, loc).map(mapResourceRow),
-  );
-}
-
-function navItemsFromConfig(locale: string): Array<{ key: string; label: string; href: string }> {
-  const cfg = getSiteConfig();
-  const loc = normalizeLocaleCode(locale);
-  return (cfg.navigation || []).map((item) => {
-    const labels = item.labels as Record<string, string>;
-    const label = labels[loc] || labels['en-US'] || Object.values(labels)[0] || item.key;
-    const sub = item.href === '/' ? '' : item.href;
-    return {
-      key: item.key,
-      label,
-      href: `/${loc}${sub}`,
-    };
+async function fetchList(
+  group: string,
+  logical: string,
+  locale: string,
+  pageSize = 50,
+): Promise<Array<Record<string, unknown>>> {
+  const path = collectionFullPath(group, logical);
+  const payload = await cmsFetchData<PublicListPayload>(`data/${path}`, {
+    locale,
+    page: 1,
+    pageSize,
   });
+  return (payload.list || []).map((item) => normalizeEntityRow(item));
 }
 
-function navItemsFromSeed(locale: string): Array<{ key: string; label: string; href: string }> {
+export async function loadCompanyProfile(locale: string): Promise<CompanyProfile> {
   const loc = normalizeLocaleCode(locale);
-  const rows = extractSeedRows(navMenuItemSeed as unknown as SeedDocument, loc)
+  const path = collectionFullPath('settings', 'company_info');
+  const raw = await cmsFetchData<Record<string, unknown>>(`data/${path}/single`, { locale: loc });
+  return mapCompanyRow(normalizeEntityRow(raw));
+}
+
+export async function loadContentBlocks(locale: string): Promise<Record<string, ContentBlockItem>> {
+  const loc = normalizeLocaleCode(locale);
+  const rows = await fetchList('content', 'content_block', loc, 30);
+  const map: Record<string, ContentBlockItem> = {};
+  for (const r of rows) {
+    const key = String(r.block_key || '').trim();
+    if (!key) continue;
+    map[key] = {
+      block_key: key,
+      title: String(r.title || ''),
+      subtitle: String(r.subtitle || ''),
+      cta_label: String(r.cta_label || '').trim() || undefined,
+      cta_url: String(r.cta_url || '').trim() || undefined,
+      extra_json:
+        r.extra_json && typeof r.extra_json === 'object'
+          ? (r.extra_json as Record<string, unknown>)
+          : undefined,
+    };
+  }
+  return map;
+}
+
+export async function loadProducts(locale: string): Promise<ProductItem[]> {
+  const rows = await fetchList('products', 'product', normalizeLocaleCode(locale));
+  return rows.map(mapProductRow);
+}
+
+export async function loadProductBySlug(locale: string, slug: string): Promise<ProductItem | null> {
+  const items = await loadProducts(locale);
+  return items.find((p) => p.slug === slug) ?? null;
+}
+
+export async function loadArticles(locale: string): Promise<ArticleItem[]> {
+  const rows = await fetchList('content', 'article', normalizeLocaleCode(locale));
+  return rows.map(mapArticleRow);
+}
+
+export async function loadArticleBySlug(locale: string, slug: string): Promise<ArticleItem | null> {
+  const items = await loadArticles(locale);
+  return items.find((a) => a.slug === slug) ?? null;
+}
+
+export async function loadFaqs(locale: string): Promise<FaqItem[]> {
+  const rows = await fetchList('content', 'faq', normalizeLocaleCode(locale));
+  return rows.map(mapFaqRow);
+}
+
+export async function loadCaseStudies(locale: string): Promise<CaseStudyItem[]> {
+  const rows = await fetchList('content', 'case_study', normalizeLocaleCode(locale));
+  return rows.map(mapCaseStudyRow);
+}
+
+export async function loadCaseStudyBySlug(locale: string, slug: string): Promise<CaseStudyItem | null> {
+  const items = await loadCaseStudies(locale);
+  return items.find((c) => c.slug === slug) ?? null;
+}
+
+export async function loadIndustries(locale: string): Promise<IndustryItem[]> {
+  const rows = await fetchList('content', 'industry', normalizeLocaleCode(locale));
+  return rows.map(mapIndustryRow);
+}
+
+export async function loadIndustryBySlug(locale: string, slug: string): Promise<IndustryItem | null> {
+  const items = await loadIndustries(locale);
+  return items.find((i) => i.slug === slug) ?? null;
+}
+
+export async function loadResources(locale: string): Promise<ResourceItem[]> {
+  const rows = await fetchList('content', 'resource', normalizeLocaleCode(locale));
+  return rows.map(mapResourceRow);
+}
+
+/** 导航：settings/nav_menu_item（本地 seed 或线上 CMS，同一客户端） */
+export async function loadNavItems(
+  locale: string,
+): Promise<Array<{ key: string; label: string; href: string }>> {
+  const loc = normalizeLocaleCode(locale);
+  const rows = await fetchList('settings', 'nav_menu_item', loc);
+  return rows
     .map((row) => ({
       key: String(row.menu_key || row.href || row.label || '').trim() || 'nav',
       label: String(row.label || '').trim(),
@@ -572,65 +418,12 @@ function navItemsFromSeed(locale: string): Array<{ key: string; label: string; h
       sort: Number(row.sort_order ?? 0),
     }))
     .filter((row) => row.label)
-    .sort((a, b) => a.sort - b.sort);
-  return rows.map((row) => {
-    const sub = row.hrefRaw === '/' ? '' : row.hrefRaw.startsWith('/') ? row.hrefRaw : `/${row.hrefRaw}`;
-    return {
-      key: row.key,
-      label: row.label,
-      href: `/${loc}${sub}`,
-    };
-  });
-}
-
-/**
- * 导航单源：mock 优先读 seed/nav_menu_item；空则回退 site.config.navigation。
- * CMS 模式优先公开导航集合，失败回退 seed/config。
- */
-export function loadNavItems(locale: string): Array<{ key: string; label: string; href: string }> {
-  if (getDataSourceMode() === 'mock') {
-    const fromSeed = navItemsFromSeed(locale);
-    return fromSeed.length ? fromSeed : navItemsFromConfig(locale);
-  }
-  // CMS 同步模式下仍同步可读 seed/config，页面端异步拉取见 loadNavItemsAsync
-  const fromSeed = navItemsFromSeed(locale);
-  return fromSeed.length ? fromSeed : navItemsFromConfig(locale);
-}
-
-export async function loadNavItemsAsync(
-  locale: string,
-): Promise<Array<{ key: string; label: string; href: string }>> {
-  const loc = normalizeLocaleCode(locale);
-  if (getDataSourceMode() === 'cms') {
-    try {
-      const path = collectionFullPath('settings', 'nav_menu_item');
-      const payload = await cmsFetchData<PublicListPayload>(`data/${path}`, {
-        locale: loc,
-        page: 1,
-        pageSize: 50,
-      });
-      const rows = (payload.list || [])
-        .map((item) => normalizeEntityRow(item))
-        .map((row) => ({
-          key: String(row.menu_key || row.href || row.label || '').trim() || 'nav',
-          label: String(row.label || '').trim(),
-          hrefRaw: String(row.href || '/').trim() || '/',
-          sort: Number(row.sort_order ?? 0),
-        }))
-        .filter((row) => row.label)
-        .sort((a, b) => a.sort - b.sort);
-      if (rows.length) {
-        return rows.map((row) => {
-          const sub =
-            row.hrefRaw === '/' ? '' : row.hrefRaw.startsWith('/') ? row.hrefRaw : `/${row.hrefRaw}`;
-          return { key: row.key, label: row.label, href: `/${loc}${sub}` };
-        });
-      }
-    } catch {
-      // fall through
-    }
-  }
-  return loadNavItems(locale);
+    .sort((a, b) => a.sort - b.sort)
+    .map((row) => {
+      const sub =
+        row.hrefRaw === '/' ? '' : row.hrefRaw.startsWith('/') ? row.hrefRaw : `/${row.hrefRaw}`;
+      return { key: row.key, label: row.label, href: `/${loc}${sub}` };
+    });
 }
 
 export async function submitSiteInquiry(payload: {
@@ -643,13 +436,6 @@ export async function submitSiteInquiry(payload: {
   message: string;
 }): Promise<{ ok: boolean; msg: string; mode: 'mock' | 'cms' }> {
   const mode = getDataSourceMode();
-  if (mode === 'mock') {
-    return {
-      ok: true,
-      mode: 'mock',
-      msg: 'Static preview mode: inquiry validated locally.',
-    };
-  }
   const res = await cmsSubmitForm('business', 'inquiry', payload);
-  return { ...res, mode: 'cms' };
+  return { ...res, mode };
 }

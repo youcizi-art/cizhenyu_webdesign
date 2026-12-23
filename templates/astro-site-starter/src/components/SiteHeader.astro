@@ -14,7 +14,7 @@ interface Props {
 }
 
 const { locale, restPath = '/', companyName, companyLogo = '' } = Astro.props;
-const navItems = loadNavItems(locale);
+const navItems = await loadNavItems(locale);
 const locales = getSupportedLocales();
 const siteCfg = getResolvedSiteConfig() as Record<string, any>;
 const brandLogo = String(siteCfg.brand?.logo || '').trim();

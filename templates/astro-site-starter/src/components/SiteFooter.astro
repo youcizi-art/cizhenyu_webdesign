@@ -11,7 +11,7 @@ interface Props {
 }
 
 const { locale, company } = Astro.props;
-const navItems = loadNavItems(locale);
+const navItems = await loadNavItems(locale);
 const year = new Date().getFullYear();
 const footerLogo = String(company.footer_logo || company.logo || '').trim();
 const mediaSource = getDataSourceMode() === 'cms' ? 'cms' : 'seed';
