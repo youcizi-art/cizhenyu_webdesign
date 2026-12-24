@@ -1,16 +1,11 @@
 ---
-/**
- * 本模板未启用 article 模块；避免硬编码营销 stub 被索引。
- * 有案例数据时引导到 /cases。
- */
-import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
-import { localeStaticPaths } from '@/core/i18n/static-paths';
+/** This starter does not enable article — redirect instead of a fake news shell. */
+import { buildLocalizedPath, normalizeLocaleCode } from '@/core/i18n/locale';
 
-export const getStaticPaths = localeStaticPaths;
-
-const rawLocale = Astro.params.locale || getDefaultLocale();
-if (!isSupportedLocale(rawLocale)) {
-  return Astro.redirect(buildLocalizedPath(getDefaultLocale(), '/cases'), 302);
+export async function getStaticPaths() {
+  return [];
 }
-return Astro.redirect(buildLocalizedPath(rawLocale, '/cases'), 302);
+
+const locale = normalizeLocaleCode(Astro.params.locale);
+return Astro.redirect(buildLocalizedPath(locale, '/cases'), 302);
 ---

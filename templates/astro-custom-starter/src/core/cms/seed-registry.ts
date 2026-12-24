@@ -4,6 +4,7 @@
 import companySeed from '@seed/company_info.json';
 import contentBlockSeed from '@seed/content_block.json';
 import pageSeed from '@seed/page.json';
+import articleSeed from '@seed/article.json';
 import navMenuItemSeed from '@seed/nav_menu_item.json';
 
 export type SeedEntry = {
@@ -20,6 +21,7 @@ const REGISTRY: Record<string, SeedDocument> = {
   company_info: companySeed as unknown as SeedDocument,
   content_block: contentBlockSeed as unknown as SeedDocument,
   page: pageSeed as unknown as SeedDocument,
+  article: articleSeed as unknown as SeedDocument,
   nav_menu_item: navMenuItemSeed as unknown as SeedDocument,
 };
 

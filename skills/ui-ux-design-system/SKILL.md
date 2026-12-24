@@ -26,6 +26,7 @@ This spec is a **Floor / Reflex / Finish gate and craft reference**. When the si
 ### 1.1 Floor (non-waivable)
 1. **No leftover starter demo brands**: clear PrecisionTech / FlowPulse / PulseWire, etc.; homepage sections must meet the type minimum count.
 2. **Zero nav 404s**; runtime nav only from `seed/nav_menu_item.json` (do not use `site.config.navigation`).
+2b. **No title-only modules / empty detail shells** — Floor fails if homepage sections are headings without cards/body, or enabled list modules lack detail `content` / live `[slug]` routes. Material/token deal does not waive seed authorship.
 3. **No emoji as UI icons** (`@lucide/astro`).
 4. **No purple-pink neon gradients**; brand colors via DaisyUI theme / CSS variables.
 5. **Zero broken images**; when assets are missing, use geometric/parameter-card visual placeholders — never invent image paths.

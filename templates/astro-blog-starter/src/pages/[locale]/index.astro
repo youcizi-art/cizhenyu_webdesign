@@ -63,6 +63,7 @@ const featured = articles.find((a) => a.featured) || articles[0];
     </section>
   )}
 
+  {articles.length > 0 && (
   <section class="mx-auto max-w-4xl px-4 py-10 sm:px-6">
     <div class="flex flex-wrap items-center justify-between gap-4 border-b border-base-300 pb-4">
       <h2 class="text-xl font-bold">{isZh ? '最新长文' : 'Latest Essays'}</h2>
@@ -101,6 +102,7 @@ const featured = articles.find((a) => a.featured) || articles[0];
       ))}
     </div>
   </section>
+  )}
 
   <section class="mx-auto max-w-4xl px-4 pt-6 sm:px-6">
     <NewsletterBox client:only="react" locale={locale} source="blog-home" />

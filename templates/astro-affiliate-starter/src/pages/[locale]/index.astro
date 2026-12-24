@@ -91,6 +91,7 @@ const heroExtra = (hero?.extra_json || {}) as { badge?: string };
     </div>
   </section>
 
+  {offers.length > 0 && (
   <section class="border-y border-base-300/70 bg-base-200/25 py-16">
     <div class="mx-auto max-w-6xl px-4 sm:px-6">
       <h2 class="text-2xl font-extrabold tracking-tight sm:text-3xl">
@@ -161,6 +162,7 @@ const heroExtra = (hero?.extra_json || {}) as { badge?: string };
       </div>
     </div>
   </section>
+  )}
 
   {(roundups.length > 0 || articles.length > 0) && (
     <section class="py-16">

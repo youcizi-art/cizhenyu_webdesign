@@ -73,8 +73,10 @@ Default action: **write into seed/CMS** → wire up. Forbidden: “paste into HT
 ## 5. Pre-completion checklist (any pipeline)
 
 - [ ] New/changed business sentences this turn appear in seed or CMS, not only in HTML
-- [ ] modules ↔ contract ↔ seed(+manifest) still aligned
+- [ ] modules ↔ contract ↔ seed(+manifest) ↔ `seed-registry.ts` still aligned
 - [ ] Reads still go only through `cmsFetchData` / site-loader
 - [ ] You can point to which files are Content and which are Skin
+- [ ] **Depth**: no title-only homepage modules (`content_block.features` ≥2 real cards when present); list entities have non-empty detail `content` (cases: challenge+solution); no `Replace this stub` / `*-stub-1` residue left as “done”
+- [ ] **Routes**: enabled modules must not keep stub-kill `getStaticPaths(){ return [] }` detail pages
 
-`webdesign_audit_cms_readiness`: required for full / pre-launch; not forced for light, but you **must not** use “audit not run” to hide data written into pages.
+`webdesign_audit_cms_readiness`: required for full / pre-launch; not forced for light, but you **must not** use “audit not run” to hide thin stubs or data written into pages. Visual-only turns still require seed depth if content was never filled.

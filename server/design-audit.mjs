@@ -404,15 +404,31 @@ export function auditSiteUiQuality(siteDir, siteKey) {
   }
 
   const hasStarterPlaceholder = demoHits.length > 0;
+  // Prefer data-bound sections (length guards / loaders) over raw <section> count — empty title shells used to pass.
+  const hasHomeLoaders =
+    /load(?:ContentBlocks|Products|Articles|Cases|Faqs|Testimonials|Offers|Roundups|Boards|Threads|DocPages|Questions|CompanyProfile)\s*\(/.test(
+      homeRaw,
+    );
+  const conditionalGuards = (homeRaw.match(/\.length\s*>\s*0/g) || []).length;
+  const hasMappedLists = /\.map\s*\(/.test(homeRaw);
+  // Prefer length guards (no empty title shells); allow explorer/list homes that map loader data.
+  const contentWiringOk =
+    hasHomeLoaders && (conditionalGuards >= 2 || (conditionalGuards >= 1 && hasMappedLists) || hasMappedLists);
+  const structureOk = sectionCount >= minSections;
+  const homepageRichOk = structureOk && contentWiringOk && !hasStarterPlaceholder;
   push(
     'homepage-rich-sections',
-    sectionCount >= minSections && !hasStarterPlaceholder,
-    `首页商业级重构与模板演示数据清零（≥ ${minSections} 章节且零占位品牌）`,
-    sectionCount >= minSections && !hasStarterPlaceholder
-      ? `首页包含 ${sectionCount} 个章节，且已彻底清除模板演示品牌数据`
+    homepageRichOk,
+    `首页商业级重构（≥ ${minSections} 章节 + loader 绑定列表 + 零演示品牌）`,
+    homepageRichOk
+      ? `首页 ${sectionCount} 个 section；loader 绑定（length 守卫 ${conditionalGuards}）；演示品牌已清`
       : hasStarterPlaceholder
-        ? `检测到仍残留未替换的模板演示品牌/占位数据（${demoHits.slice(0, 4).join('、')}），禁止直接以模板交差，必须按用户站点主题全面重写源码与 seed/*.json`
-        : `当前首页仅 ${sectionCount} 个章节，请按站点蓝图 Composition 完善首页结构`,
+        ? `仍残留模板演示品牌（${demoHits.slice(0, 4).join('、')}）— 须按主题重写 seed 与首页`
+        : !structureOk
+          ? `当前首页仅 ${sectionCount} 个章节（需要 ≥ ${minSections}）`
+          : !hasHomeLoaders
+            ? '首页未通过 site-loader 拉数（禁止纯静态标题壳）'
+            : '首页未把 loader 数据渲染为列表/条件区块（易出现只有标题的空模块）',
     'floor',
   );
 
@@ -865,6 +881,69 @@ export function auditSiteCmsReadiness(siteDir, siteKey) {
     emptySeeds.length ? `空 seed：${emptySeeds.slice(0, 8).join(', ')}` : '关键 seed 均含条目',
   );
 
+  // Locale key parity: every seed item must include each site.config.locales entry (English-first OK)
+  let configuredLocales = [];
+  try {
+    const cfg = JSON.parse(readFileSync(cfgPath, 'utf8'));
+    configuredLocales = Array.isArray(cfg.locales)
+      ? cfg.locales.map((l) => String(l || '').trim()).filter(Boolean)
+      : [];
+  } catch {
+    configuredLocales = [];
+  }
+  const localeParityGaps = [];
+  if (configuredLocales.length) {
+    for (const logical of publicLogicals) {
+      if (logical === 'nav_menu' || logical === 'nav_menu_item') continue;
+      const seedPath = join(siteDir, 'seed', `${logical}.json`);
+      if (!existsSync(seedPath)) continue;
+      try {
+        const doc = JSON.parse(readFileSync(seedPath, 'utf8'));
+        const items = Array.isArray(doc?.items) ? doc.items : [];
+        items.forEach((item, idx) => {
+          const locs =
+            item?.locales && typeof item.locales === 'object' ? Object.keys(item.locales) : [];
+          for (const need of configuredLocales) {
+            if (!locs.includes(need)) {
+              localeParityGaps.push(`${logical}#${idx} missing ${need}`);
+            }
+          }
+        });
+      } catch {
+        localeParityGaps.push(`${logical}:parse-error`);
+      }
+    }
+    // nav items too
+    const navPath = join(siteDir, 'seed', 'nav_menu_item.json');
+    if (existsSync(navPath)) {
+      try {
+        const doc = JSON.parse(readFileSync(navPath, 'utf8'));
+        const items = Array.isArray(doc?.items) ? doc.items : [];
+        items.forEach((item, idx) => {
+          const locs =
+            item?.locales && typeof item.locales === 'object' ? Object.keys(item.locales) : [];
+          for (const need of configuredLocales) {
+            if (!locs.includes(need)) {
+              localeParityGaps.push(`nav_menu_item#${idx} missing ${need}`);
+            }
+          }
+        });
+      } catch {
+        localeParityGaps.push('nav_menu_item:parse-error');
+      }
+    }
+  }
+  push(
+    'seed-locale-parity',
+    localeParityGaps.length === 0,
+    'seed 语种键与 site.config.locales 对齐',
+    localeParityGaps.length
+      ? `缺语种键：${localeParityGaps.slice(0, 8).join(', ')}`
+      : configuredLocales.length
+        ? `已对齐 ${configuredLocales.join(', ')}`
+        : 'site.config.locales 为空（跳过）',
+  );
+
   const contentBlockEnabled =
     publicLogicals.has('content_block') || enabledModules.includes('content_block');
   if (contentBlockEnabled) {
@@ -896,6 +975,49 @@ export function auditSiteCmsReadiness(siteDir, siteKey) {
         : `缺少 ${[!hasHero && 'hero', !hasCta && 'cta'].filter(Boolean).join(' / ')}`,
     );
 
+    // Depth: features block must carry ≥2 rewritten cards (avoids title-only homepage modules)
+    let featuresOk = true;
+    let featuresDetail = '无 features 块（跳过）';
+    if (existsSync(blockPath)) {
+      try {
+        const doc = JSON.parse(readFileSync(blockPath, 'utf8'));
+        const items = Array.isArray(doc?.items) ? doc.items : [];
+        let sawFeatures = false;
+        let maxRewritten = 0;
+        for (const item of items) {
+          const locales = item?.locales && typeof item.locales === 'object' ? item.locales : {};
+          for (const loc of Object.values(locales)) {
+            if (String(loc?.block_key || '').trim() !== 'features') continue;
+            sawFeatures = true;
+            const cards = Array.isArray(loc?.extra_json?.items) ? loc.extra_json.items : [];
+            const rewritten = cards.filter((c) => {
+              const blob = `${c?.title || ''} ${c?.desc || c?.description || ''}`.trim();
+              return (
+                Boolean(blob) &&
+                !/replace with a real|capability (one|two|three)|请改写为真实/i.test(blob)
+              );
+            });
+            maxRewritten = Math.max(maxRewritten, rewritten.length);
+          }
+        }
+        if (sawFeatures) {
+          featuresOk = maxRewritten >= 2;
+          featuresDetail = featuresOk
+            ? `features 含 ≥2 张已改写卡片`
+            : 'features 块仍为标题壳或脚手架文案（需 ≥2 张真实卡片）';
+        }
+      } catch {
+        featuresOk = false;
+        featuresDetail = 'content_block.json 解析失败';
+      }
+    }
+    push(
+      'content-block-features-depth',
+      featuresOk,
+      'content_block features 有实质卡片',
+      featuresDetail,
+    );
+
     const localeHomePath = join(siteDir, 'src', 'pages', '[locale]', 'index.astro');
     const rootHomePath = join(siteDir, 'src', 'pages', 'index.astro');
     const landingView = join(siteDir, 'src', 'components', 'LandingPageView.astro');
@@ -914,12 +1036,127 @@ export function auditSiteCmsReadiness(siteDir, siteKey) {
   } else {
     push('content-block-keys', true, 'content_block 未启用（跳过）', '模块未启用 content_block');
     push(
+      'content-block-features-depth',
+      true,
+      'content_block 未启用（跳过）',
+      '模块未启用 content_block',
+    );
+    push(
       'homepage-uses-content-block',
       true,
       'content_block 未启用（跳过）',
       '模块未启用 content_block',
     );
   }
+
+  // Entity detail depth + leftover scaffold markers
+  const ENTITY_DEPTH = ['product', 'article', 'case_study', 'page', 'industry', 'resource'];
+  const thinEntities = [];
+  const stubResidues = [];
+  const STUB_MARK_RE =
+    /replace this (?:stub|.*stub)|-stub-1\b|sample answer \(replace\)|请将此 .+ stub|Replace this .+ stub/i;
+  for (const logical of publicLogicals) {
+    if (!ENTITY_DEPTH.includes(logical)) continue;
+    const seedPath = join(siteDir, 'seed', `${logical}.json`);
+    if (!existsSync(seedPath)) continue;
+    try {
+      const doc = JSON.parse(readFileSync(seedPath, 'utf8'));
+      const items = Array.isArray(doc?.items) ? doc.items : [];
+      for (const item of items) {
+        const locales = item?.locales && typeof item.locales === 'object' ? item.locales : {};
+        for (const [locKey, loc] of Object.entries(locales)) {
+          const blob = JSON.stringify(loc || {});
+          if (STUB_MARK_RE.test(blob) || String(loc?.slug || '').endsWith('-stub-1')) {
+            stubResidues.push(`${logical}@${locKey}`);
+          }
+          if (logical === 'case_study') {
+            const ok =
+              String(loc?.challenge || '').trim() &&
+              String(loc?.solution || '').trim() &&
+              !STUB_MARK_RE.test(`${loc?.challenge || ''} ${loc?.solution || ''}`);
+            if (!ok) thinEntities.push(`${logical}@${locKey}`);
+          } else {
+            const body = String(loc?.content || '').replace(/<[^>]+>/g, '').trim();
+            if (!body || STUB_MARK_RE.test(String(loc?.content || ''))) {
+              thinEntities.push(`${logical}@${locKey}`);
+            }
+          }
+        }
+      }
+    } catch {
+      thinEntities.push(`${logical}:parse-error`);
+    }
+  }
+  push(
+    'entity-detail-depth',
+    thinEntities.length === 0,
+    '列表实体含详情正文（非空壳）',
+    thinEntities.length
+      ? `正文过薄或仍为 stub：${thinEntities.slice(0, 8).join(', ')}`
+      : 'product/article/case/page 等详情字段已充实',
+  );
+  push(
+    'seed-stub-residue',
+    stubResidues.length === 0,
+    '无脚手架 stub 残留',
+    stubResidues.length
+      ? `仍含 Replace-stub / stub-1：${stubResidues.slice(0, 8).join(', ')}`
+      : '未检测到 scaffold stub 标记',
+  );
+
+  // seed-registry must list every public logical that has a seed file (else mock reads emptyList)
+  const registryPath = join(siteDir, 'src', 'core', 'cms', 'seed-registry.ts');
+  const registryMissing = [];
+  if (existsSync(registryPath)) {
+    const regSrc = readFileSync(registryPath, 'utf8');
+    for (const logical of publicLogicals) {
+      if (logical === 'nav_menu' || logical === 'nav_menu_item') continue;
+      const seedPath = join(siteDir, 'seed', `${logical}.json`);
+      if (!existsSync(seedPath)) continue;
+      if (!new RegExp(`\\b${logical}\\b`).test(regSrc)) registryMissing.push(logical);
+    }
+  }
+  push(
+    'seed-registry-coverage',
+    registryMissing.length === 0,
+    'seed-registry 覆盖已启用 seed',
+    registryMissing.length
+      ? `registry 未注册：${registryMissing.slice(0, 8).join(', ')}（mock 下列表/详情会空）`
+      : 'registry 与模块 seed 对齐',
+  );
+
+  // Enabled module must not keep stub-killed [slug] routes (return [])
+  const SLUG_MODULE_ROUTES = [
+    { module: 'product', rel: join('src', 'pages', '[locale]', 'products', '[slug].astro') },
+    { module: 'article', rel: join('src', 'pages', '[locale]', 'articles', '[slug].astro') },
+    { module: 'case_study', rel: join('src', 'pages', '[locale]', 'cases', '[slug].astro') },
+    { module: 'page', rel: join('src', 'pages', '[locale]', 'p', '[slug].astro') },
+    { module: 'industry', rel: join('src', 'pages', '[locale]', 'industries', '[slug].astro') },
+    { module: 'industry', rel: join('src', 'pages', '[locale]', 'solutions', '[slug].astro') },
+    { module: 'doc_page', rel: join('src', 'pages', '[locale]', 'docs', '[slug].astro') },
+    { module: 'question', rel: join('src', 'pages', '[locale]', 'questions', '[slug].astro') },
+  ];
+  const stubKilledLive = [];
+  for (const row of SLUG_MODULE_ROUTES) {
+    if (!enabledModules.includes(row.module) && !publicLogicals.has(row.module)) continue;
+    const abs = join(siteDir, row.rel);
+    if (!existsSync(abs)) continue;
+    const src = readFileSync(abs, 'utf8');
+    if (
+      /getStaticPaths[\s\S]*?return\s*\[\s*\]/.test(src) ||
+      /未接真实集合|避免硬编码/.test(src)
+    ) {
+      stubKilledLive.push(`${row.module}:${row.rel.replace(/\\/g, '/')}`);
+    }
+  }
+  push(
+    'enabled-module-detail-routes',
+    stubKilledLive.length === 0,
+    '已启用模块具备真实详情路由',
+    stubKilledLive.length
+      ? `仍为 stub-kill（return []）：${stubKilledLive.slice(0, 6).join(', ')}`
+      : '已启用模块的 [slug] 未处于 stub-kill',
+  );
 
   // 扫描首页/关于 + components（堵住「文案丢组件」）
   const hardcodeScanRoots = [

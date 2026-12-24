@@ -131,6 +131,7 @@ const ui = {
     </div>
   </section>
 
+  {(featureItems.length > 0 || products.length > 0) && (
   <section class="py-16 sm:py-20">
     <div class="mx-auto max-w-6xl px-4 sm:px-6">
       <div class="flex flex-wrap items-end justify-between gap-4">
@@ -142,10 +143,12 @@ const ui = {
             {features?.subtitle || ''}
           </p>
         </div>
+        {products.length > 0 ? (
         <a href={buildLocalizedPath(locale, '/products')} class="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
           <span>{ui.allProducts}</span>
           <ArrowRight class="size-4" />
         </a>
+        ) : null}
       </div>
 
       {featureItems.length > 0 ? (
@@ -176,6 +179,7 @@ const ui = {
       </div>
     </div>
   </section>
+  )}
 
   {cases.length > 0 && (
     <section class="border-y border-base-300/70 bg-base-200/35 py-16 sm:py-20">

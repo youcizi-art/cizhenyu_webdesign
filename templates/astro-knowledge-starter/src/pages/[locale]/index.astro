@@ -40,6 +40,7 @@ const searchEntries = [
     </div>
   </section>
 
+  {docs.length > 0 && (
   <section class="mx-auto max-w-6xl px-4 py-14 sm:px-6">
     <div class="flex items-center justify-between">
       <h2 class="flex items-center gap-2 text-2xl font-bold"><BookOpen class="size-5 text-primary" /><span>{isZh ? '结构化文档空间' : 'Documentation Spaces'}</span></h2>
@@ -55,9 +56,12 @@ const searchEntries = [
       ))}
     </div>
   </section>
+  )}
 
+  {(questions.length > 0 || glossary.length > 0) && (
   <section class="border-t border-base-300/70 bg-base-200/25 py-14">
     <div class="mx-auto max-w-6xl px-4 sm:px-6 grid grid-cols-1 gap-10 lg:grid-cols-12">
+      {questions.length > 0 && (
       <div class="lg:col-span-8">
         <div class="flex items-center justify-between">
           <h2 class="flex items-center gap-2 text-2xl font-bold"><HelpCircle class="size-5 text-emerald-600" /><span>{isZh ? '社区精选问答' : 'Verified Community Q&A'}</span></h2>
@@ -75,7 +79,9 @@ const searchEntries = [
           ))}
         </div>
       </div>
-      <div class="lg:col-span-4">
+      )}
+      {glossary.length > 0 && (
+      <div class={questions.length > 0 ? 'lg:col-span-4' : 'lg:col-span-12'}>
         <h2 class="text-xl font-bold">{isZh ? '术语速查' : 'Key Glossary Terms'}</h2>
         <div class="mt-5 space-y-3">
           {glossary.map((g) => (
@@ -86,6 +92,8 @@ const searchEntries = [
           ))}
         </div>
       </div>
+      )}
     </div>
   </section>
+  )}
 </BaseLayout>

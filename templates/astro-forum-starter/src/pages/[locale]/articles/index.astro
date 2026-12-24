@@ -1,9 +1,10 @@
 ---
-/** 本模板未启用 article：避免硬编码周刊 stub 被索引 */
+/** This starter does not enable article — redirect instead of a fake magazine shell. */
 import { buildLocalizedPath, normalizeLocaleCode } from '@/core/i18n/locale';
-import { localeStaticPaths } from '@/core/i18n/static-paths';
 
-export const getStaticPaths = localeStaticPaths;
+export async function getStaticPaths() {
+  return [];
+}
 
 const locale = normalizeLocaleCode(Astro.params.locale);
 return Astro.redirect(buildLocalizedPath(locale, '/forum'), 302);

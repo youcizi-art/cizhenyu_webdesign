@@ -235,6 +235,8 @@ function buildFloorRulesBlock() {
   return [
     '## Floor (non-negotiable)',
     '- **Content vs Skin**: business copy only in `seed/*.json` (local) or CMS (live); Astro is structure/visual; load via `site-loader`. **Orthogonal to pipeline**: light never exempts seed/CMS writes — a one-line slogan still goes in seed/CMS, never into `.astro`/component string literals.',
+    '- **Seed depth before polish**: rewrite scaffold stubs (`Replace this stub…`, `*-stub-1`) into real copy for **all** configured locales; homepage `content_block.features` needs ≥2 real cards; list entities need non-empty detail `content` (cases: challenge+solution). Title-only sections are a Floor fail.',
+    '- **Material deal = tokens only**: accepting compiled `brand-tokens.css` / Composition does **not** mean skip authoring seed. “Do not invent facts” ≠ leave stubs empty.',
     '- **No starter demo brands** (PrecisionTech / FlowPulse / etc.); purge from seed and chrome.',
     '- **Zero 404 nav**; runtime nav reads `seed/nav_menu_item.json` only (not site.config.navigation).',
     '- **No emoji-as-UI**; use `@lucide/astro`.',
@@ -244,6 +246,7 @@ function buildFloorRulesBlock() {
     '- **Accept the Material deal**: do not re-pick a second palette, font stack, or hero system outside compiled `brand-tokens.css` / Composition.',
     '- **No eyebrow / tracked-uppercase promo chips** as a default chrome habit.',
     '- Affiliate outbound CTAs must use `rel="sponsored noopener"` when applicable.',
+    '- **Enabled modules need live detail routes**: never ship `getStaticPaths(){ return [] }` stub-kill pages for modules that are enabled.',
   ].join('\n');
 }
 
@@ -440,11 +443,72 @@ function buildLocaleFieldMap(locales, fieldBuilder) {
 }
 
 /**
- * 为启用的 public_read 模块补齐缺失的 seed/{logical}.json（stub，供 Agent 改写）。
- * content_block 预置 hero / trust / features / cta 四块骨架。
+ * Scaffold missing seed/{logical}.json for enabled public_read modules (agent must rewrite).
+ * content_block: hero + features (+ pricing on landing) + cta — enough depth for homepage sections.
+ * Avoid copy-lint tripwires (e.g. the CJK token 占位); use explicit Replace… wording only.
  */
 function contentBlockStubItems(ns, brand, locales, siteType = 'b2b') {
   const type = String(siteType || 'b2b');
+  const featuresBlock = {
+    languageGroupKey: `${ns}-block-features`,
+    locales: buildLocaleFieldMap(locales, (_loc, isZh) => ({
+      block_key: 'features',
+      title: isZh ? '核心能力' : 'Core Capabilities',
+      subtitle: isZh ? '请改写为真实能力矩阵。' : 'Rewrite these capability cards for the offering.',
+      extra_json: {
+        items: [
+          {
+            title: isZh ? '能力一' : 'Capability One',
+            desc: isZh ? '请改写为真实能力说明。' : 'Replace with a real capability description.',
+          },
+          {
+            title: isZh ? '能力二' : 'Capability Two',
+            desc: isZh ? '请改写为真实能力说明。' : 'Replace with a real capability description.',
+          },
+          {
+            title: isZh ? '能力三' : 'Capability Three',
+            desc: isZh ? '请改写为真实能力说明。' : 'Replace with a real capability description.',
+          },
+        ],
+      },
+      status: 'published',
+    })),
+  };
+  const pricingBlock = {
+    languageGroupKey: `${ns}-block-pricing`,
+    locales: buildLocaleFieldMap(locales, (_loc, isZh) => ({
+      block_key: 'pricing',
+      title: isZh ? '方案与定价' : 'Plans & pricing',
+      subtitle: isZh ? '请改写为真实套餐。' : 'Replace with real plan names and benefits.',
+      extra_json: {
+        tiers: [
+          {
+            name: isZh ? '基础版' : 'Starter',
+            price: isZh ? '联系询价' : 'Contact us',
+            blurb: isZh ? '请改写套餐要点。' : 'Replace with plan highlights.',
+          },
+          {
+            name: isZh ? '专业版' : 'Pro',
+            price: isZh ? '联系询价' : 'Contact us',
+            blurb: isZh ? '请改写套餐要点。' : 'Replace with plan highlights.',
+          },
+        ],
+      },
+      status: 'published',
+    })),
+  };
+  const ctaFor = (titleZh, titleEn, subZh, subEn, labelZh, labelEn, url) => ({
+    languageGroupKey: `${ns}-block-cta`,
+    locales: buildLocaleFieldMap(locales, (_loc, isZh) => ({
+      block_key: 'cta',
+      title: isZh ? titleZh : titleEn,
+      subtitle: isZh ? subZh : subEn,
+      cta_label: isZh ? labelZh : labelEn,
+      cta_url: url,
+      status: 'published',
+    })),
+  });
+
   if (type === 'news') {
     return [
       {
@@ -461,17 +525,16 @@ function contentBlockStubItems(ns, brand, locales, siteType = 'b2b') {
           status: 'published',
         })),
       },
-      {
-        languageGroupKey: `${ns}-block-cta`,
-        locales: buildLocaleFieldMap(locales, (_loc, isZh) => ({
-          block_key: 'cta',
-          title: isZh ? '每日简报直达邮箱' : 'Get the daily briefing',
-          subtitle: isZh ? '深度报道与快讯精选。' : 'Top stories and flash briefs.',
-          cta_label: isZh ? '立即订阅' : 'Subscribe now',
-          cta_url: '#subscribe',
-          status: 'published',
-        })),
-      },
+      featuresBlock,
+      ctaFor(
+        '每日简报直达邮箱',
+        'Get the daily briefing',
+        '深度报道与快讯精选。',
+        'Top stories and flash briefs.',
+        '立即订阅',
+        'Subscribe now',
+        '#subscribe',
+      ),
     ];
   }
   if (type === 'affiliate') {
@@ -490,17 +553,16 @@ function contentBlockStubItems(ns, brand, locales, siteType = 'b2b') {
           status: 'published',
         })),
       },
-      {
-        languageGroupKey: `${ns}-block-cta`,
-        locales: buildLocaleFieldMap(locales, (_loc, isZh) => ({
-          block_key: 'cta',
-          title: isZh ? '不确定怎么选？' : 'Not sure which to pick?',
-          subtitle: isZh ? '先看编辑精选对比。' : 'Start with our editor shortlist.',
-          cta_label: isZh ? '打开对比矩阵' : 'Open comparison',
-          cta_url: '/#compare',
-          status: 'published',
-        })),
-      },
+      featuresBlock,
+      ctaFor(
+        '不确定怎么选？',
+        'Not sure which to pick?',
+        '先看编辑精选对比。',
+        'Start with our editor shortlist.',
+        '打开对比矩阵',
+        'Open comparison',
+        '/#compare',
+      ),
     ];
   }
   if (type === 'landing') {
@@ -519,17 +581,17 @@ function contentBlockStubItems(ns, brand, locales, siteType = 'b2b') {
           status: 'published',
         })),
       },
-      {
-        languageGroupKey: `${ns}-block-cta`,
-        locales: buildLocaleFieldMap(locales, (_loc, isZh) => ({
-          block_key: 'cta',
-          title: isZh ? '开始试用' : 'Start now',
-          subtitle: isZh ? '留下联系方式，我们尽快回复。' : 'Leave your details — we respond quickly.',
-          cta_label: isZh ? '提交意向' : 'Request access',
-          cta_url: '#get-started',
-          status: 'published',
-        })),
-      },
+      featuresBlock,
+      pricingBlock,
+      ctaFor(
+        '开始试用',
+        'Start now',
+        '留下联系方式，我们尽快回复。',
+        'Leave your details — we respond quickly.',
+        '提交意向',
+        'Request access',
+        '#get-started',
+      ),
     ];
   }
   // b2b / custom / default
@@ -552,32 +614,16 @@ function contentBlockStubItems(ns, brand, locales, siteType = 'b2b') {
         status: 'published',
       })),
     },
-    {
-      languageGroupKey: `${ns}-block-features`,
-      locales: buildLocaleFieldMap(locales, (_loc, isZh) => ({
-        block_key: 'features',
-        title: isZh ? '核心能力' : 'Core Capabilities',
-        subtitle: isZh ? '按业务主题改写能力矩阵。' : 'Rewrite these capability cards for the offering.',
-        extra_json: {
-          items: [
-            { title: isZh ? '能力一' : 'Capability One', desc: isZh ? '占位描述' : 'Placeholder' },
-            { title: isZh ? '能力二' : 'Capability Two', desc: isZh ? '占位描述' : 'Placeholder' },
-          ],
-        },
-        status: 'published',
-      })),
-    },
-    {
-      languageGroupKey: `${ns}-block-cta`,
-      locales: buildLocaleFieldMap(locales, (_loc, isZh) => ({
-        block_key: 'cta',
-        title: isZh ? '准备好开始合作了吗？' : 'Ready to get started?',
-        subtitle: isZh ? '告诉我们您的需求。' : 'Tell us your requirements.',
-        cta_label: isZh ? '立即询盘' : 'Get a Quote',
-        cta_url: '/contact',
-        status: 'published',
-      })),
-    },
+    featuresBlock,
+    ctaFor(
+      '准备好开始合作了吗？',
+      'Ready to get started?',
+      '告诉我们您的需求。',
+      'Tell us your requirements.',
+      '立即询盘',
+      'Get a Quote',
+      '/contact',
+    ),
   ];
 }
 
@@ -619,8 +665,8 @@ export function scaffoldMissingModuleSeeds(
               company_name: brand,
               slogan: isZh ? `${brand} 专业服务` : `${brand} Professional Services`,
               summary: isZh
-                ? `${brand} 的企业简介占位文案，请替换为真实业务描述。`
-                : `${brand} company summary placeholder — replace with real business copy.`,
+                ? `${brand} 企业简介 stub — 请替换为真实业务描述。`
+                : `${brand} company summary stub — replace with real business copy.`,
               short_answer: isZh
                 ? `${brand} 提供专业的行业解决方案。`
                 : `${brand} provides professional industry solutions.`,
@@ -635,7 +681,7 @@ export function scaffoldMissingModuleSeeds(
       continue;
     }
 
-    // 通用实体 stub：至少 1 条，带 slug/title/summary/status，便于 Agent 与 inject
+    // Entity stub: ≥1 row with slug/title/summary/content so list+detail are not empty shells
     writeJsonPretty(file, {
       collectionSlug: `${ns}_${logical}`,
       items: [
@@ -651,8 +697,28 @@ export function scaffoldMissingModuleSeeds(
                   slug: `${logical}-stub-1`,
                   title: isZh ? `${brand} ${logical} 示例` : `${brand} ${logical} sample`,
                   summary: isZh
-                    ? `请将此 ${logical} stub 替换为真实业务内容。`
-                    : `Replace this ${logical} stub with real business content.`,
+                    ? `请将此 ${logical} stub 替换为真实业务摘要。`
+                    : `Replace this ${logical} stub with a real business summary.`,
+                  content: isZh
+                    ? `<p>请将此 ${logical} 正文 stub 替换为完整业务内容（详情页所需）。</p>`
+                    : `<p>Replace this ${logical} body stub with full business content required on the detail page.</p>`,
+                  ...(logical === 'case_study'
+                    ? {
+                        challenge: isZh
+                          ? '请改写客户挑战。'
+                          : 'Replace with the customer challenge.',
+                        solution: isZh
+                          ? '请改写解决方案。'
+                          : 'Replace with the solution narrative.',
+                        result: isZh ? '请改写结果与收益。' : 'Replace with outcomes and results.',
+                      }
+                    : {}),
+                  ...(logical === 'article'
+                    ? {
+                        author: brand,
+                        published_at: new Date().toISOString().slice(0, 10),
+                      }
+                    : {}),
                 }),
             status: 'published',
             sort_order: 0,
@@ -666,6 +732,113 @@ export function scaffoldMissingModuleSeeds(
 /**
  * seed.manifest seedOrder 按模块列表生成（不再只收录碰巧存在的文件）。
  */
+/** camelCase import binder: case_study → caseStudySeed */
+function logicalToSeedImportBinder(logical) {
+  const parts = String(logical || '')
+    .trim()
+    .split('_')
+    .filter(Boolean);
+  if (!parts.length) return 'seedDoc';
+  const camel = parts
+    .map((p, i) => (i === 0 ? p : p.charAt(0).toUpperCase() + p.slice(1)))
+    .join('');
+  return `${camel}Seed`;
+}
+
+/**
+ * Keep src/core/cms/seed-registry.ts in sync with seed/*.json on disk.
+ * Missing registry entries cause mock transport to return emptyList (list-without-detail).
+ */
+export function syncSeedRegistryFromModules(siteDir, activeModules = []) {
+  const regPath = join(siteDir, 'src', 'core', 'cms', 'seed-registry.ts');
+  if (!existsSync(regPath)) {
+    return { ok: false, reason: 'missing-registry', added: [] };
+  }
+  const seedDir = join(siteDir, 'seed');
+  const logicals = new Set();
+  const consider = (logical) => {
+    const key = String(logical || '').trim();
+    if (!key || key === 'nav_menu') return;
+    if (!existsSync(join(seedDir, `${key}.json`))) return;
+    logicals.add(key);
+  };
+  for (const m of Array.isArray(activeModules) ? activeModules : []) {
+    if (!m || m.isFeatureOnly || m.apiMode === 'submit_only') continue;
+    consider(m.logical || m.id);
+  }
+  try {
+    for (const name of readdirSync(seedDir)) {
+      if (!name.endsWith('.json') || name === 'seed.manifest.json') continue;
+      consider(name.replace(/\.json$/, ''));
+    }
+  } catch {
+    // ignore
+  }
+  // Prefer stable order: company / content_block / nav first, then alpha
+  const priority = ['company_info', 'content_block', 'page', 'nav_menu_item'];
+  const ordered = [...logicals].sort((a, b) => {
+    const ia = priority.indexOf(a);
+    const ib = priority.indexOf(b);
+    if (ia !== -1 || ib !== -1) return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+    return a.localeCompare(b);
+  });
+  if (!ordered.length) {
+    return { ok: true, added: [], logicals: [] };
+  }
+
+  const prev = readFileSync(regPath, 'utf8');
+  const prevKeys = new Set();
+  for (const m of prev.matchAll(/^\s*([a-z][a-z0-9_]*)\s*:/gm)) {
+    prevKeys.add(m[1]);
+  }
+  const added = ordered.filter((k) => !prevKeys.has(k));
+
+  const importLines = ordered.map((logical) => {
+    const binder = logicalToSeedImportBinder(logical);
+    return `import ${binder} from '@seed/${logical}.json';`;
+  });
+  const registryLines = ordered.map((logical) => {
+    const binder = logicalToSeedImportBinder(logical);
+    return `  ${logical}: ${binder} as unknown as SeedDocument,`;
+  });
+
+  const next = `/**
+ * Local seed document registry (by logical name). Used by seed-transport only.
+ * Regenerated by blueprint materialize (syncSeedRegistryFromModules).
+ */
+${importLines.join('\n')}
+
+export type SeedEntry = {
+  languageGroupKey: string;
+  locales: Record<string, Record<string, unknown>>;
+};
+
+export type SeedDocument = {
+  collectionSlug: string;
+  items: SeedEntry[];
+};
+
+const REGISTRY: Record<string, SeedDocument> = {
+${registryLines.join('\n')}
+};
+
+/** Resolve \`{ns}_{logical}\` or bare \`logical\` → registry document */
+export function getSeedDocument(slugOrLogical: string): SeedDocument | null {
+  const raw = String(slugOrLogical || '').trim();
+  if (!raw) return null;
+  if (REGISTRY[raw]) return REGISTRY[raw];
+  const parts = raw.split('_');
+  for (let i = 1; i < parts.length; i++) {
+    const candidate = parts.slice(i).join('_');
+    if (REGISTRY[candidate]) return REGISTRY[candidate];
+  }
+  return null;
+}
+`;
+  writeFileSync(regPath, next, 'utf8');
+  return { ok: true, added, logicals: ordered };
+}
+
 export function syncSeedManifestFromModules(siteDir, activeModules, locales = ['en-US']) {
   const seedDir = join(siteDir, 'seed');
   mkdirSync(seedDir, { recursive: true });
@@ -1079,10 +1252,13 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
     syncAndResolvePublicLogo(siteDir, publicLogoUrl);
   }
   syncSeedManifestFromModules(siteDir, activeModules, bp.locales || ['en-US']);
+  syncSeedRegistryFromModules(siteDir, activeModules);
 
   // 2.7 Generic: any seed/*.json not in selected modules → merge into contract + enabledModules
   // (covers Agent-invented collections on every site, not a single customer case)
   syncContractAndModulesFromSeed(siteDir, contractList);
+  // Re-sync registry after reconcile may have added seed files / modules
+  syncSeedRegistryFromModules(siteDir, activeModules);
 
   // 4. Generate concise, English-only site-specific SKILL.md (user topic/materials kept verbatim)
   const industry = getIndustryPreset(bp.industryId);
@@ -1325,7 +1501,8 @@ ${b.compositionSummary}
 [HARD REQUIREMENTS]
 - **Topic**: ${bp.topic || 'Build a commercial website matching the blueprint'}
 - **Brand Logo**: ${b.resolvedLogo ? `**MUST PRESERVE** \`${b.resolvedLogo}\` — already in \`public${b.resolvedLogo}\`, \`site.config.json -> brand.logo\`, and \`seed/company_info.json\`. Render in Header & Footer; never text-only.` : 'No logo uploaded — crisp wordmark + `@lucide/astro` mark.'}
-- **Content vs Skin**: rewrite all demo \`seed/*.json\` (\`${bp.locales.join(', ')}\`; default \`${bp.defaultLocale}\`); pages load via \`site-loader\`; keep modules ↔ contract ↔ seed (+ manifest) in sync.
+- **Content vs Skin**: rewrite all demo/scaffold \`seed/*.json\` for locales \`${bp.locales.join(', ')}\` (default \`${bp.defaultLocale}\`, English-first unless CMS says otherwise); pages load via \`site-loader\`; keep modules ↔ contract ↔ seed (+ manifest) ↔ \`seed-registry\` in sync.
+- **Ship-ready seed depth (before Composition polish)**: no title-only homepage modules; \`content_block.features\` ≥2 real cards; each enabled list entity has real detail \`content\` (and working \`[slug]\` routes — never leave stub-kill \`return []\` for enabled modules). Visual-only passes must not leave Replace-stub residue.
 - **Copy source**: ${
     bp.contentSourceMode === 'materials' || (Array.isArray(bp.materialDocs) && bp.materialDocs.length)
       ? '**materials-first** — read `.webdesign/content-brief.md` and SKILL materials section; do not invent conflicting facts.'
@@ -1334,14 +1511,14 @@ ${b.compositionSummary}
 - **Routes & Deploy**: Zero-404 nav (${b.moduleList}) · deploy \`${deployMode}\`.${b.refLine}
 
 [EXECUTION STEPS]
-1. Full site build from this blueprint: follow SKILL Composition for structure/mood; Floor for hard gates; tokens for paint.
-2. Rewrite enabled multilingual \`seed/*.json\` first (purge demo brands; keep uploaded \`company_info.logo\`; align nav seeds${
+1. **Rewrite enabled multilingual \`seed/*.json\` first** (purge demo brands + scaffold stubs; keep uploaded \`company_info.logo\`; align nav seeds; register any new logical in \`seed-registry.ts\`${
     bp.contentSourceMode === 'materials' || (Array.isArray(bp.materialDocs) && bp.materialDocs.length)
       ? '; ground copy in `.webdesign/content-brief.md`'
       : ''
-  }).
+  }). Do not start visual polish while stubs remain.
+2. Full site structure from this blueprint: follow SKILL Composition for structure/mood; Floor for hard gates; tokens for paint.
 3. Build Header/Footer (logo), Hero per Composition hero preference, then remaining pages with \`brand-tokens.css\` + \`site-loader\`. Accept the SKILL photo deal (or \`webdesign_search_open_photos\` deal=true) + \`WdVisualSlot\` / \`[data-wd-slot]\` when photos are absent; paste the footer credits line once.
-4. Run delivery gates: \`npx astro check\`, \`webdesign_audit_ui_quality\` with \`includeRender=true\` when preview is up (geometry Floor: equal edges / edge-text / fold / collide), \`webdesign_audit_seo_geo\`, \`webdesign_audit_cms_readiness\`. Fix Floor failures (≤2 rounds); summarize changed files and preview paths.`;
+4. Run delivery gates: \`npx astro check\`, \`webdesign_audit_ui_quality\` with \`includeRender=true\` when preview is up (geometry Floor: equal edges / edge-text / fold / collide), \`webdesign_audit_seo_geo\`, \`webdesign_audit_cms_readiness\` (must pass seed depth / stub residue / enabled detail routes). Fix Floor failures (≤2 rounds); summarize changed files and preview paths.`;
 }
 
 function buildUpdateBuildPrompt(
@@ -1393,12 +1570,12 @@ Execute the full delivery pipeline this turn. You may read needed skills, edit b
   }
   if (pipelineMode === 'light') {
     return `\n[PIPELINE: light | FORCED by user]
-Execute only the light pipeline: small scope, finish and stop. Do not habitually run the full delivery gate suite (\`npx astro check\`, \`webdesign_audit_*\`, browser render audit) or read every skill. If the user text in THIS turn explicitly names one check, you may run that single check once — do not escalate into a full ship ritual. **Data path is unchanged**: any business copy/entity edit still goes to \`seed/**\` (local) or CMS (live); pages/components only bind loader fields — never paste marketing copy into \`.astro\`/TSX to "save time". If nothing needs changing, confirm briefly and end.`;
+Execute only the light pipeline: small scope, finish and stop. Do not habitually run the full delivery gate suite (\`npx astro check\`, \`webdesign_audit_*\`, browser render audit) or read every skill. If the user text in THIS turn explicitly names one check, you may run that single check once — do not escalate into a full ship ritual. **Data path is unchanged**: any business copy/entity edit still goes to \`seed/**\` (local) or CMS (live); pages/components only bind loader fields — never paste marketing copy into \`.astro\`/TSX to "save time". **Visual/skin-only does not excuse half-finished content**: if homepage modules are title-only or list entities lack detail bodies / live \`[slug]\` routes, fix seed depth (or restore detail routes) before stopping — or run \`webdesign_audit_cms_readiness\` once. If nothing needs changing, confirm briefly and end.`;
   }
   return `\n[PIPELINE: auto]
 1) From the user message (and pick/attachments), choose pipeline \`full\` or \`light\`.
 2) State your choice in one short line, then execute that pipeline only.
-3) Prefer \`light\` for localized style/single-component edits, picked-element tweaks, small copy updates, and "is it fixed?" / confirm-only questions — change what is needed (or confirm) and stop; do NOT habitually run delivery gates. **If the turn edits business copy, still write seed/CMS** (Content vs Skin is orthogonal to light/full).
+3) Prefer \`light\` for localized style/single-component edits, picked-element tweaks, small copy updates, and "is it fixed?" / confirm-only questions — change what is needed (or confirm) and stop; do NOT habitually run delivery gates. **If the turn edits business copy, still write seed/CMS** (Content vs Skin is orthogonal to light/full). Prefer \`full\` when seeds still contain Replace-stub / title-only modules.
 4) Prefer \`full\` for first/rebuild-from-blueprint, site-wide structural or theme overhauls, explicit gate/audit asks, or CMS/deploy delivery.
 5) On \`full\` with a live preview URL, run \`includeRender=true\` and fix geometry Floor fails (≤2 rounds). Skip render only when preview is down or the turn is light.
 6) When the request is already satisfied with no further edits, end immediately.`;
