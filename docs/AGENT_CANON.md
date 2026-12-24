@@ -32,6 +32,8 @@
 
 ## 4. 发布形态与缓存
 
+- **上线闸（强制）**：蓝图首建 / 本地预览构建 **不是**上线。未获用户明确「上线 / 部署 / 发布 / 交付上线」或 Studio「交付与上线」向导交接前，**禁止**调用 `deploy_publish_site` / `deploy_inject_seed`（含 `publishMode=static`——静态 Pages 也是线上）。`confirm:true` 不能代替用户上线意图。
+- 首建终点：本地 `seed/**` + Skin + 预览 +（full 时）门禁；然后停下，等用户决定是否上线。
 - `publishMode=static|cms` 决定 Deploy 怎么发；页面读数始终 `cmsFetchData`。
 - 展示站 static → 通常 `deployTarget=pages`；cms → `workers_static_assets`。
 - **例外**：`forum` / `qa` 类型在 static 下仍为 `workers_static_assets`（类型默认）。

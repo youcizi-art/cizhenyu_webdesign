@@ -166,7 +166,7 @@ export function generateSiteAgentsMd(siteKey, displayName) {
 - 缓存：\`docs/CACHE_STRATEGY.md\`（\`paths\`/\`collections\` 局部；\`purge=all\` 全量）
 - 美学：\`.agents/skills/site-build-blueprint/SKILL.md\`（Material → Composition → Floor）
 - 数据：\`.agents/skills/content-data-path/SKILL.md\`
-- 上线：\`.agents/skills/cms-crm-deploy-workflow/SKILL.md\`
+- 上线（**仅用户明示或交付向导后**）：\`.agents/skills/cms-crm-deploy-workflow/SKILL.md\`
 
 ## 硬规则（摘要）
 
@@ -180,12 +180,12 @@ export function generateSiteAgentsMd(siteKey, displayName) {
 - **未启用**模块可保留 stub-kill；启用后必须真路由。
 - 禁改：\`src/core/**\`、middleware 缓存、robots/sitemap/llms、revalidate、契约字段语义。
 - 主题：\`data-theme="brand"\` + \`brand-tokens.css\`；勿改回内置主题抢权。
-- \`publishMode=static|cms\` 只决定 Deploy；展示站 static → pages，cms → workers；**forum/qa 仍 workers**。
+- **上线闸**：首建/本地构建 **禁止** \`deploy_publish_site\` / \`deploy_inject_seed\`（static 也是线上）。须用户明确上线或向导交接。见 \`docs/AGENT_CANON.md\` §4。
 
 ## 协作流
 
-1. 先 seed，再 Skin；首建或有 stub 债 → full + audit。
-2. CMS：校验契约 → 建表 → inject → 可切 \`dataSource: cms\`（同 siteKey，勿重写读数路径）。
+1. 先 seed，再 Skin；首建或有 stub 债 → full + audit；**然后停下**（本地预览）。
+2. 用户要求上线后：再走 cms-crm / \`deploy_publish_site\`（static|cms）。
 3. 细节按需打开 skills；勿每轮通读。
 `;
 }

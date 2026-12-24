@@ -234,6 +234,7 @@ function buildFloorRulesBlock() {
     '- Tokens only (`brand-tokens.css` / `data-theme="brand"`). No second palette/fonts. No emoji UI. No purple-pink neon. No invented image paths (photo deal / geometric slots OK; credit open photos).',
     '- Nav from `seed/nav_menu_item.json` only (zero 404). No eyebrow / tracked-uppercase chips by default.',
     '- Affiliate CTAs: `rel="sponsored nofollow noopener"`.',
+    '- No go-live on build: never `deploy_publish_site` / `deploy_inject_seed` unless the user explicitly asks to publish (static Pages = production too). Canon §4.',
   ].join('\n');
 }
 
@@ -1464,16 +1465,6 @@ function buildInitialBuildPrompt(
   extra = {},
 ) {
   const b = sharedPromptBlocks(bp, siteTypeSpec, activeModules, refSites, tplManifest, extra);
-  const resolvedDeployTarget = resolveDefaultDeployTarget(
-    siteTypeSpec.id || bp.siteType,
-    bp.deployTarget || siteTypeSpec.defaultDeployTarget || '',
-    bp.publishMode || '',
-  );
-  const deployMode =
-    resolvedDeployTarget === 'workers_static_assets'
-      ? 'workers_static_assets (SSR; forum/qa stay workers even under publishMode=static)'
-      : 'pages (static SSG; no dist/server/entry.mjs)';
-
   const materialsFirst =
     bp.contentSourceMode === 'materials' || (Array.isArray(bp.materialDocs) && bp.materialDocs.length);
   return `Build the first commercial site for "${bp.displayName || siteKey}" (\`${siteTypeSpec.id}\` / \`${siteKey}\`).
@@ -1486,12 +1477,13 @@ Reply in the user's UI language; code/paths in English.
 - Logo: ${b.resolvedLogo ? `**preserve** \`${b.resolvedLogo}\` in Header/Footer + company_info` : 'wordmark + Lucide mark'}
 - Rewrite all demo/scaffold \`seed/*.json\` for \`${bp.locales.join(', ')}\` (default \`${bp.defaultLocale}\`, English-first); sync modules ↔ contract ↔ seed(+manifest) ↔ registry. Purge stubs/demo brands before polish (\`features\` ≥2; detail bodies; no stub-kill on enabled modules).
 - Copy: ${materialsFirst ? '**materials-first** — \`.webdesign/content-brief.md\` + SKILL materials' : 'agent-authored from topic'}
-- Nav (${b.moduleList}) zero-404 · deploy \`${deployMode}\`${b.refLine}
+- Nav (${b.moduleList}) zero-404${b.refLine}
+- **NO GO-LIVE**: Do **not** call \`deploy_publish_site\` / \`deploy_inject_seed\` (static Pages and cms workers are both production). Stop after local seed + Skin + preview gates. Deploy only if the user later explicitly asks to publish, or Studio handoff runs the publish wizard.
 
 [STEPS]
 1. Seed first (purge stubs; keep uploaded logo; align nav/registry${materialsFirst ? '; ground in content-brief' : ''}).
 2. Skin from SKILL Composition + Floor + tokens; Header/Footer/Hero; photo deal / \`WdVisualSlot\` when needed.
-3. Gates: \`astro check\`, \`webdesign_audit_ui_quality\` (\`includeRender=true\` if preview), \`seo_geo\`, \`cms_readiness\`. Fix Floor ≤2 rounds; summarize.`;
+3. Gates: \`astro check\`, \`webdesign_audit_ui_quality\` (\`includeRender=true\` if preview), \`seo_geo\`, \`cms_readiness\`. Fix Floor ≤2 rounds; summarize — **then stop** (local preview only).`;
 }
 
 function buildUpdateBuildPrompt(
@@ -1520,7 +1512,8 @@ Reply in the user's UI language; keep code/paths in English. Do NOT rebuild from
 [EXECUTION STEPS]
 1. Read site-build-blueprint SKILL (Material / Composition / Floor) and diff against current seed/styles/pages.
 2. Apply only needed seed/layout deltas; keep modules ↔ contract ↔ seed in sync; zero 404.
-3. If this turn is a broad blueprint update (full), run delivery gates and fix Floor failures. If the user only asked for a narrow delta, stay light. Report only changed files.`;
+3. If this turn is a broad blueprint update (full), run delivery gates and fix Floor failures. If the user only asked for a narrow delta, stay light. Report only changed files.
+4. **NO GO-LIVE** unless this turn explicitly asks to publish — same gate as first build (Canon §4).`;
 }
 
 /**
@@ -1550,7 +1543,7 @@ Execute only the light pipeline: small scope, finish and stop. Do **not** run th
 2) State your choice in one short line, then execute that pipeline only.
 3) Prefer \`light\` for localized style/single-component edits, picked-element tweaks, small copy updates, and "is it fixed?" / confirm-only questions — change what is needed (or confirm) and stop; do NOT habitually run delivery gates. **If the turn edits business copy, still write seed/CMS** (Content vs Skin is orthogonal to light/full).
 4) **Must choose \`full\`** when seeds still contain Replace-stub / starter demo brands (PrecisionTech / FlowPulse / etc.) / title-only homepage modules / enabled modules with stub-kill detail routes — light is forbidden while that debt remains.
-5) Prefer \`full\` for first/rebuild-from-blueprint, site-wide structural or theme overhauls, explicit gate/audit asks, or CMS/deploy delivery.
+5) Prefer \`full\` for first/rebuild-from-blueprint, site-wide structural or theme overhauls, or explicit gate/audit asks. **full ≠ deploy** — do not call \`deploy_*\` unless the user explicitly asked to publish this turn.
 6) On \`full\` with a live preview URL, run \`includeRender=true\` and fix geometry Floor fails (≤2 rounds). Skip render only when preview is down or the turn is light.
 7) When the request is already satisfied with no further edits, end immediately.`;
 }
@@ -1603,7 +1596,7 @@ export function wrapUserTurnPrompt({
     : 'In local mode, business copy belongs in `seed/*.json` unless user asks for live/dual-write.';
 
   parts.push(
-    `\n[Headless studio rules]\n- Do not call tools that wait for human confirmation; implement as a senior web designer/architect.\n- No emoji-as-UI-icons; no references to missing local image paths.\n- ${contentWriteHint} Astro pages are skin/structure only — **pipeline light/full never changes this**.\n- Keep enabledModules ↔ collections.contract.ts ↔ seed+manifest in sync.\n- Follow the [PIPELINE] block for gates and depth only; Content vs Skin is always on (see skill \`content-data-path\`).\n- Reply to the user in ${locale || "the user's UI language"}; keep code/paths in English.`,
+    `\n[Headless studio rules]\n- Implement as a senior web designer/architect for **local preview work**. Do not stall on cosmetic questions.\n- **Go-live exception**: never call \`deploy_publish_site\` / \`deploy_inject_seed\` (static or cms) unless THIS user message (or Studio publish-wizard handoff) explicitly requests 上线/部署/发布/publish/go-live. \`confirm:true\` does **not** invent that intent. Blueprint build completion ≠ permission to deploy.\n- No emoji-as-UI-icons; no references to missing local image paths.\n- ${contentWriteHint} Astro pages are skin/structure only — **pipeline light/full never changes this**.\n- Keep enabledModules ↔ collections.contract.ts ↔ seed+manifest in sync.\n- Follow the [PIPELINE] block for gates and depth only; Content vs Skin is always on (see skill \`content-data-path\`).\n- Reply to the user in ${locale || "the user's UI language"}; keep code/paths in English.`,
   );
 
   parts.push(buildContentModePromptBlock(isLive ? 'live' : 'local'));

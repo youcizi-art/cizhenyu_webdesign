@@ -1,11 +1,13 @@
 ---
 name: cms-crm-deploy-workflow
-description: End-to-end rules for frontend–backend data wiring, CMS collection field constraints, CRM mounting, Deploy seed injection, and Cloudflare edge publish. Use when the user asks to connect the backend, import data, or go live.
+description: CMS/CRM wiring and Cloudflare publish. Use ONLY when the user explicitly asks to go live / publish / deploy, or Studio「交付与上线」handoff. Never during blueprint-first build or ordinary seed/Skin edits.
 ---
 
 # CMS / CRM Wiring, Seed Injection & Edge Publish Workflow
 
-When the user is happy with the static site in chat and asks to connect a CMS backend, configure CRM, or deploy live, complete the loop strictly via the injected **`cmsmcp`**, **`crmmcp`**, and **`webdesign` (including `deploy_*`)** MCP tools.
+**Gate:** Do **not** open this workflow after blueprint build or local seed edits alone. Static Pages and cms workers are both production. Proceed only when the user clearly asks to 上线/部署/发布/publish/go-live, or Studio publish-wizard handoff injects a deploy prompt.
+
+When that intent is present, complete the loop via **`cmsmcp`**, **`crmmcp`**, and **`webdesign` (`deploy_*`)** tools.
 
 ## 0. Content mode (local / live)
 
@@ -46,11 +48,13 @@ Call `deploy_get_context` first:
 - Check `crm.loggedIn` and `crm.origin` (if CRM wiring is needed);
 - Check `cf.authorized` and `cf.zones` (available Cloudflare custom domain suffixes).
 
-## 2. Preferred go-live path (one-shot)
+## 2. Preferred go-live path (one-shot) — only after explicit publish intent
 
 **Default for CMS publish:** `webdesign_validate_cms_contract` → **`deploy_publish_site`** (`publishMode=cms`, `confirm: true`).
 
-That single call runs Deploy `bootstrap-site` (models/collections) + `inject-seed` + workers build/upload + FrontendSite webhook. Do **not** routinely call `deploy_inject_seed` before `deploy_publish_site` (double inject). `confirm:true` is the MCP/Studio gate — not a chat pause waiting for a human “OK”.
+That single call runs Deploy `bootstrap-site` (models/collections) + `inject-seed` + workers build/upload + FrontendSite webhook. Do **not** routinely call `deploy_inject_seed` before `deploy_publish_site` (double inject).
+
+`confirm:true` is required by the tool **and** must follow **user/wizard publish intent** already present in this turn — never self-approve go-live after a normal build.
 
 **Manual repair only (cmsmcp):** when tables are missing after a failed bootstrap, or the user asks to wire CMS without full publish:
 1. `cms_nav_group_ensure` → `{ns}` + subgroups  

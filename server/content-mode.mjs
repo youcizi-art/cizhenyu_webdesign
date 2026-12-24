@@ -90,7 +90,7 @@ export function buildContentModePromptBlock(modeOrDataSource) {
 - Current Studio mode is **live**: content reads/writes target the online CMS (cmsmcp \`cms_entity_save\` / drafts), not seed files — unless the user explicitly asks to edit seed or dual-write.
 - Do **not** dual-write local seed + CMS by default. Dual-write only when the user clearly asks for both sides.
 - If a record exists only in CMS, update CMS only. If it exists only in local seed, update seed only (and say so).
-- Full local↔online alignment (seed + media → CMS → edge) is done via **update deploy** (\`deploy_publish_site\` publishMode=cms, deployMode=update), not by silent sync on every edit.
+- **Do not** call \`deploy_publish_site\` / \`deploy_inject_seed\` unless THIS turn the user clearly asks to publish/go live (or Studio publish-wizard handoff). Editing live CMS content ≠ redeploying the site.
 - Reply briefly which side you changed (live CMS / local seed / both).`;
   }
 
@@ -98,7 +98,7 @@ export function buildContentModePromptBlock(modeOrDataSource) {
 [Content mode: local / mock]
 - Current Studio mode is **local**: content reads/writes target \`seed/*.json\` (+ \`seed/media/\`). Do **not** call cmsmcp entity writes or change live CMS data unless the user explicitly asks for live/online edits or dual-write.
 - Do **not** dual-write by default. Dual-write only when the user clearly asks for both sides.
-- If a record exists only locally, update seed only. If the user points at online-only data while in local mode, ask to switch to live or pull via update deploy — do not invent a second truth.
-- To push local drafts online, use **update deploy** (\`deploy_publish_site\` publishMode=cms, deployMode=update). Static-only sites use publishMode=static (same loader; bake seed at build — showcase → pages, **forum/qa stay workers**); upgrade later with publishMode=cms on the same siteKey — never invent a second read path.
+- If a record exists only locally, update seed only. If the user points at online-only data while in local mode, ask to switch to live — do not invent a second truth.
+- **NO auto go-live**: blueprint build / seed edits stay local + preview. Do **not** call \`deploy_publish_site\` or \`deploy_inject_seed\` (including \`publishMode=static\` → Pages — that is production). Deploy only when the user explicitly asks to publish/上线/部署, or Studio「交付与上线」handoff.
 - Reply briefly which side you changed (local seed / live CMS / both).`;
 }

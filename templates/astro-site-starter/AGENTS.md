@@ -63,12 +63,13 @@
 ## 6. Agent 建站流程（建议）
 
 1. 读本文件 + `content-data-path` +（若有）`site-build-blueprint` + `docs/CACHE_STRATEGY.md` + 契约  
-2. **先**写/改 `seed/**`（或 CMS），**再**改 Skin；`dataSource: mock` 时经同一 `cmsFetchData` 读出  
-3. 先静态上线：`publishMode=static`；要后台时同站 `publishMode=cms`（建表 + inject + 切 `dataSource: cms`）  
-4. 用 Deploy 的 CF/CMS 权限 build、deploy、清缓存、验收（`npm run accept:cache`）
+2. **先**写/改 `seed/**`（本地 mock），**再**改 Skin；经同一 `cmsFetchData` 读出；预览验收  
+3. **到此为止**：首建 / 未明示上线时 **禁止** `deploy_publish_site` / `deploy_inject_seed`（static Pages 与 cms workers 都是线上）  
+4. **仅当**用户明确要求上线，或 Studio「交付与上线」向导交接后：再按 `cms-crm-deploy-workflow` 发 `publishMode=static|cms`（见 Canon §4）
 
 ## 7. 明确不要做
 
+- 蓝图首建或日常改稿后**擅自**静态/CMS 部署上线
 - 把业务文案硬编码进 `.astro` / 组件（含「先 light 贴页面以后再迁」）
 - 拆掉 middleware HTML 缓存包装或删除 `CDN-Cache-Control`
 - 发明不在 CMS/契约中的 SEO 字段名

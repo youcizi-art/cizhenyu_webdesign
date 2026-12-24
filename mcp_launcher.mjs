@@ -146,7 +146,7 @@ const TOOLS = [
   {
     name: 'webdesign_set_content_mode',
     description:
-      '切换站点内容模式：local（mock，读写 seed）或 live（cms 直连线上）。写目标跟随模式；默认不双写。完整本地→线上同步请用 deploy_publish_site（publishMode=cms, deployMode=update）。直连需已登录 CMS。',
+      '切换站点内容模式：local（mock，读写 seed）或 live（cms 直连线上）。写目标跟随模式；默认不双写。切 live ≠ 部署上线；deploy_publish_site 仅用户明示上线时用。直连需已登录 CMS。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -167,7 +167,7 @@ const TOOLS = [
   {
     name: 'deploy_inject_seed',
     description:
-      '调用 Deploy 原生 Seed 数据与媒体注入引擎：将站点根目录 seed/ 下的多语种 JSON 与 seed/media/ 本地图片自动上传至 CMS R2 并幂等灌入 {siteKey}_* 集合（执行写操作需传 confirm=true）。',
+      '将 seed/ 多语种 JSON 与 media 注入 CMS（需 confirm=true）。仅在用户明确要求上线/灌库，或 deploy_publish_site 流程内使用；蓝图首建与日常本地改稿禁止调用。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -196,7 +196,7 @@ const TOOLS = [
   {
     name: 'deploy_publish_site',
     description:
-      '构建并部署：publishMode=static|cms；deployMode=create|update。cms→workers；static 展示站→pages（forum/qa 仍 workers）。更新时 CMS 增量；新建可 clearRebuild（需 confirm=true）。',
+      '部署到 Cloudflare（static→pages / cms→workers；forum/qa 仍 workers）。static 也是线上。仅当用户明确要求上线/部署/发布或 Studio「交付与上线」交接后调用；蓝图首建与日常本地构建禁止调用（需 confirm=true）。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -510,7 +510,7 @@ rl.on('line', (line) => {
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: SERVER_NAME, version: SERVER_VERSION },
         instructions:
-          'WebDesign & Deploy Bridge MCP. Use webdesign_audit_seo_geo for SEO/GEO checks, webdesign_validate_cms_contract before CMS modeling, deploy_inject_seed to upload seed/ data & media to CMS, and deploy_publish_site to deploy to Cloudflare.',
+          'WebDesign & Deploy Bridge MCP. Audits: webdesign_audit_* / webdesign_validate_cms_contract. deploy_inject_seed and deploy_publish_site are production actions (static Pages included) — call only when the user explicitly asks to publish/go live or Studio publish-wizard handoff; never after blueprint-only local builds.',
       },
     });
     return;
