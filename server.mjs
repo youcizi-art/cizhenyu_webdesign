@@ -27,6 +27,8 @@ import {
   readSiteBlueprint,
   saveSiteBlueprint,
   normalizePipelineMode,
+  resolveTurnKind,
+  shouldInjectSkillDirs,
   wrapUserTurnPrompt,
 } from './server/blueprint-compiler.mjs';
 import {
@@ -737,6 +739,14 @@ async function handleRequest(req, res) {
       });
 
       const pipelineMode = normalizePipelineMode(body.pipelineMode);
+      let turnKind = resolveTurnKind(body.turnKind, pipelineMode);
+      // Slash/quick「全站体检」等即使用户停在 auto，也按显式 full 意图处理
+      if (
+        turnKind === 'pass_through' &&
+        /按完整链路|完整链路运行|npx\s+astro\s+check[\s\S]*webdesign_audit_/i.test(userMessage)
+      ) {
+        turnKind = 'user_full';
+      }
       const compiledPrompt = wrapUserTurnPrompt({
         siteKey: detail.siteKey,
         userMessage,
@@ -746,6 +756,7 @@ async function handleRequest(req, res) {
         replyLocale: String(body.replyLocale || '').trim(),
         pipelineMode,
         dataSource: detail.dataSource === 'cms' ? 'cms' : 'mock',
+        turnKind,
       });
 
       const toolIds = await resolveInjectableToolIds();
@@ -776,13 +787,15 @@ async function handleRequest(req, res) {
         compiledPrompt,
         pipelineMode,
         toolIds,
-        skillDirs: [join(ROOT, 'skills')],
+        // pass_through: discover skills via site workspace like native UI; inject only blueprint/full
+        skillDirs: shouldInjectSkillDirs(turnKind) ? [join(ROOT, 'skills')] : undefined,
       });
 
       sendJson(res, 200, {
         ok: true,
         ...started,
         pipelineMode,
+        turnKind,
         sessions: listSiteSessions(detail.path),
         blueprint: updatedBp,
         site: getSiteDetail(siteKey, sitesDir),

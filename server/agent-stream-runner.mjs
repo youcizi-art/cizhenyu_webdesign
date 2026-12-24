@@ -429,9 +429,9 @@ export async function startHeadlessBuildTurn({
       normalizedPipeline === 'full'
         ? '完整链路（用户指定）'
         : normalizedPipeline === 'light'
-          ? '轻量改动（用户指定）'
-          : '自动（Agent 按提示词判定）';
-    runState.phaseText = `执行链路：${pipelinePhase} · 正在准备站点工作区与注入 Skills/MCP…`;
+          ? '轻量透传（与原生同文）'
+          : '自动透传（与原生同文）';
+    runState.phaseText = `执行链路：${pipelinePhase} · 正在连接无头 Agent…`;
     broadcastSiteEvent(siteKey, 'turn_started', {
       turnId: placeholderTurnId,
       sessionId: targetSess.id,
@@ -486,7 +486,10 @@ export async function startHeadlessBuildTurn({
       runState.engineSessionId = started.sessionId;
       persistEngineSessionId(siteDir, targetSess.id, agentId, started.sessionId);
     }
-    runState.phaseText = '已连接无头 Agent，模型正在读取蓝图并深度思考…';
+    runState.phaseText =
+      normalizedPipeline === 'full'
+        ? '已连接无头 Agent，完整链路执行中…'
+        : '已连接无头 Agent，正在执行本轮指令…';
 
     broadcastSiteEvent(siteKey, 'turn_progress', {
       turnId,

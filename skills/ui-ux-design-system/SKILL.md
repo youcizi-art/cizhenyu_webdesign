@@ -27,11 +27,11 @@ Canon: `docs/AGENT_CANON.md`. Content landing: `content-data-path`.
 
 - `:focus-visible`, `prefers-reduced-motion`; display/body from blueprint tokens (avoid Inter/Roboto monopoly).
 
-## Delivery gates (full / pre-launch only)
+## Delivery gates (user-forced full only)
 
 1. `npx astro check`
 2. `webdesign_audit_ui_quality` (`includeRender=true` when preview up; fix Floor ≤2 rounds)
 3. `webdesign_audit_seo_geo`
 4. `webdesign_audit_cms_readiness`
 
-Light skips this suite; still lands Content for edits this turn. Stub/demo-brand debt → auto **full**.
+Light/auto skips this suite; still lands Content for edits this turn. Stub/demo-brand debt is handled on blueprint build or explicit full — not by upgrading every auto turn.

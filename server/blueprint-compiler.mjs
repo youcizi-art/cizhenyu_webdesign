@@ -27,7 +27,6 @@ import { dealOpenPhotos, searchOpenPhotos } from './photo-library.mjs';
 import { buildStylePackDesignBrief, getStylePack } from './style-packs.mjs';
 import { buildMaterialsPromptBlock, rebuildContentBrief } from './doc-parse.mjs';
 import { syncContractAndModulesFromSeed } from './cms-seed-reconcile.mjs';
-import { buildContentModePromptBlock } from './content-mode.mjs';
 import { ROOT } from './paths.mjs';
 
 /** Sole on-disk blueprint skill (no multi-engine full/pointer fan-out). */
@@ -1529,54 +1528,47 @@ export function normalizePipelineMode(raw) {
   return 'auto';
 }
 
-function buildPipelineContractBlock(pipelineMode) {
-  if (pipelineMode === 'full') {
-    return `\n[PIPELINE: full | FORCED by user]
-Execute the full delivery pipeline this turn. You may read needed skills, edit broadly, and run \`npx astro check\` plus \`webdesign_audit_*\`. When a preview URL is available, run \`webdesign_audit_ui_quality\` with \`includeRender=true\` and fix Floor failures (≤2 rounds). Do not downgrade to a light no-gate pass.`;
+/**
+ * Studio turn dispatch kind.
+ * - blueprint: already-compiled blueprint prompt — pass through (no Studio sermon)
+ * - user_full: user forced full gates — short full contract only
+ * - pass_through: default — same text surface as native Agent UI
+ * @param {unknown} rawTurnKind
+ * @param {'auto'|'full'|'light'} pipelineMode
+ * @returns {'blueprint'|'user_full'|'pass_through'}
+ */
+export function resolveTurnKind(rawTurnKind, pipelineMode = 'auto') {
+  const k = String(rawTurnKind || '')
+    .trim()
+    .toLowerCase();
+  if (k === 'blueprint' || k === 'blueprint_build' || k === 'blueprint_resume' || k === 'blueprint_update') {
+    return 'blueprint';
   }
-  if (pipelineMode === 'light') {
-    return `\n[PIPELINE: light | FORCED by user]
-Execute only the light pipeline: small scope, finish and stop. Do **not** run the full delivery gate suite (\`npx astro check\`, \`webdesign_audit_*\`, browser render audit) or force whole-site seed depth. If THIS turn's user text explicitly names one check, you may run that single check once — do not escalate into a full ship ritual. **Data path is unchanged**: any business copy/entity edit still goes to \`seed/**\` (local) or CMS (live); pages/components only bind loader fields — never paste marketing copy into \`.astro\`/TSX to "save time". **Depth debt is not light's job**: if seeds still have Replace-stub / demo brands / title-only modules / dead \`[slug]\` routes, say so briefly and ask the user to force \`full\` (or escalate yourself only when this turn was misclassified). If nothing needs changing, confirm briefly and end.`;
-  }
-  return `\n[PIPELINE: auto]
-1) From the user message (and pick/attachments), choose pipeline \`full\` or \`light\`.
-2) State your choice in one short line, then execute that pipeline only.
-3) Prefer \`light\` for localized style/single-component edits, picked-element tweaks, small copy updates, and "is it fixed?" / confirm-only questions — change what is needed (or confirm) and stop; do NOT habitually run delivery gates. **If the turn edits business copy, still write seed/CMS** (Content vs Skin is orthogonal to light/full).
-4) **Must choose \`full\`** when seeds still contain Replace-stub / starter demo brands (PrecisionTech / FlowPulse / etc.) / title-only homepage modules / enabled modules with stub-kill detail routes — light is forbidden while that debt remains.
-5) Prefer \`full\` for first/rebuild-from-blueprint, site-wide structural or theme overhauls, or explicit gate/audit asks. **full ≠ deploy** — do not call \`deploy_*\` unless the user explicitly asked to publish this turn.
-6) On \`full\` with a live preview URL, run \`includeRender=true\` and fix geometry Floor fails (≤2 rounds). Skip render only when preview is down or the turn is light.
-7) When the request is already satisfied with no further edits, end immediately.`;
+  if (k === 'user_full' || k === 'full') return 'user_full';
+  if (k === 'pass_through' || k === 'passthrough' || k === 'light') return 'pass_through';
+  const mode = normalizePipelineMode(pipelineMode);
+  if (mode === 'full') return 'user_full';
+  return 'pass_through';
 }
 
-/**
- * Wrap a user chat turn with pipeline contract, pick-context, attachments (English).
- * User message text is preserved as-is. Default pipelineMode is `auto`.
- */
-export function wrapUserTurnPrompt({
-  siteKey,
-  userMessage,
+function buildFullPipelineContractBlock() {
+  return `\n[PIPELINE: full | FORCED by user]
+Execute the full delivery pipeline this turn: edit as needed, run \`npx astro check\` plus \`webdesign_audit_*\`. When a preview URL is available, run \`webdesign_audit_ui_quality\` with \`includeRender=true\` and fix Floor failures (≤2 rounds). Do not call \`deploy_*\` unless THIS message explicitly asks to publish. Follow site AGENTS.md for Content vs Skin.`;
+}
+
+function appendPickAndAttachments(parts, {
   activePreviewPath = '',
   pickedElement = null,
   attachments = [],
-  replyLocale = '',
-  pipelineMode = 'auto',
-  dataSource = 'mock',
 }) {
-  const parts = [String(userMessage || '').trim()];
-  const locale = String(replyLocale || '').trim();
-  const mode = normalizePipelineMode(pipelineMode);
-  const isLive = String(dataSource || '').trim() === 'cms';
-
   if (pickedElement && (pickedElement.sourceFile || pickedElement.tag)) {
     const loc = pickedElement.sourceFile
       ? `${pickedElement.sourceFile}${pickedElement.sourceLoc ? `:${pickedElement.sourceLoc}` : ''}`
       : `page ${pickedElement.pathname || activePreviewPath}`;
     const localeLine = pickedElement.locale ? `\n- UI locale: \`${pickedElement.locale}\`` : '';
-    const pickWriteHint = isLive
-      ? 'Copy edits: update the matching CMS/Payload field (follow content mode). Layout/style: Astro skin only.'
-      : 'Copy edits: update the matching seed JSON field (all locales). Layout/style: Astro skin only.';
+    const text = String(pickedElement.text || '').slice(0, 200);
     parts.push(
-      `\n[Picked element]\n- Location: \`${loc}\`\n- Tag: \`<${pickedElement.tag || 'element'}>\`${localeLine}\n- Page: \`${pickedElement.pathname || activePreviewPath || '/'}\`\n- Text: "${pickedElement.text || ''}"\n${pickWriteHint} Never overwrite picked business text only inside the \`.astro\`/component literal. Do not invent trademarks. Small pick edits usually use the light pipeline (gates optional; seed/CMS write still required for copy).`,
+      `\n[Picked element]\n- Location: \`${loc}\`\n- Tag: \`<${pickedElement.tag || 'element'}>\`${localeLine}\n- Page: \`${pickedElement.pathname || activePreviewPath || '/'}\`\n- Text: "${text}"`,
     );
   } else if (activePreviewPath) {
     parts.push(`\n(Current preview route: \`${activePreviewPath}\`)`);
@@ -1587,21 +1579,57 @@ export function wrapUserTurnPrompt({
       `\n[Attachments]\n${attachments.map((a) => `- \`${a.relPath}\` (${a.name})`).join('\n')}`,
     );
   }
+}
 
-  parts.push(buildPipelineContractBlock(mode));
+/**
+ * Compile Studio → Agent user turn.
+ * Default (auto/light): pass-through parity with native Agent UI — no Headless/PIPELINE/Content essays.
+ * Blueprint: identity on already-compiled prompt (+ optional pick/attachments facts).
+ * Full: user text + short full gate contract only.
+ */
+export function wrapUserTurnPrompt({
+  siteKey: _siteKey,
+  userMessage,
+  activePreviewPath = '',
+  pickedElement = null,
+  attachments = [],
+  replyLocale = '',
+  pipelineMode = 'auto',
+  dataSource: _dataSource = 'mock',
+  turnKind: rawTurnKind = '',
+}) {
+  const parts = [String(userMessage || '').trim()];
+  const mode = normalizePipelineMode(pipelineMode);
+  const kind = resolveTurnKind(rawTurnKind, mode);
+  const ctx = { activePreviewPath, pickedElement, attachments };
 
-  // 延迟导入避免与 content-mode ↔ site-manager 循环
-  const contentWriteHint = isLive
-    ? 'In live mode, business copy goes to CMS (cmsmcp) unless user asks for seed/dual-write.'
-    : 'In local mode, business copy belongs in `seed/*.json` unless user asks for live/dual-write.';
+  if (kind === 'blueprint') {
+    // Prompt is already the compiled blueprint brief — do not re-wrap with Studio ritual.
+    appendPickAndAttachments(parts, ctx);
+    return parts.join('\n');
+  }
 
-  parts.push(
-    `\n[Headless studio rules]\n- Implement as a senior web designer/architect for **local preview work**. Do not stall on cosmetic questions.\n- **Go-live exception**: never call \`deploy_publish_site\` / \`deploy_inject_seed\` (static or cms) unless THIS user message (or Studio publish-wizard handoff) explicitly requests 上线/部署/发布/publish/go-live. \`confirm:true\` does **not** invent that intent. Blueprint build completion ≠ permission to deploy.\n- No emoji-as-UI-icons; no references to missing local image paths.\n- ${contentWriteHint} Astro pages are skin/structure only — **pipeline light/full never changes this**.\n- Keep enabledModules ↔ collections.contract.ts ↔ seed+manifest in sync.\n- Follow the [PIPELINE] block for gates and depth only; Content vs Skin is always on (see skill \`content-data-path\`).\n- Reply to the user in ${locale || "the user's UI language"}; keep code/paths in English.`,
-  );
+  appendPickAndAttachments(parts, ctx);
 
-  parts.push(buildContentModePromptBlock(isLive ? 'live' : 'local'));
+  if (kind === 'user_full') {
+    parts.push(buildFullPipelineContractBlock());
+    const locale = String(replyLocale || '').trim();
+    if (locale) {
+      parts.push(`\nReply to the user in ${locale}; keep code/paths in English.`);
+    }
+    return parts.join('\n');
+  }
 
+  // pass_through: native-parity — facts only, no pipeline/content/headless blocks
   return parts.join('\n');
+}
+
+/**
+ * Whether this turn should inject repo-level skillDirs (native UI relies on workspace discovery).
+ * @param {'blueprint'|'user_full'|'pass_through'} turnKind
+ */
+export function shouldInjectSkillDirs(turnKind) {
+  return turnKind === 'blueprint' || turnKind === 'user_full';
 }
 
 /**

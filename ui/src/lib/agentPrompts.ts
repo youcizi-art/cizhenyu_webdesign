@@ -1,9 +1,14 @@
 /**
- * Agent-side CMS/CRM deploy prompt (English). Aligns with AGENTS.md + cms-crm-deploy-workflow.
+ * Agent-side CMS/CRM deploy prompts. Aligns with AGENTS.md + cms-crm-deploy-workflow.
  * collections.contract.ts is the source of truth — no parallel business models.
+ *
+ * Go-live ≠ full: light/auto handoffs stay short (params → deploy_publish_site).
+ * Full handoffs may run delivery gates first.
  */
 
-/** 内容模式说明（可拼进对话） */
+import type { AgentPipelineMode } from '@cizhenyu/workbench-embeds/agent-chat';
+
+/** 内容模式说明（可拼进对话；日常透传轮默认不注入） */
 export function CONTENT_MODE_HINT(dataSource: 'mock' | 'cms' | string): string {
   const live = dataSource === 'cms';
   return live
@@ -11,8 +16,9 @@ export function CONTENT_MODE_HINT(dataSource: 'mock' | 'cms' | string): string {
     : '当前为本地（local）：改内容默认写 seed；勿默认改线上。未明示上线前禁止 deploy_publish_site / deploy_inject_seed（含 static Pages）。业务文案禁止写入 .astro/组件（见 content-data-path）。';
 }
 
+/** Short CMS wire/go-live ask — no step ritual (pass-through style). */
 export function CMS_CRM_DEPLOY_AGENT_PROMPT(siteKey: string): string {
-  return `The user asked to wire CMS / go live for site ${siteKey}. Follow cms-crm-deploy-workflow and site AGENTS.md. Prefer one-shot deploy_publish_site (publishMode=cms, confirm:true) — bootstrap+inject+workers. Validate collections.contract.ts first. cmsmcp ensure only for gaps. reuseGlobalModel: true → no parallel business models. Do not treat this as a blueprint-build continuation. Reply in the user's UI language; keep code/paths in English.`;
+  return `请为站点 ${siteKey} 走 cms 上线：按站点 AGENTS.md，优先一次调用 deploy_publish_site（publishMode=cms, confirm:true）。缺表再用 cmsmcp 补洞；reuseGlobalModel:true。不要当成蓝图续建。`;
 }
 
 /** Wizard handoff: user chose publish options; Agent should execute deploy_publish_site. */
@@ -37,72 +43,91 @@ export type SitePublishAgentBrief = {
     siteId?: string;
     siteName?: string;
   };
+  /** Inherit Studio pipelineMode; light/auto = publish only; full = gates then publish */
+  pipelineMode?: AgentPipelineMode;
 };
 
+function publishModeLabel(brief: SitePublishAgentBrief): string {
+  if (brief.publishMode === 'static') {
+    return brief.deployMode === 'update' ? '纯静态 · 更新' : '纯静态 · 新建';
+  }
+  if (brief.deployMode === 'update') return 'CMS · 更新（增量数据，不覆盖线上）';
+  return brief.clearRebuild ? 'CMS · 新建 · 清空重构' : 'CMS · 新建 · 覆盖写入';
+}
+
+function deployTargetOf(brief: SitePublishAgentBrief): string {
+  return brief.publishMode === 'cms' || brief.deployTarget === 'workers_static_assets'
+    ? 'workers_static_assets'
+    : 'pages';
+}
+
+function crmLine(brief: SitePublishAgentBrief): string | null {
+  if (!brief.enableCrmWidget) return null;
+  if (brief.crmRegistration && brief.crmRegistration.mode !== 'skip') {
+    return brief.crmRegistration.mode === 'create'
+      ? `部署成功后 crm_site_create（name=${brief.crmRegistration.siteName || brief.displayName || brief.siteKey}，domain=最终域名，confirm:true）。失败须报错。`
+      : `部署成功后 crm_site_domain_add（site_id=${brief.crmRegistration.siteId || '（用户所选）'}，domain=最终域名，confirm:true）。失败须报错。`;
+  }
+  return '本站已启用 CRM 挂件；若未选登记方式，询问新建或追加域名后再调用 crmmcp。';
+}
+
 /**
- * Close publish wizard → send this to Agent so it runs the same Deploy path
- * (more reliable than one-shot UI publish when bridge/build is flaky).
+ * Close publish wizard → fill Agent input.
+ * light/auto: short params-only publish (image/copy redeploy).
+ * full: allow delivery gates before publish.
  */
 export function SITE_PUBLISH_AGENT_PROMPT(brief: SitePublishAgentBrief): string {
   const siteLabel = brief.displayName
     ? `${brief.displayName} (${brief.siteKey})`
     : brief.siteKey;
-  const modeZh =
-    brief.publishMode === 'static'
-      ? brief.deployMode === 'update'
-        ? '纯静态 · 更新'
-        : '纯静态 · 新建'
-      : brief.deployMode === 'update'
-        ? 'CMS · 更新（增量数据，不覆盖线上）'
-        : brief.clearRebuild
-          ? 'CMS · 新建 · 清空重构'
-          : 'CMS · 新建 · 覆盖写入';
-  const target =
-    brief.publishMode === 'cms' || brief.deployTarget === 'workers_static_assets'
-      ? 'workers_static_assets'
-      : 'pages';
+  const mode = String(brief.pipelineMode || 'auto').toLowerCase();
+  const isFull = mode === 'full';
+  const target = deployTargetOf(brief);
+  const crm = crmLine(brief);
 
-  const lines = [
-    `用户已从「交付与上线」向导请求由 Agent 完成部署（手动一键部署不稳定）。请立即按 cms-crm-deploy-workflow 与站点 AGENTS.md 执行，不要只给建议。`,
-    ``,
+  const paramLines = [
     `站点：${siteLabel}`,
-    `用户已选：${modeZh}`,
+    `用户已选：${publishModeLabel(brief)}`,
     `deployTarget：${target}`,
     brief.domain ? `域名：${brief.domain}` : `域名：（留空，使用默认 *.pages.dev / *.workers.dev）`,
     brief.projectName ? `Cloudflare 项目名：${brief.projectName}` : `Cloudflare 项目名：site-${brief.siteKey}`,
     `同步运营项目 object/：${brief.syncObject === false ? '否' : '是'}`,
-    ``,
-    `执行步骤：`,
-    `1. 调用 deploy_get_context：确认 cf.authorized；若 publishMode=cms 还需 cms.loggedIn 与 cms.origin。`,
-    `2. 可选：webdesign_audit_seo_geo / 上线门禁；有硬伤先修复再部署。`,
-    brief.publishMode === 'cms'
-      ? `3. CMS：先 webdesign_validate_cms_contract；再直接 deploy_publish_site（内含 bootstrap+inject+workers；勿先单独 inject 再 publish 除非补洞）。update 时 skipExisting；clearRebuild 仅新建清空。cmsmcp ensure 仅作缺表补洞。`
-      : `3. 纯静态：勿改 dataSource/勿灌 CMS；mock 烤产物（展示站 pages；forum/qa 仍 workers）。同 siteKey 可后再 cms 发布。`,
-    `4. 调用 deploy_publish_site（confirm:true；此 confirm 是工具门闩，不是聊天里等人点头）并传入：`,
-    `   - siteKey: ${brief.siteKey}`,
-    `   - publishMode: ${brief.publishMode}`,
-    `   - deployMode: ${brief.deployMode}`,
+    `参数：siteKey=${brief.siteKey}; publishMode=${brief.publishMode}; deployMode=${brief.deployMode}; confirm:true`,
     brief.publishMode === 'cms' && brief.deployMode === 'create'
-      ? `   - clearRebuild: ${brief.clearRebuild ? 'true' : 'false'}`
+      ? `clearRebuild=${brief.clearRebuild ? 'true' : 'false'}`
       : null,
-    brief.domain ? `   - domain: ${brief.domain}` : `   - domain: （省略）`,
-    brief.projectName ? `   - projectName: ${brief.projectName}` : null,
-    brief.publishMode === 'cms'
-      ? `   注意：cms → workers_static_assets；改稿靠 /api/revalidate 的 paths/collections 局部失效，勿默认 purge=all。`
-      : `   注意：static → pages（forum/qa 例外仍 workers_static_assets）。`,
-    `5. 成功后把线上 URL 告知用户；失败则根据日志修复后重试。`,
-    brief.enableCrmWidget && brief.crmRegistration && brief.crmRegistration.mode !== 'skip'
-      ? `6. 本站已启用 CRM 挂件。部署成功后用最终 hostname 调用 crmmcp：${
-          brief.crmRegistration.mode === 'create'
-            ? `crm_site_create（name=${brief.crmRegistration.siteName || brief.displayName || brief.siteKey}，domain=最终域名，confirm:true）`
-            : `crm_site_domain_add（site_id=${brief.crmRegistration.siteId || '（用户所选）'}，domain=最终域名，confirm:true）`
-        }。CRM 登记失败须明确报错并允许重试，勿静默当成功。`
-      : brief.enableCrmWidget
-        ? `6. 本站已启用 CRM 挂件；若用户未选登记方式，询问是新建 CRM 监测站还是向已有站追加域名，再调用 crm_site_create / crm_site_domain_add。`
-        : null,
-    ``,
-    `Reply to the user in their UI language; keep tool names, paths, and code in English.`,
   ].filter((x) => x != null);
 
-  return lines.join('\n');
+  if (!isFull) {
+    const lightLines = [
+      `请按下列参数发布站点（轻量：只部署，不要跑 astro check / webdesign_audit_*，不要通读 blueprint 或清 stub）。`,
+      ``,
+      ...paramLines,
+      ``,
+      `步骤：必要时 deploy_get_context → 直接 deploy_publish_site（confirm:true）。CMS 仅在工具报缺表时补洞；update 时 skipExisting。`,
+      crm,
+      ``,
+      `成功后告知线上 URL；失败贴错误并停下。用用户 UI 语言回复；工具名与路径保持英文。`,
+    ].filter((x) => x != null);
+    return lightLines.join('\n');
+  }
+
+  const fullLines = [
+    `请按下列参数发布站点（完整链路：可先门禁，再 deploy_publish_site）。`,
+    ``,
+    ...paramLines,
+    ``,
+    `步骤：`,
+    `1. deploy_get_context（cms 发布需 cms.loggedIn）。`,
+    `2. 可跑 webdesign_audit_seo_geo / 相关门禁；硬伤先修再发。`,
+    brief.publishMode === 'cms'
+      ? `3. 可选 webdesign_validate_cms_contract；再 deploy_publish_site（内含 bootstrap+inject；勿重复单独 inject）。`
+      : `3. 纯静态：勿灌 CMS；mock 烤产物后 deploy_publish_site。`,
+    `4. deploy_publish_site（confirm:true）用上列参数。`,
+    crm ? `5. ${crm}` : null,
+    ``,
+    `成功后告知线上 URL。用用户 UI 语言回复；工具名与路径保持英文。`,
+  ].filter((x) => x != null);
+
+  return fullLines.join('\n');
 }

@@ -176,16 +176,17 @@ export function generateSiteAgentsMd(siteKey, displayName) {
 | **Skin** | \`src/pages|components|styles\`；经 \`site-loader\` / \`cmsFetchData\` |
 | **Contract** | \`collections.contract.ts\` ↔ \`enabledModules\` ↔ seed(+manifest) |
 
-- light **不豁免** Content 落点；有 stub / 演示品牌 / title-only / **启用模块** stub-kill → auto 必须 full。
+- light **不豁免** Content 落点；日常 auto/light **不**因 stub 债自动升 full（债在蓝图或用户显式 full 时处理）。
 - **未启用**模块可保留 stub-kill；启用后必须真路由。
 - 禁改：\`src/core/**\`、middleware 缓存、robots/sitemap/llms、revalidate、契约字段语义。
 - 主题：\`data-theme="brand"\` + \`brand-tokens.css\`；勿改回内置主题抢权。
 - **上线闸**：首建/本地构建 **禁止** \`deploy_publish_site\` / \`deploy_inject_seed\`（static 也是线上）。须用户明确上线或向导交接。见 \`docs/AGENT_CANON.md\` §4。
+- **Studio 派发**：蓝图构建才长编译；日常与原生 UI 同文透传；Agent 部署继承 light/auto/full（go-live ≠ full）。
 
 ## 协作流
 
-1. 先 seed，再 Skin；首建或有 stub 债 → full + audit；**然后停下**（本地预览）。
-2. 用户要求上线后：再走 cms-crm / \`deploy_publish_site\`（static|cms）。
-3. 细节按需打开 skills；勿每轮通读。
+1. 先 seed，再 Skin；**蓝图首建/续建**用编译提示 +（需要时）audit；**然后停下**（本地预览）。
+2. 蓝图后日常改站：短指令透传；细节按需打开 skills，勿每轮通读。
+3. 用户要求上线：优先 API 一键部署；Agent handoff 时 light/auto 只发布，full 才门禁。
 `;
 }

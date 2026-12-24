@@ -7,11 +7,14 @@
 | 概念 | 管什么 |
 | --- | --- |
 | **Content vs Skin** | 业务文案/实体只写 `seed/**`（本地）或 CMS（直连）；页面经 `site-loader` / `cmsFetchData` 绑定。永不写入 `.astro`/组件长文案。 |
-| **light / full** | 本回合改动面与是否跑全套交付门禁。 |
+| **light / full / auto** | 本回合是否跑交付门禁、以及 Studio 是否编译长指令。 |
 
 - light **不豁免** Content 落点：改一句 slogan 也进 seed/CMS。
-- light **不强制** 全站 seed 深度或 `webdesign_audit_cms_readiness`。
-- 若仍有 Replace-stub / 演示品牌 / title-only / 启用模块 stub-kill 详情路由 → **auto 必须选 full**；forced light 应提示升级 full。
+- light **不强制** 全站 seed 深度或 `webdesign_audit_*`。
+- **auto / light（日常）**：与原生 Agent UI 同文透传；不因 stub / 演示品牌债自动升 full。
+- **full**：仅用户显式选择完整链路（或「全站体检」等明确门禁意图）时编译短 full 合同并允许门禁。
+- **蓝图首建 / 中断续建 / 蓝图向导增量**：唯一默认长编译提示白名单；完成后停下，不自动上线。
+- stub / 演示品牌 / title-only / 启用模块 stub-kill：**在蓝图构建或用户显式 full 时处理**；日常改字/改图/轻部署不因此绑架成长链路。
 
 ## 2. 美学权威
 
@@ -23,17 +26,20 @@
 
 无 blueprint 的裸模板：可用 DaisyUI 内置主题做本地预览；一经 materialize，以 `theme:"brand"` 为准。
 
-## 3. 交付门禁（仅 full / 上线前）
+## 3. 交付门禁（仅用户显式 full）
 
 1. `npx astro check`
 2. `webdesign_audit_ui_quality`（有预览时 `includeRender=true`；Floor 失败 ≤2 轮修复）
 3. `webdesign_audit_seo_geo`
 4. `webdesign_audit_cms_readiness`
 
+日常改站、light/auto、以及 **light/auto 的 Agent 部署** 默认 **不**跑上述套件。go-live ≠ full。
+
 ## 4. 发布形态与缓存
 
 - **上线闸（强制）**：蓝图首建 / 本地预览构建 **不是**上线。未获用户明确「上线 / 部署 / 发布 / 交付上线」或 Studio「交付与上线」向导交接前，**禁止**调用 `deploy_publish_site` / `deploy_inject_seed`（含 `publishMode=static`——静态 Pages 也是线上）。`confirm:true` 不能代替用户上线意图。
-- 首建终点：本地 `seed/**` + Skin + 预览 +（full 时）门禁；然后停下，等用户决定是否上线。
+- 首建终点：本地 `seed/**` + Skin + 预览 +（仅当本轮为 full 时）门禁；然后停下，等用户决定是否上线。
+- **Agent 部署 handoff**：继承工作台 `pipelineMode`。light/auto = 短参数只发布；full = 可先门禁再 publish。一键 API 部署仍是主路径。
 - `publishMode=static|cms` 决定 Deploy 怎么发；页面读数始终 `cmsFetchData`。
 - 展示站 static → 通常 `deployTarget=pages`；cms → `workers_static_assets`。
 - **例外**：`forum` / `qa` 类型在 static 下仍为 `workers_static_assets`（类型默认）。

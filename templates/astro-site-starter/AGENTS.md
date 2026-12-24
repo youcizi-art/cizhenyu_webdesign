@@ -13,7 +13,7 @@
 | **Skin** | `src/pages/**`、`src/components/**`、`src/styles/**` | 结构/视觉/短 UI chrome；经 `site-loader` 取数 |
 | **Contract** | `collections.contract.ts` + `enabledModules` + `seed` + `seed.manifest.json` | 三元组同步 |
 
-- **Pipeline 只管强度**：`light` = 小改、可不跑全套门禁、不强制全站 seed 深度；`full` = 交付门禁。仍有 stub/演示品牌时 auto **必须 full**。**永不豁免**「业务数据进 seed/CMS」。
+- **Pipeline 只管强度**：`light`/`auto` = 小改、不跑全套门禁、与原生 UI 同文透传；`full` = 用户显式交付门禁。stub/演示品牌债在**蓝图或显式 full**时处理，不绑架日常。**永不豁免**「业务数据进 seed/CMS」。
 - 改文案、字段、集合时读 `content-data-path` skill。
 - **禁止**：页面 `import` seed；页面内 mock 数组当真源；只在 Astro props 发明字段。
 - **主题**：materialize 后 `theme: "brand"` + `brand-tokens.css`；勿改回 `corporate`/`nord` 等内置主题抢权。
@@ -62,10 +62,10 @@
 
 ## 6. Agent 建站流程（建议）
 
-1. 读本文件 + `content-data-path` +（若有）`site-build-blueprint` + `docs/CACHE_STRATEGY.md` + 契约  
+1. **蓝图首建/续建**：读本文件 + `content-data-path` + `site-build-blueprint` + 契约；日常改站按需打开，勿每轮通读  
 2. **先**写/改 `seed/**`（本地 mock），**再**改 Skin；经同一 `cmsFetchData` 读出；预览验收  
 3. **到此为止**：首建 / 未明示上线时 **禁止** `deploy_publish_site` / `deploy_inject_seed`（static Pages 与 cms workers 都是线上）  
-4. **仅当**用户明确要求上线，或 Studio「交付与上线」向导交接后：再按 `cms-crm-deploy-workflow` 发 `publishMode=static|cms`（见 Canon §4）
+4. **仅当**用户明确要求上线，或 Studio「交付与上线」向导交接后：再按 `cms-crm-deploy-workflow` 发 `publishMode=static|cms`；light/auto 只发布，full 才门禁（见 Canon §4）
 
 ## 7. 明确不要做
 

@@ -333,8 +333,10 @@ export function useSiteAgentStream(
       activePreviewPath?: string;
       pickedElement?: PickedElementInfo | null;
       attachments?: UploadedAttachment[];
-      /** 缺省 auto：由 Agent 按提示词判定 full/light（UI 来自 embeds） */
+      /** 缺省 auto：日常透传；full 才编译短门禁合同（UI 来自 embeds） */
       pipelineMode?: AgentPipelineMode;
+      /** blueprint | user_full | pass_through — 缺省由服务端按 pipelineMode 推导 */
+      turnKind?: 'blueprint' | 'user_full' | 'pass_through';
     }) => {
       // 同步防重复提交互斥锁：防止请求尚未返回前连点触发多个相同构建任务
       if (!siteKey || submittingRef.current || liveRef.current.running) {

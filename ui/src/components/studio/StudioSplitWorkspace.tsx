@@ -52,7 +52,7 @@ export interface StudioSplitWorkspaceProps {
   onRenameSession?: (id: string, nextTitle: string) => Promise<void> | void;
   onPromptChange: (val: string) => void;
   onSubmitPrompt: (val: string) => void;
-  /** 透传 embeds 通用执行链路选择器；业务门禁契约仍由 webdesign 服务端 prompt 解释 */
+  /** 透传 embeds 执行链路：auto/light=与原生同文透传；full=服务端短门禁合同 */
   pipelineMode?: AgentPipelineMode;
   onPipelineModeChange?: (mode: AgentPipelineMode) => void;
   modelOptions?: AgentModelOption[];

@@ -378,10 +378,13 @@ export interface PickedElementInfo {
 }
 
 /**
- * 与 embeds `AgentPipelineMode` 同构；业务门禁解释在 webdesign 服务端 prompt / Skills。
- * UI 选择器已下沉到 `@cizhenyu/workbench-embeds`。
+ * 与 embeds `AgentPipelineMode` 同构。
+ * auto/light → Studio 透传（与原生 UI 同文）；full → 短门禁合同；蓝图轮单独 turnKind=blueprint。
  */
 export type PipelineMode = 'auto' | 'full' | 'light';
+
+/** Studio → Agent 派发种类（服务端 resolveTurnKind） */
+export type AgentTurnKind = 'blueprint' | 'user_full' | 'pass_through';
 
 export interface UploadedAttachment {
   name: string;

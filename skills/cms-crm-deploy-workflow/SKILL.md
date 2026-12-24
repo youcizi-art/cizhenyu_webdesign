@@ -7,7 +7,7 @@ description: CMS/CRM wiring and Cloudflare publish. Use ONLY when the user expli
 
 **Gate:** Do **not** open this workflow after blueprint build or local seed edits alone. Static Pages and cms workers are both production. Proceed only when the user clearly asks to 上线/部署/发布/publish/go-live, or Studio publish-wizard handoff injects a deploy prompt.
 
-When that intent is present, complete the loop via **`cmsmcp`**, **`crmmcp`**, and **`webdesign` (`deploy_*`)** tools.
+When that intent is present, complete the loop via **`cmsmcp`**, **`crmmcp`**, and **`webdesign` (`deploy_*`)** tools. **Studio light/auto handoff = publish only** (no delivery-gate suite); **full** may audit first. go-live ≠ full.
 
 ## 0. Content mode (local / live)
 
@@ -82,7 +82,8 @@ If injecting alone: ensure `seed/seed.manifest.json` covers every `seed/*.json`;
   - Day-to-day customer lookup and follow-up continue via `crmmcp` customer/follow-up tools.
 
 ## 5. Publish to Cloudflare edge
-1. Before go-live (full delivery), run `npx astro check` and `webdesign_audit_seo_geo`; skip on unrelated light turns.
-2. Domain: empty → default `*.workers.dev` / `*.pages.dev`; or subdomain under `cf.zones`.
-3. **`deploy_publish_site`** (`siteKey`, `domain`, `confirm: true`): cms → workers + FrontendSite；static → pages（forum/qa 仍 workers）。
-4. After CMS edits online: expect webhook → `/api/revalidate` with **changed** `collections`/`paths` (partial). Use `purge=all` only for full bust.
+1. **Default go-live (light/auto / image-or-copy redeploy)**: call `deploy_publish_site` with wizard params only. Do **not** run `astro check` / `webdesign_audit_*` unless this turn is user-forced **full**.
+2. **Full go-live only**: run `npx astro check` and `webdesign_audit_seo_geo` (fix hard fails) before publish.
+3. Domain: empty → default `*.workers.dev` / `*.pages.dev`; or subdomain under `cf.zones`.
+4. **`deploy_publish_site`** (`siteKey`, `domain`, `confirm: true`): cms → workers + FrontendSite；static → pages（forum/qa 仍 workers）。
+5. After CMS edits online: expect webhook → `/api/revalidate` with **changed** `collections`/`paths` (partial). Use `purge=all` only for full bust.

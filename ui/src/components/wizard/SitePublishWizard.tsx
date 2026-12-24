@@ -1523,7 +1523,7 @@ export function SitePublishWizard({
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  title="关闭向导，把当前部署说明填入输入框，确认后再发给 Agent"
+                  title="关闭向导，按工作台当前链路（轻量=只发布 / 完整=可先门禁）填入短部署说明，确认后再发给 Agent"
                   disabled={busy}
                   onClick={handoffToAgent}
                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-zinc-300/80 bg-white px-4 py-3 text-sm font-semibold text-zinc-800 transition hover:border-zinc-400 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-35"

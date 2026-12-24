@@ -50,10 +50,13 @@ export function useStudioComposer({
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [activePreviewPath, setActivePreviewPath] = useState('');
   const [queuedMessages, setQueuedMessages] = useState<AgentQueuedMessage[]>([]);
-  /** 执行链路：默认自动（embeds 通用控件）；full/light 仅专业覆盖；门禁契约在服务端 */
+  /** 执行链路：默认 auto=透传；full 才编译门禁合同；light 亦透传 */
   const [pipelineMode, setPipelineMode] = useState<AgentPipelineMode>('auto');
   /** 依赖未就绪时暂存首轮构建指令，安装+预览就绪后自动派发 */
   const [pendingBuildPrompt, setPendingBuildPrompt] = useState<string | null>(null);
+  const [pendingTurnKind, setPendingTurnKind] = useState<'blueprint' | 'user_full' | 'pass_through' | null>(
+    null,
+  );
   const prevRunningRef = useRef<boolean>(false);
   const pendingDispatchRef = useRef(false);
   const modelSelectionRef = useRef<AgentModelSelection | null>(null);
@@ -134,6 +137,10 @@ export function useStudioComposer({
         bypassInstallGate?: boolean;
         /** 本轮覆盖思考档（不改 UI 持久选择时也可只用 ref） */
         reasoningEffort?: string;
+        /** 蓝图确认等白名单长指令 */
+        turnKind?: 'blueprint' | 'user_full' | 'pass_through';
+        /** 本轮覆盖顶栏链路（如全站体检） */
+        pipelineMode?: AgentPipelineMode;
       },
     ) => {
       if (!ws.currentSite) return;
@@ -154,6 +161,7 @@ export function useStudioComposer({
       // 依赖未就绪：挂起首轮构建，等安装完成后再发（服务端也会 409 双保险）
       if (!options?.bypassInstallGate && ws.currentSite.installStatus !== 'ready') {
         setPendingBuildPrompt(trimmed);
+        setPendingTurnKind(options?.turnKind || null);
         setPromptValue('');
         setPreviewOpen(true);
         ws.setNotice({
@@ -190,7 +198,8 @@ export function useStudioComposer({
           activePreviewPath,
           pickedElement: snapshotPicked,
           attachments: snapshotAttachments,
-          pipelineMode: pipelineModeRef.current || 'auto',
+          pipelineMode: options?.pipelineMode || pipelineModeRef.current || 'auto',
+          turnKind: options?.turnKind,
         });
         // startBuild 在互斥锁命中时静默返回 null：回填输入避免误丢内容
         if (!res) {
@@ -199,12 +208,14 @@ export function useStudioComposer({
           setAttachments(snapshotAttachments);
         } else {
           setPendingBuildPrompt(null);
+          setPendingTurnKind(null);
           await ws.loadBootstrap(true);
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         if (/依赖|安装|预览服务未能启动|install/i.test(msg)) {
           setPendingBuildPrompt(trimmed);
+          setPendingTurnKind(options?.turnKind || null);
           setPreviewOpen(true);
           ws.setNotice({ kind: 'info', text: msg });
           return;
@@ -222,6 +233,7 @@ export function useStudioComposer({
   useEffect(() => {
     const site = ws.currentSite;
     const prompt = pendingBuildPrompt;
+    const kind = pendingTurnKind || undefined;
     if (!site || !prompt || site.installStatus !== 'ready') return;
     if (stream.live.running || pendingDispatchRef.current) return;
     pendingDispatchRef.current = true;
@@ -233,7 +245,11 @@ export function useStudioComposer({
         }
         if (cancelled) return;
         ws.setNotice({ kind: 'info', text: '依赖与预览已就绪，正在启动 Agent 构建…' });
-        await handleSendChatPrompt(prompt, { forceNewSession: true, bypassInstallGate: true });
+        await handleSendChatPrompt(prompt, {
+          forceNewSession: true,
+          bypassInstallGate: true,
+          turnKind: kind,
+        });
       } catch (err) {
         if (!cancelled) {
           ws.setNotice({
@@ -250,7 +266,13 @@ export function useStudioComposer({
       pendingDispatchRef.current = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- gate on installStatus + pending prompt
-  }, [ws.currentSite?.siteKey, ws.currentSite?.installStatus, ws.currentSite?.preview?.running, pendingBuildPrompt]);
+  }, [
+    ws.currentSite?.siteKey,
+    ws.currentSite?.installStatus,
+    ws.currentSite?.preview?.running,
+    pendingBuildPrompt,
+    pendingTurnKind,
+  ]);
 
   // 当前回合从运行态转为结束态时：自动取出队首排队指令继续执行（模型目录补刷由 embeds hook 负责）
   useEffect(() => {
@@ -302,6 +324,7 @@ export function useStudioComposer({
         ws.selectedAgentId === 'opencode_agent' ? 'OpenCode (CLI)' : 'DSH Agent (RPC)';
       if (!installReady) {
         setPendingBuildPrompt(finalPrompt.trim());
+        setPendingTurnKind('blueprint');
         ws.setNotice({
           kind: 'info',
           text: `蓝图已确认。正在安装依赖（右侧可看终端日志）；安装并启动预览后，将用 ${engineLabel} 自动开始${updateMode ? '增量更新' : '站点'}构建。`,
@@ -314,7 +337,11 @@ export function useStudioComposer({
           ? `已使用 ${engineLabel} 创建新对话并启动增量更新构建。`
           : `已使用 ${engineLabel} 自动创建新对话并启动站点构建（默认开启思考）。`,
       });
-      void handleSendChatPrompt(finalPrompt, { forceNewSession: true, bypassInstallGate: true });
+      void handleSendChatPrompt(finalPrompt, {
+        forceNewSession: true,
+        bypassInstallGate: true,
+        turnKind: 'blueprint',
+      });
     },
     [
       ws,
@@ -408,16 +435,21 @@ export function useStudioComposer({
       if (!ws.currentSite) return;
       clearSetupMode();
       setViewMode('studio');
+      const mode = pipelineModeRef.current || 'auto';
       setPromptValue(
         SITE_PUBLISH_AGENT_PROMPT({
           ...brief,
           siteKey: brief.siteKey || ws.currentSite.siteKey,
           displayName: brief.displayName || ws.currentSite.displayName,
+          pipelineMode: mode,
         }),
       );
       ws.setNotice({
         kind: 'info',
-        text: '已关闭上线向导，部署说明已填入输入框，可修改后再发送给 Agent。',
+        text:
+          mode === 'full'
+            ? '已关闭上线向导：完整链路部署说明已填入输入框（可先门禁再发布）。'
+            : '已关闭上线向导：轻量部署说明已填入输入框（只发布，不跑全套门禁）。可修改后发送。',
       });
     },
     [ws, clearSetupMode, setViewMode],
