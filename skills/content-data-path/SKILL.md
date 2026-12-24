@@ -5,6 +5,8 @@ description: Canonical landing path for business data (seed/CMS) and Skin wiring
 
 # Content Data Path
 
+Canon: `docs/AGENT_CANON.md` (Content vs Skin ⊥ light/full).
+
 ## 0. Orthogonal to Pipeline (read first)
 
 | Concept | Controls |
@@ -79,4 +81,6 @@ Default action: **write into seed/CMS** → wire up. Forbidden: “paste into HT
 - [ ] **Depth**: no title-only homepage modules (`content_block.features` ≥2 real cards when present); list entities have non-empty detail `content` (cases: challenge+solution); no `Replace this stub` / `*-stub-1` residue left as “done”
 - [ ] **Routes**: enabled modules must not keep stub-kill `getStaticPaths(){ return [] }` detail pages
 
-`webdesign_audit_cms_readiness`: required for full / pre-launch; not forced for light, but you **must not** use “audit not run” to hide thin stubs or data written into pages. Visual-only turns still require seed depth if content was never filled.
+`webdesign_audit_cms_readiness`: required for **full** / pre-launch only. **Not** forced on light — do not use a visual-only light turn to silently rewrite whole-site seed depth; if stub/demo-brand/title-only debt remains, escalate to **full** (or tell the user to force full). Never use “audit not run” to hide data written into pages.
+
+Canon: `docs/AGENT_CANON.md` (Content vs Skin ⊥ light/full).

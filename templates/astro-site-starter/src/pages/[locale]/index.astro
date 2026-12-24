@@ -59,15 +59,16 @@ if (faqs.length > 0) {
 }
 
 const homeSections = (blocks.home_sections?.extra_json || {}) as Record<string, string>;
+// Short UI chrome only — section titles / CTAs prefer seed content_block; avoid long marketing bilingual literals.
 const ui = {
-  viewSpecs: homeSections.viewSpecs || (isZh ? '查看技术参数' : 'View Specifications'),
-  allProducts: homeSections.allProducts || (isZh ? '查看全部产品' : 'All Products'),
-  allCases: homeSections.allCases || (isZh ? '更多案例' : 'All Cases'),
-  allArticles: homeSections.allArticles || (isZh ? '全部资讯' : 'All Insights'),
-  casesTitle: homeSections.casesTitle || (isZh ? '标杆客户落地案例' : 'Customer Case Studies'),
-  articlesTitle: homeSections.articlesTitle || (isZh ? '技术洞察与选型指南' : 'Engineering Insights'),
-  faqTitle: homeSections.faqTitle || (isZh ? '常见采购与技术问答' : 'Frequently Asked Questions'),
-  clientFallback: isZh ? '合作客户' : 'Enterprise Client',
+  viewSpecs: homeSections.viewSpecs || (isZh ? '查看规格' : 'View specs'),
+  allProducts: homeSections.allProducts || (isZh ? '全部产品' : 'All products'),
+  allCases: homeSections.allCases || (isZh ? '全部案例' : 'All cases'),
+  allArticles: homeSections.allArticles || (isZh ? '全部文章' : 'All articles'),
+  casesTitle: homeSections.casesTitle || (isZh ? '案例' : 'Cases'),
+  articlesTitle: homeSections.articlesTitle || (isZh ? '洞察' : 'Insights'),
+  faqTitle: homeSections.faqTitle || 'FAQ',
+  clientFallback: isZh ? '客户' : 'Client',
   aboutLabel: isZh ? `关于 ${company.name}` : `About ${company.name}`,
 };
 ---

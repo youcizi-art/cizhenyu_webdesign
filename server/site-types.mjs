@@ -3,8 +3,8 @@
  * 现有 B2B 模板 (astro-site-starter) 保持不变，其余站点类型逐一独立演进、互不牵连。
  *
  * deployTarget：
- * - pages — publishMode=static（烤 HTML）
- * - workers_static_assets — publishMode=cms（SSR + /api/revalidate）；forum/qa 类型默认亦 workers
+ * - pages — publishMode=static 展示站（烤 HTML）
+ * - workers_static_assets — publishMode=cms（SSR + /api/revalidate）；forum/qa 在 static 下仍强制 workers
  */
 
 export const DEPLOY_TARGET_PAGES = 'pages';

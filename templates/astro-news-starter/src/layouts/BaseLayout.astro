@@ -20,7 +20,7 @@ interface Props {
   robots?: string;
   jsonLdNodes?: Array<Record<string, unknown>>;
   noStore?: boolean;
-  /** 鏂伴椈棣栭〉/蹇椤典娇鐢ㄧ煭缂撳瓨 TTL */
+  /** 新闻首页/快讯页使用短缓存 TTL */
   shortCache?: boolean;
 }
 
@@ -39,7 +39,7 @@ const {
 } = Astro.props;
 
 const siteCfg = getResolvedSiteConfig() as Record<string, any>;
-const daisyTheme = String(siteCfg.theme || 'corporate');
+const daisyTheme = String(siteCfg.theme || 'brand');
 const customHeadScript = String(siteCfg.customHeadScript || '').trim();
 const siteName = company.name || getDisplayName();
 const brandColor = String(siteCfg.brand?.primaryColor || '').trim();

@@ -21,28 +21,28 @@
             { "label": "Max Board Size", "value": "510 mm x 460 mm" },
             { "label": "Communication Protocol", "value": "IPC-CFX / Hermes / SECS-GEM" }
           ],
-          "seo_title": "OptiScan Pro X1 Inline 3D AOI System | PrecisionTech",
+          "seo_title": "OptiScan Pro X1 Inline 3D AOI System | Replace Brand",
           "seo_description": "Sub-micron inline 3D automated optical inspection system with IPC-CFX integration for high-density electronics manufacturing."
         },
         "zh-CN": {
           "status": "published",
           "sort_order": 1,
           "slug": "optiscan-pro-x1",
-          "title": "OptiScan Pro X1 åœ¨çº¿å¼ 3D AOI å…‰å­¦æ£€æµ‹ç³»ç»Ÿ",
+          "title": "OptiScan Pro X1 ÔÚÏßÊ½ 3D AOI ¹âÑ§¼ì²âÏµÍ³",
           "sku": "PT-AOI-X1",
-          "category_label": "å…‰å­¦æ£€æµ‹è®¾å¤‡",
-          "summary": "é¢å‘é«˜å¯†åº¦ç”µè·¯æ¿ä¸å…ˆè¿›å°è£…äº§çº¿çš„é«˜é€Ÿä¸‰ç»´è‡ªåŠ¨å…‰å­¦æ£€æµ‹æ¨¡ç»„ï¼Œå…¼é¡¾äºšå¾®ç±³é«˜åº¦å¤åŸä¸é«˜ç›´é€šç‡ã€‚",
-          "short_answer": "OptiScan Pro X1 æ˜¯ä¸€æ¬¾åœ¨çº¿ 3D AOI æ£€æµ‹ç³»ç»Ÿï¼Œå…·å¤‡ 0.5 å¾®ç±³é«˜åº¦è§£æåº¦ä¸æ¯ç§’ 65 å¹³æ–¹å˜ç±³çš„æ£€æµ‹é€Ÿåº¦ï¼Œæ”¯æŒ IPC-CFX åè®®ã€‚",
+          "category_label": "¹âÑ§¼ì²âÉè±¸",
+          "summary": "ÃæÏò¸ßÃÜ¶ÈµçÂ·°åÓëÏÈ½ø·â×°²úÏßµÄ¸ßËÙÈıÎ¬×Ô¶¯¹âÑ§¼ì²âÄ£×é£¬¼æ¹ËÑÇÎ¢Ã×¸ß¶È¸´Ô­Óë¸ßÖ±Í¨ÂÊ¡£",
+          "short_answer": "OptiScan Pro X1 ÊÇÒ»¿îÔÚÏß 3D AOI ¼ì²âÏµÍ³£¬¾ß±¸ 0.5 Î¢Ã×¸ß¶È½âÎö¶ÈÓëÃ¿Ãë 65 Æ½·½ÀåÃ×µÄ¼ì²âËÙ¶È£¬Ö§³Ö IPC-CFX Ğ­Òé¡£",
           "cover": "",
-          "content": "é’ˆå¯¹é«˜å¯é æ€§ç”µå­åˆ¶é€ åœºæ™¯è®¾è®¡ï¼Œé‡‡ç”¨å¤šç›¸ä½ç»“æ„å…‰æŠ•å½±ä¸è¿œå¿ƒå…‰å­¦é•œå¤´ç»„åˆï¼Œæ¶ˆé™¤é«˜å…ƒä»¶é®æŒ¡é˜´å½±ç›²åŒºã€‚",
+          "content": "Õë¶Ô¸ß¿É¿¿ĞÔµç×ÓÖÆÔì³¡¾°Éè¼Æ£¬²ÉÓÃ¶àÏàÎ»½á¹¹¹âÍ¶Ó°ÓëÔ¶ĞÄ¹âÑ§¾µÍ·×éºÏ£¬Ïû³ı¸ßÔª¼şÕÚµ²ÒõÓ°Ã¤Çø¡£",
           "spec_data": [
-            { "label": "å…‰å­¦åˆ†è¾¨ç‡", "value": "5.0 um / 10.0 um å¯é€‰" },
-            { "label": "æ£€æµ‹é€Ÿåº¦", "value": "æœ€é«˜ 65 cm2/s" },
-            { "label": "æœ€å¤§åŸºæ¿å°ºå¯¸", "value": "510 mm x 460 mm" },
-            { "label": "å·¥ä¸šæ€»çº¿åè®®", "value": "IPC-CFX / Hermes / SECS-GEM" }
+            { "label": "¹âÑ§·Ö±æÂÊ", "value": "5.0 um / 10.0 um ¿ÉÑ¡" },
+            { "label": "¼ì²âËÙ¶È", "value": "×î¸ß 65 cm2/s" },
+            { "label": "×î´ó»ù°å³ß´ç", "value": "510 mm x 460 mm" },
+            { "label": "¹¤Òµ×ÜÏßĞ­Òé", "value": "IPC-CFX / Hermes / SECS-GEM" }
           ],
-          "seo_title": "OptiScan Pro X1 åœ¨çº¿ 3D AOI æ£€æµ‹ç³»ç»Ÿ | ç²¾å·¥æ™ºæµ‹",
-          "seo_description": "é«˜å¯†åº¦è´´è£…ä¸å…ˆè¿›å°è£…åœ¨çº¿å¼ä¸‰ç»´è‡ªåŠ¨å…‰å­¦æ£€æµ‹ç³»ç»Ÿï¼Œæ”¯æŒ IPC-CFX æ™ºèƒ½å·¥å‚äº’è”ã€‚"
+          "seo_title": "OptiScan Pro X1 ÔÚÏß 3D AOI ¼ì²âÏµÍ³ | ¾«¹¤ÖÇ²â",
+          "seo_description": "¸ßÃÜ¶ÈÌù×°ÓëÏÈ½ø·â×°ÔÚÏßÊ½ÈıÎ¬×Ô¶¯¹âÑ§¼ì²âÏµÍ³£¬Ö§³Ö IPC-CFX ÖÇÄÜ¹¤³§»¥Áª¡£"
         }
       }
     },
@@ -66,28 +66,28 @@
             { "label": "Max Velocity", "value": "1,500 mm/s" },
             { "label": "Cleanroom Rating", "value": "ISO Class 5 Ready" }
           ],
-          "seo_title": "MicroLink Direct-Drive Linear Stage | PrecisionTech",
+          "seo_title": "MicroLink Direct-Drive Linear Stage | Replace Brand",
           "seo_description": "Zero-cogging linear motor positioning stage engineered for wafer metrology, photonics alignment, and laser processing."
         },
         "zh-CN": {
           "status": "published",
           "sort_order": 2,
           "slug": "microlink-servo-stage",
-          "title": "MicroLink æ— é“èŠ¯ç›´é©±ç›´çº¿ç”µæœºç²¾å¯†å¹³å°",
+          "title": "MicroLink ÎŞÌúĞ¾Ö±ÇıÖ±Ïßµç»ú¾«ÃÜÆ½Ì¨",
           "sku": "PT-STG-400",
-          "category_label": "ç²¾å¯†è¿åŠ¨æ§åˆ¶",
-          "summary": "é›¶é½¿æ§½æ•ˆåº”ç›´é©±è¿åŠ¨å¹³å°ï¼Œé€‚ç”¨äºæ™¶åœ†é‡æµ‹ã€å…‰å­è€¦åˆå¯¹å‡†ä¸ç²¾å¯†æ¿€å…‰å¾®åŠ å·¥ã€‚",
-          "short_answer": "MicroLink PT-STG-400 é‡‡ç”¨æ— é“èŠ¯ç›´é©±ç”µæœºä¸é«˜åˆ†è¾¨ç‡å…‰æ …å°ºï¼Œå®ç° +/-0.4 å¾®ç±³åŒå‘é‡å¤å®šä½ç²¾åº¦ï¼Œæ»¡è¶³æ´å‡€å®¤å…¨å¤©å€™è¿è¡Œã€‚",
+          "category_label": "¾«ÃÜÔË¶¯¿ØÖÆ",
+          "summary": "Áã³İ²ÛĞ§Ó¦Ö±ÇıÔË¶¯Æ½Ì¨£¬ÊÊÓÃÓÚ¾§Ô²Á¿²â¡¢¹â×ÓñîºÏ¶Ô×¼Óë¾«ÃÜ¼¤¹âÎ¢¼Ó¹¤¡£",
+          "short_answer": "MicroLink PT-STG-400 ²ÉÓÃÎŞÌúĞ¾Ö±Çıµç»úÓë¸ß·Ö±æÂÊ¹âÕ¤³ß£¬ÊµÏÖ +/-0.4 Î¢Ã×Ë«ÏòÖØ¸´¶¨Î»¾«¶È£¬Âú×ã½à¾»ÊÒÈ«ÌìºòÔËĞĞ¡£",
           "cover": "",
-          "content": "å¹³å°åº•åº§é‡‡ç”¨èˆªç©ºç¡¬è´¨é˜³ææ°§åŒ–é“æˆ–å¤©ç„¶èŠ±å²—å²©ç»“æ„ï¼Œå…·å¤‡æä½çš„é€Ÿåº¦æ³¢åŠ¨ç‡ä¸å…ç»´æŠ¤é«˜å¯¿å‘½è¡¨ç°ã€‚",
+          "content": "Æ½Ì¨µ××ù²ÉÓÃº½¿ÕÓ²ÖÊÑô¼«Ñõ»¯ÂÁ»òÌìÈ»»¨¸ÚÑÒ½á¹¹£¬¾ß±¸¼«µÍµÄËÙ¶È²¨¶¯ÂÊÓëÃâÎ¬»¤¸ßÊÙÃü±íÏÖ¡£",
           "spec_data": [
-            { "label": "æœ‰æ•ˆè¡Œç¨‹", "value": "200 mm - 600 mm" },
-            { "label": "åŒå‘é‡å¤ç²¾åº¦", "value": "+/- 0.4 um" },
-            { "label": "æœ€å¤§è¿è¡Œé€Ÿåº¦", "value": "1,500 mm/s" },
-            { "label": "æ´å‡€å®¤ç­‰çº§", "value": "å…¼å®¹ ISO Class 5" }
+            { "label": "ÓĞĞ§ĞĞ³Ì", "value": "200 mm - 600 mm" },
+            { "label": "Ë«ÏòÖØ¸´¾«¶È", "value": "+/- 0.4 um" },
+            { "label": "×î´óÔËĞĞËÙ¶È", "value": "1,500 mm/s" },
+            { "label": "½à¾»ÊÒµÈ¼¶", "value": "¼æÈİ ISO Class 5" }
           ],
-          "seo_title": "MicroLink ç²¾å¯†ç›´é©±ç›´çº¿ç”µæœºå¹³å° | ç²¾å·¥æ™ºæµ‹",
-          "seo_description": "é¢å‘åŠå¯¼ä½“é‡æµ‹ä¸æ¿€å…‰å¾®åŠ å·¥çš„é›¶é½¿æ§½æ•ˆåº”ç›´é©±è¿åŠ¨å¹³å°ï¼ŒåŒå‘é‡å¤å®šä½ç²¾åº¦è¾¾ 0.4 å¾®ç±³ã€‚"
+          "seo_title": "MicroLink ¾«ÃÜÖ±ÇıÖ±Ïßµç»úÆ½Ì¨ | ¾«¹¤ÖÇ²â",
+          "seo_description": "ÃæÏò°ëµ¼ÌåÁ¿²âÓë¼¤¹âÎ¢¼Ó¹¤µÄÁã³İ²ÛĞ§Ó¦Ö±ÇıÔË¶¯Æ½Ì¨£¬Ë«ÏòÖØ¸´¶¨Î»¾«¶È´ï 0.4 Î¢Ã×¡£"
         }
       }
     }

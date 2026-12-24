@@ -36,7 +36,7 @@ const {
 } = Astro.props;
 
 const siteCfg = getResolvedSiteConfig() as Record<string, any>;
-const daisyTheme = String(siteCfg.theme || 'emerald');
+const daisyTheme = String(siteCfg.theme || 'brand');
 const customHeadScript = String(siteCfg.customHeadScript || '').trim();
 const siteName = company.name || getDisplayName();
 const brandColor = String(siteCfg.brand?.primaryColor || '').trim();

@@ -234,10 +234,10 @@ function siteTypeCompositionRhythm(siteTypeId) {
 function buildFloorRulesBlock() {
   return [
     '## Floor (non-negotiable)',
-    '- **Content vs Skin**: business copy only in `seed/*.json` (local) or CMS (live); Astro is structure/visual; load via `site-loader`. **Orthogonal to pipeline**: light never exempts seed/CMS writes — a one-line slogan still goes in seed/CMS, never into `.astro`/component string literals.',
+    '- **Content vs Skin**: business copy only in `seed/*.json` (local) or CMS (live); Astro is structure/visual; load via `site-loader`. **Orthogonal to pipeline**: light never exempts seed/CMS writes — a one-line slogan still goes in seed/CMS, never into `.astro`/component string literals. (Canon: repo `docs/AGENT_CANON.md`.)',
     '- **Seed depth before polish**: rewrite scaffold stubs (`Replace this stub…`, `*-stub-1`) into real copy for **all** configured locales; homepage `content_block.features` needs ≥2 real cards; list entities need non-empty detail `content` (cases: challenge+solution). Title-only sections are a Floor fail.',
     '- **Material deal = tokens only**: accepting compiled `brand-tokens.css` / Composition does **not** mean skip authoring seed. “Do not invent facts” ≠ leave stubs empty.',
-    '- **No starter demo brands** (PrecisionTech / FlowPulse / etc.); purge from seed and chrome.',
+    '- **No starter demo brands** (Replace Brand / PrecisionTech / FlowPulse / etc.); purge from seed and chrome before polish.',
     '- **Zero 404 nav**; runtime nav reads `seed/nav_menu_item.json` only (not site.config.navigation).',
     '- **No emoji-as-UI**; use `@lucide/astro`.',
     '- **No scattered hex / neon purple-pink stacks**; consume `brand-tokens.css` / DaisyUI `brand` theme only.',
@@ -245,7 +245,7 @@ function buildFloorRulesBlock() {
     '- **Photo credits**: when using open-license stand-ins, keep one footer `Photo credits:` line or pass `credit` into `WdVisualSlot` — never pass stand-ins off as the client\'s own.',
     '- **Accept the Material deal**: do not re-pick a second palette, font stack, or hero system outside compiled `brand-tokens.css` / Composition.',
     '- **No eyebrow / tracked-uppercase promo chips** as a default chrome habit.',
-    '- Affiliate outbound CTAs must use `rel="sponsored noopener"` when applicable.',
+    '- Affiliate outbound CTAs must use `rel="sponsored nofollow noopener"` when applicable.',
     '- **Enabled modules need live detail routes**: never ship `getStaticPaths(){ return [] }` stub-kill pages for modules that are enabled.',
   ].join('\n');
 }
@@ -942,7 +942,7 @@ export function defaultBlueprintForSite(siteKey, siteCfg = {}, positioning = {})
     primaryColor: siteCfg.brand?.primaryColor || preset?.primaryColor || tplDefaults.primaryColor || '#0F4C81',
     accentColor: siteCfg.brand?.accentColor || preset?.accentColor || tplDefaults.accentColor || '#F59E0B',
     surfaceMode: siteCfg.brand?.surfaceMode || preset?.surfaceMode || tplDefaults.surfaceMode || 'light',
-    daisyTheme: siteCfg.theme || preset?.defaultTheme || tplDefaults.daisyTheme || 'corporate',
+    daisyTheme: siteCfg.theme || preset?.defaultTheme || tplDefaults.daisyTheme || 'brand',
     visualContract: normalizeVisualContract(siteCfg.brand?.visualContract || tplDefaults.visualContract, siteType.id),
     locales: defaultLocales,
     defaultLocale: siteCfg.defaultLocale || tplDefaults.defaultLocale || defaultLocales[0] || 'en-US',
@@ -1066,7 +1066,7 @@ export function materializeBlueprintIntoSite(
   siteDir,
   siteKey,
   blueprint,
-  { objectContextSummary = '', crmOrigin = '', crmSiteId = '' } = {},
+  { objectContextSummary = '', crmOrigin = '', crmSiteId = '', publishMode = '' } = {},
 ) {
   const bp = saveSiteBlueprint(siteDir, siteKey, blueprint);
   const ns = siteKey.replace(/-/g, '_');
@@ -1162,7 +1162,11 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
       }
     }
   }
-  const deployTarget = resolveDefaultDeployTarget(bp.siteType, bp.deployTarget);
+  const deployTarget = resolveDefaultDeployTarget(
+    bp.siteType,
+    bp.deployTarget,
+    publishMode || bp.publishMode || '',
+  );
   const stylePack = getStylePack(bp.stylePackId);
   const vc = normalizeVisualContract(bp.visualContract, bp.siteType);
   // 2.0 确定性编译 OKLCH 视觉系统（brand-tokens.css + design-tokens.json + global.css 挂载）
@@ -1483,9 +1487,14 @@ function buildInitialBuildPrompt(
   extra = {},
 ) {
   const b = sharedPromptBlocks(bp, siteTypeSpec, activeModules, refSites, tplManifest, extra);
+  const resolvedDeployTarget = resolveDefaultDeployTarget(
+    siteTypeSpec.id || bp.siteType,
+    bp.deployTarget || siteTypeSpec.defaultDeployTarget || '',
+    bp.publishMode || '',
+  );
   const deployMode =
-    (bp.deployTarget || siteTypeSpec.defaultDeployTarget || 'pages') === 'workers_static_assets'
-      ? 'workers_static_assets (SSR)'
+    resolvedDeployTarget === 'workers_static_assets'
+      ? 'workers_static_assets (SSR; forum/qa stay workers even under publishMode=static)'
       : 'pages (static SSG; no dist/server/entry.mjs)';
 
   return `Build the first commercial site for "${bp.displayName || siteKey}" (type: \`${siteTypeSpec.id}\`, dir: \`${siteKey}\`).
@@ -1570,15 +1579,16 @@ Execute the full delivery pipeline this turn. You may read needed skills, edit b
   }
   if (pipelineMode === 'light') {
     return `\n[PIPELINE: light | FORCED by user]
-Execute only the light pipeline: small scope, finish and stop. Do not habitually run the full delivery gate suite (\`npx astro check\`, \`webdesign_audit_*\`, browser render audit) or read every skill. If the user text in THIS turn explicitly names one check, you may run that single check once — do not escalate into a full ship ritual. **Data path is unchanged**: any business copy/entity edit still goes to \`seed/**\` (local) or CMS (live); pages/components only bind loader fields — never paste marketing copy into \`.astro\`/TSX to "save time". **Visual/skin-only does not excuse half-finished content**: if homepage modules are title-only or list entities lack detail bodies / live \`[slug]\` routes, fix seed depth (or restore detail routes) before stopping — or run \`webdesign_audit_cms_readiness\` once. If nothing needs changing, confirm briefly and end.`;
+Execute only the light pipeline: small scope, finish and stop. Do **not** run the full delivery gate suite (\`npx astro check\`, \`webdesign_audit_*\`, browser render audit) or force whole-site seed depth. If THIS turn's user text explicitly names one check, you may run that single check once — do not escalate into a full ship ritual. **Data path is unchanged**: any business copy/entity edit still goes to \`seed/**\` (local) or CMS (live); pages/components only bind loader fields — never paste marketing copy into \`.astro\`/TSX to "save time". **Depth debt is not light's job**: if seeds still have Replace-stub / demo brands / title-only modules / dead \`[slug]\` routes, say so briefly and ask the user to force \`full\` (or escalate yourself only when this turn was misclassified). If nothing needs changing, confirm briefly and end.`;
   }
   return `\n[PIPELINE: auto]
 1) From the user message (and pick/attachments), choose pipeline \`full\` or \`light\`.
 2) State your choice in one short line, then execute that pipeline only.
-3) Prefer \`light\` for localized style/single-component edits, picked-element tweaks, small copy updates, and "is it fixed?" / confirm-only questions — change what is needed (or confirm) and stop; do NOT habitually run delivery gates. **If the turn edits business copy, still write seed/CMS** (Content vs Skin is orthogonal to light/full). Prefer \`full\` when seeds still contain Replace-stub / title-only modules.
-4) Prefer \`full\` for first/rebuild-from-blueprint, site-wide structural or theme overhauls, explicit gate/audit asks, or CMS/deploy delivery.
-5) On \`full\` with a live preview URL, run \`includeRender=true\` and fix geometry Floor fails (≤2 rounds). Skip render only when preview is down or the turn is light.
-6) When the request is already satisfied with no further edits, end immediately.`;
+3) Prefer \`light\` for localized style/single-component edits, picked-element tweaks, small copy updates, and "is it fixed?" / confirm-only questions — change what is needed (or confirm) and stop; do NOT habitually run delivery gates. **If the turn edits business copy, still write seed/CMS** (Content vs Skin is orthogonal to light/full).
+4) **Must choose \`full\`** when seeds still contain Replace-stub / starter demo brands (PrecisionTech / FlowPulse / etc.) / title-only homepage modules / enabled modules with stub-kill detail routes — light is forbidden while that debt remains.
+5) Prefer \`full\` for first/rebuild-from-blueprint, site-wide structural or theme overhauls, explicit gate/audit asks, or CMS/deploy delivery.
+6) On \`full\` with a live preview URL, run \`includeRender=true\` and fix geometry Floor fails (≤2 rounds). Skip render only when preview is down or the turn is light.
+7) When the request is already satisfied with no further edits, end immediately.`;
 }
 
 /**

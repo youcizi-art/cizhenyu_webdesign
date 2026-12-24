@@ -11,20 +11,31 @@ This workspace is a standalone **Astro v7 (`^7.4.12`) + `@astrojs/cloudflare` v1
 - **`@tailwindcss/typography` (`prose` publication-grade rich text)**
 - **`@lucide/astro` (1500+ consistent line icons, official Astro v7 support, compile-time inline SVG)**
 
+Canon: `docs/AGENT_CANON.md` (theme authority + Content vs Skin).
+
 ## 1. Set the theme first — no one-off scattered CSS
-- **Global style entry**: `src/styles/global.css` already enables Tailwind v4, Typography, and DaisyUI v5 built-in themes (`corporate`, `business`, `light`, `nord`, `lofi`, `emerald`, `luxury`, `dim`).
-- **Switch industry feel quickly**: change `"theme": "corporate"` in `src/data/site.config.json` (e.g. healthcare/SaaS → `nord` or `corporate`; heavy industry/hardware → `business` or `dim`; premium brand → `luxury`; green energy → `emerald`). `BaseLayout.astro` syncs `<html data-theme="...">` automatically.
-- **Custom brand palette**: if the user provides primary/secondary brand colors, override them once in `src/styles/global.css` with a DaisyUI v5 theme block `@plugin "daisyui/theme" { name: "brand"; default: true; --color-primary: ...; --color-secondary: ...; --color-base-100: ...; }`. **Do not scatter hardcoded hex values across `.astro` pages.**
+
+### With blueprint / after materialize (default Studio path)
+- **Authority**: `data-theme="brand"` + `src/styles/brand-tokens.css` (+ `src/data/design-tokens.json`).
+- **Do not** switch `site.config.json` `"theme"` to DaisyUI built-ins (`corporate`, `nord`, `business`, …) to “pick a feel” — that fights Material.
+- **Do not** hand-author a second `@plugin "daisyui/theme" { name: "brand"; …}` in `global.css` when `brand-tokens.css` already exists.
+- Change brand colors only via blueprint rematerialize / token recompile — **no scattered hex** on pages.
+
+### Bare template (no `brand-tokens.css` yet)
+- Local preview may use a DaisyUI built-in from `site.config.theme` until materialize. After materialize, expect `"theme": "brand"`.
 
 ## 2. Components, typography & icons (reject “ugly AI look”)
 - **Prefer DaisyUI semantic components + Tailwind layout**: nav `navbar`, hero `hero`, metrics `stats`, content `card`, buttons `btn btn-primary/outline/ghost`, tags `badge`, FAQ `collapse collapse-arrow`, specs `table table-zebra`, forms `input input-bordered` / `textarea textarea-bordered`.
-- **Rich text always uses `prose`**: product detail copy, article body, about-us long text → `class="prose prose-lg max-w-none"` so heading levels, spacing, lists, and quotes stay coherent.
-- **Icons only via `@lucide/astro`**: `import { ArrowRight, ShieldCheck, Factory, Mail } from '@lucide/astro';`, render `<ShieldCheck class="size-5 text-primary" />`. **Never use emoji as UI icons, and do not hand-write crude `<svg>` paths.**
-- **Restrained hierarchy and whitespace**: use `max-w-6xl mx-auto px-4 sm:px-6` and `py-16 sm:py-24` breathing room; avoid loud purple-blue neon gradients and stacked shadows; fully responsive for mobile.
+- **Rich text always uses `prose`**: product detail copy, article body, about-us long text → `class="prose prose-lg max-w-none"`.
+- **Icons only via `@lucide/astro`**: **Never** use emoji as UI icons; do not hand-write crude `<svg>` paths.
+- **Restrained hierarchy and whitespace**: `max-w-6xl mx-auto px-4 sm:px-6` and `py-16 sm:py-24`; avoid loud purple-blue neon gradients and stacked shadows; fully responsive.
 
 ## 3. Chat-driven edits & isomorphic `seed/` data rules
-- **Data landing (orthogonal to light/full)**: business copy/entities go only in `seed/**` (local) or CMS (live); pages bind fields via `site-loader` → `cmsFetchData`. **Even a one-line light copy change goes into seed/CMS** — never hardcode into `.astro`/components for convenience. For copy, fields, or collections, read `content-data-path`.
-- **Keep `dataSource: "mock"` during the static phase**: multilingual copy/products/articles/FAQs live in `seed/*.json` (images in `seed/media/`). Mock uses local seed transport (isomorphic with `/api/p`); after switching to `cms`, the same client reads CMS (Binding preferred). `seed/**` is an injectable snapshot, not a live store. Publish with `publishMode=static|cms` (orthogonal to content mode); static bakes into the build; upgrade the same siteKey via cms — do not invent a second read path. `deploy_inject_seed` migrates seed as collection instances into CMS.
-- **Data honesty rule**: enter real parameters when the user provides them; when missing, write restrained professional industry demo copy. **Never invent fake certification numbers, testimonials, or sales rankings.**
-- **React island rule (prevent Cloudflare SSR dual-instance errors)**: any `.tsx` interactive component using React Hooks (`useState`, `useEffect`, etc.) **must** mount with `client:only="react"` in `.astro` pages (**never** `client:load` / `client:visible` — otherwise Astro v7 + `@astrojs/cloudflare` v14 workerd SSR can hit dual React instances and `Cannot read properties of null (reading 'useState')`). Static display content should use server-rendered `.astro` components.
-- **Post-edit self-check**: run `npx astro check` / `webdesign_audit_seo_geo` only when this turn is classified/forced as **full pipeline** or the user explicitly asks. For **light**, stop after the edit — do not force the full gate suite — but **Content must still land in seed/CMS**; gates may be skipped, data landing may not.
+- **Data landing (orthogonal to light/full)**: business copy/entities go only in `seed/**` (local) or CMS (live); pages bind fields via `site-loader` → `cmsFetchData`. **Even a one-line light copy change goes into seed/CMS** — never hardcode into `.astro`/components. Details: `content-data-path`.
+- **Keep `dataSource: "mock"` during the static phase**: multilingual copy lives in `seed/*.json`. Publish with `publishMode=static|cms` (orthogonal to content mode). **forum/qa** types stay `workers_static_assets` even under static. Do not invent a second read path.
+- **Data honesty**: enter real parameters when provided; when missing, restrained professional demo copy. **Never invent fake certifications, testimonials, or sales rankings.**
+- **React island rule**: Hooks components **must** mount with `client:only="react"` (**never** `client:load` / `client:visible`).
+- **Post-edit self-check**: run `npx astro check` / audits only on **full** or when the user explicitly asks. For **light**, stop after the edit — skip the gate suite — but Content for this turn’s edits still lands in seed/CMS.
+
+## 4. Aesthetic authority reminder
+When `site-build-blueprint` exists: **Material → Composition → Floor** win. Do **not** open `ui-ux-design-system` or `modern-layout-archetypes` as a competing first-pass brief (clarifier only if Floor fails).

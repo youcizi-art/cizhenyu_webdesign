@@ -3,6 +3,8 @@
 本仓库是 **Deploy → Agent 建站** 的标准单站模板（**不走主题包**）。  
 目标：行业 UI/内容可改；缓存、SEO/GEO、sitemap、集合契约等底座不可发明。
 
+**建站美学真源**：站点经 Studio materialize 后以 `site-build-blueprint`（Material → Composition → Floor）为准；本文件管**底座**（缓存/契约/发布）。口径摘要见仓库 `docs/AGENT_CANON.md`。
+
 ## 0. Content vs Skin（强制；与 light/full 正交）
 
 | 层 | 路径 | 规则 |
@@ -11,9 +13,10 @@
 | **Skin** | `src/pages/**`、`src/components/**`、`src/styles/**` | 结构/视觉/短 UI chrome；经 `site-loader` 取数 |
 | **Contract** | `collections.contract.ts` + `enabledModules` + `seed` + `seed.manifest.json` | 三元组同步 |
 
-- **Pipeline 只管强度**：`light` = 小改、可不跑全套门禁；`full` = 交付门禁。**永不豁免**「业务数据进 seed/CMS」——轻量改 slogan 也进 seed，禁止写入 `.astro`/组件字面量。
+- **Pipeline 只管强度**：`light` = 小改、可不跑全套门禁、不强制全站 seed 深度；`full` = 交付门禁。仍有 stub/演示品牌时 auto **必须 full**。**永不豁免**「业务数据进 seed/CMS」。
 - 改文案、字段、集合时读 `content-data-path` skill。
 - **禁止**：页面 `import` seed；页面内 mock 数组当真源；只在 Astro props 发明字段。
+- **主题**：materialize 后 `theme: "brand"` + `brand-tokens.css`；勿改回 `corporate`/`nord` 等内置主题抢权。
 
 ## 1. 分层
 
@@ -51,13 +54,13 @@
 ## 5. 发布形态与升级（同一套站点）
 
 - **一种站点，两种发布**：页面 / loader 只走 `cmsFetchData`；`seed/**` 是可 inject 快照，不是线上可访问库。
-- **`publishMode=static`**：mock 烤 HTML（`deployTarget=pages`）；改 seed 后重建部署。
+- **`publishMode=static`**：mock 烤 HTML；展示站通常 `deployTarget=pages`（**forum/qa 类型仍 workers**）；改 seed 后重建部署。
 - **`publishMode=cms`**：inject 后 `workers_static_assets`（SSR + `/api/revalidate`）；运行时读 CMS。
 - **静态 → CMS**：同 `siteKey` 再 cms 发布即可；禁止另造第二套读法。
 
 ## 6. Agent 建站流程（建议）
 
-1. 读本文件 + `content-data-path` + `docs/CACHE_STRATEGY.md` + 契约  
+1. 读本文件 + `content-data-path` +（若有）`site-build-blueprint` + `docs/CACHE_STRATEGY.md` + 契约  
 2. **先**写/改 `seed/**`（或 CMS），**再**改 Skin；`dataSource: mock` 时经同一 `cmsFetchData` 读出  
 3. 先静态上线：`publishMode=static`；要后台时同站 `publishMode=cms`（建表 + inject + 切 `dataSource: cms`）  
 4. 用 Deploy 的 CF/CMS 权限 build、deploy、清缓存、验收（`npm run accept:cache`）
@@ -70,3 +73,4 @@
 - 把询盘密钥或 CF token 写进前端仓库  
 - 用主题包目录 `src/ui/themes/*` 假设（本模板单站工程）
 - 为静态站单独直读文件 / 线上 GET 原始 seed JSON 作为主数据路径（与 CMS 分叉）
+- 在有 blueprint / `brand-tokens.css` 时把 `theme` 改回 DaisyUI 内置名抢权

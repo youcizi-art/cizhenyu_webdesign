@@ -40,7 +40,7 @@ Strong sites guide the eye with density alternation + column-count changes:
 - **Detail GEO boost**: best answer pinned and highlighted (green verified border) with automatic `QAPage` / `FAQPage` structured data.
 
 ### F. Affiliate review / shopping guide (`affiliate`)
-- **Top comparison table**: below the hero, a horizontal comparison matrix (star rating, key pros/cons, audience fit, prominent outbound buy CTA with `rel="sponsored noopener"`).
+- **Top comparison table**: below the hero, a horizontal comparison matrix (star rating, key pros/cons, audience fit, prominent outbound buy CTA with `rel="sponsored nofollow noopener"`).
 - **Single-product review card**: clear Pros / Cons two-column red-green semantic boxes + objective measured conclusion.
 
 ### G. Single-page / high-conversion landing (`landing`)

@@ -21,7 +21,7 @@ interface Props {
   robots?: string;
   canonicalUrl?: string;
   jsonLdNodes?: Array<Record<string, unknown>>;
-  /** è·³è¿‡å…¬å¼€ HTML é•¿ç¼“å­˜ï¼ˆå¦‚ 404ã€ä¼šå‘˜é¡µã€åŠ¨æ€äº¤äº’é¡µï¼‰ */
+  /** Ìø¹ı¹«¿ª HTML ³¤»º´æ£¨Èç 404¡¢»áÔ±Ò³¡¢¶¯Ì¬½»»¥Ò³£© */
   noStore?: boolean;
 }
 
@@ -40,21 +40,21 @@ const {
 } = Astro.props;
 
 const siteCfg = getResolvedSiteConfig() as Record<string, any>;
-const daisyTheme = String(siteCfg.theme || 'corporate');
+const daisyTheme = String(siteCfg.theme || 'brand');
 const customHeadScript = String(siteCfg.customHeadScript || '').trim();
 const siteName = company.name || getDisplayName();
 const brandColor = String(siteCfg.brand?.primaryColor || '').trim();
 const googleFontsUrl = String(siteCfg.brand?.googleFontsUrl || '').trim();
 const canonicalPath = buildLocalizedPath(locale, restPath);
 
-// æ ‡å‡†åŒ–é›¶ä»£ç è¥é”€åŸ‹ç‚¹æ§½ä½ï¼ˆGA4 / GTM / ç«™é•¿éªŒè¯ï¼‰
+// ±ê×¼»¯Áã´úÂëÓªÏúÂñµã²ÛÎ»£¨GA4 / GTM / Õ¾³¤ÑéÖ¤£©
 const analytics = (siteCfg.analytics || {}) as Record<string, string>;
 const ga4Id = String(analytics.ga4Id || '').trim();
 const gtmId = String(analytics.gtmId || '').trim();
 const googleVerify = String(analytics.googleSiteVerification || '').trim();
 const bingVerify = String(analytics.bingSiteVerification || '').trim();
 
-// å…¨å±€é«˜è½¬åŒ–æ‚¬æµ®è§¦ç‚¹ï¼›CRM æŒ‚ä»¶è§ CrmChatWidgetï¼ˆè¯» site.config.crmWidgetï¼‰
+// È«¾Ö¸ß×ª»¯Ğü¸¡´¥µã£»CRM ¹Ò¼ş¼û CrmChatWidget£¨¶Á site.config.crmWidget£©
 const dock = (siteCfg.conversionDock || {}) as Record<string, any>;
 const dockEnabled = Boolean(dock.enabled);
 const dockWhatsapp = String(dock.whatsapp || '').trim();
@@ -156,7 +156,7 @@ if (noStore) {
           href={dockContactHref}
           class="btn btn-sm btn-outline bg-base-100/95 shadow-md rounded-full px-4"
         >
-          {isZhLocale ? 'ç«‹å³è¯¢ç›˜' : 'Get a Quote'}
+          {isZhLocale ? 'Á¢¼´Ñ¯ÅÌ' : 'Get a Quote'}
         </a>
       </aside>
     ) : null}

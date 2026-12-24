@@ -23,7 +23,7 @@ interface Props {
 
 const { title, description, locale, restPath = '/', company, ogImage, robots, jsonLdNodes = [], noStore = false } = Astro.props;
 const siteCfg = getResolvedSiteConfig() as Record<string, any>;
-const daisyTheme = String(siteCfg.theme || 'nord');
+const daisyTheme = String(siteCfg.theme || 'brand');
 const siteName = company.name || getDisplayName();
 const brandColor = String(siteCfg.brand?.primaryColor || '').trim();
 const googleFontsUrl = String(siteCfg.brand?.googleFontsUrl || '').trim();

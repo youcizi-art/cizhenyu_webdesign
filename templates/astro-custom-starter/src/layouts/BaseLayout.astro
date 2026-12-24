@@ -22,7 +22,7 @@ interface Props {
 
 const { title, description, locale, restPath = '/', company, ogImage, robots, jsonLdNodes = [], noStore = false } = Astro.props;
 const siteCfg = getResolvedSiteConfig() as Record<string, any>;
-const daisyTheme = String(siteCfg.theme || 'corporate');
+const daisyTheme = String(siteCfg.theme || 'brand');
 const siteName = company.name || getDisplayName();
 const brandColor = String(siteCfg.brand?.primaryColor || '').trim();
 const googleFontsUrl = String(siteCfg.brand?.googleFontsUrl || '').trim();
@@ -68,7 +68,7 @@ if (noStore) {
     <main class="flex-1"><slot /></main>
     <footer class="mt-20 border-t border-base-300 py-8">
       <div class="mx-auto flex max-w-6xl items-center justify-between px-4 text-sm text-base-content/60 sm:px-6">
-        <span>© {new Date().getFullYear()} {siteName}</span>
+        <span>? {new Date().getFullYear()} {siteName}</span>
         <a href="/llms.txt" class="hover:text-primary">llms.txt</a>
       </div>
     </footer>

@@ -24,14 +24,14 @@ This spec is a **Floor / Reflex / Finish gate and craft reference**. When the si
 `webdesign_audit_ui_quality` reports three tiers; **only Floor failures set `allPassed=false`**.
 
 ### 1.1 Floor (non-waivable)
-1. **No leftover starter demo brands**: clear PrecisionTech / FlowPulse / PulseWire, etc.; homepage sections must meet the type minimum count.
+1. **No leftover starter demo brands**: clear Replace Brand / PrecisionTech / FlowPulse / PulseWire, etc.; homepage sections must meet the type minimum count.
 2. **Zero nav 404s**; runtime nav only from `seed/nav_menu_item.json` (do not use `site.config.navigation`).
 2b. **No title-only modules / empty detail shells** — Floor fails if homepage sections are headings without cards/body, or enabled list modules lack detail `content` / live `[slug]` routes. Material/token deal does not waive seed authorship.
 3. **No emoji as UI icons** (`@lucide/astro`).
 4. **No purple-pink neon gradients**; brand colors via DaisyUI theme / CSS variables.
 5. **Zero broken images**; when assets are missing, use geometric/parameter-card visual placeholders — never invent image paths.
 6. **No Eyebrow** (small + tracking + uppercase) and **no tracking uppercase labels**.
-7. Affiliate outbound links must use `rel="sponsored …"` when the type requires it.
+7. Affiliate outbound links must use `rel="sponsored nofollow noopener"` when the type requires it.
 
 ### 1.2 Reflex (default bad habits; may waive with a recorded reason)
 - **`transition-all` / `transition: all`** (use `transition-colors` / `shadow` / `transform`).
@@ -77,7 +77,7 @@ Without a blueprint, consult `modern-layout-archetypes`; entities go through the
 
 ## 4. Delivery gates (full pipeline / pre-launch only)
 
-Chat-driven edits follow this turn’s **pipeline** (auto-classified or user-forced): **light** stops after the edit (**skip the gate suite, do not skip Content landing**); **full** or pre-launch runs the gates below.
+Chat-driven edits follow this turn’s **pipeline** (auto-classified or user-forced): **light** stops after the edit (**skip the gate suite and whole-site seed-depth rituals; do not skip Content landing for edits made this turn**); **full** or pre-launch runs the gates below. Auto **must** choose full while Replace-stub / demo brands / title-only / stub-kill detail routes remain. Canon: `docs/AGENT_CANON.md`.
 
 1. `npx astro check`
 2. `webdesign_audit_ui_quality` (Floor must fully pass; when **full + preview is available**, pass `includeRender=true` — geometry Floor covers equal-edges / edge-text / fold / collide; repair Floor failures in ≤2 rounds. `includeCraft=true` optional)

@@ -161,6 +161,8 @@ export function generateSiteAgentsMd(siteKey, displayName) {
 
 本工作区是由 **磁帧鱼 WebDesign Studio** 初始化的独立 **Astro v7 (\`^7.4.12\`) + Tailwind CSS v4 + DaisyUI v5 + Lucide 图标 + \`@astrojs/cloudflare\` v14** 前端站点工程（站点目录标识：\`${siteKey}\`，CMS 集合命名空间：\`${ns}_*\`）。
 
+口径真源摘要：工作室 根或 Studio 仓库 \`docs/AGENT_CANON.md\`（若已同步）；美学以站点内 \`site-build-blueprint\` 为准。
+
 ## 0. Content vs Skin（强制红线）
 
 | 层 | 路径 | 规则 |
@@ -171,35 +173,35 @@ export function generateSiteAgentsMd(siteKey, displayName) {
 
 ### 0.1 数据落点 ⊥ 执行链路（勿混为一谈）
 
-- **数据规范（永恒）**：凡增删改业务数据（文案、实体、字段、集合内容）→ 按内容模式写入 \`seed/**\` 或 CMS；页面/组件只绑 loader 字段。**与本回合是 light 还是 full 无关**——轻量改一句 slogan 也进 seed/CMS，禁止为省事写入 \`.astro\` / 组件字符串。
-- **Pipeline（只管强度）**：\`light\` = 改动面小、完成即停、**不**习惯性跑全套门禁；\`full\` / 上线前 = 跑交付门禁。Pipeline **永不豁免**数据落点规则。
-- 改文案/集合时优先读 \`.agents/skills/content-data-path/SKILL.md\`。
+- **数据规范（永恒）**：凡增删改业务数据 → 按内容模式写入 \`seed/**\` 或 CMS；页面/组件只绑 loader 字段。**与 light/full 无关**——轻量改一句 slogan 也进 seed/CMS。
+- **Pipeline（只管强度）**：\`light\` = 小改、完成即停、**不**跑全套门禁、**不**强制全站 seed 深度；\`full\` / 上线前 = 交付门禁。仍有 stub/演示品牌/title-only/stub-kill 时 **auto 必须 full**。
+- 改文案/集合时读 \`.agents/skills/content-data-path/SKILL.md\`。
 
 ### 0.2 操作要点
 
-- **改模型/字段/集合**：同步 \`collections.contract.ts\` + \`enabledModules\` + \`seed/{logical}.json\` + \`seed.manifest.json\`；\`webdesign_validate_cms_contract\`。禁止只在 Astro props 发明字段。
-- **改内容**：本地 → \`seed/**\`；直连 → CMS；默认禁止双写。首页叙事 → \`content_block\`；产品/文章/FAQ/案例 → 对应集合；导航 → \`nav_menu_item\`。
-- **改 Skin**：可改结构/节奏/token/短 UI chrome；可见业务句必须来自 loader。
-- **禁止**：\`import seed\` / 页面内 mock 数组当真源；为省事关掉 \`content_block\`；把用户长文案贴进 \`.astro\`/TSX。
+- **改模型/字段/集合**：同步 \`collections.contract.ts\` + \`enabledModules\` + \`seed/{logical}.json\` + \`seed.manifest.json\`；\`webdesign_validate_cms_contract\`。
+- **改内容**：本地 → \`seed/**\`；直连 → CMS；默认禁止双写。导航 → \`nav_menu_item\`。
+- **改 Skin**：结构/节奏/token/短 UI chrome；可见业务句必须来自 loader。
+- **禁止**：\`import seed\`；页面内 mock 数组当真源；把用户长文案贴进 \`.astro\`/TSX。
 
 ### 0.3 模式与发布（正交）
 
-- **内容模式**：\`dataSource: "mock"\` = 本地读写 \`seed/**\`；\`cms\` = 直连 CMS。写目标跟随模式；默认禁止双写。本地↔线上完整对齐靠 **更新部署**，不是每次编辑自动同步。
-- **发布形态**：\`publishMode=static|cms\` 只决定 Deploy 怎么发。页面 / loader **只走** \`cmsFetchData\`；\`seed/**\` 是可 inject 快照。**禁止**第二套读法（直读文件 / 线上 GET 原始 seed JSON）。
-- **Pipeline 判定**：默认自动选 \`full\`/\`light\`；专业用户可强制。**full** / 上线前：\`npx astro check\`、\`webdesign_audit_ui_quality\`、\`webdesign_audit_seo_geo\`、\`webdesign_audit_cms_readiness\`。
-- UI 门禁：**Floor** / **Reflex** / **Finish**（见 \`ui-ux-design-system\`）。蓝图 \`visualContract\` 驱动 Skin；Hero-first。
+- **内容模式**：\`dataSource: "mock"\` ↔ \`cms\`；默认禁止双写。完整对齐靠 **更新部署**。
+- **发布形态**：\`publishMode=static|cms\` 只决定 Deploy 怎么发。页面只走 \`cmsFetchData\`。展示站 static 通常 \`pages\`；cms → \`workers_static_assets\`。**forum/qa 在 static 下仍为 workers**。
+- **Pipeline**：full / 上线前跑 \`npx astro check\`、\`webdesign_audit_ui_quality\`、\`webdesign_audit_seo_geo\`、\`webdesign_audit_cms_readiness\`。
+- **美学权威**：有 \`site-build-blueprint\` 时 **Material → Composition → Floor** 为唯一美学 brief；\`ui-ux-design-system\` / \`modern-layout-archetypes\` 仅 Floor 失败或无 blueprint 时 clarifier。门禁分层定义见 \`ui-ux-design-system\`。主题：\`data-theme="brand"\` + \`brand-tokens.css\`，勿改回内置 DaisyUI 主题名抢权。
 
 ## 1. 已注入项目的核心 Skills（按任务阶段查阅，勿每轮通读）
-请在 \`.agents/skills/\`（或 \`.opencode/skill/\`）下按当前任务需要查阅：
-1. **\`content-data-path\`**：业务数据落点、改字段/集合/文案步骤；**与 light/full 正交**（改文案或集合时必读）。
-2. **\`astro-frontend-design\`**：Tailwind v4 + DaisyUI v5、loader 取数与 Skin。
-3. **\`ui-ux-design-system\`**：旗舰视觉节奏 + Floor/Reflex/Finish；结构在 Astro，文案在 seed。
-4. **\`seo-geo-optimization\`**：SeoHead、唯一 H1、JSON-LD、\`/llms.txt\`、\`GeoAnswer\`、边缘缓存。
-5. **\`cms-crm-deploy-workflow\`**：三层字段铁律、建表、\`deploy_inject_seed\`、边缘部署。
+1. **\`site-build-blueprint\`**（若存在）：Material / Composition / Floor — **美学真源**。
+2. **\`content-data-path\`**：业务数据落点（改文案或集合时必读）。
+3. **\`astro-frontend-design\`**：Tailwind / DaisyUI / loader 与 Skin（有 blueprint 时服从 brand tokens）。
+4. **\`ui-ux-design-system\`**：Floor/Reflex/Finish 门禁 clarifier（非第二份首轮 brief）。
+5. **\`seo-geo-optimization\`**：SeoHead、JSON-LD、\`/llms.txt\`、边缘缓存。
+6. **\`cms-crm-deploy-workflow\`**：建表、inject、边缘部署。
 
 ## 2. 推荐对话协作流
-1. **本地模式建站/改稿**：\`dataSource: "mock"\`。业务数据先写 \`seed/*.json\`（含 \`content_block\`），再改 Skin。局部可走 light（**数据仍进 seed**）；完整构建或上线前再跑 audit。
-2. **对接 CMS / 直连线上**：校验契约 → 建表 → 灌 seed → 可切 \`dataSource: cms\`。已静态上线同 \`siteKey\` 再发 cms 升级，勿重写读数路径。
-3. **同步与上线**：更新部署（\`publishMode=cms\` + \`deployMode=update\`）；纯展示可先 \`publishMode=static\`。
+1. **本地建站/改稿**：先 seed（含 \`content_block\`），再 Skin。局部 light（数据仍进 seed）；有 stub 债或首建 → full + audit。
+2. **对接 CMS**：校验契约 → 建表 → 灌 seed → 可切 \`dataSource: cms\`。同 \`siteKey\` cms 升级，勿重写读数路径。
+3. **上线**：\`publishMode=cms\` + \`deployMode=update\`；纯展示可先 \`publishMode=static\`（forum/qa 仍 workers）。
 `;
 }

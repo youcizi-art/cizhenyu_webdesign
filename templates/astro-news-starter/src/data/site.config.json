@@ -5,7 +5,7 @@
   "displayName": "PulseWire Briefing",
   "siteOrigin": "http://127.0.0.1:4321",
   "dataSource": "mock",
-  "theme": "corporate",
+  "theme": "brand",
   "defaultLocale": "en-US",
   "locales": [
     "en-US",

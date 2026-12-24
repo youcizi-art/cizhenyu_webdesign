@@ -384,7 +384,7 @@ export function auditSiteUiQuality(siteDir, siteKey) {
   const minSections = typeof auditRules.minHomepageSections === 'number' ? auditRules.minHomepageSections : 5;
 
   const starterDemoBrandRe =
-    /Industrial OEM & Precision Engineering|工业级精密工程与 OEM 制造|PrecisionTech Solutions|精工智测科技|FlowPulse 脉动|FlowPulse Launch|Signal & Craft|BenchMark Pick|BenchMark 严选评测|PulseWire Briefing|PulseWire 行业脉搏|ClearDocs Knowledge Hub|ClearDocs 知识库|CraftCircle Forum|CraftCircle 创客|Custom Studio Site|AeroDesk Pro X1|FlexRise Lite S2/;
+    /Replace Brand|Industrial OEM & Precision Engineering|工业级精密工程与 OEM 制造|PrecisionTech Solutions|PrecisionTech|精工智测科技|FlowPulse 脉动|FlowPulse Launch|FlowPulse|Signal & Craft|BenchMark Pick|BenchMark 严选评测|PulseWire Briefing|PulseWire 行业脉搏|ClearDocs Knowledge Hub|ClearDocs 知识库|CraftCircle Forum|CraftCircle 创客|Custom Studio Site|AeroDesk Pro X1|FlexRise Lite S2/;
 
   const demoHits = [];
   if (starterDemoBrandRe.test(homeRaw)) {
@@ -488,9 +488,9 @@ export function auditSiteUiQuality(siteDir, siteKey) {
     push(
       'affiliate-sponsored-rel',
       hasSponsored,
-      '联盟外链合规属性 (rel="sponsored nofollow")',
+      '联盟外链合规属性 (rel="sponsored nofollow noopener")',
       hasSponsored
-        ? '已检测到规范的 rel="sponsored" 外链属性'
+        ? '已检测到规范的 rel="sponsored …" 外链属性'
         : '联盟营销站外链 CTA 必须包含 rel="sponsored nofollow noopener"',
       'floor',
     );
@@ -1050,11 +1050,22 @@ export function auditSiteCmsReadiness(siteDir, siteKey) {
   }
 
   // Entity detail depth + leftover scaffold markers
-  const ENTITY_DEPTH = ['product', 'article', 'case_study', 'page', 'industry', 'resource'];
+  const ENTITY_DEPTH = [
+    'product',
+    'article',
+    'case_study',
+    'page',
+    'industry',
+    'resource',
+    'faq',
+    'doc_page',
+    'question',
+    'offer',
+  ];
   const thinEntities = [];
   const stubResidues = [];
   const STUB_MARK_RE =
-    /replace this (?:stub|.*stub)|-stub-1\b|sample answer \(replace\)|请将此 .+ stub|Replace this .+ stub/i;
+    /replace this (?:stub|.*stub)|replace with (?:the |a |plan |outcomes)|rewrite this|rewrite these|-stub-1\b|sample (?:answer|question) \(replace\)|请将此 .+ stub|请改写|请替换|示例(?:问题|回答).*(?:请替换)|Replace this .+ stub/i;
   for (const logical of publicLogicals) {
     if (!ENTITY_DEPTH.includes(logical)) continue;
     const seedPath = join(siteDir, 'seed', `${logical}.json`);
@@ -1075,6 +1086,12 @@ export function auditSiteCmsReadiness(siteDir, siteKey) {
               String(loc?.solution || '').trim() &&
               !STUB_MARK_RE.test(`${loc?.challenge || ''} ${loc?.solution || ''}`);
             if (!ok) thinEntities.push(`${logical}@${locKey}`);
+          } else if (logical === 'faq') {
+            const ans = String(loc?.answer || '').trim();
+            if (!ans || STUB_MARK_RE.test(ans)) thinEntities.push(`${logical}@${locKey}`);
+          } else if (logical === 'offer') {
+            const summary = String(loc?.summary || loc?.content || '').replace(/<[^>]+>/g, '').trim();
+            if (!summary || STUB_MARK_RE.test(summary)) thinEntities.push(`${logical}@${locKey}`);
           } else {
             const body = String(loc?.content || '').replace(/<[^>]+>/g, '').trim();
             if (!body || STUB_MARK_RE.test(String(loc?.content || ''))) {

@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
-/* 预置常用商业级 DaisyUI v5 主题；Agent 可按行业切换 data-theme 或定制 @plugin "daisyui/theme" */
+/* Built-in DaisyUI themes as bare-template fallback. After materialize: brand-tokens.css + data-theme="brand". */
 @plugin "daisyui" {
   themes: corporate --default, business --prefersdark, light, nord, lofi, emerald, luxury, dim;
 }
@@ -9,7 +9,7 @@
 @layer base {
   html {
     scroll-behavior: smooth;
-    /* visualContract 可覆盖 --font-display / --font-body；避免 Inter/Roboto 独占默认栈 */
+    /* visualContract �ɸ��� --font-display / --font-body������ Inter/Roboto ��ռĬ��ջ */
     --font-display: "Segoe UI", "PingFang SC", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif;
     --font-body: "Segoe UI", "PingFang SC", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif;
     font-family: var(--font-body);

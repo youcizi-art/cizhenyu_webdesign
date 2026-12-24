@@ -29,7 +29,7 @@ Studio top bar can switch modes, or use **`webdesign_set_content_mode`** (`mode:
 
 | publishMode | Build reads | What Deploy does | Live content edits |
 | --- | --- | --- | --- |
-| **static** | Force PUBLIC_DATA_SOURCE=mock (seed transport); content baked into the artifact | Upload dist only (`deployTarget=pages` for showcase); no inject, no FrontendSite | After seed changes, **rebuild and redeploy** |
+| **static** | Force PUBLIC_DATA_SOURCE=mock (seed transport); content baked into the artifact | Showcase → `deployTarget=pages`; **forum/qa stay `workers_static_assets`** even under static | After seed changes, **rebuild and redeploy** |
 | **cms** | After bootstrap+seed inject, PUBLIC_DATA_SOURCE=cms (Binding preferred / api fallback) | inject + **workers_static_assets** SSR upload + FrontendSite webhook | Edit CMS → `/api/revalidate` (edge purge); HIT visitors skip CMS |
 
 **Static → CMS upgrade** (same siteKey, no page rewrite):
@@ -38,7 +38,7 @@ Studio top bar can switch modes, or use **`webdesign_set_content_mode`** (`mode:
 3. switch dataSource: cms / Studio live;
 4. **Forbidden**: inventing a second static-only read path (direct file reads, live GET of raw seed JSON as primary path, etc.).
 
-**Cache:** cms → `workers_static_assets`（SSR + `/api/revalidate`）；static 展示站 → `pages`。详见 `docs/DEPLOY_CACHE_BRIDGE.md`。
+**Cache:** cms → `workers_static_assets`（SSR + `/api/revalidate`）；static 展示站 → `pages`；**forum/qa 例外仍 workers**。详见 `docs/DEPLOY_CACHE_BRIDGE.md`。Canon: `docs/AGENT_CANON.md` §4。
 
 ## 1. Check Deploy environment context first
 Call `deploy_get_context` first:
@@ -78,4 +78,4 @@ After collections exist, do not hand-write per-row insert scripts:
 ## 5. One-shot build & publish to Cloudflare edge
 1. Before go-live (full delivery), run `npx astro check` and `webdesign_audit_seo_geo` to zero errors; do not apply this ritual to unrelated light edit turns.
 2. Confirm the target domain with the user (leave empty for default `*.workers.dev`, or pick a custom subdomain under `cf.zones`, e.g. `www.example.com`).
-3. Call **`deploy_publish_site`**（`siteKey`、`domain`、`confirm: true`）：cms → workers + FrontendSite；static → pages。
+3. Call **`deploy_publish_site`**（`siteKey`、`domain`、`confirm: true`）：cms → workers + FrontendSite；static 展示站 → pages（forum/qa 仍 workers）。
