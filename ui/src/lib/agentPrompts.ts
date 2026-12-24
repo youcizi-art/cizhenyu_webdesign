@@ -12,7 +12,7 @@ export function CONTENT_MODE_HINT(dataSource: 'mock' | 'cms' | string): string {
 }
 
 export function CMS_CRM_DEPLOY_AGENT_PROMPT(siteKey: string): string {
-  return `Follow cms-crm-deploy-workflow (and the site template AGENTS.md). Validate collections.contract.ts, then use cmsmcp to idempotently create the nav group, required models, and all collections for site ${siteKey} (public/submit/member policies per site type; when reuseGlobalModel: true do not create parallel business models). Then call deploy_inject_seed (confirm: true) to inject seed/ multilingual data and media into CMS and switch dataSource to "cms". Reply to the user in their UI language; keep code and paths in English.`;
+  return `Follow cms-crm-deploy-workflow (and the site AGENTS.md). Prefer one-shot deploy_publish_site (publishMode=cms, confirm:true) for site ${siteKey} — it bootstraps models/collections, injects seed/, builds workers, and registers FrontendSite. Validate collections.contract.ts first. Use cmsmcp ensure tools only to repair gaps, not as the default path. reuseGlobalModel: true → do not create parallel business models. Reply in the user's UI language; keep code/paths in English.`;
 }
 
 /** Wizard handoff: user chose publish options; Agent should execute deploy_publish_site. */
@@ -25,7 +25,7 @@ export type SitePublishAgentBrief = {
   deployMode: 'create' | 'update';
   /** CMS create only: purge site ns then rebuild */
   clearRebuild?: boolean;
-  /** static→pages；cms→workers_static_assets */
+  /** static→pages（forum/qa 仍 workers）；cms→workers_static_assets */
   deployTarget?: string;
   domain?: string;
   projectName?: string;
@@ -76,9 +76,9 @@ export function SITE_PUBLISH_AGENT_PROMPT(brief: SitePublishAgentBrief): string 
     `1. 调用 deploy_get_context：确认 cf.authorized；若 publishMode=cms 还需 cms.loggedIn 与 cms.origin。`,
     `2. 可选：webdesign_audit_seo_geo / 上线门禁；有硬伤先修复再部署。`,
     brief.publishMode === 'cms'
-      ? `3. CMS 路径：校验 collections.contract.ts；需要时 cmsmcp 建表；deploy_inject_seed（confirm:true；update 时 skipExisting:true；clearRebuild 仅新建清空时 true）。dataSource=cms。deployTarget=workers_static_assets。`
-      : `3. 纯静态：勿改 dataSource/勿灌 CMS；mock 烤 pages 产物。同 siteKey 可后再 cms 发布。`,
-    `4. 调用 deploy_publish_site（confirm:true）并传入：`,
+      ? `3. CMS：先 webdesign_validate_cms_contract；再直接 deploy_publish_site（内含 bootstrap+inject+workers；勿先单独 inject 再 publish 除非补洞）。update 时 skipExisting；clearRebuild 仅新建清空。cmsmcp ensure 仅作缺表补洞。`
+      : `3. 纯静态：勿改 dataSource/勿灌 CMS；mock 烤产物（展示站 pages；forum/qa 仍 workers）。同 siteKey 可后再 cms 发布。`,
+    `4. 调用 deploy_publish_site（confirm:true；此 confirm 是工具门闩，不是聊天里等人点头）并传入：`,
     `   - siteKey: ${brief.siteKey}`,
     `   - publishMode: ${brief.publishMode}`,
     `   - deployMode: ${brief.deployMode}`,
@@ -88,9 +88,9 @@ export function SITE_PUBLISH_AGENT_PROMPT(brief: SitePublishAgentBrief): string 
     brief.domain ? `   - domain: ${brief.domain}` : `   - domain: （省略）`,
     brief.projectName ? `   - projectName: ${brief.projectName}` : null,
     brief.publishMode === 'cms'
-      ? `   注意：cms → workers_static_assets，勿改 pages 烤静态。`
-      : `   注意：static → pages。`,
-    `5. 成功后把线上 URL 告知用户；失败则根据日志修复后重试（可多次调用工具）。`,
+      ? `   注意：cms → workers_static_assets；改稿靠 /api/revalidate 的 paths/collections 局部失效，勿默认 purge=all。`
+      : `   注意：static → pages（forum/qa 例外仍 workers_static_assets）。`,
+    `5. 成功后把线上 URL 告知用户；失败则根据日志修复后重试。`,
     brief.enableCrmWidget && brief.crmRegistration && brief.crmRegistration.mode !== 'skip'
       ? `6. 本站已启用 CRM 挂件。部署成功后用最终 hostname 调用 crmmcp：${
           brief.crmRegistration.mode === 'create'

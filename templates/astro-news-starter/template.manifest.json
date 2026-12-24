@@ -10,7 +10,7 @@
     "primaryColor": "#0f172a",
     "accentColor": "#dc2626",
     "surfaceMode": "light",
-    "daisyTheme": "corporate",
+    "daisyTheme": "brand",
     "recommendedTemplate": "tech-newsroom-grid",
     "enableConversionDock": false,
     "enableNewsletter": true,

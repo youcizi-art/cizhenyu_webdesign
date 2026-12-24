@@ -99,6 +99,6 @@ export function buildContentModePromptBlock(modeOrDataSource) {
 - Current Studio mode is **local**: content reads/writes target \`seed/*.json\` (+ \`seed/media/\`). Do **not** call cmsmcp entity writes or change live CMS data unless the user explicitly asks for live/online edits or dual-write.
 - Do **not** dual-write by default. Dual-write only when the user clearly asks for both sides.
 - If a record exists only locally, update seed only. If the user points at online-only data while in local mode, ask to switch to live or pull via update deploy — do not invent a second truth.
-- To push local drafts online, use **update deploy** (\`deploy_publish_site\` publishMode=cms, deployMode=update). Static-only sites use publishMode=static (same loader; bake seed at build); upgrade later with publishMode=cms on the same siteKey — never invent a second read path.
+- To push local drafts online, use **update deploy** (\`deploy_publish_site\` publishMode=cms, deployMode=update). Static-only sites use publishMode=static (same loader; bake seed at build — showcase → pages, **forum/qa stay workers**); upgrade later with publishMode=cms on the same siteKey — never invent a second read path.
 - Reply briefly which side you changed (local seed / live CMS / both).`;
 }

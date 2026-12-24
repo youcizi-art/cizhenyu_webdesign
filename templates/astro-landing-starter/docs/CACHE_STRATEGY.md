@@ -1,78 +1,41 @@
-# 边缘 HTML 缓存策略
+# 边缘 HTML 缓存
 
-> 目标：Cloudflare 免费架构下支撑 **日 UV ≥ 15000**。  
-> 原则：**公开页长缓存落在边缘；CMS 变更时精准失效；MISS 时按 URL SSR（调 CMS），不把 UV 压力堆在算力上。**
->
-> - static → pages（烤 HTML）
-> - cms → workers_static_assets（SSR + /api/revalidate）
-> 禁止另造第二套读法。
+> **仓库真源**（改这里，再同步到各 `templates/*/docs/CACHE_STRATEGY.md`）。  
+> 口径：`docs/AGENT_CANON.md` §4；桥契约：`docs/DEPLOY_CACHE_BRIDGE.md`。  
+> static → pages（**forum/qa 仍 workers**）；cms → `workers_static_assets` + `/api/revalidate`。禁止第二套读法。
 
-## 正确链路（仅 workers 运行时）
+## 原则
 
-```text
-访客 → Cloudflare 边缘
-  ├─ HIT（默认 48h）→ 直接返回 HTML（不进 Function）
-  └─ MISS → 运行时 SSR（调 CMS API）→ 写回边缘长缓存
-       └─ Worker Cache API 仅作同 colo 回落
+公开页默认 **48h** 边缘 HIT（最低 24h）。新鲜度靠 **页级 / 集合级 Zone Purge** + `HTML_CACHE_EPOCH`，勿用短 TTL 冒充。
 
-编辑保存 → CMS webhook POST /api/revalidate（collections + paths 详情/列表）
-  → Zone Purge：优先 files / prefixes（页级），非整 host
-  → 清 Worker 回落缓存（HTML_CACHE_EPOCH 世代键）
-  → 下一位访客对该路径 MISS → SSR → 再写入 48h
-```
-
-## 纯静态 pages（仅 publishMode=static）
-
-```text
-改 seed → deploy_publish_site 重建 → 上传新 dist
-  ├─ dist/_headers：公开 HTML 48h；/api/* no-store（构建脚本写入）
-  ├─ 每次部署 bump HTML_CACHE_EPOCH（WebDesign → Deploy env 注入）
-  └─ 自定义域：Zone Cache Rules（Deploy ensureHtmlCacheRules / 桥 /v1/cf/ensure-cache-rules）
-边缘 HIT 不依赖 middleware（pages 静态无 middleware）
-```
-
-## 前端职责
-
-1. TTL：`site.config.json` → `cache.revalidateSeconds`，默认 **172800（48h）**，最低 **86400（24h）**
-2. 响应头：`Cache-Control: public, s-maxage=…, stale-while-revalidate=…` + `CDN-Cache-Control` + `Cache-Tag`  
-   - **workers**：`BaseLayout` → `applyCacheHeaders`  
-   - **pages**：构建写入 `dist/_headers`（同上语义）
-3. `POST /api/revalidate`：校验 secret；支持 `collections` / `paths` / `purge=all|chrome`（**仅 workers**）
-4. 验收：`npm run accept:cache`（`ACCEPT_CACHE_MODE=pages|workers|auto`）  
-   看 **`cf-cache-status: HIT`**；仅有 `X-HTML-Cache: HIT` 而 Function 仍涨 = 只命中 Worker 回落
-
-## 部署侧 Cache Rules（自定义域必需）
-
-自定义域绑定时应由 **Deploy**（或 WebDesign 部署后桥调用）幂等写入：
-
-| description | 作用 |
+| 形态 | HIT 路径 |
 | --- | --- |
-| `cizhenyu-deploy:api:{host}` | `/api/*` → 不缓存 |
-| `cizhenyu-deploy:html:{host}` | 公开 GET → 边缘 48h |
+| workers | 边缘 → MISS 时 SSR(CMS) → 写回 48h |
+| pages | 烤 HTML + `dist/_headers`；改 seed 后重建部署 |
 
-`*.pages.dev` / `*.workers.dev` 跳过 Zone Rules，依赖 `_headers` / 运行时响应头。
+## 失效粒度（workers / CMS）
 
-生产需写入项目环境变量：`CF_ZONE_ID`、`CF_API_TOKEN`、`REVALIDATE_SECRET`、**`HTML_CACHE_EPOCH`（每次部署递增）**。
+`POST /api/revalidate`（secret 校验）支持三档，**默认按改动面局部失效，不是每次全站**：
 
-WebDesign 部署 payload 会带：`htmlCacheEpoch`、`ensureHtmlCacheRules: true`、`env.HTML_CACHE_EPOCH`（见仓库 `docs/DEPLOY_CACHE_BRIDGE.md`）。
+| 方式 | Body | 效果 |
+| --- | --- | --- |
+| **单条 / 指定页** | `paths: ["/products/slug", "/articles/slug"]` | 只清这些 URL（含各 locale 展开） |
+| **集合局部** | `collections: ["product"]` 或 `{ns}_product` | 按 `revalidate-map` 清该集合相关列表/入口前缀 |
+| **Chrome 局部** | `purge: "chrome"` | 导航/公司信息等头尾影响的入口页 |
+| **全量** | `purge: "all"` | `/*` 全站（仍可用；CMS 大改或发版时） |
 
-## AI 爬虫偏好（与 SEO/GEO 联动）
+CMS 改稿 → FrontendSite webhook 应带 **改动集合 + 详情/列表 paths**；禁止无脑 `purge=all`。静态 pages 无 runtime revalidate：改 seed 后重建部署。
 
-模板 `/robots.txt` 默认：
+## TTL 真源
 
-- Allow：常规搜索 + AI **搜索/引用**（如 `OAI-SearchBot`）
-- Disallow：AI **训练**（如 `GPTBot`、`Google-Extended`）
+1. `site.config.cache.revalidateSeconds`（默认 172800）— 构建 `_headers` / 本地默认  
+2. Deploy 注入 `HTML_CACHE_TTL_SECONDS` — **workers 运行时优先**（可在 Deploy 改 TTL，无需改仓库）  
+3. 同次部署：`htmlCacheTtlSeconds` + Zone Cache Rules `edgeTtl`（见桥契约）
 
-可在 `site.config.json` → `aiCrawlers` 调整。Cloudflare 建议同步开启 AI Crawl Control（Training=Disallow）+ Bot Preference Sync。
+## 前端
 
-平台冻结规范见仓库根目录 `AGENTS.md`。
+1. workers：`applyCacheHeaders`（读上表 TTL）  
+2. pages：构建写 `_headers`  
+3. 验收：`npm run accept:cache`（看 `cf-cache-status: HIT`）
 
-## 本地验收
-
-```bash
-# workers
-ACCEPT_CACHE_MODE=workers SITE_BASE=https://www.example.com REVALIDATE_SECRET=... npm run accept:cache
-
-# pages（不强制 POST revalidate）
-ACCEPT_CACHE_MODE=pages SITE_BASE=https://www.example.com npm run accept:cache
-```
+自定义域：Deploy 写入 Cache Rules（api no-store + html 长 TTL）。详情见 `DEPLOY_CACHE_BRIDGE.md`。

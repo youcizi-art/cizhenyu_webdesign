@@ -72,15 +72,20 @@ Default action: **write into seed/CMS** → wire up. Forbidden: “paste into HT
 - Using new field names in pages without updating the contract
 - Using light “stop after edit” as an excuse to skip seed/CMS writes
 
-## 5. Pre-completion checklist (any pipeline)
+## 5. Pre-completion checklist
 
-- [ ] New/changed business sentences this turn appear in seed or CMS, not only in HTML
-- [ ] modules ↔ contract ↔ seed(+manifest) ↔ `seed-registry.ts` still aligned
+**Every pipeline (incl. light)** — Content 落点：
+
+- [ ] This turn’s business sentences are in seed/CMS, not only HTML
 - [ ] Reads still go only through `cmsFetchData` / site-loader
 - [ ] You can point to which files are Content and which are Skin
-- [ ] **Depth**: no title-only homepage modules (`content_block.features` ≥2 real cards when present); list entities have non-empty detail `content` (cases: challenge+solution); no `Replace this stub` / `*-stub-1` residue left as “done”
-- [ ] **Routes**: enabled modules must not keep stub-kill `getStaticPaths(){ return [] }` detail pages
 
-`webdesign_audit_cms_readiness`: required for **full** / pre-launch only. **Not** forced on light — do not use a visual-only light turn to silently rewrite whole-site seed depth; if stub/demo-brand/title-only debt remains, escalate to **full** (or tell the user to force full). Never use “audit not run” to hide data written into pages.
+**full / pre-launch only** — Depth & routes（light 勿借此全站深写 seed）：
+
+- [ ] modules ↔ contract ↔ seed(+manifest) ↔ `seed-registry.ts` aligned
+- [ ] **Depth**: no title-only homepage modules (`content_block.features` ≥2 when present); list entities have detail body; no `Replace this stub` / `*-stub-1` as “done”
+- [ ] **Routes**: enabled modules must not keep stub-kill `getStaticPaths(){ return [] }`
+
+`webdesign_audit_cms_readiness`: **full** / pre-launch only. Stub/demo-brand/title-only debt on light → escalate to **full**. Never use “audit not run” to hide data written into pages.
 
 Canon: `docs/AGENT_CANON.md` (Content vs Skin ⊥ light/full).

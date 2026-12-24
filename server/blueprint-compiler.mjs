@@ -28,15 +28,10 @@ import { buildStylePackDesignBrief, getStylePack } from './style-packs.mjs';
 import { buildMaterialsPromptBlock, rebuildContentBrief } from './doc-parse.mjs';
 import { syncContractAndModulesFromSeed } from './cms-seed-reconcile.mjs';
 import { buildContentModePromptBlock } from './content-mode.mjs';
+import { ROOT } from './paths.mjs';
 
-const SKILL_SYNC_DIRS = [
-  join('.dsh', 'skills', 'site-build-blueprint'),
-  join('.agents', 'skills', 'site-build-blueprint'),
-  join('.opencode', 'skills', 'site-build-blueprint'),
-  join('.opencode', 'skill', 'site-build-blueprint'),
-  join('.cursor', 'skills', 'site-build-blueprint'),
-  join('.claude', 'skills', 'site-build-blueprint'),
-];
+/** Sole on-disk blueprint skill (no multi-engine full/pointer fan-out). */
+const SKILL_CANON_REL = join('.agents', 'skills', 'site-build-blueprint');
 
 const CRM_WIDGET_MARK_START = '<!-- cizhenyu-crm-widget -->';
 const CRM_WIDGET_MARK_END = '<!-- /cizhenyu-crm-widget -->';
@@ -222,7 +217,7 @@ function siteTypeCompositionRhythm(siteTypeId) {
     landing: 'Anchor nav → Hero → pain/contrast → feature bento → social proof → offer/pricing → FAQ → lead form CTA',
     news: 'Focus matrix (lead + flash rail) → channel pills → article streams → sticky subscribe/topics',
     blog: 'Quiet publishing hero → featured posts → single-column reading rhythm (prose) → series/tags',
-    affiliate: 'Method hero → comparison matrix → product cards (Pros/Cons) → FAQ → sponsored CTAs with rel=sponsored',
+    affiliate: 'Method hero → comparison matrix → product cards (Pros/Cons) → FAQ → sponsored CTAs with rel="sponsored nofollow noopener"',
     qa: 'Search + ask CTA → question list (answers/accepted) → detail with best-answer highlight + FAQ/GeoAnswer',
     forum: 'Node nav + thread list + compose CTA; member routes noStore; compact high-density chrome',
     custom: 'Follow enabled modules and recipe; keep one clear homepage story arc without inventing CMS fields',
@@ -230,23 +225,15 @@ function siteTypeCompositionRhythm(siteTypeId) {
   return map[id] || map.b2b;
 }
 
-/** Floor only — hard gates, not a second aesthetic essay. */
+/** Floor only — hard gates (detail in docs/AGENT_CANON.md + ui-ux clarifier). */
 function buildFloorRulesBlock() {
   return [
     '## Floor (non-negotiable)',
-    '- **Content vs Skin**: business copy only in `seed/*.json` (local) or CMS (live); Astro is structure/visual; load via `site-loader`. **Orthogonal to pipeline**: light never exempts seed/CMS writes — a one-line slogan still goes in seed/CMS, never into `.astro`/component string literals. (Canon: repo `docs/AGENT_CANON.md`.)',
-    '- **Seed depth before polish**: rewrite scaffold stubs (`Replace this stub…`, `*-stub-1`) into real copy for **all** configured locales; homepage `content_block.features` needs ≥2 real cards; list entities need non-empty detail `content` (cases: challenge+solution). Title-only sections are a Floor fail.',
-    '- **Material deal = tokens only**: accepting compiled `brand-tokens.css` / Composition does **not** mean skip authoring seed. “Do not invent facts” ≠ leave stubs empty.',
-    '- **No starter demo brands** (Replace Brand / PrecisionTech / FlowPulse / etc.); purge from seed and chrome before polish.',
-    '- **Zero 404 nav**; runtime nav reads `seed/nav_menu_item.json` only (not site.config.navigation).',
-    '- **No emoji-as-UI**; use `@lucide/astro`.',
-    '- **No scattered hex / neon purple-pink stacks**; consume `brand-tokens.css` / DaisyUI `brand` theme only.',
-    '- **No broken images**; use real `seed/media`, `webdesign_search_open_photos` / photo deal + `[data-wd-slot]`, or geometric slots — never invent local image paths.',
-    '- **Photo credits**: when using open-license stand-ins, keep one footer `Photo credits:` line or pass `credit` into `WdVisualSlot` — never pass stand-ins off as the client\'s own.',
-    '- **Accept the Material deal**: do not re-pick a second palette, font stack, or hero system outside compiled `brand-tokens.css` / Composition.',
-    '- **No eyebrow / tracked-uppercase promo chips** as a default chrome habit.',
-    '- Affiliate outbound CTAs must use `rel="sponsored nofollow noopener"` when applicable.',
-    '- **Enabled modules need live detail routes**: never ship `getStaticPaths(){ return [] }` stub-kill pages for modules that are enabled.',
+    '- Content → `seed/**`/CMS only; Astro is Skin. Light never exempts seed writes. See `docs/AGENT_CANON.md`.',
+    '- Before polish: purge Replace-stub / demo brands; `content_block.features` ≥2 real cards; list entities have detail body; enabled modules must not ship stub-kill `return []` routes.',
+    '- Tokens only (`brand-tokens.css` / `data-theme="brand"`). No second palette/fonts. No emoji UI. No purple-pink neon. No invented image paths (photo deal / geometric slots OK; credit open photos).',
+    '- Nav from `seed/nav_menu_item.json` only (zero 404). No eyebrow / tracked-uppercase chips by default.',
+    '- Affiliate CTAs: `rel="sponsored nofollow noopener"`.',
   ].join('\n');
 }
 
@@ -291,12 +278,12 @@ function buildCompositionBlock({
   const hints = Array.isArray(pack?.agentHints) ? pack.agentHints.filter(Boolean) : [];
   if (hints.length) {
     lines.push('- **Mood hints**:');
-    for (const h of hints.slice(0, 6)) lines.push(`  - ${h}`);
+    for (const h of hints.slice(0, 3)) lines.push(`  - ${h}`);
   }
   const avoid = Array.isArray(pack?.avoid) ? pack.avoid.filter(Boolean) : [];
   if (avoid.length) {
     lines.push('- **Avoid**:');
-    for (const h of avoid.slice(0, 6)) lines.push(`  - ${h}`);
+    for (const h of avoid.slice(0, 3)) lines.push(`  - ${h}`);
   }
 
   const recipe = String(template?.agentPromptEn || template?.agentDesignPrompt || '').trim();
@@ -321,16 +308,6 @@ function buildMaterialVisualBlock(bp, surfaceMode) {
     `- Use \`data-theme="brand"\` + \`src/styles/brand-tokens.css\` + \`src/data/design-tokens.json\` (primary \`${bp.primaryColor}\`, accent \`${bp.accentColor}\`, surface \`${surfaceMode}\`).`,
     '- **Do not** re-derive colors/fonts in prose or scatter raw hex. Tokens are the only Material authority — **accept this deal**.',
   ].join('\n');
-}
-
-/** @deprecated thin alias */
-function formatVisualContractBlock(vc, surfaceMode = 'light', variation = null) {
-  return buildCompositionBlock({
-    siteTypeId: 'b2b',
-    vc,
-    variation,
-    surfaceMode,
-  });
 }
 
 function writeJsonPretty(file, value) {
@@ -1324,7 +1301,7 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
   });
 
   const objectResearchBlock = objectContextSummary?.trim()
-    ? `\n## 6. Linked Object research (positioning & buyer persona)\n${objectContextSummary.trim().slice(0, 7500)}\n`
+    ? `\n## 6. Linked Object research\n${objectContextSummary.trim().slice(0, 4000)}\n`
     : '';
 
   const skillModeLine = isUpdateBuild
@@ -1335,11 +1312,11 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
     industryId: bp.industryId,
     siteType: bp.siteType,
     query: bp.topic,
-    limit: 4,
+    limit: 2,
   });
   const openPhotos = photoDeal.photos?.length
     ? photoDeal.photos
-    : searchOpenPhotos({ industryId: bp.industryId, siteType: bp.siteType, query: bp.topic, limit: 3 });
+    : searchOpenPhotos({ industryId: bp.industryId, siteType: bp.siteType, query: bp.topic, limit: 2 });
   const photoCreditsLine = photoDeal.creditsLine || '';
 
   const skillMd = `---
@@ -1378,13 +1355,13 @@ ${buildFloorRulesBlock()}
 Written to \`src/data/contracts/collections.contract.ts\`. Never invent fields outside the contract:
 ${moduleLines}
 
-## 4. Reference Sites & Photo Deal
+## 4. Refs / photos / gates
 ${refLines}
-${refSites.length > 0 ? '\n> Call `webdesign_inspect_reference_site` (or `firecrawl`) before coding. Never copy trademarks or copyrighted assets.' : ''}
-- **Photo deal** (accept these stand-ins when client photos are absent; call \`webdesign_search_open_photos\` with \`deal=true\` to refresh). Prefer client \`seed/media\` first. Use \`WdVisualSlot\` / \`[data-wd-slot]\`; never invent local paths; never claim stand-ins are the client's own room/staff/product.
-${openPhotos.map((p) => `  - \`${p.id}\` · \`${p.title}\` (${p.license}): ${p.url} — credit: \`${p.credit}\``).join('\n')}
-${photoCreditsLine ? `- **Footer credits line** (paste once): \`${photoCreditsLine}\`` : ''}
-- **Delivery gates**: for **full** / pre-ship — \`npx astro check\`, \`webdesign_audit_ui_quality\` with \`includeRender=true\` when preview URL is available (fix Floor fails ≤2 rounds), \`webdesign_audit_seo_geo\`, \`webdesign_audit_cms_readiness\`. **Light** turns skip this **gate suite** only — Content vs Skin / seed|CMS write path still always applies (see \`content-data-path\`).
+${refSites.length > 0 ? '\n> Inspect refs with `webdesign_inspect_reference_site`; never copy trademarks.' : ''}
+- Photos: prefer \`seed/media\`; else accept deal below (\`webdesign_search_open_photos\` deal=true to refresh). \`WdVisualSlot\` / \`[data-wd-slot]\`; credit open photos once; never invent paths.
+${openPhotos.map((p) => `  - \`${p.id}\`: ${p.url} (\`${p.credit}\`)`).join('\n')}
+${photoCreditsLine ? `- Footer: \`${photoCreditsLine}\`` : ''}
+- Gates (**full** only): \`astro check\`, \`webdesign_audit_ui_quality\` (+render if preview), \`seo_geo\`, \`cms_readiness\`. Light skips gates; Content still lands in seed/CMS.
 ${realMaterialsBlock}${objectResearchBlock}`;
 
   const designBriefMd = stylePack
@@ -1396,18 +1373,23 @@ ${realMaterialsBlock}${objectResearchBlock}`;
       })
     : '';
 
-  for (const rel of SKILL_SYNC_DIRS) {
-    const destDir = join(siteDir, rel);
-    mkdirSync(destDir, { recursive: true });
-    writeFileSync(join(destDir, 'SKILL.md'), skillMd, 'utf8');
-    if (designBriefMd) {
-      writeFileSync(join(destDir, 'DESIGN.md'), designBriefMd, 'utf8');
-    }
-  }
+  const canonSkillDir = join(siteDir, SKILL_CANON_REL);
+  mkdirSync(canonSkillDir, { recursive: true });
+  writeFileSync(join(canonSkillDir, 'SKILL.md'), skillMd, 'utf8');
   if (designBriefMd) {
+    const demoted = `> **Not the first-pass aesthetic brief.** Read \`.agents/skills/site-build-blueprint/SKILL.md\` §2 first. This file is optional style-pack detail only.\n\n${designBriefMd}`;
+    writeFileSync(join(canonSkillDir, 'DESIGN.md'), demoted, 'utf8');
     const dataDir = join(siteDir, 'src', 'data');
     mkdirSync(dataDir, { recursive: true });
-    writeFileSync(join(dataDir, 'design-brief.md'), designBriefMd, 'utf8');
+    writeFileSync(join(dataDir, 'design-brief.md'), demoted, 'utf8');
+  }
+
+  // Sync Agent Canon into the site so AGENTS/Floor links resolve in-workspace.
+  const docsDestDir = join(siteDir, 'docs');
+  mkdirSync(docsDestDir, { recursive: true });
+  for (const name of ['AGENT_CANON.md', 'CACHE_STRATEGY.md']) {
+    const src = join(ROOT, 'docs', name);
+    if (existsSync(src)) copyFileSync(src, join(docsDestDir, name));
   }
 
   // 5. Build concise, high-signal English prompt (details live in SKILL.md to avoid context bloat)
@@ -1457,14 +1439,9 @@ function sharedPromptBlocks(bp, siteTypeSpec, activeModules, refSites, tplManife
           .join(' ; ')}`
       : '';
   const pack = stylePack || getStylePack(bp.stylePackId);
-  const compositionSummary = buildCompositionBlock({
-    siteTypeId: bp.siteType || siteTypeSpec.id,
-    stylePack: pack,
-    template,
-    vc,
-    variation: extra.variation || null,
-    surfaceMode: bp.surfaceMode || 'light',
-  });
+  // Do not embed full Composition here — sole dump lives in site-build-blueprint/SKILL.md.
+  const compositionPointer =
+    'Read **only** `.agents/skills/site-build-blueprint/SKILL.md` §2 (Material → Composition → Floor). Do not open `DESIGN.md`, `design-brief.md`, `ui-ux-design-system`, or `modern-layout-archetypes` as a competing first-pass brief.';
 
   return {
     navSummary,
@@ -1472,7 +1449,7 @@ function sharedPromptBlocks(bp, siteTypeSpec, activeModules, refSites, tplManife
     visualContract: vc,
     resolvedLogo,
     refLine,
-    compositionSummary,
+    compositionPointer,
     pack,
   };
 }
@@ -1497,37 +1474,24 @@ function buildInitialBuildPrompt(
       ? 'workers_static_assets (SSR; forum/qa stay workers even under publishMode=static)'
       : 'pages (static SSG; no dist/server/entry.mjs)';
 
-  return `Build the first commercial site for "${bp.displayName || siteKey}" (type: \`${siteTypeSpec.id}\`, dir: \`${siteKey}\`).
-Reply in the user's UI language; keep all code, paths, and identifiers in English.
+  const materialsFirst =
+    bp.contentSourceMode === 'materials' || (Array.isArray(bp.materialDocs) && bp.materialDocs.length);
+  return `Build the first commercial site for "${bp.displayName || siteKey}" (\`${siteTypeSpec.id}\` / \`${siteKey}\`).
+Reply in the user's UI language; code/paths in English.
 
-[AUTHORITY]
-1. **Material**: consume pre-compiled \`src/styles/brand-tokens.css\` + \`data-theme="brand"\` (do not invent a second palette/font).
-2. **Composition + Floor** (sole aesthetic brief — also in SKILL.md):
-${b.compositionSummary}
+[AUTHORITY] Material = \`brand-tokens.css\` + \`data-theme="brand"\`. ${b.compositionPointer} Canon: \`docs/AGENT_CANON.md\`.
 
-3. Do **not** open \`ui-ux-design-system\` or \`modern-layout-archetypes\` as competing specs unless a Floor check fails and you need a clarifier.
+[HARD]
+- Topic: ${bp.topic || 'Match the blueprint'}
+- Logo: ${b.resolvedLogo ? `**preserve** \`${b.resolvedLogo}\` in Header/Footer + company_info` : 'wordmark + Lucide mark'}
+- Rewrite all demo/scaffold \`seed/*.json\` for \`${bp.locales.join(', ')}\` (default \`${bp.defaultLocale}\`, English-first); sync modules ↔ contract ↔ seed(+manifest) ↔ registry. Purge stubs/demo brands before polish (\`features\` ≥2; detail bodies; no stub-kill on enabled modules).
+- Copy: ${materialsFirst ? '**materials-first** — \`.webdesign/content-brief.md\` + SKILL materials' : 'agent-authored from topic'}
+- Nav (${b.moduleList}) zero-404 · deploy \`${deployMode}\`${b.refLine}
 
-[HARD REQUIREMENTS]
-- **Topic**: ${bp.topic || 'Build a commercial website matching the blueprint'}
-- **Brand Logo**: ${b.resolvedLogo ? `**MUST PRESERVE** \`${b.resolvedLogo}\` — already in \`public${b.resolvedLogo}\`, \`site.config.json -> brand.logo\`, and \`seed/company_info.json\`. Render in Header & Footer; never text-only.` : 'No logo uploaded — crisp wordmark + `@lucide/astro` mark.'}
-- **Content vs Skin**: rewrite all demo/scaffold \`seed/*.json\` for locales \`${bp.locales.join(', ')}\` (default \`${bp.defaultLocale}\`, English-first unless CMS says otherwise); pages load via \`site-loader\`; keep modules ↔ contract ↔ seed (+ manifest) ↔ \`seed-registry\` in sync.
-- **Ship-ready seed depth (before Composition polish)**: no title-only homepage modules; \`content_block.features\` ≥2 real cards; each enabled list entity has real detail \`content\` (and working \`[slug]\` routes — never leave stub-kill \`return []\` for enabled modules). Visual-only passes must not leave Replace-stub residue.
-- **Copy source**: ${
-    bp.contentSourceMode === 'materials' || (Array.isArray(bp.materialDocs) && bp.materialDocs.length)
-      ? '**materials-first** — read `.webdesign/content-brief.md` and SKILL materials section; do not invent conflicting facts.'
-      : 'agent-authored from topic (default); still respect SKILL materials if present.'
-  }
-- **Routes & Deploy**: Zero-404 nav (${b.moduleList}) · deploy \`${deployMode}\`.${b.refLine}
-
-[EXECUTION STEPS]
-1. **Rewrite enabled multilingual \`seed/*.json\` first** (purge demo brands + scaffold stubs; keep uploaded \`company_info.logo\`; align nav seeds; register any new logical in \`seed-registry.ts\`${
-    bp.contentSourceMode === 'materials' || (Array.isArray(bp.materialDocs) && bp.materialDocs.length)
-      ? '; ground copy in `.webdesign/content-brief.md`'
-      : ''
-  }). Do not start visual polish while stubs remain.
-2. Full site structure from this blueprint: follow SKILL Composition for structure/mood; Floor for hard gates; tokens for paint.
-3. Build Header/Footer (logo), Hero per Composition hero preference, then remaining pages with \`brand-tokens.css\` + \`site-loader\`. Accept the SKILL photo deal (or \`webdesign_search_open_photos\` deal=true) + \`WdVisualSlot\` / \`[data-wd-slot]\` when photos are absent; paste the footer credits line once.
-4. Run delivery gates: \`npx astro check\`, \`webdesign_audit_ui_quality\` with \`includeRender=true\` when preview is up (geometry Floor: equal edges / edge-text / fold / collide), \`webdesign_audit_seo_geo\`, \`webdesign_audit_cms_readiness\` (must pass seed depth / stub residue / enabled detail routes). Fix Floor failures (≤2 rounds); summarize changed files and preview paths.`;
+[STEPS]
+1. Seed first (purge stubs; keep uploaded logo; align nav/registry${materialsFirst ? '; ground in content-brief' : ''}).
+2. Skin from SKILL Composition + Floor + tokens; Header/Footer/Hero; photo deal / \`WdVisualSlot\` when needed.
+3. Gates: \`astro check\`, \`webdesign_audit_ui_quality\` (\`includeRender=true\` if preview), \`seo_geo\`, \`cms_readiness\`. Fix Floor ≤2 rounds; summarize.`;
 }
 
 function buildUpdateBuildPrompt(

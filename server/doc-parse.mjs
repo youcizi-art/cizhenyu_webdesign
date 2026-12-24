@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 
 export const MATERIAL_MAX_BYTES = 15 * 1024 * 1024;
 export const MATERIAL_MAX_COUNT = 5;
-export const MATERIAL_PROMPT_CHARS = 8000;
+export const MATERIAL_PROMPT_CHARS = 4000;
 
 const ALLOWED_EXTS = new Set([
   '.doc',

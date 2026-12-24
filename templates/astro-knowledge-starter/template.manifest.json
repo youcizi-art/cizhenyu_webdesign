@@ -10,7 +10,7 @@
     "primaryColor": "#0369a1",
     "accentColor": "#10b981",
     "surfaceMode": "light",
-    "daisyTheme": "nord",
+    "daisyTheme": "brand",
     "recommendedTemplate": "modern-docs-kb",
     "enableConversionDock": false,
     "enableNewsletter": false,
@@ -23,7 +23,6 @@
       "answer",
       "faq",
       "entity",
-      "content_category",
       "member_auth"
     ]
   },

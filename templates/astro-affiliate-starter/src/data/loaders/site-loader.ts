@@ -98,7 +98,7 @@ function toSpecArray(raw: unknown): Array<{ label: string; value: string }> {
 
 function mapCompanyRow(row: Record<string, unknown>): CompanyProfile {
   return {
-    name: String(row.company_name || row.name || 'BenchMark Pick'),
+    name: String(row.company_name || row.name || 'Site'),
     slogan: String(row.slogan || ''),
     summary: String(row.summary || ''),
     short_answer: String(row.short_answer || row.summary || ''),

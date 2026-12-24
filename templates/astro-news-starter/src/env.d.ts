@@ -7,7 +7,7 @@ declare module 'cloudflare:workers' {
 
 declare namespace App {
   interface Locals {
-    /** middleware è¯­ç§è·¯ç”±å·²å¤„ç†ï¼ˆé˜²æ­¢ rewrite äºŒæ¬¡è¿›å…¥å½¢æˆå¾ªç¯ï¼‰ */
+    /** middleware ÓïÖÖÂ·ÓÉÒÑ´¦Àí£¨·ÀÖ¹ rewrite ¶ş´Î½øÈëĞÎ³ÉÑ­»·£© */
     localeRoutingDone?: boolean;
     htmlCacheOwned?: boolean;
     runtime?: {
@@ -37,6 +37,7 @@ interface ImportMetaEnv {
   readonly HTML_CACHE_IN_DEV?: string;
   readonly DISABLE_HTML_CACHE?: string;
   readonly HTML_CACHE_EPOCH?: string;
+  readonly HTML_CACHE_TTL_SECONDS?: string;
   readonly CF_ZONE_ID?: string;
   readonly CF_API_TOKEN?: string;
   readonly REDIRECT_CONFIG?: string;

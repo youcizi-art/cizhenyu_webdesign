@@ -2,7 +2,7 @@
   "siteKey": "custom_demo",
   "siteType": "custom",
   "installedTemplateDir": "astro-custom-starter",
-  "displayName": "Custom Studio Site",
+  "displayName": "Replace Brand",
   "siteOrigin": "http://127.0.0.1:4321",
   "dataSource": "mock",
   "theme": "brand",

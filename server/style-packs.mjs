@@ -39,7 +39,7 @@ export const STYLE_PACKS = [
     visualContract: {},
     agentHints: [
       'No locked palette or font pairing from a style pack.',
-      'Invent a coherent visual system using brand-tokens.css / DaisyUI theme APIs within ui-ux-design-system Floor rules.',
+      'Invent mood within compiled brand-tokens.css + site-build-blueprint Floor (do not open ui-ux as a second brief).',
       'Avoid AI-slop defaults (purple neon, Inter monopoly, emoji icons).',
     ],
     avoid: ['copying trademarked brand kits', 'scattering raw hex outside tokens'],

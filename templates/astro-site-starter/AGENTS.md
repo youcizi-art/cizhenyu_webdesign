@@ -40,8 +40,10 @@
 ## 3. 缓存与部署
 
 - 公开 HTML 默认 **48h** 边缘缓存（最低 24h）；新鲜度靠 `/api/revalidate` + Zone Purge
+- 失效粒度：`paths`（单条）/ `collections`（集合局部）/ `purge=chrome`；`purge=all` 全量。勿默认全站清
+- TTL：`site.config.cache.revalidateSeconds`；Deploy 可注入 `HTML_CACHE_TTL_SECONDS`（workers 运行时优先）
 - 禁止把常态 TTL 改成短过期冒充新鲜度
-- Deploy 注入：`SITE_KEY`、`PUBLIC_SITE_URL`、`PUBLIC_CMS_*`、`CMS_TRANSPORT`、`REVALIDATE_SECRET`、`HTML_CACHE_EPOCH`、`CF_ZONE_ID`、`CF_API_TOKEN`、`PUBLIC_SITE_DISPLAY_NAME`、`PUBLIC_BRAND_*`、`PUBLIC_THEME`（DaisyUI 主题名，非主题包）
+- Deploy 注入：`SITE_KEY`、`PUBLIC_SITE_URL`、`PUBLIC_CMS_*`、`CMS_TRANSPORT`、`REVALIDATE_SECRET`、`HTML_CACHE_EPOCH`、`HTML_CACHE_TTL_SECONDS`、`CF_ZONE_ID`、`CF_API_TOKEN`、`PUBLIC_SITE_DISPLAY_NAME`、`PUBLIC_BRAND_*`、`PUBLIC_THEME`（DaisyUI 主题名，非主题包）
 
 ## 4. SEO / GEO / AI 爬虫（底座默认）
 

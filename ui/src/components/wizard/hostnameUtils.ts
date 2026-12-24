@@ -58,7 +58,10 @@ export function subdomainFromHost(hostname: string, zoneName: string): string {
   return '';
 }
 
-/** 展示站可纯静态部署；问答/论坛/会员登录站必须走动态 Workers */
+/**
+ * 展示站可纯静态部署；问答/论坛/会员登录站必须走动态 Workers。
+ * 不因「曾经 cms 部署过、deployTarget 仍为 workers」而锁死静态——实际目标由 resolveDefaultDeployTarget(publishMode) 决定。
+ */
 export function supportsStaticDeploy(site: {
   siteType?: string;
   deployTarget?: string;
@@ -66,7 +69,6 @@ export function supportsStaticDeploy(site: {
 }): boolean {
   const type = String(site.siteType || '').trim();
   if (type === 'forum' || type === 'qa') return false;
-  if (site.deployTarget === 'workers_static_assets') return false;
   if ((site.selectedModules || []).includes('member_auth')) return false;
   return true;
 }

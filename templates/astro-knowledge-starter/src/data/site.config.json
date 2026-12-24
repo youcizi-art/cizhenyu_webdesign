@@ -2,7 +2,7 @@
   "siteKey": "kb_demo",
   "siteType": "qa",
   "installedTemplateDir": "astro-knowledge-starter",
-  "displayName": "ClearDocs Knowledge Hub",
+  "displayName": "Replace Brand",
   "siteOrigin": "http://127.0.0.1:4321",
   "dataSource": "mock",
   "theme": "brand",

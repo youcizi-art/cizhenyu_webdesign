@@ -5,20 +5,20 @@
                       "languageGroupKey":  "forum-brand",
                       "locales":  {
                                       "en-US":  {
-                                                    "company_name":  "CraftCircle Forum",
+                                                    "company_name":  "Replace Brand",
                                                     "slogan":  "A calm, high-signal discussion forum for builders and independent makers.",
-                                                    "summary":  "CraftCircle is a lightweight interest forum organized by topic boards, pinned announcements, and structured member threads.",
-                                                    "short_answer":  "CraftCircle Forum is a member-driven discussion community organized into topic boards with pinned discussions, threaded replies, and SSR SEO indexing.",
+                                                    "summary":  "Replace Brand is a lightweight interest forum organized by topic boards, pinned announcements, and structured member threads.",
+                                                    "short_answer":  "Replace Brand is a member-driven discussion community organized into topic boards with pinned discussions, threaded replies, and SSR SEO indexing.",
                                                     "email":  "mod@craftcircle.org",
                                                     "status":  "published",
                                                     "robots_directive":  "index,follow",
                                                     "schema_type":  "Organization"
                                                 },
                                       "zh-CN":  {
-                                                    "company_name":  "CraftCircle 创客讨论社区",
+                                                    "company_name":  "Replace Brand讨论社区",
                                                     "slogan":  "面向独立开发者与创作者的高信噪比轻论坛社区。",
-                                                    "summary":  "CraftCircle 提供清晰的版块分类、置顶精华帖与盖楼讨论流，支持会员登录互动与搜索引擎友好收录。",
-                                                    "short_answer":  "CraftCircle 创客讨论社区是一个按兴趣版块组织的轻论坛平台，支持主题发帖、盖楼回帖与动静分层边缘缓存。",
+                                                    "summary":  "Replace Brand 提供清晰的版块分类、置顶精华帖与盖楼讨论流，支持会员登录互动与搜索引擎友好收录。",
+                                                    "short_answer":  "Replace Brand讨论社区是一个按兴趣版块组织的轻论坛平台，支持主题发帖、盖楼回帖与动静分层边缘缓存。",
                                                     "email":  "mod@craftcircle.org",
                                                     "status":  "published",
                                                     "robots_directive":  "index,follow",

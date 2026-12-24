@@ -52,6 +52,7 @@ export const SITE_TYPES = [
     /** 无 publishMode 时的默认 */
     defaultDeployTarget: DEPLOY_TARGET_PAGES,
     recommendedTemplate: 'precision-industrial',
+    // page 与裸模板 site.config 一致；category/spec 由行业预设按需叠加
     defaultModules: [
       'company_info',
       'inquiry',
@@ -66,6 +67,7 @@ export const SITE_TYPES = [
       'resource',
       'article',
       'faq',
+      'page',
     ],
   },
   {
@@ -78,7 +80,16 @@ export const SITE_TYPES = [
     supportsMembership: false,
     defaultDeployTarget: DEPLOY_TARGET_PAGES,
     recommendedTemplate: 'saas-launch-landing',
-    defaultModules: ['company_info', 'content_block', 'case_study', 'faq', 'inquiry'],
+    // 与 landing site.config / 现网 nav seed 对齐
+    defaultModules: [
+      'company_info',
+      'content_block',
+      'nav_menu',
+      'nav_menu_item',
+      'case_study',
+      'faq',
+      'inquiry',
+    ],
   },
   {
     id: 'blog',
@@ -90,14 +101,12 @@ export const SITE_TYPES = [
     supportsMembership: false,
     defaultDeployTarget: DEPLOY_TARGET_PAGES,
     recommendedTemplate: 'minimal-digital-garden',
+    // 与 astro-blog-starter site.config.enabledModules 对齐（无 page/content_category/taxonomy 真页债）
     defaultModules: [
       'company_info',
       'nav_menu',
       'nav_menu_item',
       'article',
-      'content_category',
-      'taxonomy',
-      'page',
       'subscriber',
       'online_message',
     ],
@@ -112,6 +121,7 @@ export const SITE_TYPES = [
     supportsMembership: false,
     defaultDeployTarget: DEPLOY_TARGET_PAGES,
     recommendedTemplate: 'pro-review-matrix',
+    // 与 astro-affiliate-starter site.config.enabledModules 对齐
     defaultModules: [
       'company_info',
       'content_block',
@@ -120,7 +130,6 @@ export const SITE_TYPES = [
       'offer',
       'roundup',
       'article',
-      'content_category',
       'faq',
     ],
   },
@@ -156,6 +165,7 @@ export const SITE_TYPES = [
     supportsMembership: true,
     defaultDeployTarget: DEPLOY_TARGET_WORKERS,
     recommendedTemplate: 'modern-docs-kb',
+    // 与 knowledge site.config / seed 对齐（无 content_category 种子）
     defaultModules: [
       'company_info',
       'nav_menu',
@@ -165,7 +175,6 @@ export const SITE_TYPES = [
       'answer',
       'faq',
       'entity',
-      'content_category',
       'member_auth',
     ],
   },

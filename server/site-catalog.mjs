@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 多类型站点通用目录（8 大站点类型 + 模块定义；行业与色板选项见 industry-presets.mjs）。
  * B2B 作为默认首推，同时全面支持资讯媒体、博客、轻论坛、问答、联盟导购、单页落地页与自定义站点。
  */
@@ -541,7 +541,7 @@ export const B2B_INDUSTRY_PRESETS = [
     name: '自定义行业（默认全勾选）',
     tagline: '自由输入细分赛道名称，默认全选全部 B2B 模块由你按需减选',
     recommendedTemplate: 'modern-b2b-solution',
-    defaultTheme: 'corporate',
+    defaultTheme: 'brand',
     primaryColor: '#2563eb',
     accentColor: '#0ea5e9',
     surfaceMode: 'light',

@@ -185,9 +185,9 @@ export const TEMPLATE_RECIPES = [
     previewTheme: { bg: '#f4f4f5', surface: '#ffffff', primary: '#a1a1aa', accent: '#d4d4d8', heroStyle: 'clean-center' },
     layoutHighlights: [
       '不预设栏目骨架与行业组件套路',
-      'Agent 须遵循站点类型 archetype 与 ui-ux-design-system，自行规划章节节奏',
+      '有 site-build-blueprint 时跟 Composition；无 blueprint 时才查阅 modern-layout / ui-ux clarifier',
     ],
-    agentPromptEn: `Recipe [layout-custom]: No fixed layout recipe. Invent IA and section rhythm for the locked site type within modern-layout-archetypes + ui-ux-design-system. Keep Content vs Skin; do not invent CMS fields outside the contract.`,
+    agentPromptEn: `Recipe [layout-custom]: No fixed layout recipe. Prefer site-build-blueprint Composition when present; only consult modern-layout-archetypes / ui-ux-design-system as clarifiers if Floor fails or no blueprint. Keep Content vs Skin; do not invent CMS fields outside the contract.`,
     defaultStylePackId: 'custom',
   },
 ];

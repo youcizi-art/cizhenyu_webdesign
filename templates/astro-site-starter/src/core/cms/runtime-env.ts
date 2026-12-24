@@ -103,7 +103,7 @@ export function getResolvedSiteConfig(): SiteConfigShape {
     siteKey: envSync('SITE_KEY') || base.siteKey || 'demo',
     displayName: envSync('PUBLIC_SITE_DISPLAY_NAME') || base.displayName || base.siteKey || 'Site',
     siteOrigin: envSync('PUBLIC_SITE_URL') || base.siteOrigin || '',
-    theme: envSync('PUBLIC_THEME') || base.theme || 'corporate',
+    theme: envSync('PUBLIC_THEME') || base.theme || 'brand',
     brand,
     aiCrawlers: {
       allowSearch: base.aiCrawlers?.allowSearch !== false,

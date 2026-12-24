@@ -69,11 +69,9 @@ if (target === 'pages') {
       'industries',
       'solutions',
       'resources',
-      'downloads',
       'faq',
       'about',
       'contact',
-      'glossary',
       'p',
     ];
     for (const seg of roots) {

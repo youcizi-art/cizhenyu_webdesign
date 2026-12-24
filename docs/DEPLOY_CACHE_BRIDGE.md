@@ -47,7 +47,9 @@ Body：
 
 行为：按 `description` 幂等创建或更新；`*.pages.dev` / `*.workers.dev` 可直接 `{ ok: true, skipped: true }`。
 
-CMS 改稿 → FrontendSite webhook → 站点 `/api/revalidate`：带 `collections` + 详情/列表 `paths`；Zone 侧优先 **files / prefixes**（非整 host）。
+CMS 改稿 → FrontendSite webhook → 站点 `/api/revalidate`：带 **改动集合** `collections` 与/或 **详情/列表** `paths`（单条·局部）；仅大改/发版用 `purge=all`。Zone 侧优先 **files / prefixes**（非整 host）。
+
+TTL：`htmlCacheTtlSeconds` / `env.HTML_CACHE_TTL_SECONDS` 与 Zone `edgeTtl` 对齐；workers 运行时 `resolveHtmlCacheTtlSeconds` **优先读 env**，其次 `site.config.cache.revalidateSeconds`。
 
 别名：`POST /v1/pages/ensure-cache-rules`（WebDesign 会依次尝试）。
 

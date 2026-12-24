@@ -58,7 +58,7 @@ export interface CustomArticle {
 
 function mapCompanyRow(row: Record<string, unknown>): CompanyProfile {
   return {
-    name: String(row.company_name || row.name || 'Custom Studio Site'),
+    name: String(row.company_name || row.name || 'Site'),
     slogan: String(row.slogan || ''),
     summary: String(row.summary || ''),
     short_answer: String(row.short_answer || row.summary || ''),

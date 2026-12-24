@@ -2,7 +2,7 @@
   "siteKey": "news_demo",
   "siteType": "news",
   "installedTemplateDir": "astro-news-starter",
-  "displayName": "PulseWire Briefing",
+  "displayName": "Replace Brand",
   "siteOrigin": "http://127.0.0.1:4321",
   "dataSource": "mock",
   "theme": "brand",

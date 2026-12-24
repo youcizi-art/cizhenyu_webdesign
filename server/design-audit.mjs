@@ -1142,28 +1142,43 @@ export function auditSiteCmsReadiness(siteDir, siteKey) {
       : 'registry 与模块 seed 对齐',
   );
 
-  // Enabled module must not keep stub-killed [slug] routes (return [])
+  // Enabled module: detail [slug] must exist and must not be stub-kill
   const SLUG_MODULE_ROUTES = [
-    { module: 'product', rel: join('src', 'pages', '[locale]', 'products', '[slug].astro') },
-    { module: 'article', rel: join('src', 'pages', '[locale]', 'articles', '[slug].astro') },
-    { module: 'case_study', rel: join('src', 'pages', '[locale]', 'cases', '[slug].astro') },
-    { module: 'page', rel: join('src', 'pages', '[locale]', 'p', '[slug].astro') },
-    { module: 'industry', rel: join('src', 'pages', '[locale]', 'industries', '[slug].astro') },
-    { module: 'industry', rel: join('src', 'pages', '[locale]', 'solutions', '[slug].astro') },
-    { module: 'doc_page', rel: join('src', 'pages', '[locale]', 'docs', '[slug].astro') },
-    { module: 'question', rel: join('src', 'pages', '[locale]', 'questions', '[slug].astro') },
+    { module: 'product', rels: [join('src', 'pages', '[locale]', 'products', '[slug].astro')] },
+    { module: 'article', rels: [join('src', 'pages', '[locale]', 'articles', '[slug].astro')] },
+    { module: 'case_study', rels: [join('src', 'pages', '[locale]', 'cases', '[slug].astro')] },
+    { module: 'page', rels: [join('src', 'pages', '[locale]', 'p', '[slug].astro')] },
+    {
+      module: 'industry',
+      rels: [
+        join('src', 'pages', '[locale]', 'industries', '[slug].astro'),
+        join('src', 'pages', '[locale]', 'solutions', '[slug].astro'),
+      ],
+      anyOf: true,
+    },
+    { module: 'doc_page', rels: [join('src', 'pages', '[locale]', 'docs', '[slug].astro')] },
+    { module: 'question', rels: [join('src', 'pages', '[locale]', 'questions', '[slug].astro')] },
+    { module: 'offer', rels: [join('src', 'pages', '[locale]', 'reviews', '[slug].astro')] },
+    { module: 'roundup', rels: [join('src', 'pages', '[locale]', 'roundups', '[slug].astro')] },
   ];
   const stubKilledLive = [];
   for (const row of SLUG_MODULE_ROUTES) {
     if (!enabledModules.includes(row.module) && !publicLogicals.has(row.module)) continue;
-    const abs = join(siteDir, row.rel);
-    if (!existsSync(abs)) continue;
-    const src = readFileSync(abs, 'utf8');
-    if (
-      /getStaticPaths[\s\S]*?return\s*\[\s*\]/.test(src) ||
-      /未接真实集合|避免硬编码/.test(src)
-    ) {
-      stubKilledLive.push(`${row.module}:${row.rel.replace(/\\/g, '/')}`);
+    const absList = row.rels.map((rel) => join(siteDir, rel));
+    const existing = absList.filter((abs) => existsSync(abs));
+    if (existing.length === 0) {
+      stubKilledLive.push(`${row.module}:missing-detail-route`);
+      continue;
+    }
+    const checkFiles = row.anyOf ? existing.slice(0, 1) : existing;
+    for (const abs of checkFiles) {
+      const src = readFileSync(abs, 'utf8');
+      if (
+        /getStaticPaths[\s\S]*?return\s*\[\s*\]/.test(src) ||
+        /未接真实集合|避免硬编码/.test(src)
+      ) {
+        stubKilledLive.push(`${row.module}:${abs.slice(siteDir.length + 1).replace(/\\/g, '/')}`);
+      }
     }
   }
   push(
@@ -1171,8 +1186,8 @@ export function auditSiteCmsReadiness(siteDir, siteKey) {
     stubKilledLive.length === 0,
     '已启用模块具备真实详情路由',
     stubKilledLive.length
-      ? `仍为 stub-kill（return []）：${stubKilledLive.slice(0, 6).join(', ')}`
-      : '已启用模块的 [slug] 未处于 stub-kill',
+      ? `缺失或 stub-kill：${stubKilledLive.slice(0, 6).join(', ')}`
+      : '已启用模块详情路由可用',
   );
 
   // 扫描首页/关于 + components（堵住「文案丢组件」）

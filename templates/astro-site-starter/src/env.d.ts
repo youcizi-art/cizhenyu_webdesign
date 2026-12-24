@@ -37,6 +37,7 @@ interface ImportMetaEnv {
   readonly HTML_CACHE_IN_DEV?: string;
   readonly DISABLE_HTML_CACHE?: string;
   readonly HTML_CACHE_EPOCH?: string;
+  readonly HTML_CACHE_TTL_SECONDS?: string;
   readonly CF_ZONE_ID?: string;
   readonly CF_API_TOKEN?: string;
   readonly REDIRECT_CONFIG?: string;

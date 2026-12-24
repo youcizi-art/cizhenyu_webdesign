@@ -1,4 +1,4 @@
-import type { CatalogPayload, SiteBlueprint, VisualContract } from '../types/studio';
+﻿import type { CatalogPayload, SiteBlueprint, VisualContract } from '../types/studio';
 import type { SiteSetupDraft } from './setupDraft';
 
 function defaultVisualContractForType(siteType: string): VisualContract {
@@ -45,7 +45,7 @@ export function buildProvisionalBlueprint(
       ? catalog.industries.find((i) => i.id === draft.industryId) || null
       : null;
   const modules =
-    industry?.defaultModules || siteType?.defaultModules || ['home', 'about', 'contact'];
+    industry?.defaultModules || siteType?.defaultModules || ['company_info'];
   const locales = ['en-US', 'zh-CN'];
 
   return {
@@ -66,7 +66,7 @@ export function buildProvisionalBlueprint(
     primaryColor: industry?.primaryColor || '#0F4C81',
     accentColor: industry?.accentColor || '#F59E0B',
     surfaceMode: industry?.surfaceMode || 'light',
-    daisyTheme: industry?.defaultTheme || 'corporate',
+    daisyTheme: industry?.defaultTheme || 'brand',
     visualContract: defaultVisualContractForType(siteType?.id || draft.siteType || 'b2b'),
     locales,
     defaultLocale: locales[0],

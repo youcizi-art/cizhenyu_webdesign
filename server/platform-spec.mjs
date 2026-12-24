@@ -157,51 +157,35 @@ export function validateCmsContract(siteKey, collections = []) {
 
 export function generateSiteAgentsMd(siteKey, displayName) {
   const ns = siteKey.replace(/-/g, '_');
-  return `# ${displayName || siteKey} — Astro v7 单站开发与全链路交付指南
+  return `# ${displayName || siteKey} — 站点入口
 
-本工作区是由 **磁帧鱼 WebDesign Studio** 初始化的独立 **Astro v7 (\`^7.4.12\`) + Tailwind CSS v4 + DaisyUI v5 + Lucide 图标 + \`@astrojs/cloudflare\` v14** 前端站点工程（站点目录标识：\`${siteKey}\`，CMS 集合命名空间：\`${ns}_*\`）。
+本工作区由 **磁帧鱼 WebDesign Studio** 初始化（\`${siteKey}\` / CMS ns \`${ns}_*\`）。
 
-口径真源摘要：工作室 根或 Studio 仓库 \`docs/AGENT_CANON.md\`（若已同步）；美学以站点内 \`site-build-blueprint\` 为准。
+**真源（勿另造第二套）**
+- 口径摘要：\`docs/AGENT_CANON.md\`
+- 缓存：\`docs/CACHE_STRATEGY.md\`（\`paths\`/\`collections\` 局部；\`purge=all\` 全量）
+- 美学：\`.agents/skills/site-build-blueprint/SKILL.md\`（Material → Composition → Floor）
+- 数据：\`.agents/skills/content-data-path/SKILL.md\`
+- 上线：\`.agents/skills/cms-crm-deploy-workflow/SKILL.md\`
 
-## 0. Content vs Skin（强制红线）
+## 硬规则（摘要）
 
-| 层 | 路径 | 规则 |
-| --- | --- | --- |
-| **Content** | \`seed/**\`、\`seed/media/**\`（本地）或 CMS（直连） | 全部业务文案、产品、文章、FAQ、首页叙事（\`content_block\`）只写这里 |
-| **Skin** | \`src/pages/**\`、\`src/components/**\`、\`src/styles/**\` | 只负责结构/视觉/交互；经 \`src/data/loaders/site-loader.ts\` 取数 |
-| **Contract** | \`src/data/contracts/collections.contract.ts\` + \`site.config.json\` \`enabledModules\` | 与 seed / \`seed.manifest.json\` **三元组必须同步** |
+| 层 | 规则 |
+| --- | --- |
+| **Content** | 业务文案/实体只写 \`seed/**\` 或 CMS |
+| **Skin** | \`src/pages|components|styles\`；经 \`site-loader\` / \`cmsFetchData\` |
+| **Contract** | \`collections.contract.ts\` ↔ \`enabledModules\` ↔ seed(+manifest) |
 
-### 0.1 数据落点 ⊥ 执行链路（勿混为一谈）
+- light **不豁免** Content 落点；有 stub / 演示品牌 / title-only / **启用模块** stub-kill → auto 必须 full。
+- **未启用**模块可保留 stub-kill；启用后必须真路由。
+- 禁改：\`src/core/**\`、middleware 缓存、robots/sitemap/llms、revalidate、契约字段语义。
+- 主题：\`data-theme="brand"\` + \`brand-tokens.css\`；勿改回内置主题抢权。
+- \`publishMode=static|cms\` 只决定 Deploy；展示站 static → pages，cms → workers；**forum/qa 仍 workers**。
 
-- **数据规范（永恒）**：凡增删改业务数据 → 按内容模式写入 \`seed/**\` 或 CMS；页面/组件只绑 loader 字段。**与 light/full 无关**——轻量改一句 slogan 也进 seed/CMS。
-- **Pipeline（只管强度）**：\`light\` = 小改、完成即停、**不**跑全套门禁、**不**强制全站 seed 深度；\`full\` / 上线前 = 交付门禁。仍有 stub/演示品牌/title-only/stub-kill 时 **auto 必须 full**。
-- 改文案/集合时读 \`.agents/skills/content-data-path/SKILL.md\`。
+## 协作流
 
-### 0.2 操作要点
-
-- **改模型/字段/集合**：同步 \`collections.contract.ts\` + \`enabledModules\` + \`seed/{logical}.json\` + \`seed.manifest.json\`；\`webdesign_validate_cms_contract\`。
-- **改内容**：本地 → \`seed/**\`；直连 → CMS；默认禁止双写。导航 → \`nav_menu_item\`。
-- **改 Skin**：结构/节奏/token/短 UI chrome；可见业务句必须来自 loader。
-- **禁止**：\`import seed\`；页面内 mock 数组当真源；把用户长文案贴进 \`.astro\`/TSX。
-
-### 0.3 模式与发布（正交）
-
-- **内容模式**：\`dataSource: "mock"\` ↔ \`cms\`；默认禁止双写。完整对齐靠 **更新部署**。
-- **发布形态**：\`publishMode=static|cms\` 只决定 Deploy 怎么发。页面只走 \`cmsFetchData\`。展示站 static 通常 \`pages\`；cms → \`workers_static_assets\`。**forum/qa 在 static 下仍为 workers**。
-- **Pipeline**：full / 上线前跑 \`npx astro check\`、\`webdesign_audit_ui_quality\`、\`webdesign_audit_seo_geo\`、\`webdesign_audit_cms_readiness\`。
-- **美学权威**：有 \`site-build-blueprint\` 时 **Material → Composition → Floor** 为唯一美学 brief；\`ui-ux-design-system\` / \`modern-layout-archetypes\` 仅 Floor 失败或无 blueprint 时 clarifier。门禁分层定义见 \`ui-ux-design-system\`。主题：\`data-theme="brand"\` + \`brand-tokens.css\`，勿改回内置 DaisyUI 主题名抢权。
-
-## 1. 已注入项目的核心 Skills（按任务阶段查阅，勿每轮通读）
-1. **\`site-build-blueprint\`**（若存在）：Material / Composition / Floor — **美学真源**。
-2. **\`content-data-path\`**：业务数据落点（改文案或集合时必读）。
-3. **\`astro-frontend-design\`**：Tailwind / DaisyUI / loader 与 Skin（有 blueprint 时服从 brand tokens）。
-4. **\`ui-ux-design-system\`**：Floor/Reflex/Finish 门禁 clarifier（非第二份首轮 brief）。
-5. **\`seo-geo-optimization\`**：SeoHead、JSON-LD、\`/llms.txt\`、边缘缓存。
-6. **\`cms-crm-deploy-workflow\`**：建表、inject、边缘部署。
-
-## 2. 推荐对话协作流
-1. **本地建站/改稿**：先 seed（含 \`content_block\`），再 Skin。局部 light（数据仍进 seed）；有 stub 债或首建 → full + audit。
-2. **对接 CMS**：校验契约 → 建表 → 灌 seed → 可切 \`dataSource: cms\`。同 \`siteKey\` cms 升级，勿重写读数路径。
-3. **上线**：\`publishMode=cms\` + \`deployMode=update\`；纯展示可先 \`publishMode=static\`（forum/qa 仍 workers）。
+1. 先 seed，再 Skin；首建或有 stub 债 → full + audit。
+2. CMS：校验契约 → 建表 → inject → 可切 \`dataSource: cms\`（同 siteKey，勿重写读数路径）。
+3. 细节按需打开 skills；勿每轮通读。
 `;
 }

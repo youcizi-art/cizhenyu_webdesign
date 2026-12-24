@@ -10,7 +10,7 @@
     "primaryColor": "#18181b",
     "accentColor": "#2563eb",
     "surfaceMode": "light",
-    "daisyTheme": "lofi",
+    "daisyTheme": "brand",
     "recommendedTemplate": "minimal-digital-garden",
     "enableConversionDock": false,
     "enableNewsletter": true,
@@ -19,9 +19,6 @@
       "nav_menu",
       "nav_menu_item",
       "article",
-      "content_category",
-      "taxonomy",
-      "page",
       "subscriber",
       "online_message"
     ]

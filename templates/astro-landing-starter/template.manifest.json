@@ -10,11 +10,19 @@
     "primaryColor": "#2563eb",
     "accentColor": "#0ea5e9",
     "surfaceMode": "light",
-    "daisyTheme": "corporate",
+    "daisyTheme": "brand",
     "recommendedTemplate": "saas-launch-landing",
     "enableConversionDock": false,
     "enableNewsletter": false,
-    "defaultModules": ["company_info", "content_block", "case_study", "faq", "inquiry"]
+    "defaultModules": [
+      "company_info",
+      "content_block",
+      "nav_menu",
+      "nav_menu_item",
+      "case_study",
+      "faq",
+      "inquiry"
+    ]
   },
   "visualRecipes": [
     {

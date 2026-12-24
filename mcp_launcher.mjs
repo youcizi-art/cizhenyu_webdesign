@@ -196,7 +196,7 @@ const TOOLS = [
   {
     name: 'deploy_publish_site',
     description:
-      '构建并部署：publishMode=static|cms；deployMode=create|update。cms→workers；static 展示站→pages。更新时 CMS 增量；新建可 clearRebuild（需 confirm=true）。',
+      '构建并部署：publishMode=static|cms；deployMode=create|update。cms→workers；static 展示站→pages（forum/qa 仍 workers）。更新时 CMS 增量；新建可 clearRebuild（需 confirm=true）。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -216,7 +216,7 @@ const TOOLS = [
         publishMode: {
           type: 'string',
           enum: ['static', 'cms'],
-          description: 'static=按 seed 烤 pages；cms=建表灌 seed + workers SSR（边缘缓存+revalidate）',
+          description: 'static=按 seed 烤产物（展示站 pages；forum/qa 仍 workers）；cms=建表灌 seed + workers SSR（边缘缓存+revalidate）',
         },
         deployMode: {
           type: 'string',

@@ -57,12 +57,8 @@ export { getPreviewStatus, stopAllPreviews, stopSitePreview };
 
 const SKILLS_SRC_DIR = join(ROOT, 'skills');
 
-const AGENT_SKILL_REL_DIRS = [
-  join('.agents', 'skills'),
-  join('.opencode', 'skill'),
-  join('.cursor', 'skills'),
-  join('.claude', 'skills'),
-];
+/** Sole skill sync target — no multi-engine copies/pointers. */
+const AGENT_SKILLS_REL = join('.agents', 'skills');
 
 /**
  * @typedef {{
@@ -107,18 +103,26 @@ function writeJsonPretty(file, value) {
   writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
 }
 
+function syncAgentCanonIntoSite(siteDir) {
+  const destDir = join(siteDir, 'docs');
+  mkdirSync(destDir, { recursive: true });
+  for (const name of ['AGENT_CANON.md', 'CACHE_STRATEGY.md']) {
+    const src = join(ROOT, 'docs', name);
+    if (existsSync(src)) cpSync(src, join(destDir, name));
+  }
+}
+
 function syncSkillsIntoSite(siteDir) {
   if (!existsSync(SKILLS_SRC_DIR)) return;
   const skillEntries = readdirSync(SKILLS_SRC_DIR, { withFileTypes: true }).filter((e) =>
     e.isDirectory()
   );
-  for (const relTarget of AGENT_SKILL_REL_DIRS) {
-    const destBase = join(siteDir, relTarget);
-    mkdirSync(destBase, { recursive: true });
-    for (const sk of skillEntries) {
-      cpSync(join(SKILLS_SRC_DIR, sk.name), join(destBase, sk.name), { recursive: true });
-    }
+  const primaryBase = join(siteDir, AGENT_SKILLS_REL);
+  mkdirSync(primaryBase, { recursive: true });
+  for (const sk of skillEntries) {
+    cpSync(join(SKILLS_SRC_DIR, sk.name), join(primaryBase, sk.name), { recursive: true });
   }
+  syncAgentCanonIntoSite(siteDir);
 }
 
 function runProcessCommand(cwd, command, args, timeoutMs = 900000, onSpawnOrEnv = undefined, onLog = undefined, label = '') {

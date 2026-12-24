@@ -30,14 +30,15 @@
 3. `webdesign_audit_seo_geo`
 4. `webdesign_audit_cms_readiness`
 
-## 4. 发布形态
+## 4. 发布形态与缓存
 
 - `publishMode=static|cms` 决定 Deploy 怎么发；页面读数始终 `cmsFetchData`。
 - 展示站 static → 通常 `deployTarget=pages`；cms → `workers_static_assets`。
 - **例外**：`forum` / `qa` 类型在 static 下仍为 `workers_static_assets`（类型默认）。
+- CMS 改稿失效：`/api/revalidate` 用 `paths` / `collections` / `purge=chrome` **局部**更新；`purge=all` 仅全量。详见 `docs/CACHE_STRATEGY.md`。
 
 ## 5. 导航与 stub
 
 - 运行时导航只读 `seed/nav_menu_item.json`（materialize 会按启用模块补齐；裸 clone 仅 Home 不算交付态）。
-- 启用模块禁止保留 `getStaticPaths(){ return [] }` stub-kill。
+- **未启用**模块允许 stub-kill（`getStaticPaths(){ return [] }` + 回首页）；**启用**后必须真路由，禁止继续 stub-kill。
 - 联盟外链：`rel="sponsored nofollow noopener"`（可再带 `noreferrer`）。

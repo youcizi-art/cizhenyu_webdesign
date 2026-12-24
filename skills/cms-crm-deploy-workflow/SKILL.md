@@ -38,7 +38,7 @@ Studio top bar can switch modes, or use **`webdesign_set_content_mode`** (`mode:
 3. switch dataSource: cms / Studio live;
 4. **Forbidden**: inventing a second static-only read path (direct file reads, live GET of raw seed JSON as primary path, etc.).
 
-**Cache:** cms → `workers_static_assets`（SSR + `/api/revalidate`）；static 展示站 → `pages`；**forum/qa 例外仍 workers**。详见 `docs/DEPLOY_CACHE_BRIDGE.md`。Canon: `docs/AGENT_CANON.md` §4。
+**Cache:** cms → workers + `/api/revalidate`（`paths` / `collections` / `purge=chrome` **局部**；`purge=all` 全量）。static 展示站 → pages；**forum/qa 仍 workers**。见 `docs/CACHE_STRATEGY.md` / `DEPLOY_CACHE_BRIDGE.md`。Canon §4。
 
 ## 1. Check Deploy environment context first
 Call `deploy_get_context` first:
@@ -46,28 +46,30 @@ Call `deploy_get_context` first:
 - Check `crm.loggedIn` and `crm.origin` (if CRM wiring is needed);
 - Check `cf.authorized` and `cf.zones` (available Cloudflare custom domain suffixes).
 
-## 2. `cizhenyu_payload` three-layer field iron rules & collection modeling
-Before changing collections or creating tables, keep `src/data/contracts/collections.contract.ts` in sync and pass **`webdesign_validate_cms_contract`**:
-- **Namespace isolation**: set `ns = siteKey.replace(/-/g, '_')`. Every collection `slug` must be `{ns}_{logical}` (e.g. `acme_product`, `acme_company_info`, `acme_inquiry`). Nav groups hang under `{ns}/settings|products|content|business`.
-- **Prefer global shared models**: reuse standard models (`company_info`, `b2b_product`, `product_category`, `article`, `case_study`, `industry`, `faq`, `page`, `content_block`, `nav_menu`, `b2b_inquiry`, `online_message`) as-is — **never modify fields on existing global shared models**. If a custom model is truly needed, `modelSlug` must start with `{ns}_` (e.g. `acme_timeline`).
-- **Three-layer field taboos**:
-  1. **Never define system column names**: `id`, `locale`, `language_group_key`, `created_at`, `updated_at`, `created_by`, `updated_by`.
-  2. **Reserved capability fields locked**: public list collections (`apiMode: "public_read"`) use `status` (`select`: `draft`/`published`) and `sort_order` (`number`); anonymous submit collections (`apiMode: "submit_only"`, e.g. `{ns}_inquiry`) **must not include a `status` field**.
-  3. **Allowed field types** (match CMS `MODEL_FIELD_TYPES`): only `text`, `textarea`, `number`, `richtext`, `image`, `media`, `json`, `relation_single`, `relation_multi`, `reference`, `multi_image`, `multi_file`, `radio`, `select`, `multi_select`, `checkbox`. Do not use deprecated aliases `file` / `boolean` / `date` / `relation`.
+## 2. Preferred go-live path (one-shot)
 
-### Idempotent `cmsmcp` table-create order (pass `confirm: true` after user confirmation)
-1. `cms_nav_group_ensure`: create `{ns}` and subgroups (`settings`, `products`, `content`, `business`).
-2. `cms_models_ensure`: call only when `{ns}_*` custom new models exist (skips existing global models automatically).
-3. `cms_collections_ensure`: create all `{ns}_{logical}` collections per contract and set `public_read` or `submit_only` policies automatically.
+**Default for CMS publish:** `webdesign_validate_cms_contract` → **`deploy_publish_site`** (`publishMode=cms`, `confirm: true`).
 
-## 3. One-shot Deploy inject of `seed/` multilingual initial data & media
-After collections exist, do not hand-write per-row insert scripts:
+That single call runs Deploy `bootstrap-site` (models/collections) + `inject-seed` + workers build/upload + FrontendSite webhook. Do **not** routinely call `deploy_inject_seed` before `deploy_publish_site` (double inject). `confirm:true` is the MCP/Studio gate — not a chat pause waiting for a human “OK”.
 
-> The deploy pipeline auto-runs `reconcileCollectionsWithSeed` before bootstrap/inject: collections present in `seed/*.json` but missing from the contract (e.g. Agent-created `ui_strings`) are added to the create list and written back to `collections.contract.ts`, avoiding Deploy “missing collection” blockers.
+**Manual repair only (cmsmcp):** when tables are missing after a failed bootstrap, or the user asks to wire CMS without full publish:
+1. `cms_nav_group_ensure` → `{ns}` + subgroups  
+2. `cms_models_ensure` — only for `{ns}_*` custom models  
+3. `cms_collections_ensure` — `{ns}_{logical}` + policies  
+4. Optional standalone `deploy_inject_seed` (`confirm: true`; update → `skipExisting: true`)
 
-1. Confirm site-root `seed/seed.manifest.json` `locales` and `seedOrder` fully cover every `seed/*.json` file (display entries need `"status": "published"`; images may live in `seed/media/` and be referenced relatively in JSON).
-2. Call **`deploy_inject_seed`** (pass `siteKey` and `confirm: true`): Deploy’s native engine uploads `seed/media/*` to CMS R2, rewrites `b2b_*` → `{ns}_*`, resolves `__BY_SLUG__` relations, and idempotently batch-writes all locales.
-3. After inject, the site switches to live mode (`dataSource: "cms"`); you can also use `webdesign_set_content_mode` (`mode: live`) or the Studio top bar. For local drafting, switch back to `local`. Ensure loader paths align with `/api/p/data/{ns}/{subGroup}/{ns}_{logical}`.
+### Contract iron rules (before bootstrap or cmsmcp)
+
+- Keep `collections.contract.ts` in sync; `ns = siteKey.replace(/-/g, '_')`; slug `{ns}_{logical}`.
+- Prefer global shared models — **never mutate** their fields; custom models must be `{ns}_*`.
+- Never system columns (`id`, `locale`, `language_group_key`, timestamps, by-user).
+- `public_read` needs `status` + `sort_order`; `submit_only` must **not** have `status`.
+- Field types: only CMS `MODEL_FIELD_TYPES` (no `file`/`boolean`/`date`/`relation` aliases).
+- Pipeline auto-`reconcileCollectionsWithSeed` before bootstrap/inject.
+
+## 3. Seed / media (when not using one-shot)
+
+If injecting alone: ensure `seed/seed.manifest.json` covers every `seed/*.json`; `deploy_inject_seed` uploads media, rewrites `b2b_*` → `{ns}_*`, resolves `__BY_SLUG__`. Then live mode (`dataSource: cms`) via publish or `webdesign_set_content_mode`.
 
 ## 4. Lead forms & CRM wiring (user chooses A, B, or both)
 - **Option A (default built-in, zero external deps)**: use CMS native `{ns}_inquiry`; frontend `InquiryForm.astro` posts via `/api/inquiry` to `/api/p/submit/{ns}/business/{ns}_inquiry`.
@@ -75,7 +77,8 @@ After collections exist, do not hand-write per-row insert scripts:
   - **Deploy-time registration**: only when the widget is enabled, show “create monitoring site / append to existing / skip”; after successful go-live, call CRM `/api/admin/sites` with the final hostname (failure does not roll back CF; retry via `POST .../crm-register`). Agent uses `crm_site_create` / `crm_site_domain_add` (`confirm:true`).
   - Day-to-day customer lookup and follow-up continue via `crmmcp` customer/follow-up tools.
 
-## 5. One-shot build & publish to Cloudflare edge
-1. Before go-live (full delivery), run `npx astro check` and `webdesign_audit_seo_geo` to zero errors; do not apply this ritual to unrelated light edit turns.
-2. Confirm the target domain with the user (leave empty for default `*.workers.dev`, or pick a custom subdomain under `cf.zones`, e.g. `www.example.com`).
-3. Call **`deploy_publish_site`**（`siteKey`、`domain`、`confirm: true`）：cms → workers + FrontendSite；static 展示站 → pages（forum/qa 仍 workers）。
+## 5. Publish to Cloudflare edge
+1. Before go-live (full delivery), run `npx astro check` and `webdesign_audit_seo_geo`; skip on unrelated light turns.
+2. Domain: empty → default `*.workers.dev` / `*.pages.dev`; or subdomain under `cf.zones`.
+3. **`deploy_publish_site`** (`siteKey`, `domain`, `confirm: true`): cms → workers + FrontendSite；static → pages（forum/qa 仍 workers）。
+4. After CMS edits online: expect webhook → `/api/revalidate` with **changed** `collections`/`paths` (partial). Use `purge=all` only for full bust.
