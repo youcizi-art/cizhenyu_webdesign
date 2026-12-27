@@ -541,6 +541,7 @@ export function useSitesWorkspace() {
         clearRebuild?: boolean;
         skipExistingSeed?: boolean;
         enableCrmWidget?: boolean;
+        enableMemberAuthWidget?: boolean;
         crmRegistration?: {
           mode: 'create' | 'attach' | 'skip';
           siteId?: string;
@@ -596,6 +597,7 @@ export function useSitesWorkspace() {
                 ? deployMode === 'update' || extra?.skipExistingSeed === true
                 : undefined,
             enableCrmWidget: extra?.enableCrmWidget,
+            enableMemberAuthWidget: extra?.enableMemberAuthWidget,
             crmRegistration: extra?.crmRegistration,
           }),
         });

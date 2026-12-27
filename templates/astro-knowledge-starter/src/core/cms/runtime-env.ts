@@ -27,6 +27,14 @@ export type SiteConfigShape = {
     disallowTraining?: boolean;
   };
   customHeadScript?: string;
+  /** 会员登录态只读挂件（CMS /embed/member-status.js） */
+  memberAuthWidget?: {
+    enabled?: boolean;
+    origin?: string;
+    siteKey?: string;
+    theme?: 'official' | 'naked' | string;
+    mount?: 'header-left' | 'header-right' | 'custom' | string;
+  };
 };
 
 let cachedCfEnv: EnvMap | null | undefined;

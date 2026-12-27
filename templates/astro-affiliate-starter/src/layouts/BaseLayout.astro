@@ -3,6 +3,7 @@ import SeoHead from '@/core/seo/SeoHead.astro';
 import InlineEditorOverlay from '@/core/dev/InlineEditorOverlay.astro';
 import AffiliateHeader from '@/components/AffiliateHeader.astro';
 import AffiliateFooter from '@/components/AffiliateFooter.astro';
+import MemberAuthWidget from '@/components/MemberAuthWidget.astro';
 import { applyCacheHeaders } from '@/core/cache/http';
 import { buildLocalizedPath } from '@/core/i18n/locale';
 import { getDisplayName, getResolvedSiteConfig } from '@/core/cms/runtime-env';
@@ -69,6 +70,7 @@ if (noStore) {
       jsonLdNodes={jsonLdNodes}
     />
     {customHeadScript ? <Fragment set:html={customHeadScript} /> : null}
+    <MemberAuthWidget />
   </head>
   <body class="min-h-screen flex flex-col bg-base-100 text-base-content antialiased">
     <AffiliateHeader locale={locale} restPath={restPath} companyName={siteName} />

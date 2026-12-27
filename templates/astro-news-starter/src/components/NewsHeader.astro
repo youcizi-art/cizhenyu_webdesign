@@ -15,10 +15,20 @@ const locales = getSupportedLocales();
 ---
 <header class="sticky top-0 z-40 border-b border-base-300 bg-base-100/95 backdrop-blur-md">
   <div class="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-    <a href={buildLocalizedPath(locale, '/')} class="flex items-center gap-2 text-lg font-extrabold tracking-tight">
-      <Newspaper class="size-5 text-primary" />
-      <span>{companyName}</span>
-    </a>
+    <div class="flex items-center gap-3">
+      <a href={buildLocalizedPath(locale, '/')} class="flex items-center gap-2 text-lg font-extrabold tracking-tight">
+        <Newspaper class="size-5 text-primary" />
+        <span>{companyName}</span>
+      </a>
+      <div
+        id="cz-member-auth"
+        class="cz-member-auth"
+        data-state="loading"
+        data-render="official"
+        data-placement="header-left"
+        hidden
+      ></div>
+    </div>
 
     <nav class="hidden items-center gap-6 md:flex" aria-label="News Navigation">
       {navItems.map((item) => (

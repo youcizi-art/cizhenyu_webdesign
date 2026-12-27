@@ -93,6 +93,7 @@ export interface SitePublishWizardProps {
       clearRebuild?: boolean;
       skipExistingSeed?: boolean;
       enableCrmWidget?: boolean;
+      enableMemberAuthWidget?: boolean;
       crmRegistration?: {
         mode: 'create' | 'attach' | 'skip';
         siteId?: string;
@@ -104,6 +105,8 @@ export interface SitePublishWizardProps {
   onOpenHostedDomains?: () => void | Promise<void>;
   /** 与蓝图 / 预览「部件开关」同源：写入 enableCrmWidget 并 rematerialize */
   onToggleCrmWidget?: (enabled: boolean) => Promise<void> | void;
+  /** 与蓝图 / 预览同源：会员登录态挂件 */
+  onToggleMemberAuthWidget?: (enabled: boolean) => Promise<void> | void;
 }
 
 type CrmRegMode = 'create' | 'attach' | 'skip';
@@ -138,6 +141,7 @@ export function SitePublishWizard({
   onSyncToObject,
   onOpenHostedDomains,
   onToggleCrmWidget,
+  onToggleMemberAuthWidget,
 }: SitePublishWizardProps) {
   const [step, setStep] = useState<StepIndex>(() => resolveInitialStep(site, context));
   const [audit, setAudit] = useState<SiteAuditResponse | null>(null);
@@ -156,7 +160,9 @@ export function SitePublishWizard({
   const [cmsCreatePolicy, setCmsCreatePolicy] = useState<'clear' | 'overwrite'>('overwrite');
   const [cmsJob, setCmsJob] = useState<CmsJobOverlayState | null>(null);
   const [crmWidgetOn, setCrmWidgetOn] = useState(Boolean(site.enableCrmWidget));
+  const [memberAuthOn, setMemberAuthOn] = useState(Boolean(site.enableMemberAuthWidget));
   const [crmToggleBusy, setCrmToggleBusy] = useState(false);
+  const [memberAuthBusy, setMemberAuthBusy] = useState(false);
   const [crmRegMode, setCrmRegMode] = useState<CrmRegMode>('skip');
   const [crmAttachSiteId, setCrmAttachSiteId] = useState('');
   const [crmSites, setCrmSites] = useState<CrmSiteOption[]>([]);
@@ -297,14 +303,19 @@ export function SitePublishWizard({
   const cmsLoggedIn = Boolean(context?.cms?.loggedIn);
   const crmLoggedIn = Boolean(context?.crm?.loggedIn);
   const showCrmControls = site.siteType === 'b2b' || site.siteType === 'landing';
+  const showMemberAuthControls = true;
   const crmEnabled = showCrmControls && crmWidgetOn;
   const cfAuthorized = Boolean(context?.cf?.authorized);
   const bridgeOffline = Boolean(context?.bridgeOffline || context?.ok === false);
 
-  // 外部 bootstrap / 部件开关改写后，与 site.enableCrmWidget 对齐
+  // 外部 bootstrap / 部件开关改写后，与 site 开关对齐
   useEffect(() => {
     setCrmWidgetOn(Boolean(site.enableCrmWidget));
   }, [site.siteKey, site.enableCrmWidget]);
+
+  useEffect(() => {
+    setMemberAuthOn(Boolean(site.enableMemberAuthWidget));
+  }, [site.siteKey, site.enableMemberAuthWidget]);
 
   useEffect(() => {
     if (!crmEnabled) {
@@ -330,6 +341,19 @@ export function SitePublishWizard({
       setCrmWidgetOn(Boolean(site.enableCrmWidget));
     } finally {
       setCrmToggleBusy(false);
+    }
+  };
+
+  const toggleMemberAuthWidget = async (next: boolean) => {
+    setMemberAuthOn(next);
+    if (!onToggleMemberAuthWidget) return;
+    setMemberAuthBusy(true);
+    try {
+      await onToggleMemberAuthWidget(next);
+    } catch {
+      setMemberAuthOn(Boolean(site.enableMemberAuthWidget));
+    } finally {
+      setMemberAuthBusy(false);
     }
   };
 
@@ -527,6 +551,7 @@ export function SitePublishWizard({
         clearRebuild: mode === 'cms' && deployMode === 'create' && cmsCreatePolicy === 'clear',
         skipExistingSeed: mode === 'cms' && deployMode === 'update',
         enableCrmWidget: showCrmControls ? crmWidgetOn : false,
+        enableMemberAuthWidget: showMemberAuthControls ? memberAuthOn : false,
         crmRegistration: crmRegistrationPayload,
       },
     );
@@ -549,6 +574,7 @@ export function SitePublishWizard({
       projectName: projectName.trim() || `site-${site.siteKey}`,
       syncObject,
       enableCrmWidget: showCrmControls ? crmWidgetOn : false,
+      enableMemberAuthWidget: showMemberAuthControls ? memberAuthOn : false,
       crmRegistration: crmRegistrationPayload,
     });
   };
@@ -614,6 +640,14 @@ export function SitePublishWizard({
             },
           ]
         : []),
+      ...(showMemberAuthControls
+        ? [
+            {
+              label: '会员登录态',
+              value: memberAuthOn ? '已启用（只读镜像 my）' : '未启用',
+            },
+          ]
+        : []),
       ...(crmEnabled
         ? [
             {
@@ -643,7 +677,9 @@ export function SitePublishWizard({
       deployMode,
       cmsCreatePolicy,
       showCrmControls,
+      showMemberAuthControls,
       crmWidgetOn,
+      memberAuthOn,
       crmEnabled,
       crmLoggedIn,
       crmRegMode,
@@ -1310,6 +1346,28 @@ export function SitePublishWizard({
                             Agent 建表
                           </button>
                         </div>
+                      </div>
+                    ) : null}
+
+                    {showMemberAuthControls ? (
+                      <div className="space-y-3 rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-4">
+                        <p className="text-sm font-semibold text-zinc-900">会员登录态挂件</p>
+                        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-zinc-200 bg-white px-3.5 py-3 text-sm text-zinc-700">
+                          <input
+                            type="checkbox"
+                            checked={memberAuthOn}
+                            disabled={memberAuthBusy || busyAction === 'widgets'}
+                            onChange={(e) => void toggleMemberAuthWidget(e.target.checked)}
+                            className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-zinc-900"
+                          />
+                          <span>
+                            <span className="font-medium text-zinc-900">启用会员登录态</span>
+                            <span className="mt-1 block text-xs leading-relaxed text-zinc-500">
+                              展示站只读镜像 my 登录状态；发布时会把本站 Origin 写入 CMS
+                              前端站点白名单（含 static）。
+                            </span>
+                          </span>
+                        </label>
                       </div>
                     ) : null}
 

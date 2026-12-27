@@ -22,6 +22,7 @@ export function PreviewWidgetsPanel({
   if (!open) return null;
   const siteType = blueprint?.siteType || 'b2b';
   const showCrm = siteType === 'b2b' || siteType === 'landing';
+  const showMemberAuth = true;
   const showDock = siteType === 'b2b' || siteType === 'landing';
   const showNewsletter =
     siteType === 'blog' || siteType === 'news' || siteType === 'affiliate' || siteType === 'knowledge';
@@ -65,6 +66,23 @@ export function PreviewWidgetsPanel({
               </span>
             </label>
           )}
+          {showMemberAuth && (
+            <label className="flex cursor-pointer items-start gap-2 rounded-xl bg-[#fafaf8] px-2.5 py-2 text-xs text-zinc-700 ring-1 ring-zinc-200">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                disabled={busy}
+                checked={Boolean(blueprint.enableMemberAuthWidget)}
+                onChange={(e) => void onPatch({ enableMemberAuthWidget: e.target.checked })}
+              />
+              <span>
+                <span className="font-medium text-zinc-900">会员登录态</span>
+                <span className="mt-0.5 block text-[11px] text-zinc-500">
+                  只读镜像 my 登录状态；登录/退出仍回会员中心。挂载点 #cz-member-auth
+                </span>
+              </span>
+            </label>
+          )}
           {showDock && (
             <label className="flex cursor-pointer items-start gap-2 rounded-xl bg-[#fafaf8] px-2.5 py-2 text-xs text-zinc-700 ring-1 ring-zinc-200">
               <input
@@ -95,7 +113,7 @@ export function PreviewWidgetsPanel({
               </span>
             </label>
           )}
-          {!showCrm && !showDock && !showNewsletter && (
+          {!showCrm && !showMemberAuth && !showDock && !showNewsletter && (
             <p className="text-xs text-zinc-500">当前站点类型暂无可切换部件。</p>
           )}
           {busy && (

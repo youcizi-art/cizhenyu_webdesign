@@ -34,6 +34,15 @@ export interface SiteProject {
   /** Blueprint / site.config: inject official CRM chat widget */
   enableCrmWidget?: boolean;
   crmWidget?: { enabled?: boolean; origin?: string; siteId?: string };
+  /** Blueprint / site.config: inject CMS member login-status widget */
+  enableMemberAuthWidget?: boolean;
+  memberAuthWidget?: {
+    enabled?: boolean;
+    origin?: string;
+    siteKey?: string;
+    theme?: string;
+    mount?: string;
+  };
   updatedAt: string;
 }
 
@@ -103,6 +112,7 @@ export interface SiteBlueprint {
   routingMode?: string;
   selectedModules: string[];
   enableCrmWidget: boolean;
+  enableMemberAuthWidget?: boolean;
   enableConversionDock: boolean;
   enableNewsletter?: boolean;
   affiliateDisclosure?: string;

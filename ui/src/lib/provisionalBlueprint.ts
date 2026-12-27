@@ -73,6 +73,7 @@ export function buildProvisionalBlueprint(
     routingMode: 'prefix_always',
     selectedModules: [...modules],
     enableCrmWidget: false,
+    enableMemberAuthWidget: false,
     enableConversionDock: (siteType?.id || 'b2b') === 'b2b',
     enableNewsletter: ['blog', 'news', 'affiliate'].includes(siteType?.id || ''),
     affiliateDisclosure:
@@ -123,6 +124,7 @@ export function mergeProvisionalIntoSiteBlueprint(
       ? provisional.selectedModules
       : siteBp.selectedModules,
     enableCrmWidget: provisional.enableCrmWidget,
+    enableMemberAuthWidget: provisional.enableMemberAuthWidget,
     enableConversionDock: provisional.enableConversionDock,
     enableNewsletter: provisional.enableNewsletter,
     affiliateDisclosure: provisional.affiliateDisclosure,

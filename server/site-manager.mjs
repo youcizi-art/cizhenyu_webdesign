@@ -347,6 +347,13 @@ export function getSiteDetail(siteKeyRaw, sitesDirOverride = '') {
   const enableCrmWidget = Boolean(
     blueprint.enableCrmWidget ?? crmWidgetCfg.enabled,
   );
+  const memberAuthCfg =
+    siteCfg.memberAuthWidget && typeof siteCfg.memberAuthWidget === 'object'
+      ? siteCfg.memberAuthWidget
+      : {};
+  const enableMemberAuthWidget = Boolean(
+    blueprint.enableMemberAuthWidget ?? memberAuthCfg.enabled,
+  );
   return {
     siteKey,
     namespace: siteKey.replace(/-/g, '_'),
@@ -378,6 +385,14 @@ export function getSiteDetail(siteKeyRaw, sitesDirOverride = '') {
       enabled: enableCrmWidget,
       origin: String(crmWidgetCfg.origin || '').trim(),
       siteId: String(crmWidgetCfg.siteId || crmWidgetCfg.site_id || '').trim(),
+    },
+    enableMemberAuthWidget,
+    memberAuthWidget: {
+      enabled: enableMemberAuthWidget,
+      origin: String(memberAuthCfg.origin || '').trim(),
+      siteKey: String(memberAuthCfg.siteKey || siteKey || '').trim(),
+      theme: String(memberAuthCfg.theme || 'official').trim() || 'official',
+      mount: String(memberAuthCfg.mount || 'header-left').trim() || 'header-left',
     },
     updatedAt: stat.mtime.toISOString(),
   };

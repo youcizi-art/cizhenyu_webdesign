@@ -267,6 +267,20 @@ export function App() {
               // 开启后刷新预览 iframe，使页面重新加载挂件脚本 / siteId
               if (enabled) bumpFileChange();
             }}
+            onToggleMemberAuthWidget={async (enabled) => {
+              const res = await ws.patchSiteBlueprint(
+                ws.currentSite!.siteKey,
+                { enableMemberAuthWidget: enabled },
+                {
+                  noticeText: enabled
+                    ? '已启用会员登录态挂件（请确认顶栏已登录 CMS；刷新预览后应可见）'
+                    : '已关闭会员登录态挂件',
+                },
+              );
+              if (res?.blueprint) stream.setBlueprint(res.blueprint);
+              if (!res) throw new Error('同步会员登录态开关失败');
+              if (enabled) bumpFileChange();
+            }}
           />
         ) : !ws.currentSite ? (
           <EmptySitesState

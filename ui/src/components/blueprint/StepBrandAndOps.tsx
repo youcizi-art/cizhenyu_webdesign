@@ -173,6 +173,23 @@ export function StepBrandAndOps({
               )}
             </div>
           )}
+          <div className="space-y-1.5">
+            <label className="inline-flex cursor-pointer items-center gap-2.5 text-sm text-zinc-700">
+              <input
+                type="checkbox"
+                checked={Boolean(blueprint.enableMemberAuthWidget)}
+                onChange={(e) =>
+                  onChangeBlueprint({ enableMemberAuthWidget: e.target.checked })
+                }
+                className="h-4 w-4 rounded border-zinc-300 text-zinc-900"
+              />
+              会员登录态挂件
+            </label>
+            <p className="pl-6 text-xs leading-relaxed text-zinc-500">
+              展示站只读 my 登录状态；登录/退出跳转会员中心。发布时会把本站 Origin 写入 CMS
+              前端站点白名单。
+            </p>
+          </div>
         </div>
       </div>
 

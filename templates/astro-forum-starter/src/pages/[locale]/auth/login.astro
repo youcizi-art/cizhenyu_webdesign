@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import { getResolvedSiteConfig } from '@/core/cms/runtime-env';
 import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
 import { loadCompanyProfile } from '@/data/loaders/site-loader';
 import { localeStaticPaths } from '@/core/i18n/static-paths';
@@ -11,16 +12,59 @@ if (!isSupportedLocale(rawLocale)) return Astro.redirect(buildLocalizedPath(getD
 const locale = rawLocale;
 const isZh = locale.toLowerCase().startsWith('zh');
 const company = await loadCompanyProfile(locale);
+const ma = ((getResolvedSiteConfig() as Record<string, any>).memberAuthWidget || {}) as Record<string, unknown>;
+const memberOrigin = String(ma.origin || '')
+  .trim()
+  .replace(/\/+$/, '');
+const memberAuthOn = Boolean(ma.enabled) && Boolean(memberOrigin);
+const memberLoginHref = memberAuthOn ? `${memberOrigin}/member/login` : '';
 ---
 <BaseLayout title={`${isZh ? '会员登录' : 'Sign In'} | ${company.name}`} description={company.summary} locale={locale} restPath="/auth/login" company={company} robots="noindex,follow" noStore>
   <section class="mx-auto max-w-md px-4 py-20 sm:px-6">
     <div class="rounded-2xl border border-base-300 bg-base-100 p-8 shadow-sm">
       <h1 class="text-2xl font-extrabold">{isZh ? '登录社区参与讨论' : 'Sign in to Join Discussions'}</h1>
-      <form class="mt-6 space-y-4">
-        <input type="email" required placeholder="you@domain.com" class="input input-bordered w-full" />
-        <input type="password" required placeholder="••••••••" class="input input-bordered w-full" />
-        <button type="submit" class="btn btn-primary w-full">{isZh ? '登录' : 'Sign In'}</button>
-      </form>
+      {memberAuthOn ? (
+        <>
+          <p class="mt-2 text-sm text-base-content/65">
+            {isZh
+              ? '会话在会员中心（my）完成；登录后将回到本站。'
+              : 'Sign in on the member portal (my); you will return here afterward.'}
+          </p>
+          <a
+            href={memberLoginHref}
+            data-cz-member-login
+            class="btn btn-primary mt-6 w-full"
+          >
+            {isZh ? '前往会员中心登录' : 'Continue to Member Sign In'}
+          </a>
+          <script is:inline>
+            document.querySelectorAll('[data-cz-member-login]').forEach(function (el) {
+              el.addEventListener('click', function (e) {
+                e.preventDefault();
+                if (window.CzMember && typeof window.CzMember.login === 'function') {
+                  window.CzMember.login();
+                  return;
+                }
+                try {
+                  var ret = new URL(location.href);
+                  ret.searchParams.set('cz_member', '1');
+                  var u = new URL(el.href);
+                  u.searchParams.set('return_to', ret.toString());
+                  location.assign(u.toString());
+                } catch (_) {
+                  location.assign(el.href);
+                }
+              });
+            });
+          </script>
+        </>
+      ) : (
+        <form class="mt-6 space-y-4">
+          <input type="email" required placeholder="you@domain.com" class="input input-bordered w-full" />
+          <input type="password" required placeholder="••••••••" class="input input-bordered w-full" />
+          <button type="submit" class="btn btn-primary w-full">{isZh ? '登录' : 'Sign In'}</button>
+        </form>
+      )}
     </div>
   </section>
 </BaseLayout>

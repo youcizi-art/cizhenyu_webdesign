@@ -27,6 +27,7 @@ import { dealOpenPhotos, searchOpenPhotos } from './photo-library.mjs';
 import { buildStylePackDesignBrief, getStylePack } from './style-packs.mjs';
 import { buildMaterialsPromptBlock, rebuildContentBrief } from './doc-parse.mjs';
 import { syncContractAndModulesFromSeed } from './cms-seed-reconcile.mjs';
+import { resolveMemberAuthOrigin } from './member-auth-origin.mjs';
 import { ROOT } from './paths.mjs';
 
 /** Sole on-disk blueprint skill (no multi-engine full/pointer fan-out). */
@@ -926,6 +927,7 @@ export function defaultBlueprintForSite(siteKey, siteCfg = {}, positioning = {})
     routingMode: siteCfg.routingMode || tplDefaults.routingMode || 'prefix_except_default',
     selectedModules: normalizeSelectedModules(modulesSource, siteType.id),
     enableCrmWidget: false,
+    enableMemberAuthWidget: false,
     enableConversionDock:
       typeof tplDefaults.enableConversionDock === 'boolean'
         ? tplDefaults.enableConversionDock
@@ -1043,7 +1045,13 @@ export function materializeBlueprintIntoSite(
   siteDir,
   siteKey,
   blueprint,
-  { objectContextSummary = '', crmOrigin = '', crmSiteId = '', publishMode = '' } = {},
+  {
+    objectContextSummary = '',
+    crmOrigin = '',
+    crmSiteId = '',
+    memberOrigin = '',
+    publishMode = '',
+  } = {},
 ) {
   const bp = saveSiteBlueprint(siteDir, siteKey, blueprint);
   const ns = siteKey.replace(/-/g, '_');
@@ -1157,6 +1165,16 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
   const resolvedCrmSiteId = String(crmSiteId || existingCfg.crmWidget?.siteId || '')
     .trim();
   const crmWidgetEnabled = Boolean(bp.enableCrmWidget);
+  const memberWidgetEnabled = Boolean(bp.enableMemberAuthWidget);
+  const existingMemberOrigin = String(existingCfg.memberAuthWidget?.origin || '')
+    .trim()
+    .replace(/\/+$/, '');
+  const existingMemberTheme = String(existingCfg.memberAuthWidget?.theme || 'official').trim() || 'official';
+  const existingMemberMount = String(existingCfg.memberAuthWidget?.mount || 'header-left').trim() || 'header-left';
+  const resolvedMemberOrigin = resolveMemberAuthOrigin(
+    String(memberOrigin || '').trim(),
+    existingMemberOrigin,
+  );
   // CRM 与 conversionDock 同模式：只写 site.config.crmWidget，由布局 CrmChatWidget 注入；
   // 同时从 customHeadScript 剥离历史 CRM 块，避免重复加载。
   const customHeadScript = mergeCrmWidgetCustomHeadScript(
@@ -1194,6 +1212,13 @@ export const SITE_COLLECTIONS_CONTRACT: CmsCollectionContract[] = ${JSON.stringi
       enabled: crmWidgetEnabled,
       origin: resolvedCrmOrigin,
       ...(resolvedCrmSiteId ? { siteId: resolvedCrmSiteId } : {}),
+    },
+    memberAuthWidget: {
+      enabled: memberWidgetEnabled,
+      origin: resolvedMemberOrigin,
+      siteKey: ns,
+      theme: existingMemberTheme,
+      mount: existingMemberMount,
     },
     customHeadScript,
     conversionDock: {
@@ -1334,7 +1359,7 @@ description: Concise blueprint for "${bp.displayName || siteKey}" (${siteTypeSpe
 - **Topic**: ${bp.topic || '(see active build prompt)'}
 - **Brand Logo**: ${publicLogoUrl ? `**REQUIRED ASSET** \`${publicLogoUrl}\` (already saved in \`public${publicLogoUrl}\`, \`site.config.json -> brand.logo\`, and \`seed/company_info.json\`). Render in Header & Footer; **NEVER drop or replace with text-only logo**.` : 'Not uploaded — use clean brand typography + `@lucide/astro` mark.'}
 - **Locales**: \`${bp.locales.join(', ')}\` (default \`${bp.defaultLocale}\`)
-- **Contact**: email \`${bp.contactEmail || 'none'}\` · WhatsApp \`${bp.whatsapp || 'none'}\` · CRM widget: ${bp.enableCrmWidget ? `enabled (${resolvedCrmOrigin || crmOrigin || 'pending-origin'})` : 'disabled'}
+- **Contact**: email \`${bp.contactEmail || 'none'}\` · WhatsApp \`${bp.whatsapp || 'none'}\` · CRM widget: ${bp.enableCrmWidget ? `enabled (${resolvedCrmOrigin || crmOrigin || 'pending-origin'})` : 'disabled'} · Member auth widget: ${bp.enableMemberAuthWidget ? `enabled (${resolvedMemberOrigin || 'pending-origin'})` : 'disabled'}
 ${hasMemberFeature ? '- **Auth / Cache**: member routes must set `noStore={true}` and respect `middleware.ts` bypass.' : ''}
 
 ## 2. Visual authority (Material → Composition → Floor)

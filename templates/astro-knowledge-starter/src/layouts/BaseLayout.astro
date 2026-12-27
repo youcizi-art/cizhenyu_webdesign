@@ -3,6 +3,7 @@ import SeoHead from '@/core/seo/SeoHead.astro';
 import InlineEditorOverlay from '@/core/dev/InlineEditorOverlay.astro';
 import KnowledgeHeader from '@/components/KnowledgeHeader.astro';
 import KnowledgeFooter from '@/components/KnowledgeFooter.astro';
+import MemberAuthWidget from '@/components/MemberAuthWidget.astro';
 import { applyCacheHeaders } from '@/core/cache/http';
 import { buildLocalizedPath } from '@/core/i18n/locale';
 import { getDisplayName, getResolvedSiteConfig } from '@/core/cms/runtime-env';
@@ -43,6 +44,7 @@ if (noStore) {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <SeoHead title={title} description={description} canonicalPath={canonicalPath} restPath={restPath} locale={locale} siteName={siteName} ogImage={ogImage || company.og_image} robots={robots || 'index, follow'} jsonLdNodes={jsonLdNodes} />
+    <MemberAuthWidget />
   </head>
   <body class="min-h-screen flex flex-col bg-base-100 text-base-content antialiased">
     <KnowledgeHeader locale={locale} restPath={restPath} companyName={siteName} />

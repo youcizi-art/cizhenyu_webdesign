@@ -38,6 +38,8 @@ export type SitePublishAgentBrief = {
   syncObject?: boolean;
   /** CRM widget enabled on site — register hostname after publish */
   enableCrmWidget?: boolean;
+  /** Member login-status widget — ensure FrontendSite origin allowlist */
+  enableMemberAuthWidget?: boolean;
   crmRegistration?: {
     mode: 'create' | 'attach' | 'skip';
     siteId?: string;
@@ -92,6 +94,7 @@ export function SITE_PUBLISH_AGENT_PROMPT(brief: SitePublishAgentBrief): string 
     brief.domain ? `域名：${brief.domain}` : `域名：（留空，使用默认 *.pages.dev / *.workers.dev）`,
     brief.projectName ? `Cloudflare 项目名：${brief.projectName}` : `Cloudflare 项目名：site-${brief.siteKey}`,
     `同步运营项目 object/：${brief.syncObject === false ? '否' : '是'}`,
+    brief.enableMemberAuthWidget ? `会员登录态挂件：已启用（发布时 ensureFrontendSiteOrigin）` : null,
     `参数：siteKey=${brief.siteKey}; publishMode=${brief.publishMode}; deployMode=${brief.deployMode}; confirm:true`,
     brief.publishMode === 'cms' && brief.deployMode === 'create'
       ? `clearRebuild=${brief.clearRebuild ? 'true' : 'false'}`

@@ -50,3 +50,12 @@
 - 运行时导航只读 `seed/nav_menu_item.json`（materialize 会按启用模块补齐；裸 clone 仅 Home 不算交付态）。
 - **未启用**模块允许 stub-kill（`getStaticPaths(){ return [] }` + 回首页）；**启用**后必须真路由，禁止继续 stub-kill。
 - 联盟外链：`rel="sponsored nofollow noopener"`（可再带 `noreferrer`）。
+
+## 6. 会员登录态挂件（只读镜像）
+
+- 开关：`enableMemberAuthWidget`（蓝图 / 预览部件 / 发布向导三源）；落盘 `site.config.memberAuthWidget`。
+- **会话只在 CMS 会员域（my.）**；展示站经官方 `/embed/member-status.js` + iframe 桥只读状态；登录/退出/个人中心一律回 my。
+- 白名单真源：CMS 基础配置「前端站点」`frontend_sites`（enabled + origin）。发布时可 `ensureFrontendSiteOrigin`（含 static）。
+- 挂载点契约：`#cz-member-auth` / `.cz-member-auth`（可挪位、可改 CSS 变量，**勿改 id/class、勿自造 Cookie 探测 `/api/member/auth/me`**）。
+- 与 CRM 挂件独立；各站点模板 Header 均含 `#cz-member-auth` 挂载点（脚本由 `MemberAuthWidget.astro` 按开关注入）。
+- Option C **开启**时：forum/knowledge 等本地「登录」CTA 应隐藏（避免与挂件双入口）；`/auth/login`、`/account` 引导至 my（`CzMember.login` / `openPortal`，或 `{memberOrigin}/member/login|member` + `return_to`）。关闭时保留模板 stub 表单。

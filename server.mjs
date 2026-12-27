@@ -22,6 +22,7 @@ import {
   stopHeadlessBuildTurn,
   unmarkSiteDeleting,
 } from './server/agent-stream-runner.mjs';
+import { resolveMemberAuthOrigin } from './server/member-auth-origin.mjs';
 import {
   materializeBlueprintIntoSite,
   readSiteBlueprint,
@@ -579,10 +580,15 @@ async function handleRequest(req, res) {
         ? readObjectProjectResearchSummary(body.linkedObjectProjectId, objectDir, sitesDir)
         : '';
       const crmCtx = await buildCrmMaterializeContext(site, body || {}, ctx);
+      const memberOrigin = resolveMemberAuthOrigin(
+        String(ctx?.cms?.origin || '').trim(),
+        String(site?.memberAuthWidget?.origin || '').trim(),
+      );
       const generated = materializeBlueprintIntoSite(site.path, site.siteKey, body || {}, {
         objectContextSummary: objSummary,
         crmOrigin: crmCtx.crmOrigin,
         crmSiteId: crmCtx.crmSiteId,
+        memberOrigin,
       });
       sendJson(res, 200, {
         ok: true,
@@ -600,21 +606,35 @@ async function handleRequest(req, res) {
       const body = await readJsonBody(req);
       const site = refreshSiteInjectedAssets(siteKey, sitesDir);
       const crmCtx = await buildCrmMaterializeContext(site, body || {}, ctx);
+      const memberOrigin = resolveMemberAuthOrigin(
+        String(ctx?.cms?.origin || '').trim(),
+        String(site?.memberAuthWidget?.origin || '').trim(),
+      );
       const generated = materializeBlueprintIntoSite(site.path, site.siteKey, body || {}, {
         objectContextSummary: '',
         crmOrigin: crmCtx.crmOrigin,
         crmSiteId: crmCtx.crmSiteId,
+        memberOrigin,
       });
-      const warning =
-        Boolean(body?.enableCrmWidget) && crmCtx.crmPreview && !crmCtx.crmPreview.ok
-          ? crmCtx.crmPreview.error ||
-            'CRM 预览绑定失败：请先在 Deploy 登录 CRM，否则预览页挂件不会显示'
-          : '';
+      const warnings = [];
+      if (Boolean(body?.enableCrmWidget) && crmCtx.crmPreview && !crmCtx.crmPreview.ok) {
+        warnings.push(
+          crmCtx.crmPreview.error ||
+            'CRM 预览绑定失败：请先在 Deploy 登录 CRM，否则预览页挂件不会显示',
+        );
+      }
+      if (
+        Boolean(body?.enableMemberAuthWidget) &&
+        !resolveMemberAuthOrigin(String(ctx?.cms?.origin || '').trim(), memberOrigin)
+      ) {
+        warnings.push('会员登录态挂件已启用，但未解析到会员域：请先在顶栏登录 CMS');
+      }
       sendJson(res, 200, {
         ok: true,
         blueprint: generated.blueprint,
         site: getSiteDetail(siteKey, sitesDir),
-        ...(warning ? { crmPreviewWarning: warning } : {}),
+        ...(warnings[0] ? { crmPreviewWarning: warnings[0] } : {}),
+        ...(warnings.length ? { widgetWarnings: warnings } : {}),
       });
       return;
     }
@@ -1130,10 +1150,11 @@ async function handleRequest(req, res) {
         String(body.deployMode || body.mode || handoff?.mode || '').trim() === 'update'
           ? 'update'
           : 'create';
-      const cmsOrigin =
-        publishMode === 'static'
-          ? ''
-          : String(body.cmsOrigin || handoff?.cmsOrigin || ctx?.cms?.origin || '').trim();
+      const cmsOriginLoggedIn = String(
+        body.cmsOrigin || handoff?.cmsOrigin || ctx?.cms?.origin || '',
+      ).trim();
+      // CMS 发布必须有 origin；static 也可带上（仅用于 FrontendSite 白名单登记）
+      const cmsOrigin = publishMode === 'static' ? '' : cmsOriginLoggedIn;
       // 新建+清空重构：purge 本站 ns 后重建；新建+覆盖：不清空但 seed/策略可覆盖；更新：跳过已有行
       const clearRebuild =
         publishMode === 'cms' &&
@@ -1217,7 +1238,8 @@ async function handleRequest(req, res) {
           hostnames,
           projectName,
           deployTarget: deployTargetFinal,
-          cmsOrigin: publishMode === 'cms' ? cmsOrigin : '',
+          // Deploy 登记 FrontendSite 需要可调 CMS API 的 origin（static 也传）
+          cmsOrigin: cmsOriginLoggedIn,
           cmsWorkerName:
             publishMode === 'static'
               ? undefined
@@ -1226,11 +1248,16 @@ async function handleRequest(req, res) {
             body.overwriteDomainBindings != null
               ? Boolean(body.overwriteDomainBindings)
               : deployMode !== 'update',
-          // cms+workers 才登记 FrontendSite
+          // workers 默认登记；会员挂件 / cms 发布时 static 也登记 Origin（白名单）
           syncCmsFrontendSite:
             publishMode === 'cms' &&
-            Boolean(cmsOrigin) &&
+            Boolean(cmsOriginLoggedIn) &&
             deployTargetFinal === 'workers_static_assets',
+          ensureFrontendSiteOrigin:
+            Boolean(cmsOriginLoggedIn) &&
+            (Boolean(detail.enableMemberAuthWidget) ||
+              Boolean(body.enableMemberAuthWidget) ||
+              publishMode === 'cms'),
         },
         {
           siteDir: detail.path,
@@ -1291,21 +1318,30 @@ async function handleRequest(req, res) {
         }
       }
 
-      // 与蓝图 / 预览部件开关同源：发布体可覆写 enableCrmWidget 并 rematerialize
+      // 与蓝图 / 预览部件开关同源：发布体可覆写挂件开关并 rematerialize
+      const widgetPatch = {};
       if (Object.prototype.hasOwnProperty.call(body, 'enableCrmWidget')) {
-        const wantCrm = Boolean(body.enableCrmWidget);
-        if (wantCrm !== Boolean(detail.enableCrmWidget)) {
-          const crmCtx = await buildCrmMaterializeContext(
-            detail,
-            { enableCrmWidget: wantCrm },
-            ctx,
-          );
-          materializeBlueprintIntoSite(
-            detail.path,
-            detail.siteKey,
-            { enableCrmWidget: wantCrm },
-            { crmOrigin: crmCtx.crmOrigin, crmSiteId: crmCtx.crmSiteId },
-          );
+        widgetPatch.enableCrmWidget = Boolean(body.enableCrmWidget);
+      }
+      if (Object.prototype.hasOwnProperty.call(body, 'enableMemberAuthWidget')) {
+        widgetPatch.enableMemberAuthWidget = Boolean(body.enableMemberAuthWidget);
+      }
+      if (Object.keys(widgetPatch).length) {
+        const needRematerialize =
+          (Object.prototype.hasOwnProperty.call(widgetPatch, 'enableCrmWidget') &&
+            widgetPatch.enableCrmWidget !== Boolean(detail.enableCrmWidget)) ||
+          (Object.prototype.hasOwnProperty.call(widgetPatch, 'enableMemberAuthWidget') &&
+            widgetPatch.enableMemberAuthWidget !== Boolean(detail.enableMemberAuthWidget));
+        if (needRematerialize) {
+          const crmCtx = await buildCrmMaterializeContext(detail, widgetPatch, ctx);
+          materializeBlueprintIntoSite(detail.path, detail.siteKey, widgetPatch, {
+            crmOrigin: crmCtx.crmOrigin,
+            crmSiteId: crmCtx.crmSiteId,
+            memberOrigin: resolveMemberAuthOrigin(
+              String(ctx?.cms?.origin || '').trim(),
+              String(detail.memberAuthWidget?.origin || '').trim(),
+            ),
+          });
           detail = getSiteDetail(siteKey, sitesDir);
         }
       }

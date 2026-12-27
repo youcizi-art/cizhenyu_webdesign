@@ -24,12 +24,22 @@ const linkItems = navItems.filter((item) => !String(item.href || '').startsWith(
 ---
 <header class="sticky top-0 z-40 border-b border-base-300/70 bg-base-100/85 backdrop-blur-md">
   <div class="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-    <a href={locale === defLocale ? '/' : `/${locale}`} class="flex items-center gap-2 text-lg font-bold tracking-tight">
-      <span class="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-content">
-        <Sparkles class="size-4" />
-      </span>
-      <span>{companyName}</span>
-    </a>
+    <div class="flex items-center gap-3">
+      <a href={locale === defLocale ? '/' : `/${locale}`} class="flex items-center gap-2 text-lg font-bold tracking-tight">
+        <span class="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-content">
+          <Sparkles class="size-4" />
+        </span>
+        <span>{companyName}</span>
+      </a>
+      <div
+        id="cz-member-auth"
+        class="cz-member-auth"
+        data-state="loading"
+        data-render="official"
+        data-placement="header-left"
+        hidden
+      ></div>
+    </div>
 
     <nav class="hidden items-center gap-6 md:flex" aria-label="Landing Navigation">
       {linkItems.map((item) => (

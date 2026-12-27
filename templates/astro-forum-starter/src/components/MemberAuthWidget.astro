@@ -1,0 +1,30 @@
+---
+/**
+ * 会员登录态只读挂件：读 site.config.memberAuthWidget，
+ * enabled+origin 时注入 CMS /embed/member-status.js；关闭则不输出。
+ * 挂载点 #cz-member-auth 在 SiteHeader；本组件只负责脚本。
+ */
+import { getResolvedSiteConfig } from '@/core/cms/runtime-env';
+
+const siteCfg = getResolvedSiteConfig() as Record<string, any>;
+const cfg = (siteCfg.memberAuthWidget || {}) as Record<string, unknown>;
+const enabled = Boolean(cfg.enabled);
+const origin = String(cfg.origin || '')
+  .trim()
+  .replace(/\/+$/, '');
+const siteKey = String(cfg.siteKey || siteCfg.siteKey || '')
+  .trim();
+const theme = String(cfg.theme || 'official').trim() || 'official';
+const active = enabled && Boolean(origin);
+const scriptSrc = active ? `${origin}/embed/member-status.js` : '';
+---
+{active ? (
+  <script
+    is:inline
+    src={scriptSrc}
+    data-cz-member-status
+    data-site-key={siteKey || undefined}
+    data-theme={theme}
+    defer
+  ></script>
+) : null}

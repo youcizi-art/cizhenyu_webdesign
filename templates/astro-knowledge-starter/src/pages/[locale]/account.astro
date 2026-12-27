@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import { getResolvedSiteConfig } from '@/core/cms/runtime-env';
 import { buildLocalizedPath, getDefaultLocale, isSupportedLocale } from '@/core/i18n/locale';
 import { loadCompanyProfile } from '@/data/loaders/site-loader';
 import { localeStaticPaths } from '@/core/i18n/static-paths';
@@ -13,6 +14,13 @@ if (!isSupportedLocale(rawLocale)) {
 const locale = rawLocale;
 const isZh = locale.toLowerCase().startsWith('zh');
 const company = await loadCompanyProfile(locale);
+const ma = ((getResolvedSiteConfig() as Record<string, any>).memberAuthWidget || {}) as Record<string, unknown>;
+const memberOrigin = String(ma.origin || '')
+  .trim()
+  .replace(/\/+$/, '');
+const memberAuthOn = Boolean(ma.enabled) && Boolean(memberOrigin);
+const memberPortalHref = memberAuthOn ? `${memberOrigin}/member` : '';
+const memberLoginHref = memberAuthOn ? `${memberOrigin}/member/login` : buildLocalizedPath(locale, '/auth/login');
 ---
 <BaseLayout
   title={`${isZh ? '会员中心' : 'Member Account'} | ${company.name}`}
@@ -26,12 +34,62 @@ const company = await loadCompanyProfile(locale);
   <section class="mx-auto max-w-3xl px-4 py-16 sm:px-6 space-y-6">
     <h1 class="text-3xl font-extrabold tracking-tight">{isZh ? '会员个人中心' : 'Member Account'}</h1>
     <div class="rounded-2xl border border-base-300 bg-base-100 p-6 space-y-4">
-      <p class="text-sm text-base-content/75">
-        {isZh ? '当前未检测到已登录会话，请先登录以管理您的发帖、收藏与订阅偏好。' : 'No active member session detected. Sign in to manage your posts and preferences.'}
-      </p>
-      <a href={buildLocalizedPath(locale, '/auth/login')} class="btn btn-primary btn-sm">
-        {isZh ? '前往登录' : 'Go to Sign In'}
-      </a>
+      {memberAuthOn ? (
+        <>
+          <p class="text-sm text-base-content/75">
+            {isZh
+              ? '账号与会话在会员中心（my）管理。可从页头登录态进入，或直接打开会员中心。'
+              : 'Account and session live on the member portal (my). Use the header status widget, or open the portal below.'}
+          </p>
+          <div class="flex flex-wrap gap-2">
+            <a href={memberPortalHref} data-cz-member-portal class="btn btn-primary btn-sm">
+              {isZh ? '打开会员中心' : 'Open Member Portal'}
+            </a>
+            <a href={memberLoginHref} data-cz-member-login class="btn btn-outline btn-sm">
+              {isZh ? '登录 / 切换账号' : 'Sign In / Switch'}
+            </a>
+          </div>
+          <script is:inline>
+            document.querySelectorAll('[data-cz-member-portal]').forEach(function (el) {
+              el.addEventListener('click', function (e) {
+                e.preventDefault();
+                if (window.CzMember && typeof window.CzMember.openPortal === 'function') {
+                  window.CzMember.openPortal();
+                  return;
+                }
+                location.assign(el.href);
+              });
+            });
+            document.querySelectorAll('[data-cz-member-login]').forEach(function (el) {
+              el.addEventListener('click', function (e) {
+                e.preventDefault();
+                if (window.CzMember && typeof window.CzMember.login === 'function') {
+                  window.CzMember.login();
+                  return;
+                }
+                try {
+                  var ret = new URL(location.href);
+                  ret.searchParams.set('cz_member', '1');
+                  var u = new URL(el.href);
+                  u.searchParams.set('return_to', ret.toString());
+                  location.assign(u.toString());
+                } catch (_) {
+                  location.assign(el.href);
+                }
+              });
+            });
+          </script>
+        </>
+      ) : (
+        <>
+          <p class="text-sm text-base-content/75">
+            {isZh ? '当前未检测到已登录会话，请先登录以管理您的发帖、收藏与订阅偏好。' : 'No active member session detected. Sign in to manage your posts and preferences.'}
+          </p>
+          <a href={memberLoginHref} class="btn btn-primary btn-sm">
+            {isZh ? '前往登录' : 'Go to Sign In'}
+          </a>
+        </>
+      )}
     </div>
   </section>
 </BaseLayout>

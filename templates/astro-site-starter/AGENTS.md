@@ -67,7 +67,14 @@
 3. **到此为止**：首建 / 未明示上线时 **禁止** `deploy_publish_site` / `deploy_inject_seed`（static Pages 与 cms workers 都是线上）  
 4. **仅当**用户明确要求上线，或 Studio「交付与上线」向导交接后：再按 `cms-crm-deploy-workflow` 发 `publishMode=static|cms`；light/auto 只发布，full 才门禁（见 Canon §4）
 
-## 7. 明确不要做
+## 7. 会员登录态挂件
+
+- 配置：`site.config.memberAuthWidget`（`enableMemberAuthWidget` 三源开关）；见仓库 `docs/AGENT_CANON.md` §6。
+- 挂载点：`#cz-member-auth`（默认 header 左）；可挪到其他区域、可用 `#cz-member-auth` / `--cz-ma-*` 改皮。
+- 开启时：隐藏本地 header「登录」stub；`/auth/login`、`/account` 走 `CzMember` / my，勿保留平行假表单作主路径。
+- **禁止**：展示站直连 `/api/member/auth/me` 并假设 Cookie 可用；禁止改挂载点 id/class 名；禁止把 `user_session` 落到展示站。
+
+## 8. 明确不要做
 
 - 蓝图首建或日常改稿后**擅自**静态/CMS 部署上线
 - 把业务文案硬编码进 `.astro` / 组件（含「先 light 贴页面以后再迁」）
@@ -77,3 +84,4 @@
 - 用主题包目录 `src/ui/themes/*` 假设（本模板单站工程）
 - 为静态站单独直读文件 / 线上 GET 原始 seed JSON 作为主数据路径（与 CMS 分叉）
 - 在有 blueprint / `brand-tokens.css` 时把 `theme` 改回 DaisyUI 内置名抢权
+- 自造展示站会员 Cookie 会话或平行登录态探测（须走官方 MemberAuthWidget）

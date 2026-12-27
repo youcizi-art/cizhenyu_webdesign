@@ -428,13 +428,17 @@ async function callTool(name, args) {
           domain,
           projectName: String(args.projectName || '').trim(),
           deployTarget: deployTargetFinal,
-          cmsOrigin: publishMode === 'cms' ? cmsOrigin : '',
+          cmsOrigin,
           overwriteDomainBindings: deployMode !== 'update',
-          // cms+workers 才登记 FrontendSite
           syncCmsFrontendSite:
             publishMode === 'cms' &&
             Boolean(cmsOrigin) &&
             deployTargetFinal === 'workers_static_assets',
+          ensureFrontendSiteOrigin:
+            Boolean(cmsOrigin) &&
+            (Boolean(detail.enableMemberAuthWidget) ||
+              Boolean(args.enableMemberAuthWidget) ||
+              publishMode === 'cms'),
         },
         {
           siteDir: detail.path,

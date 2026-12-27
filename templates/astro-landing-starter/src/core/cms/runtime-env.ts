@@ -29,6 +29,14 @@ export type SiteConfigShape = {
   customHeadScript?: string;
   /** CRM 官方挂件开关（与 conversionDock 同模式，由 CrmChatWidget 读取） */
   crmWidget?: { enabled?: boolean; origin?: string; siteId?: string };
+  /** 会员登录态只读挂件（CMS /embed/member-status.js） */
+  memberAuthWidget?: {
+    enabled?: boolean;
+    origin?: string;
+    siteKey?: string;
+    theme?: 'official' | 'naked' | string;
+    mount?: 'header-left' | 'header-right' | 'custom' | string;
+  };
 };
 
 let cachedCfEnv: EnvMap | null | undefined;
