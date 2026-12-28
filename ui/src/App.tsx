@@ -327,6 +327,8 @@ export function App() {
             onRestoreCheckpoint={(hash) => void studio.handleRestoreCheckpoint(hash)}
             onInspectCheckpointDiff={studio.handleInspectCheckpointDiff}
             onCompactSession={studio.handleCompactSession}
+            onSessionCommand={studio.handleSessionCommand}
+            sessionCommandsBusy={studio.sessionCommandsBusy}
             onForkFromMessage={studio.handleForkFromMessage}
             onClearPickedElement={() => studio.setPickedElement(null)}
             onElementPicked={studio.handleElementPicked}

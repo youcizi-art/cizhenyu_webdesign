@@ -9,6 +9,7 @@ import {
   type AgentModelSelection,
   type AgentPipelineMode,
   type AgentQueuedMessage,
+  type AgentSessionCommandRequest,
   type AgentSlashCommand,
   type AgentUploadedAttachment,
   type AgentWorkspaceFileItem,
@@ -64,6 +65,8 @@ export interface StudioSplitWorkspaceProps {
   onRestoreCheckpoint: (hash: string) => void;
   onInspectCheckpointDiff?: (hash: string) => Promise<AgentCheckpointDiffResult | null>;
   onCompactSession?: () => void;
+  onSessionCommand?: (req: AgentSessionCommandRequest) => void | Promise<void>;
+  sessionCommandsBusy?: boolean;
   onForkFromMessage?: (content: string) => void;
   onClearPickedElement: () => void;
   onElementPicked: (info: PickedElementInfo) => void;
@@ -164,6 +167,8 @@ export function StudioSplitWorkspace({
   onRestoreCheckpoint,
   onInspectCheckpointDiff,
   onCompactSession,
+  onSessionCommand,
+  sessionCommandsBusy = false,
   onForkFromMessage,
   onClearPickedElement,
   onElementPicked,
@@ -268,6 +273,8 @@ export function StudioSplitWorkspace({
       onRestoreCheckpoint={onRestoreCheckpoint}
       onInspectCheckpointDiff={onInspectCheckpointDiff}
       onCompactSession={onCompactSession}
+      onSessionCommand={onSessionCommand}
+      sessionCommandsBusy={sessionCommandsBusy}
       onForkFromMessage={onForkFromMessage}
       onUploadAttachment={onUploadAttachment}
       onRemoveAttachment={onRemoveAttachment}

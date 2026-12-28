@@ -7,6 +7,7 @@ import {
   type AgentModelSelection,
   type AgentPipelineMode,
   type AgentQueuedMessage,
+  type AgentSessionCommandRequest,
   type AgentUploadedAttachment,
   type AgentWorkspaceFileItem,
 } from '@cizhenyu/workbench-embeds/agent-chat';
@@ -511,11 +512,124 @@ export function useStudioComposer({
     [ws.currentSite],
   );
 
+  const [sessionCommandsBusy, setSessionCommandsBusy] = useState(false);
+
+  const degradePromptForSessionCommand = useCallback((req: AgentSessionCommandRequest): string => {
+    switch (req.kind) {
+      case 'compact':
+        return '请先简明总结本会话到目前为止已完成的站点代码与数据改动、关键设计约束及待办项（压缩上下文），便于后续轻量继续迭代。';
+      case 'goal':
+        return `请将以下内容设为本会话持续目标，并在后续回合中主动推进直至完成：\n${String(req.goalText || '').trim()}`;
+      case 'plan':
+        return '请先审查相关代码并给出清晰的分步实施计划与影响文件清单，先不要修改代码。';
+      case 'permission': {
+        const preset = req.permissionPreset || 'workspace-write';
+        const tip =
+          preset === 'read-only'
+            ? '仅可查看：不要修改或写入任何文件，只做只读分析与说明。'
+            : preset === 'danger-full-access'
+              ? '完全权限：可按需写入工作区并执行必要命令，减少不必要的确认打断。'
+              : '工作区内修改：可改工作区文件，对高风险操作先说明影响再执行。';
+        return `【权限约束】本引擎无原生权限预设切换，请在本会话按「${tip}」执行。`;
+      }
+      default:
+        return '';
+    }
+  }, []);
+
+  const handleSessionCommand = useCallback(
+    async (req: AgentSessionCommandRequest) => {
+      if (!ws.currentSite || sessionCommandsBusy || stream.live.running) return;
+      const chatSessionId = stream.activeSessionId;
+      if (!chatSessionId) {
+        ws.setNotice({ kind: 'info', text: '请先发送一条消息以建立会话后再使用会话命令。' });
+        return;
+      }
+      if (req.kind === 'goal' && !String(req.goalText || '').trim()) {
+        ws.setNotice({ kind: 'error', text: '目标内容不能为空。' });
+        return;
+      }
+
+      setSessionCommandsBusy(true);
+      try {
+        const agentId = ws.selectedAgentId || 'dsh_agent';
+        const res = await apiJson<{
+          ok?: boolean;
+          unsupported?: boolean;
+          degrade?: boolean;
+          error?: string;
+          kind?: string;
+          via?: string;
+        }>(`/api/sites/${encodeURIComponent(ws.currentSite.siteKey)}/session-command`, {
+          method: 'POST',
+          body: JSON.stringify({
+            sessionId: chatSessionId,
+            agentId,
+            kind: req.kind,
+            goalText: req.goalText || '',
+            permissionPreset: req.permissionPreset || '',
+          }),
+        });
+
+        if (res?.unsupported || res?.degrade) {
+          const prompt = degradePromptForSessionCommand(req);
+          if (!prompt) {
+            ws.setNotice({
+              kind: 'error',
+              text: res?.error || '当前引擎不支持该会话命令',
+            });
+            return;
+          }
+          ws.setNotice({
+            kind: 'info',
+            text:
+              agentId === 'opencode_agent'
+                ? 'OpenCode 无原生会话命令，已降级为提示词执行。'
+                : '已降级为提示词执行。',
+          });
+          await handleSendChatPrompt(prompt);
+          return;
+        }
+
+        const labels: Record<string, string> = {
+          compact: '已触发上下文压缩',
+          goal: '已设置会话目标',
+          plan: '已进入计划模式',
+          permission: '已切换会话权限',
+        };
+        ws.setNotice({
+          kind: 'info',
+          text: `${labels[req.kind] || '会话命令已执行'}${res?.via ? `（${res.via}）` : ''}`,
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        // Deploy 旧版无 /v1/site-agent/command 时降级
+        if (/404|not found|未知|command/i.test(msg) || ws.selectedAgentId === 'opencode_agent') {
+          const prompt = degradePromptForSessionCommand(req);
+          if (prompt) {
+            ws.setNotice({ kind: 'info', text: '会话命令桥不可用，已降级为提示词执行。' });
+            await handleSendChatPrompt(prompt);
+            return;
+          }
+        }
+        ws.setNotice({ kind: 'error', text: msg });
+      } finally {
+        setSessionCommandsBusy(false);
+      }
+    },
+    [
+      ws,
+      stream.activeSessionId,
+      stream.live.running,
+      sessionCommandsBusy,
+      degradePromptForSessionCommand,
+      handleSendChatPrompt,
+    ],
+  );
+
   const handleCompactSession = useCallback(() => {
-    void handleSendChatPrompt(
-      '请先简明总结本会话到目前为止已完成的站点代码与数据改动、关键设计约束及待办项（压缩上下文），便于后续轻量继续迭代。',
-    );
-  }, [handleSendChatPrompt]);
+    void handleSessionCommand({ kind: 'compact' });
+  }, [handleSessionCommand]);
 
   const handleForkFromMessage = useCallback(
     (content: string) => {
@@ -541,6 +655,7 @@ export function useStudioComposer({
     modelOptions,
     modelSelection,
     setModelSelection,
+    sessionCommandsBusy,
     resetComposerForSiteChange,
     handleUploadAttachment,
     handleSendChatPrompt,
@@ -554,6 +669,7 @@ export function useStudioComposer({
     handleSearchWorkspaceFiles,
     handleRenameSession,
     handleCompactSession,
+    handleSessionCommand,
     handleForkFromMessage,
     handleSelectAgentEngine,
     handleSelectHistorySession,

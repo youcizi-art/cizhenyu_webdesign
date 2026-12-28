@@ -16,12 +16,12 @@
     "build:workers": "node ./scripts/build-with-target.mjs workers_static_assets"
   },
   "dependencies": {
-    "@astrojs/cloudflare": "^14.4.9",
-    "@astrojs/react": "^7.1.10",
-    "@lucide/astro": "^1.80.0",
+    "@astrojs/cloudflare": "^14.4.11",
+    "@astrojs/react": "^7.1.11",
+    "@lucide/astro": "^1.96.0",
     "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "^4.3.5",
-    "astro": "^7.4.12",
+    "astro": "^7.5.3",
     "daisyui": "^5.8.2",
     "lucide-react": "^0.511.0",
     "react": "^19.1.0",
@@ -33,6 +33,6 @@
     "@types/react": "^19.1.2",
     "@types/react-dom": "^19.1.2",
     "typescript": "^5.9.3",
-    "wrangler": "^4.168.0"
+    "wrangler": "^4.177.0"
   }
 }

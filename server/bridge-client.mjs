@@ -431,6 +431,14 @@ export async function deleteSiteAgentSession(agentId, sessionId, extra = {}) {
   );
 }
 
+/**
+ * 执行底层会话命令（DSH：commands.execute / permissionPresets.set；
+ * OpenCode：返回 unsupported+degrade，由宿主降级为 prompt）。
+ */
+export async function executeSiteAgentCommand(payload) {
+  return bridgeRequest('POST', '/v1/site-agent/command', payload, 45000);
+}
+
 /** CMS 灌数（含媒体上传）常见 >3min；过短会把仍在执行的任务误报成「连接超时」 */
 export async function injectSeedViaBridge(payload) {
   return bridgeRequest('POST', '/v1/cms/inject-seed', payload, 600000);

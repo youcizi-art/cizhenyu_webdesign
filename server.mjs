@@ -36,6 +36,7 @@ import {
   bootstrapSiteViaBridge,
   deployStandaloneSiteViaBridge,
   dispatchToDeployAgent,
+  executeSiteAgentCommand,
   getBridgeContextSafe,
   injectSeedViaBridge,
   listDeployAgents,
@@ -825,6 +826,71 @@ async function handleRequest(req, res) {
 
     if (subAction === 'build-stop' && method === 'POST') {
       sendJson(res, 200, await stopHeadlessBuildTurn(siteKey));
+      return;
+    }
+
+    // 会话命令：DSH 真命令面 / OpenCode 返回 degrade 由前端降级 prompt
+    if (subAction === 'session-command' && method === 'POST') {
+      const body = await readJsonBody(req);
+      const detail = getSiteDetail(siteKey, sitesDir);
+      const chatSessionId = String(body.sessionId || '').trim();
+      const agentId = String(body.agentId || 'dsh_agent').trim() || 'dsh_agent';
+      const kind = String(body.kind || '').trim().toLowerCase();
+      if (!chatSessionId) {
+        sendJson(res, 400, { ok: false, error: '缺少 sessionId' });
+        return;
+      }
+      if (!['compact', 'goal', 'plan', 'permission'].includes(kind)) {
+        sendJson(res, 400, { ok: false, error: 'kind 须为 compact|goal|plan|permission' });
+        return;
+      }
+      const sess = getSiteSessionDetail(detail.path, chatSessionId);
+      if (!sess) {
+        sendJson(res, 404, { ok: false, error: '会话不存在' });
+        return;
+      }
+      const engineSessionId = String(sess.agentSessionByEngine?.[agentId] || '').trim();
+      if (!engineSessionId) {
+        sendJson(res, 409, {
+          ok: false,
+          error: '底层引擎会话尚未绑定，请先发送一条消息后再使用会话命令',
+        });
+        return;
+      }
+      try {
+        const result = await executeSiteAgentCommand({
+          agentId,
+          sessionId: engineSessionId,
+          kind,
+          goalText: String(body.goalText || ''),
+          permissionPreset: String(body.permissionPreset || ''),
+        });
+        // OpenCode 等无命令面：HTTP 仍 200，ok=true + degrade，避免前端 apiJson 误抛；由宿主发降级 prompt
+        if (result?.degrade || result?.unsupported) {
+          sendJson(res, 200, {
+            ok: true,
+            degrade: true,
+            unsupported: true,
+            agentId,
+            kind,
+            chatSessionId,
+            engineSessionId,
+            error: result?.error || null,
+          });
+          return;
+        }
+        sendJson(res, 200, {
+          ok: Boolean(result?.ok !== false),
+          ...result,
+          chatSessionId,
+          engineSessionId,
+        });
+      } catch (err) {
+        sendJson(res, 502, {
+          ok: false,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
       return;
     }
 
