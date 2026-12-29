@@ -4,7 +4,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import GeoAnswer from '@/core/geo/GeoAnswer.astro';
 import { getSiteOrigin } from '@/core/cms/runtime-env';
 import { buildLocalizedPath, normalizeLocaleCode } from '@/core/i18n/locale';
-import { buildFaqJsonLd, buildOrganizationJsonLd } from '@/core/seo/schema-org';
+import { buildFaqJsonLd, buildOrganizationJsonLd, buildWebSiteJsonLd } from '@/core/seo/schema-org';
 import {
   loadArticles,
   loadCaseStudies,
@@ -53,9 +53,10 @@ const highlights =
 
 const jsonLdNodes: Array<Record<string, unknown>> = [
   buildOrganizationJsonLd(company, origin),
+  buildWebSiteJsonLd(company, origin),
 ];
 if (faqs.length > 0) {
-  jsonLdNodes.push(buildFaqJsonLd(faqs));
+  jsonLdNodes.push(buildFaqJsonLd(faqs, origin));
 }
 
 const homeSections = (blocks.home_sections?.extra_json || {}) as Record<string, string>;

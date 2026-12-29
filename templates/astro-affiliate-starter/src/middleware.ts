@@ -12,10 +12,10 @@ import {
 } from '@/core/i18n/locale';
 
 /**
- * è¿è¡Œæ—¶ env é¢„çƒ­ + åŸŸåè·³è½¬ + è¯­ç§å½’ä¸€ + HTML å›è½ç¼“å­˜ã€‚
+ * ÔËĞĞÊ± env Ô¤ÈÈ + ÓòÃûÌø×ª + ÓïÖÖ¹éÒ» + HTML »ØÂä»º´æ¡£
  *
- * ä¸»ç¼“å­˜ç›®æ ‡ï¼šè¾¹ç¼˜ CDNï¼ˆCDN-Cache-Control / s-maxageï¼‰HIT æ—¶æœ¬ middleware ä¸æ‰§è¡Œã€‚
- * å½“è¯·æ±‚ä»è¿›å…¥ Function æ—¶ï¼ŒWorker Cache API ä»…ä½œåŒ colo å›è½ï¼Œé¿å…é‡å¤æ‰“ CMSã€‚
+ * Ö÷»º´æÄ¿±ê£º±ßÔµ CDN£¨CDN-Cache-Control / s-maxage£©HIT Ê±±¾ middleware ²»Ö´ĞĞ¡£
+ * µ±ÇëÇóÈÔ½øÈë Function Ê±£¬Worker Cache API ½ö×÷Í¬ colo »ØÂä£¬±ÜÃâÖØ¸´´ò CMS¡£
  */
 export const onRequest = defineMiddleware(async (context, next) => {
   await warmRuntimeEnv();
@@ -43,7 +43,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   if (request.method !== 'GET') return next();
   if (url.pathname.startsWith('/api/')) return next();
 
-  // åŠ¨é™åˆ†å±‚ç¼“å­˜ä¿æŠ¤ï¼šæºå¸¦ä¼šå‘˜ä¼šè¯ Cookie æˆ–è®¿é—®ä¼šå‘˜/ç™»å½•/å‘å¸–åŠ¨æ€è·¯ç”±æ—¶è‡ªåŠ¨æ—è·¯ 48h å…¬å…± HTML ç¼“å­˜ï¼Œé˜²æ­¢å¤šç”¨æˆ·çŠ¶æ€ä¸²å·
+  // ¶¯¾²·Ö²ã»º´æ±£»¤£ºĞ¯´ø»áÔ±»á»° Cookie »ò·ÃÎÊ»áÔ±/µÇÂ¼/·¢Ìû¶¯Ì¬Â·ÓÉÊ±×Ô¶¯ÅÔÂ· 48h ¹«¹² HTML »º´æ£¬·ÀÖ¹¶àÓÃ»§×´Ì¬´®ºÅ
   if (shouldBypassPublicCacheForMember(request, url.pathname)) {
     context.locals.htmlCacheOwned = true;
     const response = await next();
@@ -58,7 +58,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
     });
   }
 
-  // ARD / legacy ai-catalogï¼šæœªæä¾›æ¸…å•æ—¶å¿…é¡»çœŸ 404ï¼ˆé¿å…å›è½ HTML å¯¼è‡´ Lighthouse æ‰£åˆ†ï¼‰
+  // ARD / legacy ai-catalog£ºÎ´Ìá¹©Çåµ¥Ê±±ØĞëÕæ 404£¨±ÜÃâ»ØÂä HTML µ¼ÖÂ Lighthouse ¿Û·Ö£©
   if (isAbsentAgentCatalogPath(url.pathname)) {
     return new Response(null, {
       status: 404,
@@ -77,6 +77,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
       url.pathname === '/robots.txt' ||
       url.pathname === '/sitemap.xml' ||
       url.pathname === '/llms.txt' ||
+      url.pathname === '/llms-full.txt' ||
       url.pathname === '/rss.xml' ||
       url.pathname.startsWith('/.well-known/') ||
       url.pathname.startsWith('/_astro/') ||
@@ -87,15 +88,15 @@ export const onRequest = defineMiddleware(async (context, next) => {
       const defLocale = getDefaultLocale();
       const first = segs[0] || '';
       if (first && isSupportedLocale(first)) {
-        // /{defaultLocale}/... â†’ 301 åˆ°æ— å‰ç¼€è§„èŒƒè·¯å¾„ï¼ˆSEO å”¯ä¸€å…¥å£ï¼‰
+        // /{defaultLocale}/... ¡ú 301 µ½ÎŞÇ°×º¹æ·¶Â·¾¶£¨SEO Î¨Ò»Èë¿Ú£©
         if (normalizeLocaleCode(first) === defLocale) {
           const rest = segs.slice(1);
           const canonical = rest.length ? `/${rest.join('/')}` : '/';
           return context.redirect(canonical + url.search, 301);
         }
-        // éé»˜è®¤è¯­ç§å‰ç¼€ï¼šæ”¾è¡Œ
+        // ·ÇÄ¬ÈÏÓïÖÖÇ°×º£º·ÅĞĞ
       } else {
-        // æ— è¯­ç§å‰ç¼€ â†’ rewrite åˆ° /{defaultLocale}/...ï¼ˆæµè§ˆå™¨ URL ä»ä¸º /ï¼‰
+        // ÎŞÓïÖÖÇ°×º ¡ú rewrite µ½ /{defaultLocale}/...£¨ä¯ÀÀÆ÷ URL ÈÔÎª /£©
         const suffix = segs.length ? `/${segs.join('/')}` : '';
         const target = new URL(url.href);
         target.pathname = `/${defLocale}${suffix}`;
@@ -128,7 +129,7 @@ function isAbsentAgentCatalogPath(pathname: string): boolean {
   );
 }
 
-/** è¯†åˆ«ä¼šå‘˜ç™»å½•æ€ Cookie æˆ–åŠ¨æ€äº¤äº’è·¯å¾„ï¼ˆè½»è®ºå›/é—®ç­”/ä¼šå‘˜ä¸­å¿ƒï¼‰ï¼Œè‡ªåŠ¨ç»•è¿‡å…¬å…±è¾¹ç¼˜ HTML ç¼“å­˜ */
+/** Ê¶±ğ»áÔ±µÇÂ¼Ì¬ Cookie »ò¶¯Ì¬½»»¥Â·¾¶£¨ÇáÂÛÌ³/ÎÊ´ğ/»áÔ±ÖĞĞÄ£©£¬×Ô¶¯ÈÆ¹ı¹«¹²±ßÔµ HTML »º´æ */
 function shouldBypassPublicCacheForMember(request: Request, pathname: string): boolean {
   if (/^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:account|auth|login|register|member|dashboard|submit|new-thread)(?:\/|$)/i.test(pathname)) {
     return true;

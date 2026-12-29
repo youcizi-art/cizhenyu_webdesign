@@ -21,5 +21,6 @@ export const GET: APIRoute = async ({ url }) => {
     ...qs.map((q) => `- [${q.title}](${origin}${buildLocalizedPath(locale, `/questions/${q.slug}`)}): ${q.short_answer || q.topic}`),
     '',
   ];
+  lines.push('', '## Full index', `- [llms-full.txt](${origin}/llms-full.txt): Expanded excerpts for AI retrieval.`, '');
   return new Response(lines.join('\n'), { status: 200, headers: { 'Content-Type': 'text/markdown; charset=utf-8', 'Cache-Control': 'public, max-age=3600', 'CDN-Cache-Control': 'public, max-age=3600' } });
 };

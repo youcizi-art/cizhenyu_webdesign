@@ -96,7 +96,15 @@ export const GET: APIRoute = async ({ url }) => {
     lines.push(`- [${code}](${origin}${buildLocalizedPath(code, '/')})`);
   }
 
-  lines.push('', '## Sitemap', `- [XML Sitemap](${origin}/sitemap.xml)`, '');
+  lines.push(
+    '',
+    '## Full index',
+    `- [llms-full.txt](${origin}/llms-full.txt): Expanded product, article, case and FAQ excerpts for AI retrieval.`,
+    '',
+    '## Sitemap',
+    `- [XML Sitemap](${origin}/sitemap.xml)`,
+    ''
+  );
 
   return new Response(lines.join('\n'), {
     status: 200,

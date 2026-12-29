@@ -987,6 +987,13 @@ export function auditSiteSeoGeo(siteKeyRaw, sitesDirOverride = '') {
     '为大模型与 AI 搜索提供结构化企业与产品事实索引'
   );
   push(
+    'llms-full-txt',
+    'GEO',
+    existsSync(join(siteDir, 'src', 'pages', 'llms-full.txt.ts')),
+    'AI 全文索引入口 /llms-full.txt',
+    '为 ChatGPT / Perplexity / Kimi 等提供可一次抓取的扩展事实全文'
+  );
+  push(
     'geo-answer-comp',
     'GEO',
     existsSync(join(siteDir, 'src', 'core', 'geo', 'GeoAnswer.astro')),

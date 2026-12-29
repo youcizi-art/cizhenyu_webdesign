@@ -48,10 +48,12 @@
 ## 4. SEO / GEO / AI 爬虫（底座默认）
 
 - 每页：canonical、hreflang、robots、OG/Twitter、JSON-LD
-- 发现面：`/robots.txt`、`/sitemap.xml`、`/llms.txt`
-- robots 默认：**允许 AI 搜索类**（如 OAI-SearchBot），**拒绝训练类**（如 GPTBot、Google-Extended）；可在 `site.config.json` → `aiCrawlers` 调整
+- 发现面：`/robots.txt`、`/sitemap.xml`、`/llms.txt`、`/llms-full.txt`
+- robots 默认：**允许搜索与 AI 检索类**（含 Googlebot/Bingbot/Baiduspider/Bytespider/OAI-SearchBot/PerplexityBot 等），**拒绝纯训练类**（如 GPTBot、Google-Extended）；Bytespider 归检索侧，禁止当训练爬虫 Disallow；可在 `site.config.json` → `aiCrawlers` 调整
+- Sitemap 每条 URL 须有 `lastmod`（无业务日期时用构建日兜底）
+- JSON-LD：Organization/WebSite 带稳定 `@id`；列表页可出 ItemList
 - `.well-known/ard.json` / `ai-catalog.json` 未启用时必须真 404（勿回落 HTML）
-- Cloudflare 控制台可再开 AI Crawl Control / Bot Preference Sync 做强制（与模板偏好一致）
+- Deploy 侧应对齐 AI Crawl Control / 放行检索爬虫（与模板偏好一致）；勿在边缘对检索 UA 返回 403/500
 
 ## 5. 发布形态与升级（同一套站点）
 

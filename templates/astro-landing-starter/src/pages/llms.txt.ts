@@ -24,7 +24,7 @@ export const GET: APIRoute = async ({ url }) => {
       lines.push(`- **${f.question}**: ${f.answer}`);
     }
   }
-  lines.push('', '## Sitemap', `- [XML Sitemap](${origin}/sitemap.xml)`, '');
+  lines.push('', '## Full index', `- [llms-full.txt](${origin}/llms-full.txt): Expanded excerpts for AI retrieval.`, '', '## Sitemap', `- [XML Sitemap](${origin}/sitemap.xml)`, '');
 
   return new Response(lines.join('\n'), {
     status: 200,

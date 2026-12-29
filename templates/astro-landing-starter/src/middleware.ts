@@ -26,7 +26,7 @@ function scheduleBackground(context: MwContext, task: Promise<unknown>) {
 }
 
 /**
- * å•é¡µè½åœ°é¡µä¸­é—´ä»¶ï¼ˆå¯¹é½ B2B è¾¹ç¼˜ç¼“å­˜ä¸ waitUntil ä¿æŠ¤ï¼Œé»˜è®¤æ ¹è·¯å¾„ `/` å… 302 ç›´å‡ºä»¥ä¿ç•™ UTM å‚æ•°ï¼‰ã€‚
+ * µ¥Ò³ÂäµØÒ³ÖĞ¼ä¼ş£¨¶ÔÆë B2B ±ßÔµ»º´æÓë waitUntil ±£»¤£¬Ä¬ÈÏ¸ùÂ·¾¶ `/` Ãâ 302 Ö±³öÒÔ±£Áô UTM ²ÎÊı£©¡£
  */
 
 type MwContextCache = {
@@ -114,6 +114,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
       url.pathname === '/robots.txt' ||
       url.pathname === '/sitemap.xml' ||
       url.pathname === '/llms.txt' ||
+      url.pathname === '/llms-full.txt' ||
       url.pathname === '/rss.xml' ||
       url.pathname.startsWith('/.well-known/') ||
       url.pathname.startsWith('/_astro/') ||
@@ -124,15 +125,15 @@ export const onRequest = defineMiddleware(async (context, next) => {
       const defLocale = getDefaultLocale();
       const first = segs[0] || '';
       if (first && isSupportedLocale(first)) {
-        // /{defaultLocale}/... â†’ 301 åˆ°æ— å‰ç¼€è§„èŒƒè·¯å¾„ï¼ˆSEO å”¯ä¸€å…¥å£ï¼‰
+        // /{defaultLocale}/... ¡ú 301 µ½ÎŞÇ°×º¹æ·¶Â·¾¶£¨SEO Î¨Ò»Èë¿Ú£©
         if (normalizeLocaleCode(first) === defLocale) {
           const rest = segs.slice(1);
           const canonical = rest.length ? `/${rest.join('/')}` : '/';
           return context.redirect(canonical + url.search, 301);
         }
-        // éé»˜è®¤è¯­ç§å‰ç¼€ï¼šæ”¾è¡Œ
+        // ·ÇÄ¬ÈÏÓïÖÖÇ°×º£º·ÅĞĞ
       } else {
-        // æ— è¯­ç§å‰ç¼€ â†’ rewrite åˆ° /{defaultLocale}/...ï¼ˆæµè§ˆå™¨ URL ä»ä¸º /ï¼‰
+        // ÎŞÓïÖÖÇ°×º ¡ú rewrite µ½ /{defaultLocale}/...£¨ä¯ÀÀÆ÷ URL ÈÔÎª /£©
         const suffix = segs.length ? `/${segs.join('/')}` : '';
         const target = new URL(url.href);
         target.pathname = `/${defLocale}${suffix}`;

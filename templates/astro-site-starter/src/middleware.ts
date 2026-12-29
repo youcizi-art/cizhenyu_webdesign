@@ -77,6 +77,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
       url.pathname === '/robots.txt' ||
       url.pathname === '/sitemap.xml' ||
       url.pathname === '/llms.txt' ||
+      url.pathname === '/llms-full.txt' ||
       url.pathname === '/rss.xml' ||
       url.pathname.startsWith('/.well-known/') ||
       url.pathname.startsWith('/_astro/') ||

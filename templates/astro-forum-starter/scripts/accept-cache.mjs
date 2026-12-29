@@ -139,7 +139,7 @@ console.log(`accept:cache SITE=${siteBase} path=${samplePath} mode=${modeHint}`)
 }
 
 {
-  for (const p of ['/robots.txt', '/sitemap.xml', '/llms.txt']) {
+  for (const p of ['/robots.txt', '/sitemap.xml', '/llms.txt', '/llms-full.txt']) {
     const res = await fetch(`${siteBase}${p}`);
     if (res.ok) pass(`${p} ok`);
     else fail(`${p} status=${res.status}`);
@@ -154,6 +154,16 @@ console.log(`accept:cache SITE=${siteBase} path=${samplePath} mode=${modeHint}`)
     pass('robots.txt allows AI search bot OAI-SearchBot');
   } else {
     fail('robots.txt missing OAI-SearchBot Allow policy');
+  }
+  if (/User-agent:\s*Bytespider\s*\r?\nAllow:\s*\//i.test(robots)) {
+    pass('robots.txt allows retrieval bot Bytespider');
+  } else {
+    fail('robots.txt must Allow Bytespider (Doubao / ByteDance retrieval)');
+  }
+  if (/User-agent:\s*Baiduspider\s*\r?\nAllow:\s*\//i.test(robots)) {
+    pass('robots.txt allows Baiduspider');
+  } else {
+    fail('robots.txt missing Baiduspider Allow policy');
   }
   const ard = await fetch(`${siteBase}/.well-known/ard.json`);
   if (ard.status === 404) pass('.well-known/ard.json absent 404');

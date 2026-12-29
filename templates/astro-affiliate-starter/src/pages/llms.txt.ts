@@ -40,7 +40,7 @@ export const GET: APIRoute = async ({ url }) => {
       lines.push(`- [${r.title}](${link}): ${r.summary}`);
     }
   }
-  lines.push('');
+  lines.push('', '## Full index', `- [llms-full.txt](${origin}/llms-full.txt): Expanded excerpts for AI retrieval.`, '');
 
   return new Response(lines.join('\n'), {
     status: 200,

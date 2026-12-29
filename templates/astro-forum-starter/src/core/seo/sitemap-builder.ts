@@ -63,7 +63,8 @@ export function buildSitemapResponse(
       if (!loc || seen.has(loc)) continue;
       seen.add(loc);
       const bits = [`<loc>${escapeXml(loc)}</loc>`];
-      if (it.lastmod) bits.push(`<lastmod>${escapeXml(it.lastmod.slice(0, 10))}</lastmod>`);
+      const lastmod = String(it.lastmod || '').trim() || new Date().toISOString().slice(0, 10);
+      bits.push(`<lastmod>${escapeXml(lastmod.slice(0, 10))}</lastmod>`);
       bits.push(`<changefreq>${escapeXml(it.changefreq || 'weekly')}</changefreq>`);
       bits.push(`<priority>${escapeXml(it.priority || '0.7')}</priority>`);
       for (const alt of alternates) {

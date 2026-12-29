@@ -34,11 +34,16 @@ function isNoindex(robots: string) {
   return /\bnoindex\b/i.test(robots || '');
 }
 
+/** Build-day fallback so every sitemap URL carries lastmod (GEO / freshness). */
+function fallbackLastmod() {
+  return new Date().toISOString().slice(0, 10);
+}
+
 function entityLastmod(row: { updated_at?: string; publishedAt?: string }) {
   const raw = String(row.updated_at || row.publishedAt || '').trim();
-  if (!raw) return '';
+  if (!raw) return fallbackLastmod();
   const d = new Date(raw);
-  if (Number.isNaN(d.getTime())) return '';
+  if (Number.isNaN(d.getTime())) return fallbackLastmod();
   return d.toISOString().slice(0, 10);
 }
 
@@ -147,6 +152,7 @@ export const GET: APIRoute = async ({ url }) => {
         locale,
         groupKey: `static:${sp.path}`,
         priority: sp.priority,
+        lastmod: fallbackLastmod(),
         robots: 'index,follow',
       });
     }

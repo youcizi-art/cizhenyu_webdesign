@@ -16,7 +16,8 @@ This project already ships a production SEO, GEO, and edge HTML cache foundation
 ## 2. Per-page GEO (AI-search friendly) standards (required)
 1. **Above-the-fold factual short answer (`<GeoAnswer />`)**: home, product detail, and core solution/article pages must mount `src/core/geo/GeoAnswer.astro` in the hero region, bound to the entry’s `short_answer` field (50–120 characters of high-density objective conclusion for ChatGPT / Perplexity / Google AI Overviews citation).
 2. **Structured parameter table (`<SpecTable />`)**: product or technical solution pages prefer a semantic `<table>` (`src/core/geo/SpecTable.astro`) for quantifiable specs, not image-only param tables.
-3. **AI index file `/llms.txt`**: keep `src/pages/llms.txt.ts` outputting company positioning, core product summaries, and canonical links.
+3. **AI index files `/llms.txt` + `/llms-full.txt`**: keep compact facts in `llms.txt.ts` and expanded excerpts in `llms-full.txt.ts`; robots comments should point at both.
+4. **Crawler policy**: search/retrieval bots (incl. Baiduspider / Bytespider) must be Allow; training-only bots may Disallow — never put Bytespider in the training blacklist.
 
 ## 3. Edge cache & streaming pitfalls
 - Keep `middleware.ts` + `api/revalidate.ts` cache behavior; do not rewrite to unsafe `response.clone()` streaming. cms → workers SSR；static 展示站 → pages bake；**forum/qa 在 static 下仍 workers**。

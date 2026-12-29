@@ -2,7 +2,9 @@
 import { ArrowRight } from '@lucide/astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import WdMedia from '@/core/dev/WdMedia.astro';
+import { getSiteOrigin } from '@/core/cms/runtime-env';
 import { buildLocalizedPath, normalizeLocaleCode } from '@/core/i18n/locale';
+import { buildItemListJsonLd, buildOrganizationJsonLd } from '@/core/seo/schema-org';
 import { loadCompanyProfile, loadContentBlocks, loadProducts } from '@/data/loaders/site-loader';
 import { localeStaticPaths, PRERENDER_STATIC } from '@/core/i18n/static-paths';
 
@@ -10,6 +12,7 @@ export const prerender = PRERENDER_STATIC;
 export const getStaticPaths = localeStaticPaths;
 
 const locale = normalizeLocaleCode(Astro.params.locale);
+const origin = getSiteOrigin(Astro.url.origin);
 const isZh = locale.toLowerCase().startsWith('zh');
 const [company, products, blocks] = await Promise.all([
   loadCompanyProfile(locale),
@@ -21,6 +24,19 @@ const pageExtra = (page?.extra_json || {}) as Record<string, string>;
 const h1 = page?.title || (isZh ? '产品中心' : 'Products & Solutions');
 const lead = page?.subtitle || company.summary;
 const ctaLabel = pageExtra.cta_label || (isZh ? '查看详情与参数' : 'Inspect Specs');
+const jsonLdNodes = [
+  buildOrganizationJsonLd(company, origin),
+  buildItemListJsonLd(
+    products
+      .filter((p) => p.slug)
+      .map((p) => ({
+        name: p.title,
+        url: buildLocalizedPath(locale, `/products/${p.slug}`),
+      })),
+    buildLocalizedPath(locale, '/products'),
+    origin
+  ),
+];
 ---
 <BaseLayout
   title={`${h1} | ${company.name}`}
@@ -28,6 +44,7 @@ const ctaLabel = pageExtra.cta_label || (isZh ? '查看详情与参数' : 'Inspe
   locale={locale}
   restPath="/products"
   company={company}
+  jsonLdNodes={jsonLdNodes}
 >
   <section class="max-w-6xl mx-auto px-4 sm:px-6 py-14">
     <h1 class="text-3xl sm:text-4xl font-bold tracking-tight mb-3">{h1}</h1>
