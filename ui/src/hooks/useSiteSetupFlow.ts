@@ -47,6 +47,9 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
   const mergedProvisionalForKeyRef = useRef<string | null>(null);
   /** 暂存 Logo 当前落在哪个 siteKey 目录下（建站前可随标识变更迁移） */
   const stagedLogoKeyRef = useRef<string>('');
+  /** 已建站时蓝图本地编辑防抖落盘，避免 refreshWorkspace 冲掉未保存字段 */
+  const persistTimerRef = useRef<number | null>(null);
+  const latestBlueprintRef = useRef<SiteBlueprint | null>(null);
 
   const catalog = ws.bootstrap?.catalog;
   const streamBlueprint = stream.blueprint;
@@ -110,27 +113,84 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
     });
   }, [setupMode, ws.currentSite?.siteKey, stream.blueprint?.updatedAt]);
 
+  const activeBlueprint = wizardSite ? streamBlueprint : provisionalBlueprint;
+  latestBlueprintRef.current = activeBlueprint;
+
+  const schedulePersistBlueprint = useCallback(
+    (siteKey: string) => {
+      if (persistTimerRef.current) window.clearTimeout(persistTimerRef.current);
+      persistTimerRef.current = window.setTimeout(() => {
+        const bp = latestBlueprintRef.current;
+        if (!bp || bp.siteKey.replace(/_/g, '-') !== siteKey.replace(/_/g, '-')) return;
+        void apiJson<{ ok: boolean; blueprint: SiteBlueprint }>(
+          `/api/sites/${encodeURIComponent(siteKey)}/blueprint`,
+          { method: 'PATCH', body: JSON.stringify(bp) },
+        )
+          .then((res) => {
+            if (!res?.blueprint) return;
+            stream.setBlueprint((prev) => {
+              if (!prev) return res.blueprint;
+              const localT = Date.parse(String(prev.updatedAt || '')) || 0;
+              const remoteT = Date.parse(String(res.blueprint.updatedAt || '')) || 0;
+              // 落盘返回期间又有更新：保留本地，等待下一轮防抖
+              if (localT > remoteT) return prev;
+              return res.blueprint;
+            });
+          })
+          .catch(() => {
+            // 落盘失败不打断向导编辑；下次编辑或生成蓝图时再写
+          });
+      }, 450);
+    },
+    [stream.setBlueprint],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (persistTimerRef.current) window.clearTimeout(persistTimerRef.current);
+    };
+  }, []);
+
   // 拉取模板后：把临时蓝图可编辑字段叠到服务端蓝图（只合并一次）
   useEffect(() => {
     if (!wizardSite || !stream.blueprint || !provisionalBlueprint) return;
     if (mergedProvisionalForKeyRef.current === wizardSite.siteKey) return;
     mergedProvisionalForKeyRef.current = wizardSite.siteKey;
-    const merged = mergeProvisionalIntoSiteBlueprint(stream.blueprint, provisionalBlueprint);
+    const merged = {
+      ...mergeProvisionalIntoSiteBlueprint(stream.blueprint, provisionalBlueprint),
+      updatedAt: new Date().toISOString(),
+    };
     stream.setBlueprint(merged);
     setProvisionalBlueprint(null);
-  }, [wizardSite?.siteKey, stream.blueprint?.updatedAt, provisionalBlueprint, stream.setBlueprint]);
-
-  const activeBlueprint = wizardSite ? streamBlueprint : provisionalBlueprint;
+    latestBlueprintRef.current = merged;
+    schedulePersistBlueprint(wizardSite.siteKey);
+  }, [
+    wizardSite?.siteKey,
+    stream.blueprint?.updatedAt,
+    provisionalBlueprint,
+    stream.setBlueprint,
+    schedulePersistBlueprint,
+  ]);
 
   const updateBlueprintLocal = useCallback(
     (patch: Partial<SiteBlueprint>) => {
+      const stamped = { ...patch, updatedAt: new Date().toISOString() };
       if (wizardSite) {
-        stream.setBlueprint((prev) => (prev ? { ...prev, ...patch } : prev));
+        stream.setBlueprint((prev) => {
+          const next = prev ? { ...prev, ...stamped } : prev;
+          latestBlueprintRef.current = next;
+          return next;
+        });
+        schedulePersistBlueprint(wizardSite.siteKey);
         return;
       }
-      setProvisionalBlueprint((prev) => (prev ? { ...prev, ...patch } : prev));
+      setProvisionalBlueprint((prev) => {
+        const next = prev ? { ...prev, ...stamped } : prev;
+        latestBlueprintRef.current = next;
+        return next;
+      });
     },
-    [wizardSite, stream.setBlueprint],
+    [wizardSite, stream.setBlueprint, schedulePersistBlueprint],
   );
 
   const updateDraft = useCallback((patch: Partial<SiteSetupDraft>) => {
@@ -480,6 +540,7 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
         realBusinessMaterials: bp?.realBusinessMaterials || '',
         contentSourceMode: bp?.contentSourceMode || 'agent',
         materialDocs: Array.isArray(bp?.materialDocs) ? bp.materialDocs : [],
+        referenceSites: Array.isArray(bp?.referenceSites) ? bp.referenceSites : [],
       });
       if (created) stagedLogoKeyRef.current = '';
       return Boolean(created);

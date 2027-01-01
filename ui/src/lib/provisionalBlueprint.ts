@@ -129,7 +129,9 @@ export function mergeProvisionalIntoSiteBlueprint(
     enableNewsletter: provisional.enableNewsletter,
     affiliateDisclosure: provisional.affiliateDisclosure,
     analytics: provisional.analytics,
-    referenceSites: provisional.referenceSites,
+    referenceSites: Array.isArray(provisional.referenceSites)
+      ? provisional.referenceSites
+      : siteBp.referenceSites || [],
     realBusinessMaterials: provisional.realBusinessMaterials,
     contentSourceMode: provisional.contentSourceMode || siteBp.contentSourceMode || 'agent',
     // 建站迁入后站点蓝图路径为准；仅当站点尚无材料时保留向导暂存清单

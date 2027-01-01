@@ -510,6 +510,14 @@ export function createSiteProject(input, sitesDirOverride = '') {
   if (String(input.realBusinessMaterials || '').trim()) {
     initialBlueprint.realBusinessMaterials = String(input.realBusinessMaterials).trim();
   }
+  if (Array.isArray(input.referenceSites) && input.referenceSites.length) {
+    initialBlueprint.referenceSites = input.referenceSites
+      .filter((r) => r && String(r.url || '').trim())
+      .map((r) => ({
+        url: String(r.url).trim(),
+        aspects: Array.isArray(r.aspects) ? r.aspects.map(String).filter(Boolean) : [],
+      }));
+  }
   writeJsonPretty(join(siteDir, 'src', 'data', 'site.blueprint.json'), initialBlueprint);
   normalizeSeedCollectionSlugs(siteDir, ns);
   materializeBlueprintIntoSite(siteDir, siteKey, initialBlueprint);

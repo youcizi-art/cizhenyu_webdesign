@@ -118,6 +118,7 @@ export function useSitesWorkspace() {
       realBusinessMaterials?: string;
       contentSourceMode?: 'agent' | 'materials';
       materialDocs?: unknown[];
+      referenceSites?: Array<{ url: string; aspects: string[] }>;
     }) => {
       setBusyAction('create');
       try {

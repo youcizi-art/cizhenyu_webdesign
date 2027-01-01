@@ -98,7 +98,22 @@ export function useSiteAgentStream(
         const data = await apiJson<SiteWorkspaceResponse>(
           `/api/sites/${encodeURIComponent(siteKey)}/workspace${q}`,
         );
-        setBlueprint(data.blueprint);
+        // 静默/异步刷新不得冲掉向导里尚未落盘的本地蓝图编辑（如参考站点）
+        setBlueprint((prev) => {
+          const incoming = data.blueprint;
+          if (!prev || !incoming) return incoming;
+          if (
+            prev.siteKey &&
+            incoming.siteKey &&
+            prev.siteKey.replace(/_/g, '-') !== incoming.siteKey.replace(/_/g, '-')
+          ) {
+            return incoming;
+          }
+          const localT = Date.parse(String(prev.updatedAt || '')) || 0;
+          const remoteT = Date.parse(String(incoming.updatedAt || '')) || 0;
+          if (localT > remoteT) return prev;
+          return incoming;
+        });
         setSessions(data.sessions || []);
         setActiveSessionId(data.activeSessionId || null);
         setMessages(data.messages || []);
