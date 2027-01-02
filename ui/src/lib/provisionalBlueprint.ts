@@ -30,7 +30,8 @@ function defaultVisualContractForType(siteType: string): VisualContract {
 }
 
 /**
- * 未拉取站点模板前的本地临时蓝图，供向导步骤 4–6 编辑。
+ * 未拉取站点模板前的本地临时蓝图，供向导「站点设置 / 素材与参考」编辑。
+ * 视觉气质默认 stylePackId=custom，交由 Agent + Floor / brand-tokens 约束，不在向导里点选固定视觉项。
  * 拉取模板后会与服务端蓝图合并。
  */
 export function buildProvisionalBlueprint(
@@ -63,11 +64,13 @@ export function buildProvisionalBlueprint(
     contactEmail: '',
     whatsapp: '',
     logoPath: '',
-    primaryColor: industry?.primaryColor || '#0F4C81',
-    accentColor: industry?.accentColor || '#F59E0B',
-    surfaceMode: industry?.surfaceMode || 'light',
-    daisyTheme: industry?.defaultTheme || 'brand',
+    // 中性脚手架色：stylePack=custom 时 Agent 可在 Floor 内一次性重写 Material
+    primaryColor: '#0F4C81',
+    accentColor: '#F59E0B',
+    surfaceMode: 'light',
+    daisyTheme: 'brand',
     visualContract: defaultVisualContractForType(siteType?.id || draft.siteType || 'b2b'),
+    stylePackId: 'custom',
     locales,
     defaultLocale: locales[0],
     routingMode: 'prefix_always',

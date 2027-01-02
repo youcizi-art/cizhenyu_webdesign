@@ -38,11 +38,11 @@ export const STYLE_PACKS = [
     surfaceMode: 'light',
     visualContract: {},
     agentHints: [
-      'No locked palette or font pairing from a style pack.',
-      'Invent mood within compiled brand-tokens.css + site-build-blueprint Floor (do not open ui-ux as a second brief).',
-      'Avoid AI-slop defaults (purple neon, Inter monopoly, emoji icons).',
+      'No locked palette or font pairing from a style pack — scaffold colors are provisional.',
+      'Rewrite Material once into brand-tokens.css + site.config brand from topic/industry/refs, then Skin only from those tokens within Floor.',
+      'Avoid AI-slop defaults (purple neon, Inter monopoly, emoji icons); do not open ui-ux as a second brief.',
     ],
-    avoid: ['copying trademarked brand kits', 'scattering raw hex outside tokens'],
+    avoid: ['copying trademarked brand kits', 'scattering raw hex outside tokens', 'keeping the scaffold palette when a stronger brand fit exists'],
   },
   {
     id: 'infra-indigo',

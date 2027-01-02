@@ -27,7 +27,7 @@ const MATERIAL_ACCEPT =
   '.doc,.docx,.docm,.ppt,.pptx,.xls,.xlsx,.xlsm,.odt,.ods,.odp,.rtf,.epub,.csv,.pdf,.txt,.md,.markdown';
 
 /**
- * 蓝图向导：品牌联系、真实资料、语种与运营埋点。
+ * 建站向导「站点设置」附带资料：品牌联系、真实资料、语种与运营埋点（全部选填）。
  */
 export function StepBrandAndOps({
   blueprint,
@@ -67,12 +67,19 @@ export function StepBrandAndOps({
   return (
     <div className="space-y-8">
       <div>
-        <p className="mb-4 text-sm font-medium text-zinc-800">
+        <p className="mb-1 text-sm font-medium text-zinc-800">
           {isB2b ? '品牌与联系方式' : isAffiliate ? '评测站点与合规披露' : '站点身份与触点'}
+          <span className="ml-2 font-normal text-zinc-400">全部选填</span>
+        </p>
+        <p className="mb-4 text-xs leading-relaxed text-zinc-500">
+          可留空，后续在 Agent 对话中再补；有现成资料时填上能减少臆造。
         </p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="space-y-2 text-sm">
-            <span className="font-medium text-zinc-700">品牌 / 站点名称</span>
+            <span className="font-medium text-zinc-700">
+              品牌 / 站点名称
+              <span className="ml-2 font-normal text-zinc-400">选填</span>
+            </span>
             <input
               value={blueprint.displayName}
               onChange={(e) => onChangeBlueprint({ displayName: e.target.value })}
@@ -80,7 +87,10 @@ export function StepBrandAndOps({
             />
           </label>
           <label className="space-y-2 text-sm">
-            <span className="font-medium text-zinc-700">Slogan</span>
+            <span className="font-medium text-zinc-700">
+              Slogan
+              <span className="ml-2 font-normal text-zinc-400">选填</span>
+            </span>
             <input
               value={blueprint.slogan}
               onChange={(e) => onChangeBlueprint({ slogan: e.target.value })}
@@ -89,7 +99,10 @@ export function StepBrandAndOps({
             />
           </label>
           <label className="space-y-2 text-sm">
-            <span className="font-medium text-zinc-700">联系邮箱</span>
+            <span className="font-medium text-zinc-700">
+              联系邮箱
+              <span className="ml-2 font-normal text-zinc-400">选填</span>
+            </span>
             <input
               value={blueprint.contactEmail}
               onChange={(e) => onChangeBlueprint({ contactEmail: e.target.value })}
@@ -99,7 +112,10 @@ export function StepBrandAndOps({
           </label>
           {isB2b ? (
             <label className="space-y-2 text-sm">
-              <span className="font-medium text-zinc-700">WhatsApp</span>
+              <span className="font-medium text-zinc-700">
+                WhatsApp
+                <span className="ml-2 font-normal text-zinc-400">选填</span>
+              </span>
               <input
                 value={blueprint.whatsapp}
                 onChange={(e) => onChangeBlueprint({ whatsapp: e.target.value })}
@@ -194,7 +210,10 @@ export function StepBrandAndOps({
       </div>
 
       <div>
-        <p className="mb-2 text-sm font-medium text-zinc-800">真实业务资料</p>
+        <p className="mb-2 text-sm font-medium text-zinc-800">
+          真实业务资料
+          <span className="ml-2 font-normal text-zinc-400">选填</span>
+        </p>
         <p className="mb-3 text-xs leading-relaxed text-zinc-500">
           默认由 Agent 自撰文案。上传文档会在本机转为 Markdown（不上传云端）；扫描件 PDF
           暂不支持。有资料时可切「资料优先」。
@@ -297,7 +316,10 @@ export function StepBrandAndOps({
       </div>
 
       <div>
-        <p className="mb-3 text-sm font-medium text-zinc-800">站点语种</p>
+        <p className="mb-3 text-sm font-medium text-zinc-800">
+          站点语种
+          <span className="ml-2 font-normal text-zinc-400">选填 · 默认已选</span>
+        </p>
         <div className="flex flex-wrap gap-2">
           {localeOptions.map((loc) => {
             const checked = blueprint.locales.includes(loc.code);
@@ -320,7 +342,10 @@ export function StepBrandAndOps({
       </div>
 
       <div>
-        <p className="mb-2 text-sm font-medium text-zinc-800">运营关联</p>
+        <p className="mb-2 text-sm font-medium text-zinc-800">
+          运营关联
+          <span className="ml-2 font-normal text-zinc-400">选填</span>
+        </p>
         <p className="mb-3 text-xs leading-relaxed text-zinc-500">
           GA4 由 CRM 挂件代码承载；GSC 验证走部署/站点工具，勿在此手填 Token。上方可勾选「CRM
           客服挂件」。
@@ -340,12 +365,9 @@ export function StepBrandAndOps({
       </div>
 
       <div className="rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3.5 text-sm text-zinc-600">
-        <span className="text-zinc-400">总览 · </span>
+        <span className="text-zinc-400">摘要 · </span>
         {siteTypeName}
-        {' · '}
-        {templateName || '自动模板'}
-        {' · '}
-        {blueprint.selectedModules.length} 模块
+        {templateName ? ` · ${templateName}` : ''}
         {' · '}
         {blueprint.locales.length} 语种
         {' · '}

@@ -199,7 +199,6 @@ export function App() {
             onChangeDraft={setup.updateDraft}
             blueprint={setup.wizardBlueprint}
             catalog={setup.catalog!}
-            availableModules={setup.availableModules}
             currentSiteType={setup.currentSiteType || null}
             currentIndustry={setup.currentIndustry}
             objectProjects={ws.bootstrap?.objectProjects || []}
@@ -212,7 +211,6 @@ export function App() {
             ensuringSite={setup.ensuringSite}
             onSelectSiteType={setup.handleSelectSiteType}
             onSelectIndustry={setup.handleSelectIndustry}
-            onToggleModule={setup.handleToggleModule}
             onChangeBlueprint={setup.updateBlueprintLocal}
             onUploadLogo={setup.handleUploadLogo}
             onClearLogo={setup.handleClearLogo}

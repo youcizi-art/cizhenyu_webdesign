@@ -15,7 +15,6 @@ import type {
   BootstrapResponse,
   ObjectProjectSummary,
   SiteBlueprint,
-  SiteModuleItem,
   SiteProject,
   SiteTypeSpec,
 } from '../../types/studio';
@@ -23,7 +22,6 @@ import {
   type SetupWizardMode,
   type SiteSetupDraft,
 } from '../../lib/setupDraft';
-import { ModuleSelectorCard } from '../blueprint/ModuleSelectorCard';
 import { StepBrandAndOps } from '../blueprint/StepBrandAndOps';
 import { StepVisualAndRefs } from '../blueprint/StepVisualAndRefs';
 
@@ -32,19 +30,27 @@ export { draftFromSiteBlueprint, emptySetupDraft } from '../../lib/setupDraft';
 
 const STEPS = [
   { id: 'identity', index: '01', title: '站点身份', subtitle: '标识与显示名称' },
-  { id: 'topic', index: '02', title: '网站描述', subtitle: '一句话定位' },
+  {
+    id: 'settings',
+    index: '02',
+    title: '站点设置',
+    subtitle: '一句话定位；资料与运营均可选填',
+  },
   {
     id: 'type',
     index: '03',
     title: '站点类型',
     subtitle: '选择结构与行业；可选拉取模板，或先继续完善蓝图',
   },
-  { id: 'visual', index: '04', title: '视觉与参考', subtitle: '配色、Logo、模板' },
-  { id: 'modules', index: '05', title: '栏目与模块', subtitle: '功能集合微调' },
-  { id: 'brand-ops', index: '06', title: '资料与运营', subtitle: '联系方式、语种与 CRM' },
+  {
+    id: 'assets',
+    index: '04',
+    title: '素材与参考',
+    subtitle: 'Logo 与对标站点；配色与气质由 Agent 在规范内自定',
+  },
 ] as const;
 
-type StepIndex = 0 | 1 | 2 | 3 | 4 | 5;
+type StepIndex = 0 | 1 | 2 | 3;
 
 export interface SiteSetupWizardProps {
   mode: SetupWizardMode;
@@ -53,7 +59,6 @@ export interface SiteSetupWizardProps {
   onChangeDraft: (patch: Partial<SiteSetupDraft>) => void;
   blueprint: SiteBlueprint | null;
   catalog: BootstrapResponse['catalog'];
-  availableModules: SiteModuleItem[];
   currentSiteType: SiteTypeSpec | null;
   currentIndustry: B2bIndustryPreset | null;
   objectProjects: ObjectProjectSummary[];
@@ -67,7 +72,6 @@ export interface SiteSetupWizardProps {
   ensuringSite: boolean;
   onSelectSiteType: (spec: SiteTypeSpec) => void;
   onSelectIndustry: (industry: B2bIndustryPreset) => void;
-  onToggleModule: (moduleId: string) => void;
   onChangeBlueprint: (patch: Partial<SiteBlueprint>) => void;
   onUploadLogo: (file: File) => Promise<void>;
   onClearLogo: () => Promise<void>;
@@ -75,7 +79,7 @@ export interface SiteSetupWizardProps {
   onRemoveMaterial?: (id: string) => Promise<void>;
   /** 二次确认后：创建站点并拉取对应类型模板 */
   onEnsureSiteCreated: () => Promise<boolean>;
-  /** 未拉取模板时，准备本地临时蓝图以便继续 4–6 步 */
+  /** 未拉取模板时，准备本地临时蓝图以便继续编辑资料 / 素材 */
   onEnsureProvisionalBlueprint: () => boolean | null;
   /** 模板已拉取后：生成蓝图并打开进入 Agent 确认窗 */
   onGenerateBlueprint: () => Promise<void>;
@@ -84,9 +88,10 @@ export interface SiteSetupWizardProps {
 }
 
 /**
- * 统一建站向导（6 步）。
+ * 统一建站向导（4 步）。
  * 第 3 步：主按钮继续蓝图（不强制创建）；次按钮二次确认后拉取模板。
  * 进入 Agent：仅在模板已拉取后（第 3 步拉取后，或完成步骤后生成蓝图）。
+ * 视觉气质不在向导固定配置；materialize 仍注入 site-build-blueprint / Floor 约束。
  */
 export function SiteSetupWizard({
   mode,
@@ -95,7 +100,6 @@ export function SiteSetupWizard({
   onChangeDraft,
   blueprint,
   catalog,
-  availableModules,
   currentSiteType,
   currentIndustry,
   objectProjects,
@@ -108,7 +112,6 @@ export function SiteSetupWizard({
   ensuringSite,
   onSelectSiteType,
   onSelectIndustry,
-  onToggleModule,
   onChangeBlueprint,
   onUploadLogo,
   onClearLogo,
@@ -121,7 +124,7 @@ export function SiteSetupWizard({
   initialStep = 0,
 }: SiteSetupWizardProps) {
   const [step, setStep] = useState<StepIndex>(
-    Math.max(0, Math.min(5, initialStep)) as StepIndex,
+    Math.max(0, Math.min(3, initialStep)) as StepIndex,
   );
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const busy = creating || generating || ensuringSite;
@@ -129,8 +132,15 @@ export function SiteSetupWizard({
   const isUpdateBuild = Boolean(site?.hasBuiltOnce || blueprint?.hasBuiltOnce);
 
   useEffect(() => {
-    setStep(Math.max(0, Math.min(5, initialStep)) as StepIndex);
+    setStep(Math.max(0, Math.min(3, initialStep)) as StepIndex);
   }, [initialStep, mode, site?.siteKey]);
+
+  // 站点设置 / 素材步需要蓝图（含未建站时的临时蓝图）
+  useEffect(() => {
+    if ((step === 1 || step === 3) && !blueprint) {
+      onEnsureProvisionalBlueprint();
+    }
+  }, [step, blueprint, onEnsureProvisionalBlueprint]);
 
   const cleanedKey = draft.siteKey.trim().toLowerCase();
   const keyLooksValid = /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(cleanedKey);
@@ -144,16 +154,7 @@ export function SiteSetupWizard({
   const canPassTopic = Boolean(draft.topic.trim());
   const canPassType = Boolean(draft.siteType);
 
-  const showIndustry = Boolean(
-    (currentSiteType || catalog.siteTypes.find((t) => t.id === draft.siteType))
-      ?.supportsIndustryPresets,
-  );
-
   const selectedTemplate = catalog.templates.find((t) => t.id === blueprint?.templateId);
-  const presetLabel =
-    draft.siteType === 'b2b'
-      ? currentIndustry?.name || 'B2B 默认'
-      : currentSiteType?.name || '默认推荐';
 
   const canJumpTo = (i: number) => {
     if (i <= step) return true;
@@ -164,7 +165,7 @@ export function SiteSetupWizard({
   };
 
   const goStep = (next: number) => {
-    const clamped = Math.max(0, Math.min(5, next)) as StepIndex;
+    const clamped = Math.max(0, Math.min(3, next)) as StepIndex;
     window.setTimeout(() => {
       setStep(clamped);
       scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
@@ -242,7 +243,7 @@ export function SiteSetupWizard({
       advanceFromTypeWithoutCreate();
       return;
     }
-    if (step < 5) {
+    if (step < 3) {
       if (!blueprint && !templatePulled) onEnsureProvisionalBlueprint();
       goStep(step + 1);
     }
@@ -263,6 +264,11 @@ export function SiteSetupWizard({
     });
     onSelectSiteType(spec);
   };
+
+  const showIndustry = Boolean(
+    (currentSiteType || catalog.siteTypes.find((t) => t.id === draft.siteType))
+      ?.supportsIndustryPresets,
+  );
 
   return (
     <div className="wd-wizard-enter relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f3f1ec]">
@@ -316,7 +322,9 @@ export function SiteSetupWizard({
                   disabled={busy || (!jumpable && i > step)}
                   onClick={() => {
                     if (i < step || jumpable) {
-                      if (i >= 3 && !blueprint && !templatePulled) onEnsureProvisionalBlueprint();
+                      if ((i === 1 || i === 3) && !blueprint && !templatePulled) {
+                        onEnsureProvisionalBlueprint();
+                      }
                       goStep(i);
                     }
                   }}
@@ -365,7 +373,7 @@ export function SiteSetupWizard({
               </div>
 
               <p className="text-xs font-medium tracking-[0.16em] text-zinc-500">
-                STEP {meta.index} / 06
+                STEP {meta.index} / 04
               </p>
               <h2 className="mt-3 max-w-xl text-[clamp(1.5rem,2.8vw,2rem)] font-semibold leading-[1.15] tracking-tight text-zinc-900">
                 {meta.title}
@@ -429,20 +437,42 @@ export function SiteSetupWizard({
                 )}
 
                 {step === 1 && (
-                  <div>
-                    <label htmlFor="wd-setup-topic" className="mb-2.5 block text-sm font-medium text-zinc-800">
-                      一句话描述
-                    </label>
-                    <textarea
-                      id="wd-setup-topic"
-                      autoFocus
-                      rows={6}
-                      value={draft.topic}
-                      onChange={(e) => onChangeDraft({ topic: e.target.value })}
-                      placeholder="例如：面向欧美市场的工业阀门与不锈钢管件制造商官网，主打 OEM/ODM 定制与全球批发询盘"
-                      className="w-full resize-none rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-4 text-[17px] leading-relaxed text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-zinc-400 focus:bg-white focus:ring-4 focus:ring-zinc-900/5"
-                    />
-                    <p className="mt-2.5 text-sm text-zinc-500">写清行业、产品或受众即可。</p>
+                  <div className="space-y-8">
+                    <div>
+                      <label htmlFor="wd-setup-topic" className="mb-2.5 block text-sm font-medium text-zinc-800">
+                        一句话描述
+                      </label>
+                      <textarea
+                        id="wd-setup-topic"
+                        autoFocus
+                        rows={5}
+                        value={draft.topic}
+                        onChange={(e) => onChangeDraft({ topic: e.target.value })}
+                        placeholder="例如：面向欧美市场的工业阀门与不锈钢管件制造商官网，主打 OEM/ODM 定制与全球批发询盘"
+                        className="w-full resize-none rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-4 text-[17px] leading-relaxed text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-zinc-400 focus:bg-white focus:ring-4 focus:ring-zinc-900/5"
+                      />
+                      <p className="mt-2.5 text-sm text-zinc-500">写清行业、产品或受众即可。</p>
+                    </div>
+
+                    {!blueprint ? (
+                      <div className="flex items-center justify-center gap-2 py-10 text-sm text-zinc-500">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        正在准备站点资料…
+                      </div>
+                    ) : (
+                      <StepBrandAndOps
+                        blueprint={blueprint}
+                        localeOptions={catalog.locales}
+                        objectProjects={objectProjects}
+                        crmLoggedIn={crmLoggedIn}
+                        siteTypeName={currentSiteType?.name || '站点'}
+                        templateName={selectedTemplate?.name || ''}
+                        uploadingMaterial={uploadingMaterial}
+                        onChangeBlueprint={onChangeBlueprint}
+                        onUploadMaterial={onUploadMaterial}
+                        onRemoveMaterial={onRemoveMaterial}
+                      />
+                    )}
                   </div>
                 )}
 
@@ -566,13 +596,13 @@ export function SiteSetupWizard({
 
                     {templatePulled ? (
                       <div className="rounded-2xl border border-zinc-200 bg-[#fafaf8] px-4 py-3.5 text-sm leading-relaxed text-zinc-600">
-                        模板已拉取。可继续完善视觉与栏目，或直接生成蓝图进入 Agent。
+                        模板已拉取。可继续补充素材与参考，或直接生成蓝图进入 Agent。栏目模块按站点类型默认启用，可在对话中再改。
                       </div>
                     ) : null}
                   </div>
                 )}
 
-                {step >= 3 && !blueprint && (
+                {step === 3 && !blueprint && (
                   <div className="flex items-center justify-center gap-2 py-16 text-sm text-zinc-500">
                     <Loader2 className="h-4 w-4 animate-spin" />
                     正在准备蓝图…
@@ -582,52 +612,10 @@ export function SiteSetupWizard({
                 {step === 3 && blueprint && (
                   <StepVisualAndRefs
                     blueprint={blueprint}
-                    palettes={catalog.palettes}
-                    fontPairings={catalog.fontPairings}
-                    stylePacks={catalog.stylePacks}
-                    templates={catalog.templates}
                     uploadingLogo={uploadingLogo}
                     onChangeBlueprint={onChangeBlueprint}
                     onUploadLogo={onUploadLogo}
                     onClearLogo={onClearLogo}
-                  />
-                )}
-
-                {step === 4 && blueprint && (
-                  <ModuleSelectorCard
-                    siteTypeName={currentSiteType?.name || 'B2B 官网'}
-                    groups={catalog.moduleGroups}
-                    modules={availableModules}
-                    selectedModules={blueprint.selectedModules}
-                    presetLabel={presetLabel}
-                    onToggleModule={onToggleModule}
-                    onSelectAll={() =>
-                      onChangeBlueprint({
-                        selectedModules: availableModules.map((m) => m.id),
-                      })
-                    }
-                    onResetPreset={() => {
-                      const def =
-                        draft.siteType === 'b2b' && currentIndustry
-                          ? currentIndustry.defaultModules
-                          : currentSiteType?.defaultModules || [];
-                      onChangeBlueprint({ selectedModules: def });
-                    }}
-                  />
-                )}
-
-                {step === 5 && blueprint && (
-                  <StepBrandAndOps
-                    blueprint={blueprint}
-                    localeOptions={catalog.locales}
-                    objectProjects={objectProjects}
-                    crmLoggedIn={crmLoggedIn}
-                    siteTypeName={currentSiteType?.name || 'B2B 官网'}
-                    templateName={selectedTemplate?.name || ''}
-                    uploadingMaterial={uploadingMaterial}
-                    onChangeBlueprint={onChangeBlueprint}
-                    onUploadMaterial={onUploadMaterial}
-                    onRemoveMaterial={onRemoveMaterial}
                   />
                 )}
               </div>
@@ -683,23 +671,7 @@ export function SiteSetupWizard({
                   </button>
                 )}
 
-                {step > 2 && step < 5 && templatePulled && (
-                  <button
-                    type="button"
-                    disabled={!blueprint || !canPassTopic || busy}
-                    onClick={() => void onGenerateBlueprint()}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-zinc-300/80 bg-white/80 px-4 py-2.5 text-sm font-medium text-zinc-700 transition hover:border-zinc-400 hover:text-zinc-900 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    {generating ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Sparkles className="h-3.5 w-3.5" />
-                    )}
-                    {isUpdateBuild ? '直接更新蓝图' : '直接生成蓝图'}
-                  </button>
-                )}
-
-                {step < 5 ? (
+                {step < 3 ? (
                   <button
                     type="button"
                     disabled={

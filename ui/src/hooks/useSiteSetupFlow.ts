@@ -29,8 +29,9 @@ export interface UseSiteSetupFlowOptions {
 }
 
 /**
- * 建站向导会话：
- * - 步骤 3 可继续编辑蓝图（本地临时蓝图），或二次确认后拉取模板；
+ * 建站向导会话（4 步：身份 → 站点设置 → 类型 → 素材与参考）：
+ * - 步骤 3（类型）可继续编辑蓝图（本地临时蓝图），或二次确认后拉取模板；
+ * - 栏目模块按类型默认启用，视觉气质由 Agent + 注入 skill / Floor 约束，不在向导固定点选；
  * - 进入 Agent 仅在模板已拉取之后（第 3 步拉取后，或完成步骤后生成蓝图）。
  */
 export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOptions) {
@@ -207,17 +208,6 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
     return catalog?.industries.find((i) => i.id === id) || null;
   }, [catalog, activeBlueprint?.industryId, setupDraft.industryId]);
 
-  const availableModules = useMemo(() => {
-    if (!catalog) return [];
-    const siteType = activeBlueprint?.siteType || setupDraft.siteType;
-    return catalog.modules.filter(
-      (m) =>
-        m.siteTypes.includes('all') ||
-        m.siteTypes.includes(siteType) ||
-        siteType === 'custom',
-    );
-  }, [catalog, activeBlueprint?.siteType, setupDraft.siteType]);
-
   const syncDraftIntoBlueprint = useCallback(() => {
     if (!activeBlueprint) return;
     updateBlueprintLocal({
@@ -266,6 +256,8 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
         templateId: industry?.recommendedTemplate || spec.recommendedTemplate,
         industryId: spec.supportsIndustryPresets ? setupDraft.industryId : '',
         customIndustryName: spec.supportsIndustryPresets ? setupDraft.customIndustryName : '',
+        // 向导不再点选风格包；气质交给 Agent + Floor
+        stylePackId: 'custom',
       });
     },
     [
@@ -281,38 +273,15 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
   const handleSelectIndustry = useCallback(
     (ind: B2bIndustryPreset) => {
       updateDraft({ industryId: ind.id });
+      // 行业只驱动模块 / 结构线索；主辅色与气质交给 Agent（stylePack=custom + Floor）
       updateBlueprintLocal({
         industryId: ind.id,
-        primaryColor: ind.primaryColor,
-        accentColor: ind.accentColor,
-        surfaceMode: ind.surfaceMode,
-        daisyTheme: ind.defaultTheme,
         selectedModules: ind.defaultModules,
         templateId: ind.recommendedTemplate,
+        stylePackId: 'custom',
       });
     },
     [updateDraft, updateBlueprintLocal],
-  );
-
-  const handleToggleModule = useCallback(
-    (moduleId: string) => {
-      if (!activeBlueprint) return;
-      const target = availableModules.find((m) => m.id === moduleId);
-      if (!target || target.locked) return;
-      const cur = new Set(activeBlueprint.selectedModules);
-      if (cur.has(moduleId)) {
-        cur.delete(moduleId);
-        for (const m of availableModules) {
-          if (m.requires?.includes(moduleId)) cur.delete(m.id);
-        }
-      } else {
-        cur.add(moduleId);
-        for (const req of target.requires || []) cur.add(req);
-        for (const pair of target.pairedWith || []) cur.add(pair);
-      }
-      updateBlueprintLocal({ selectedModules: [...cur] });
-    },
-    [activeBlueprint, availableModules, updateBlueprintLocal],
   );
 
   const handleUploadLogo = useCallback(
@@ -601,7 +570,7 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
       return;
     }
     if (!merged.topic.trim()) {
-      ws.setNotice({ kind: 'error', text: '请先填写网站描述。' });
+      ws.setNotice({ kind: 'error', text: '请先填写站点描述。' });
       return;
     }
 
@@ -632,7 +601,6 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
     blueprint: activeBlueprint,
     currentSiteType,
     currentIndustry,
-    availableModules,
     showWizard,
     wizardSite,
     wizardBlueprint,
@@ -645,7 +613,6 @@ export function useSiteSetupFlow({ ws, stream, setViewMode }: UseSiteSetupFlowOp
     ensureProvisionalBlueprint,
     handleSelectSiteType,
     handleSelectIndustry,
-    handleToggleModule,
     handleUploadLogo,
     handleClearLogo,
     handleUploadMaterial,

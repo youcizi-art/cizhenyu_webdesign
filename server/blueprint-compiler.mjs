@@ -250,38 +250,54 @@ function buildCompositionBlock({
   surfaceMode = 'light',
 } = {}) {
   const lines = ['## Composition (sole aesthetic brief — follow this, not parallel layout essays)'];
-  lines.push(
-    '- **Accept the deal**: Material (tokens) + this Composition are already dealt. Build from them — **do not** re-choose palette, fonts, surface, or a competing hero system “by taste”.',
-  );
-  lines.push(
-    `- **Hero preference** (\`${vc.heroLayout || 'auto'}\`): ${describeHeroPreference(vc.heroLayout)}. Media may be photo, gallery, or video **inside this preference**; do **not** invent a second palette or font system.`,
-  );
+  const isCustomPack = stylePack?.id === 'custom';
+
+  if (isCustomPack) {
+    lines.push(
+      '- **Author the deal once**: style pack is `custom` — choose a brand-fit palette, type pairing, surface posture, and hero system from topic / industry / refs, encode them into Material, then Skin from that single deal.',
+    );
+    lines.push(
+      `- **Hero preference** (\`${vc.heroLayout || 'auto'}\`): ${describeHeroPreference(vc.heroLayout)}. Media may be photo, gallery, or video; keep one palette/font system after Material is set.`,
+    );
+  } else {
+    lines.push(
+      '- **Accept the deal**: Material (tokens) + this Composition are already dealt. Build from them — **do not** re-choose palette, fonts, surface, or a competing hero system “by taste”.',
+    );
+    lines.push(
+      `- **Hero preference** (\`${vc.heroLayout || 'auto'}\`): ${describeHeroPreference(vc.heroLayout)}. Media may be photo, gallery, or video **inside this preference**; do **not** invent a second palette or font system.`,
+    );
+  }
+
   lines.push(`- **Homepage rhythm** (type \`${siteTypeId}\`): ${siteTypeCompositionRhythm(siteTypeId)}.`);
   if (variation) {
     lines.push(
       `- **Anti-clone cues**: nav \`${variation.navStyle}\` · features \`${variation.featureRhythm}\` · footer \`${variation.footerStyle}\` (seed \`${variation.seedHex}\`).`,
     );
   }
-  lines.push(
-    `- **Surface posture**: \`${surfaceMode}\` already encoded in tokens — contrast-hero means dark hero anchor + light body when applicable.`,
-  );
-
-  const pack = stylePack;
-  if (pack?.id === 'custom') {
+  if (isCustomPack) {
     lines.push(
-      '- **Style pack**: `custom` — composition/mood is agent-authored **within Floor + existing brand-tokens**; do not replace the compiled theme.',
+      `- **Surface posture**: starter \`${surfaceMode}\` — change once with Material if the brand needs light / dark / adaptive / contrast-hero.`,
     );
-  } else if (pack?.id) {
     lines.push(
-      `- **Style pack mood**: \`${pack.id}\` — ${pack.name}: ${pack.tagline}. Inspired by ${pack.inspiredBy}; never copy trademarks.`,
+      '- **Style pack**: `custom` — mood is agent-authored within Floor; after Material is written, do not keep a second competing theme.',
     );
+  } else {
+    lines.push(
+      `- **Surface posture**: \`${surfaceMode}\` already encoded in tokens — contrast-hero means dark hero anchor + light body when applicable.`,
+    );
+    if (stylePack?.id) {
+      lines.push(
+        `- **Style pack mood**: \`${stylePack.id}\` — ${stylePack.name}: ${stylePack.tagline}. Inspired by ${stylePack.inspiredBy}; never copy trademarks.`,
+      );
+    }
   }
-  const hints = Array.isArray(pack?.agentHints) ? pack.agentHints.filter(Boolean) : [];
+
+  const hints = Array.isArray(stylePack?.agentHints) ? stylePack.agentHints.filter(Boolean) : [];
   if (hints.length) {
     lines.push('- **Mood hints**:');
     for (const h of hints.slice(0, 3)) lines.push(`  - ${h}`);
   }
-  const avoid = Array.isArray(pack?.avoid) ? pack.avoid.filter(Boolean) : [];
+  const avoid = Array.isArray(stylePack?.avoid) ? stylePack.avoid.filter(Boolean) : [];
   if (avoid.length) {
     lines.push('- **Avoid**:');
     for (const h of avoid.slice(0, 3)) lines.push(`  - ${h}`);
@@ -304,6 +320,15 @@ function buildCompositionBlock({
 }
 
 function buildMaterialVisualBlock(bp, surfaceMode) {
+  const isCustomPack = String(bp?.stylePackId || '').trim() === 'custom';
+  if (isCustomPack) {
+    return [
+      '## Material (agent-authored for `stylePackId=custom`)',
+      `- Scaffold only: primary \`${bp.primaryColor}\`, accent \`${bp.accentColor}\`, surface \`${surfaceMode}\` in \`brand-tokens.css\` / \`design-tokens.json\` / \`site.config.json -> brand\`.`,
+      '- **Rewrite Material once** to fit topic / industry / refs (palette, fonts, surface). Keep DaisyUI \`data-theme="brand"\`; never scatter raw hex in components; then Skin only from the rewritten tokens.',
+      '- Floor still bans purple-pink neon, emoji UI, Inter monopoly, and a second competing palette.',
+    ].join('\n');
+  }
   return [
     '## Material (compiled — consume only)',
     `- Use \`data-theme="brand"\` + \`src/styles/brand-tokens.css\` + \`src/data/design-tokens.json\` (primary \`${bp.primaryColor}\`, accent \`${bp.accentColor}\`, surface \`${surfaceMode}\`).`,
@@ -917,11 +942,13 @@ export function defaultBlueprintForSite(siteKey, siteCfg = {}, positioning = {})
     contactEmail: '',
     whatsapp: '',
     logoPath: '',
-    primaryColor: siteCfg.brand?.primaryColor || preset?.primaryColor || tplDefaults.primaryColor || '#0F4C81',
-    accentColor: siteCfg.brand?.accentColor || preset?.accentColor || tplDefaults.accentColor || '#F59E0B',
-    surfaceMode: siteCfg.brand?.surfaceMode || preset?.surfaceMode || tplDefaults.surfaceMode || 'light',
-    daisyTheme: siteCfg.theme || preset?.defaultTheme || tplDefaults.daisyTheme || 'brand',
+    // 行业预设只驱动模块/结构；主辅色用脚手架，首建 stylePack=custom 由 Agent 在 Floor 内定 Material
+    primaryColor: siteCfg.brand?.primaryColor || tplDefaults.primaryColor || '#0F4C81',
+    accentColor: siteCfg.brand?.accentColor || tplDefaults.accentColor || '#F59E0B',
+    surfaceMode: siteCfg.brand?.surfaceMode || tplDefaults.surfaceMode || 'light',
+    daisyTheme: siteCfg.theme || tplDefaults.daisyTheme || 'brand',
     visualContract: normalizeVisualContract(siteCfg.brand?.visualContract || tplDefaults.visualContract, siteType.id),
+    stylePackId: siteCfg.brand?.stylePackId || tplDefaults.stylePackId || 'custom',
     locales: defaultLocales,
     defaultLocale: siteCfg.defaultLocale || tplDefaults.defaultLocale || defaultLocales[0] || 'en-US',
     routingMode: siteCfg.routingMode || tplDefaults.routingMode || 'prefix_except_default',
@@ -1491,10 +1518,11 @@ function buildInitialBuildPrompt(
   const b = sharedPromptBlocks(bp, siteTypeSpec, activeModules, refSites, tplManifest, extra);
   const materialsFirst =
     bp.contentSourceMode === 'materials' || (Array.isArray(bp.materialDocs) && bp.materialDocs.length);
+  const customVisual = String(bp.stylePackId || '').trim() === 'custom';
   return `Build the first commercial site for "${bp.displayName || siteKey}" (\`${siteTypeSpec.id}\` / \`${siteKey}\`).
 Reply in the user's UI language; code/paths in English.
 
-[AUTHORITY] Material = \`brand-tokens.css\` + \`data-theme="brand"\`. ${b.compositionPointer} Canon: \`docs/AGENT_CANON.md\`.
+[AUTHORITY] Material = \`brand-tokens.css\` + \`data-theme="brand"\`${customVisual ? ' (scaffold — rewrite once for custom style pack)' : ''}. ${b.compositionPointer} Canon: \`docs/AGENT_CANON.md\`.
 
 [HARD]
 - Topic: ${bp.topic || 'Match the blueprint'}
@@ -1506,7 +1534,7 @@ Reply in the user's UI language; code/paths in English.
 
 [STEPS]
 1. Seed first (purge stubs; keep uploaded logo; align nav/registry${materialsFirst ? '; ground in content-brief' : ''}).
-2. Skin from SKILL Composition + Floor + tokens; Header/Footer/Hero; photo deal / \`WdVisualSlot\` when needed.
+2. ${customVisual ? 'Establish Material once (palette/fonts/surface → `brand-tokens.css` + `site.config.json` brand), then ' : ''}Skin from SKILL Composition + Floor + tokens; Header/Footer/Hero; photo deal / \`WdVisualSlot\` when needed.
 3. Gates: \`astro check\`, \`webdesign_audit_ui_quality\` (\`includeRender=true\` if preview), \`seo_geo\`, \`cms_readiness\`. Fix Floor ≤2 rounds; summarize — **then stop** (local preview only).`;
 }
 

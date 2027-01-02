@@ -1396,7 +1396,7 @@ export function SitePublishWizard({
                           <span>
                             <span className="font-medium text-zinc-900">启用 CRM 挂件</span>
                             <span className="mt-1 block text-xs leading-relaxed text-zinc-500">
-                              与蓝图「资料与运营」、预览「部件开关 → CRM / 询盘浮层」同一开关。勾选后注入官方挂件；关闭则不注入，也无需域名登记。
+                              与蓝图「站点设置」、预览「部件开关 → CRM / 询盘浮层」同一开关。勾选后注入官方挂件；关闭则不注入，也无需域名登记。
                             </span>
                           </span>
                         </label>
